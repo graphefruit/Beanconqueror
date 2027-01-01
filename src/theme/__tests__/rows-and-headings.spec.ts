@@ -223,19 +223,25 @@ describe('a card of rows and the heading above it', () => {
       expect(rtl.value.right).toBeLessThan(rtl.name.left);
     });
 
-    it('keeps the value 12 off the bar of a slider at large text, up to the edge of the words', async () => {
-      defineRange();
-      document.documentElement.style.fontSize = '200%';
-      const host = await show(card(slider('Tonhöhe', '1'), 'bq-large'));
-      const value = box(host.querySelector('ion-range > span'));
-      const { shadowRoot } = host.querySelector('ion-range');
-      const barEnd = box(shadowRoot.querySelector('.range-bar')).right + 13;
-      expect(value.left - barEnd).toBeCloseTo(12, 0);
-      expect(value.right).toBeCloseTo(
-        box(host.querySelector('section')).right - 12,
-        0,
-      );
-    });
+    for (const dir of ['ltr', 'rtl'] as const) {
+      it(`sets the value of a slider below its name at large text and leaves the bar the whole row, ${dir}`, async () => {
+        defineRange();
+        document.documentElement.style.fontSize = '200%';
+        const row = card(slider('Sprechgeschwindigkeit', '1'), 'bq-large');
+        const { name, value, bar, knob, left, right } = drawn(
+          await show(`<div dir="${dir}">${row}</div>`),
+        );
+        expect(value.top).toBeGreaterThanOrEqual(name.bottom);
+        expect(value.bottom).toBeLessThanOrEqual(knob.top);
+        if (dir === 'ltr') {
+          expect(value.left).toBeCloseTo(left, 0);
+        } else {
+          expect(value.right).toBeCloseTo(right, 0);
+        }
+        // Its shadow takes it on to the edges of the words.
+        expect([bar.left - 13, bar.right + 13]).toEqual([left, right]);
+      });
+    }
 
     it('draws the arrows of a card in one size, which grows with the text', async () => {
       const rows = card(

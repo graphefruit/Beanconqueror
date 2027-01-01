@@ -1119,7 +1119,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     --rows-end-radius: 0;
   }
 
-  // At large text words are wider than a line, and the value of a slider stands beside it.
+  // At large text words are wider than a line, and the value of a slider stands
+  // below its name, above the bar.
   .bq-large ion-list.bq-rows {
     &,
     :is(ion-toggle, ion-checkbox)::part(label) {
@@ -1128,13 +1129,17 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-range {
       &::part(label) {
+        padding-block-end: calc(var(--name-line) + var(--bq-space-1));
         padding-inline-end: 0;
       }
 
       > [slot='end'] {
-        position: static;
-        margin-inline: calc(var(--knob-half) + var(--bq-space-3))
-          calc(-1 * var(--knob-half));
+        inset-block: auto calc(var(--height) + var(--bq-space-1));
+        inset-inline: calc(-1 * var(--knob-half)) auto;
+      }
+
+      &:dir(rtl) > [slot='end'] {
+        inset-inline: auto calc(-1 * var(--knob-half));
       }
     }
   }
