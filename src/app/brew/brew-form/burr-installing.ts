@@ -121,6 +121,11 @@ export class BurrInstalling {
     }
   }
 
+  /** The message would lie over the list of the grinders, which offers the same. */
+  public hush(): void {
+    this.toasts.closeToast(BURR_OFFER);
+  }
+
   public async install(): Promise<void> {
     const offer = this.offer();
     if (offer && (await this.mills.installBurr(offer.mill, offer.burr))) {

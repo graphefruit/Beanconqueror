@@ -55,6 +55,7 @@ export const open: SheetOpener = async ({ above }) => {
       t: facts.words().t,
     };
   });
+  burrs.hush();
   const key = await pick({
     view: computed(() => millPicks(picks())),
     picked: pickedMill(picks()),

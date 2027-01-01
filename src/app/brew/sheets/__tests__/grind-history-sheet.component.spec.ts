@@ -237,6 +237,9 @@ describe('GrindHistorySheetComponent', () => {
     ]);
     expect(page.all('button.row').length).toBe(1);
     expect(page.all('.other .row').length).toBe(2);
+    expect(page.find('.bq-outline-pill').offsetHeight).toBeGreaterThanOrEqual(
+      44,
+    );
     const answers: unknown[] = [];
     const modal = Object.assign(document.createElement('ion-modal'), {
       dismiss: (...answer: unknown[]) => Promise.resolve(answers.push(answer)),

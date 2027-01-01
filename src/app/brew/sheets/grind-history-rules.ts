@@ -240,21 +240,22 @@ export function grindHistoryView(
 ): GrindHistoryView {
   const { t } = words.field;
   const used = others.filter((other) => other.brews.length > 0);
+  const hasGroups = burrs !== undefined && used.length > 0;
   const installed = (isInstalled: boolean) =>
     isInstalled ? t('MILL_BURR_INSTALLED') : '';
   return {
-    of: names.filter(Boolean),
+    // Each group has the name of its burrs.
+    of: names.filter((name) => name && !(hasGroups && name === burrs.name)),
     brews,
     rowOf: (brew) => groundRow(brew, set, words),
-    ...(burrs &&
-      used.length > 0 && {
-        burrs: {
-          name: burrs.name,
-          note: [t('BREW_GRIND_HISTORY.CHOSEN'), installed(burrs.isInstalled)]
-            .filter(Boolean)
-            .join(', '),
-        },
-      }),
+    ...(hasGroups && {
+      burrs: {
+        name: burrs.name,
+        note: [t('BREW_GRIND_HISTORY.CHOSEN'), installed(burrs.isInstalled)]
+          .filter(Boolean)
+          .join(', '),
+      },
+    }),
     others: used.map(({ burr, name, isInstalled, isFree, brews: ground }) => ({
       burr,
       name,

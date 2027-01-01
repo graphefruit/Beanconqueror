@@ -165,7 +165,7 @@ describe('other burrs for a brew', () => {
     const late = answer;
     closed = [];
     await chooses('Original');
-    expect(closed).toEqual([BURR_OFFER]);
+    expect(closed).toContain(BURR_OFFER);
     late(true);
     await settled();
     expect(row()).toContain('Original · installed');
