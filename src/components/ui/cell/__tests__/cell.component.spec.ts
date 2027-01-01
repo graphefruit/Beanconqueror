@@ -275,6 +275,18 @@ describe('CellComponent', () => {
     ).toEqual(['sentences', 'off', 'false']);
   });
 
+  it('begins names and terms with a capital, but lets the phone correct none of them', async () => {
+    host.kind.set('text');
+    host.terms.set(true);
+    await render();
+
+    expect(
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      ),
+    ).toEqual(['sentences', 'off', 'false']);
+  });
+
   it('shows a stored line break as a space and keeps it until the text is typed in', async () => {
     host.kind.set('text');
     host.value.set('Kiambu\nAA');

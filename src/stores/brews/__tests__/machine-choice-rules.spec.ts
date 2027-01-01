@@ -1236,6 +1236,45 @@ describe('the weight that the app stops the machine at', () => {
     });
   });
 
+  describe('that is switched on again', () => {
+    it('is the one that a new brew begins with, and follows as that does', () => {
+      const form = sanremo().opens('espresso').types(0);
+      expect(form.stop).toEqual([0, 'own']);
+
+      expect(form.stopsAgain().stop).toEqual([36, 'bean']);
+      expect(form.choosesBean('brazil').stop).toEqual([42, 'bean']);
+    });
+
+    it('is that of the brew that is repeated', () => {
+      const repeats = brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 33));
+      const form = sanremo().opens('espresso', { repeats }).types(0);
+
+      expect(form.stopsAgain().stop).toEqual([33, 'form']);
+    });
+
+    for (const type of [SANREMO_YOU, MOVE2, XENIA] as const) {
+      it(`is that of a double espresso where nobody knows one: ${type}`, () => {
+        const form = new MachineForm(kitchen(type)).opens('espresso');
+        form.answers(EVERYTHING);
+        // Nothing is stopped that the app does not start.
+        form.sets({
+          ...(form.params as object as XeniaChoice),
+          ...(type === XENIA && { scriptStartId: 3 }),
+          ...(type === SANREMO_YOU && { selectedMode: P1 }),
+        });
+
+        expect(form.stopsAgain().stop).toEqual([36, 'own']);
+      });
+    }
+
+    it('is none where the app stops nothing', () => {
+      const form = sanremo().opens('espresso').choosesMode(LISTENING);
+      const { entry } = form;
+
+      expect(form.stopsAgain().entry).toBe(entry);
+    });
+  });
+
   describe('of a repeated brew', () => {
     const opens = (params: object, customParams = PER_BEAN) =>
       sanremo(customParams).opens('espresso', {

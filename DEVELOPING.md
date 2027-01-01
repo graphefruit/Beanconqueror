@@ -111,6 +111,10 @@ drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any wid
 the fonts of the app, in German or English and in any size of text. The component of the case has
 `drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
 
+What a sheet of the new brew form does to the brew is tested on the whole form (`OpenedForm`), with
+`DrawnSheets` (`src/app/brew/sheets/__tests__/drawn-sheets.ts`) as its `ModalController`: it draws
+what an opener opens, which a case then taps, or swipes away with `close()`.
+
 The specs run in Chromium, which leaves a field before it is moved or taken away, so that what is
 typed there still counts. WebKit does not, and so no iPhone. `useSilentMoves()`
 (`src/test-utils/silent-moves.ts`) makes Chromium as silent, for a case in which something moves while
@@ -1363,7 +1367,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Which earlier brew a new one is filled in like; empty it of that         | `sourceLine()`, `filledFrom()`, `withoutPrefilled()`                           | `src/stores/brews/brew-entry-source-rules.ts`                 |
 | Say what a new brew still needs, and open the form of it                 | `BrewSetup`: `ask()`, `add()`; `missingSetup()`                                | `src/services/brew-setup.service.ts`                          |
 | What a brew has chosen at its machine, and the weight it is stopped at   | `machineChoice()`, `withMachine()`, `withStop()`, `withStartStop()`            | `src/stores/brews/machine-choice-rules.ts`                    |
-| What is special to a machine in the new brew form                        | `MACHINE_FACES`                                                                | `src/app/brew/machines/`                                      |
+| What is special to a machine in the new brew form: row, sheet, words     | `MACHINE_FACES`; `MachineSheet` for what is set there                          | `src/app/brew/machines/`                                      |
+| "Stop at weight" in the sheet of a machine, and in its words             | `app-stop-at-weight`; `stopLine()`, `stopPart()`, `stopSource()`               | `src/app/brew/machines/`                                      |
+| Texts of earlier brews to suggest in a field of free text                | `BrewTextsStore`, `suggestedTexts()`                                           | `src/stores/brews/`, `src/stores/core/text-suggestions.ts`    |
+| Temperatures and steam of a Sanremo YOU, on its page or from elsewhere   | `SanremoTemperaturesComponent`; `readSetpoints()`, `sendSetpoint()`            | `src/app/preparation/machine/sanremo/`                        |
 | A shot that a brew takes over from its machine, with its undo            | `withImport()`                                                                 | `src/stores/brews/brew-entry-import-rules.ts`                 |
 | What the session is asked for, and what a brew of the new form stores    | `planOf()`, `brewOf()`, `besideBrew()`, `savedTime()`                          | `src/stores/brews/brew-entry-save-rules.ts`                   |
 | Store the brew of a form once, let follow what has to, and close it      | `BrewSaveRunner.saveForm()`; `closesFirst`: before anything is asked           | `src/stores/brews/brew-save-runner.ts`                        |
@@ -1377,7 +1384,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Put in what a device or a calculator has, and say it at the field        | `ValueTakes`; `FieldAnswers`, `withAnswers()`                                  | `src/app/brew/brew-form/`                                     |
 | The bar of the brew form, for what ends or stands above it               | `formFoot()`                                                                   | `src/app/brew/brew-form/form-foot.ts`                         |
 | A field of a brew in the form, by its kind; a card of such fields        | `app-brew-field`, `app-fields-card` with a `FieldView`                         | `src/app/brew/brew-form/fields/`, `cards/`                    |
-| The box of such a field, typed or only read, with keys at its end        | `app-field-cell` with `<button bqEnd>`                                         | `src/app/brew/brew-form/fields/`                              |
+| The box of such a field, typed or only read, with keys at its end        | `app-field-cell` with `<button bqEnd>`; `suggest` for a text                   | `src/app/brew/brew-form/fields/`                              |
 | The room around the boxes of a card, in the form and in its preview      | mixin `boxes`                                                                  | `src/theme/_paper-card.scss`                                  |
 | A value that is worked out of a brew, as its form writes it              | `computedText()`                                                               | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text   | `readField()`, `fieldText()`, `typedTime()`                                    | `src/stores/brews/field-text-rules.ts`                        |
@@ -1406,6 +1413,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The same line below its head or its search while more lies above         | `app-sheet-edge`, first in its `ion-content` or in its menu                    | `src/components/ui/sheet-edge/`                               |
 | Open a sheet with a long choice at the value chosen                      | `openAtChosen()`                                                               | `src/components/ui/sheet/open-at-chosen.ts`                   |
 | A sheet that closes once there is nothing to choose any more             | `openSheet()` with `end`; in the form of a brew `untilBegun()`                 | `src/components/ui/sheet/`, `src/app/brew/sheets/`            |
+| A note, pairs to read, a head or ways that lead on in such a sheet       | mixins `note`, `pairs`, `head`, `ways`                                         | `src/app/brew/sheets/_sheet-parts.scss`                       |
 | A number on a sign in a head, such as how many filters are set           | `app-header-button` with `count`, `app-sheet-head` with `actionCount`          | `src/theme/_count-badge.scss`                                 |
 | The symbol of "Share" in a head or a sheet of actions                    | `SHARE_ICON`, `addShareIcon()`                                                 | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end       | `sheetGroups()`, `SheetOrder`                                                  | `src/stores/core/sheet-order.ts`                              |
@@ -1439,6 +1447,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The card of a form with boxes and rows                                   | `.bq-form-card`                                                                | `src/theme/_bq-blocks.scss`                                   |
 | The sign of something that runs: the turning bean, or the logo           | `app-busy-mark` (`look`, `size`), beside the words for it                      | `src/components/ui/busy-mark/`                                |
 | The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                                     | `src/components/ui/step-list/`                                |
+| A field of names and terms that the phone does not correct               | `app-cell` with `terms`                                                        | `src/components/ui/cell/`                                     |
 | How full something is, or that it is waited for, as a quiet bar          | `app-rest-bar`: `value`, `waiting`, or `--bq-rest` written to it               | `src/components/ui/rest-bar/`                                 |
 | An exact number set with − and +, in a row; large where it leads a sheet | `app-stepper` in `.bq-stepper-row`, `longest`, `clears`; `big` with `notation` | `src/components/ui/stepper/`                                  |
 | A key that steps a value and goes on while it is held down               | `(appHoldRepeat)`                                                              | `src/components/ui/hold-repeat/`                              |

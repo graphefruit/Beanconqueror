@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { NEW } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { DeviceKeys } from '../device-keys';
 import { KeptDraft } from '../kept-draft';
-import { ProfileLink } from '../profile-link';
 import { HeldBrew } from './held-brew';
 
 describe('the brew that was put aside', () => {
@@ -24,18 +23,17 @@ describe('the brew that was put aside', () => {
 describe('what the form cannot do yet', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [DeviceKeys, ProfileLink],
+      providers: [DeviceKeys],
     });
   });
 
-  it('does nothing, and says so to whoever waits for it', async () => {
-    expect(() => {
+  it('does nothing', () => {
+    expect(() =>
       TestBed.inject(DeviceKeys).press({
         do: 'device',
         device: 'scale',
         press: 'again',
-      });
-      TestBed.inject(ProfileLink).open();
-    }).not.toThrow();
+      }),
+    ).not.toThrow();
   });
 });

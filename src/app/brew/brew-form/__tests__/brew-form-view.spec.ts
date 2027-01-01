@@ -24,7 +24,6 @@ import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
-import { MACHINE_FACES } from '../../machines/machine-faces';
 import { newParams } from '../../machines/new-params';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormBar } from '../brew-form-bar';
@@ -398,10 +397,6 @@ describe('the machine of a brew in its form', () => {
     const machine = new StandInMachine();
     machine.answers(SANREMO_YOU);
     TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
-    const { title } = MACHINE_FACES[SANREMO_YOU];
-    const name = (shown: typeof title) =>
-      Object.assign(MACHINE_FACES[SANREMO_YOU], { title: shown });
-    name(({ selectedMode }) => selectedMode);
     const method = { connectedPreparationDevice: { type: SANREMO_YOU } };
     form = new OpenedForm(
       BrewNewPage,
@@ -418,9 +413,6 @@ describe('the machine of a brew in its form', () => {
     });
     await form.drawn();
 
-    expect(form.find('app-live-view h1').textContent).toBe(
-      SanremoYOUMode.PROFILE_P2_CONTROLLING,
-    );
-    name(title);
+    expect(form.find('app-live-view h1').textContent).toBe('espresso · P2');
   });
 });

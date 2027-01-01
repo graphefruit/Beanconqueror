@@ -38,6 +38,7 @@ import {
   withMachineParams,
   withStartStop,
   withStop,
+  withStopOn,
 } from './machine-choice-rules';
 
 /**
@@ -246,6 +247,15 @@ export function withStartStopTaken(
           },
         }
       : next,
+  );
+}
+
+/** The machine is stopped at a weight again, after that was switched off. */
+export function withStopAgain(held: HeldEntry, sources: HeldSources): NextHeld {
+  const { entry } = held;
+  return withEntry(
+    held,
+    withStopOn(entry, askedFor(held, entry.draft, sources)),
   );
 }
 

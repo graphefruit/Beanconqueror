@@ -199,10 +199,11 @@ describe('the sheets of the form', () => {
     form.session.stop();
     await sheets.open('machine');
 
+    const leadTo = jasmine.any(Function);
     expect(asked).toEqual([
-      { bean: 1 },
-      { above: form.find('app-form-foot') },
-      {},
+      { bean: 1, leadTo },
+      { above: form.find('app-form-foot'), leadTo },
+      { leadTo },
     ]);
   });
 

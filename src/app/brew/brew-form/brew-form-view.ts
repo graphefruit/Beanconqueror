@@ -17,7 +17,6 @@ import {
   fieldView,
 } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
-import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChange } from './brew-form-change';
@@ -45,6 +44,7 @@ import {
   recipeView,
   type RecipeFacts,
 } from './plate/recipe-view-rules';
+import { shownMachine } from './shown-machine';
 import { withAnswers } from './tool-answers';
 
 /**
@@ -59,6 +59,7 @@ export class BrewFormView {
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
+  private readonly shownMachine = shownMachine();
   private readonly answers = inject(FieldAnswers);
   private readonly typing = inject(FormTyping);
   private readonly saving = inject(BrewFormSave);
@@ -218,7 +219,7 @@ export class BrewFormView {
   );
   /** Also while the live view lies over the form: its title and "Start" have the program. */
   public readonly machineNow = keptView(() =>
-    machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
+    machineView(this.shownMachine(), this.devices.words()),
   );
   public readonly machine = this.shown(() => this.machineNow());
   public readonly webhook = this.shown(webhookLine);
@@ -265,18 +266,6 @@ export class BrewFormView {
       faces: MACHINE_FACES,
       webhook: this.stored.settings().brew_by_weight_webhook,
     });
-  }
-
-  private machineFacts(): MachineFacts {
-    const { sources, fields } = this.facts.now();
-    const { stopFrom } = this.brew.entry();
-    return {
-      connected: this.devices.facts().machine?.connected,
-      isGone: this.brew.isChoiceGone(),
-      isWeighed: sources.weight !== null,
-      ...(stopFrom && { stopFrom }),
-      hasFirstDrip: fields.includes('coffee_first_drip_time'),
-    };
   }
 
   private has(field: BrewFieldKey): boolean {

@@ -37,6 +37,7 @@ import type { Told } from '../told';
 const ASKS_FOR: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_size: 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE',
   note: 'BREW.PLACE_HOLDER.BREW_DATA_NOTES',
+  pressure_profile: 'BREW_PROFILE.PLACEHOLDER',
 };
 
 /** Whether a field holds words, also those that stand in the place of a number, "running". */
