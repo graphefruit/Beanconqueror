@@ -13,4 +13,14 @@ export class PackGroupStore {
 
   /** The groups by their key, see `packGroups`. */
   public readonly groups = computed(() => packGroups(this.beans.entries()));
+
+  /** The key of the group of each bean that is in one, by its uuid. */
+  public readonly groupOf = computed(
+    (): ReadonlyMap<string, string> =>
+      new Map(
+        [...this.groups()].flatMap(([group, bags]) =>
+          bags.flat().map((bean) => [bean.config.uuid, group] as const),
+        ),
+      ),
+  );
 }

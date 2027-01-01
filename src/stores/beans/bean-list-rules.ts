@@ -1,6 +1,7 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { FilterValue, filterValue } from '../core/filter-value';
+import { groupedBy } from '../core/grouped-by';
 import {
   isStartStates,
   shownStates,
@@ -11,6 +12,9 @@ import {
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { isFrozen, isSelfRoasted } from './bean-rules';
+import type { BeanUsage } from './bean-usage.store';
+import { orderedPacks, PackCount, packCount } from './pack-card-rules';
+import type { PackGroups } from './pack-group-rules';
 
 /** The tabs of the bean list and of the bean chooser. */
 export type BeanSegment = 'open' | 'archive' | 'frozen';
@@ -80,6 +84,16 @@ export interface BeanListView {
   readonly query: string;
   /** The states ticked under "Show"; none, as before there was a choice, is the stock. */
   readonly states: readonly BeanSegment[];
+  /** The bags of one coffee that share a card; without them each has its own. */
+  readonly packs?: PackView;
+}
+
+export interface PackView {
+  /** Over all stored beans, so a filter leaves a group what it is. */
+  readonly groups: PackGroups;
+  /** The group of a bean by its uuid. */
+  readonly groupOf: ReadonlyMap<string, string>;
+  readonly usageOf: (uuid: string) => BeanUsage;
 }
 
 /**
@@ -100,15 +114,30 @@ function isStart(states: readonly BeanSegment[]): boolean {
 type ListBean = Pick<
   DeepReadonly<IBean>,
   'finished' | 'frozenDate' | 'unfrozenDate' | 'frozenGroupId'
-> & { readonly config: { readonly uuid: string } };
+> &
+  Partial<Pick<DeepReadonly<IBean>, 'weight' | 'roastingDate'>> & {
+    readonly config: { readonly uuid: string };
+  };
 
-/** A card of the list: one bean, or the portions of one bag in one state. */
+/** The bags of one coffee in one state on one card, the one to brew with first. */
+export interface PackCards<T> {
+  readonly group: string;
+  readonly beans: readonly T[];
+  /** All of the group in this state, also those search and filters leave out. */
+  readonly total: PackCount;
+}
+
+/**
+ * A card of the list: one bean, the portions of one bag in one state, or
+ * several bags of one coffee in one state.
+ */
 export interface BeanRow<T> {
   readonly key: string;
-  /** The bean of the card; of a bag its first portion. */
+  /** The bean of the card; of a bag its first portion, of several bags the first. */
   readonly bean: T;
   /** The portions of a bag, the bean among them; empty for one bean. */
   readonly portions: readonly T[];
+  readonly packs?: PackCards<T>;
   /** The first card of a state, while the list shows several: its head. */
   readonly head?: StateHead<BeanSegment>;
 }
@@ -128,7 +157,7 @@ export interface BeanListResult<T> {
  * filters in their order: a search finds over all states, otherwise the
  * states ticked show. With beans of several states the cards go by state,
  * each state headed by its count. The portions of a bag in one state share
- * the card of the first of them.
+ * the card of the first of them, as do the bags of one coffee.
  */
 export function beanListRows<T extends ListBean>(
   beans: readonly T[],
@@ -136,7 +165,7 @@ export function beanListRows<T extends ListBean>(
 ): BeanListResult<T> {
   const showing = shownSegments(view);
   // Counted as the heads count, so the sheet and the list say one number.
-  const cards = frozenBags(beans);
+  const cards = sharedCards(beans, view.packs);
   const counts = countBySegment(cards.map((row) => row.bean));
   const shown = beans.filter((bean) => showing.has(segmentOf(bean)));
   return {
@@ -283,41 +312,74 @@ export function beanSheetCounts(
 }
 
 /**
- * One row per bean; the portions of a bag in the same state in the row of
- * the first of them, as frozen, thawed and archived portions each.
+ * One row per bean; the bags of one coffee in stock or in the archive, and
+ * the portions of a bag in one state, in the row of the first of them. Frozen
+ * beans share a row by their bag alone.
  */
-function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
-  // The bag the portions came from keeps their group id but was never
-  // frozen itself: a card of its own, so a search does not show it as theirs.
-  const bagOf = (bean: T) =>
-    bean.frozenGroupId && bean.frozenDate
-      ? `group-${bean.frozenGroupId}-${segmentOf(bean)}`
-      : undefined;
-  const bags = new Map<string, T[]>();
-  for (const bean of beans) {
-    const bag = bagOf(bean);
-    if (bag) {
-      const portions = bags.get(bag);
-      if (portions) {
-        portions.push(bean);
-      } else {
-        bags.set(bag, [bean]);
-      }
-    }
-  }
+function sharedCards<T extends ListBean>(
+  beans: readonly T[],
+  packs: PackView | undefined,
+): BeanRow<T>[] {
+  const packed = groupedBy(beans, (bean) => packsKey(bean, packs));
+  const keyOf = (bean: T) => {
+    const key = packsKey(bean, packs);
+    return packed.get(key)?.length > 1 ? key : portionsKey(bean);
+  };
+  const cards = groupedBy(beans, keyOf);
   const rows: BeanRow<T>[] = [];
   const done = new Set<string>();
   for (const bean of beans) {
-    const bag = bagOf(bean);
-    const portions = bag ? bags.get(bag) : undefined;
-    if (!bag || !portions || portions.length < 2) {
+    const key = keyOf(bean);
+    const shared = cards.get(key);
+    if (!shared || shared.length < 2) {
       rows.push({ key: bean.config.uuid, bean, portions: [] });
-    } else if (!done.has(bag)) {
-      done.add(bag);
-      rows.push({ key: bag, bean, portions });
+    } else if (!done.has(key)) {
+      done.add(key);
+      rows.push(
+        packed.has(key)
+          ? packsRow(key, shared, packs)
+          : { key, bean, portions: shared },
+      );
     }
   }
   return rows;
+}
+
+/** The bag of a portion in its state; '' for a bean with a card of its own. */
+function portionsKey(bean: ListBean): string {
+  // The bag the portions came from keeps their group id but was never
+  // frozen itself: a card of its own, so a search does not show it as theirs.
+  return bean.frozenGroupId && bean.frozenDate
+    ? `group-${bean.frozenGroupId}-${segmentOf(bean)}`
+    : '';
+}
+
+/** The group of a bag in its state; '' for one alone or a frozen one. */
+function packsKey(bean: ListBean, packs: PackView): string {
+  const group = packs?.groupOf.get(bean.config.uuid);
+  const state = segmentOf(bean);
+  return group && state !== 'frozen' ? `packs-${group}-${state}` : '';
+}
+
+function packsRow<T extends ListBean>(
+  key: string,
+  packed: readonly T[],
+  { groups, groupOf, usageOf }: PackView,
+): BeanRow<T> {
+  const ordered = orderedPacks(packed, usageOf);
+  const [bean] = ordered;
+  const group = groupOf.get(bean.config.uuid);
+  const state = segmentOf(bean);
+  const all = groups
+    .get(group)
+    .flat()
+    .filter((one) => segmentOf(one) === state);
+  return {
+    key,
+    bean,
+    portions: [],
+    packs: { group, beans: ordered, total: packCount(all) },
+  };
 }
 
 type Range = IBeanPageFilter['rating'];

@@ -449,7 +449,7 @@ function dayOf(stored: string): string {
 }
 
 /** Two values of the card alike as shown: dates by their day. */
-function sameValue(
+export function sameValue(
   a: BeanCardValue | undefined,
   b: BeanCardValue | undefined,
 ): boolean {
@@ -575,11 +575,13 @@ export function bagCardValue(
 /**
  * The values chosen for `level` that the portions of a bag hold
  * differently, in the order of the card: each portion's row names its own.
+ * `differ` tells them apart, for bags of one coffee by a rule of their own.
  */
 export function portionDifferingKeys(
   settings: BeanCardSettings,
   level: CardLevel,
   portions: readonly CardBean[],
+  differ = portionsDiffer,
 ): BeanCardKey[] {
   if (portions.length <= 1) {
     return [];
@@ -590,7 +592,7 @@ export function portionDifferingKeys(
     () => true,
     { free: (key) => key === 'rating' },
   );
-  return [...short, ...more].filter((key) => portionsDiffer(portions, key));
+  return [...short, ...more].filter((key) => differ(portions, key));
 }
 
 /**

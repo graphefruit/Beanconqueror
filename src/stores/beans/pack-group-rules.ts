@@ -46,13 +46,19 @@ export function groupOfBag(
   return '';
 }
 
+/** The bags of each group by its key, each bag with its beans. */
+export type PackGroups<T = DeepReadonly<IBean>> = ReadonlyMap<
+  string,
+  readonly (readonly T[])[]
+>;
+
 /**
  * The groups of at least two bags by their key, each with the beans of its
  * bags, all in stored order. A group left with one bag is none.
  */
 export function packGroups<T extends PackBean>(
   beans: readonly T[],
-): ReadonlyMap<string, readonly (readonly T[])[]> {
+): PackGroups<T> {
   const bags = groupedBy(beans, bagKey);
   const groups = groupedBy([...bags.values()], (bag) =>
     packGroupKey(bag[0], bag),
