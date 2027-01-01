@@ -60,10 +60,33 @@ describe('FilterStripComponent', () => {
     refreshTextScale(document);
   });
 
-  it('keeps the width of its chips while the counts change', async () => {
-    const digits = () =>
-      getComputedStyle(element().querySelector('.count')).fontVariantNumeric;
-    expect(digits()).toBe('tabular-nums');
+  it('keeps the width of its chips while the counts change', () => {
+    const digits = getComputedStyle(
+      element().querySelector('.count'),
+    ).fontVariantNumeric;
+    expect(digits).toBe('tabular-nums');
+  });
+
+  it('has its words in the middle at large text, also where only the bolder ones would wrap', async () => {
+    document.documentElement.style.fontSize = '200%';
+    fixture.componentRef.setInput('options', [
+      { value: 'machine', label: 'Sanremo YOU', count: 4 },
+      { value: 'pour', label: 'V60', count: 2 },
+    ]);
+    await settle();
+    const chip = chips()[1];
+    // The text, not its element, which is as high as the chip.
+    const text = document.createRange();
+    text.selectNodeContents(chip.firstElementChild);
+    const words = () => text.getBoundingClientRect();
+    const { paddingInlineStart } = getComputedStyle(chip);
+    // Just wide enough for the words that are shown.
+    const around = 2 * parseFloat(paddingInlineStart) + 2;
+    chip.style.width = `${Math.ceil(words().width) + around}px`;
+
+    const box = chip.getBoundingClientRect();
+    const middle = words().top + words().height / 2;
+    expect(middle).toBeCloseTo(box.top + box.height / 2, 0);
   });
 
   it('is a named radio group of all and each group, with how many each holds', () => {

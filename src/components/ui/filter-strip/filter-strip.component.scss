@@ -104,6 +104,11 @@ button {
   }
 }
 
+// Its words can wrap where those shown do not, and leave half of the chip empty.
+:host(.large) .chosen {
+  display: none;
+}
+
 :host(.large) button {
   flex: 0 1 auto;
   max-width: 100%;
