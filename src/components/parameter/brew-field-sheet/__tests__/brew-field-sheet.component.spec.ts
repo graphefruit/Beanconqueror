@@ -255,6 +255,39 @@ describe('BrewFieldSheetComponent', () => {
     expect(rows(fixture).length).toBe(4);
   });
 
+  it('has the room from the start for what comes once a field is in the form', async () => {
+    const preparation = choosing();
+    preparation.manage_parameters.brew_quantity = false;
+    const fixture = await render(host(preparation));
+    const body = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-content > div',
+    );
+    const before = body.getBoundingClientRect().height;
+    expect(rows(fixture)).toEqual([`Im Formular${de.FIELDS_SHEET_OFF}: aus`]);
+
+    await tap(fixture, 'form');
+
+    expect(rows(fixture).length).toBe(4);
+    expect(body.getBoundingClientRect().height).toBeCloseTo(before, 0);
+
+    await tap(fixture, 'form');
+    expect(body.getBoundingClientRect().height).toBeCloseTo(before, 0);
+  });
+
+  it('neither shows nor reads what a field out of the form does not offer yet', async () => {
+    const preparation = choosing();
+    preparation.manage_parameters.brew_quantity = false;
+    const fixture = await render(host(preparation));
+
+    const kept = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.room app-switch-row, .room button',
+    );
+    expect(kept.length).toBe(3);
+    for (const part of kept) {
+      expect(getComputedStyle(part).visibility).toBe('hidden');
+    }
+  });
+
   it('says that the bean is always in the form, and offers what does work for it', async () => {
     const fixture = await render(host(choosing(), ['bean_type']), 'bean_type');
 
