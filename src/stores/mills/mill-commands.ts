@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { Mill } from '../../classes/mill/mill';
+import { IConnectedMillDevice } from '../../interfaces/mill/iConnectedMillDevice';
 import { IMill } from '../../interfaces/mill/iMill';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
@@ -13,7 +14,16 @@ import {
   keptBurrs,
   withInstalled,
 } from './burr-rules';
+import {
+  FoundGrinder,
+  isGrinderOf,
+  linkedGrinder,
+  ownerOf,
+  storedGrinder,
+  withoutGrinder,
+} from './grinder-link-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
+import { takenModel, withoutTakenModel } from './mill-form-rules';
 import { MillStore, toLegacyMill } from './mill.store';
 
 /** A grinder picked to become burrs of another, with the name of the burrs. */
@@ -90,13 +100,97 @@ export class MillCommands {
   }
 
   /**
+   * `device` becomes the Bluetooth device of the grinder, with `model` also
+   * the scale, speed and bean feed of that model. Every other grinder that
+   * has the device loses it in the same save, archived ones too.
+   */
+  public connectGrinder(
+    uuid: string,
+    device: FoundGrinder,
+    model?: string,
+  ): Promise<boolean> {
+    const identity = { id: device.bluetoothId, name: device.bluetoothName };
+    return this.changeMill(uuid, (mill, mills) => {
+      const known = isGrinderOf(mill, identity)
+        ? mill
+        : ownerOf(mills, identity, uuid);
+      const connected = jsonCopy({
+        ...(model === undefined ? mill : takenModel(mill, model)),
+        connectedMillDevice: linkedGrinder(device, storedGrinder(known)),
+      }) as IMill;
+      if (!storedGrinder(connected)) {
+        return undefined;
+      }
+      const before = mills.filter(
+        (other) => other.config.uuid !== uuid && isGrinderOf(other, identity),
+      );
+      return [connected, ...before.map(withoutGrinder)];
+    });
+  }
+
+  /** Changes what the user sets for the Bluetooth device of the grinder. */
+  public changeGrinder(
+    uuid: string,
+    patch: Partial<Pick<IConnectedMillDevice, 'label' | 'stayConnected'>>,
+  ): Promise<boolean> {
+    return this.changeMill(uuid, (mill) => {
+      const changed = jsonCopy(mill as IMill);
+      if (!storedGrinder(changed)) {
+        return undefined;
+      }
+      Object.assign(changed.connectedMillDevice, jsonCopy(patch));
+      return [changed];
+    });
+  }
+
+  /** Takes the Bluetooth device from the grinder; the rest of it stays. */
+  public forgetGrinder(uuid: string): Promise<boolean> {
+    return this.changeMill(uuid, (mill) => [withoutGrinder(mill)]);
+  }
+
+  /**
+   * Undo of `forgetGrinder`: `device` comes back, unless the grinder has one
+   * again or another grinder has got this one since.
+   */
+  public restoreGrinder(
+    uuid: string,
+    device: DeepReadonly<IConnectedMillDevice>,
+  ): Promise<boolean> {
+    const identity = { id: device.bluetoothId, name: device.bluetoothName };
+    return this.changeMill(uuid, (mill, mills) =>
+      storedGrinder(mill) || ownerOf(mills, identity, uuid)
+        ? undefined
+        : [
+            {
+              ...jsonCopy(mill as IMill),
+              connectedMillDevice: jsonCopy(device),
+            },
+          ],
+    );
+  }
+
+  /**
+   * Undo of the model taken by `connectGrinder`: the fields that still are as
+   * the model has them get what they were in `before`. The device stays.
+   */
+  public takeModelBack(
+    uuid: string,
+    before: DeepReadonly<IMill>,
+    model: string,
+  ): Promise<boolean> {
+    return this.changeMill(uuid, (mill) => [
+      withoutTakenModel(mill, before, model),
+    ]);
+  }
+
+  /**
    * `picks` become burrs of the current grinder `targetUuid`, their brews
    * move to it with their burrs set (in one save), then they are archived.
    * The target gets base burrs named `baseName` when it has none. Each step
    * leaves the data whole: when the brews are not saved, the target gets
-   * its burrs from before back. Resolves `moved` when only archiving the
-   * picks failed: the brews are with the target then, and merging again
-   * finishes it.
+   * its burrs from before back, and each grinder its Bluetooth device.
+   * Resolves `moved` when only archiving the picks failed: the brews are with
+   * the target then, and merging again finishes it.
    */
   public merge(
     targetUuid: string,
@@ -124,13 +218,19 @@ export class MillCommands {
         this.brews.getRawEntries(),
         unixNow(),
       );
-      if (!(await this.mills.replace(() => [changes.target]))) {
+      if (
+        !(await this.mills.replace(() => [changes.target, ...changes.released]))
+      ) {
         return 'unchanged';
       }
       if (
         !(await this.brews.applyChanges({ updateStored: changes.brews })).saved
       ) {
-        await this.restore(target);
+        const released = changes.released.map((one) => one.config.uuid);
+        await this.restore(
+          target,
+          ...mills.filter((mill) => released.includes(mill.config.uuid)),
+        );
         return 'unchanged';
       }
       return (await this.mills.replace(() => changes.sources))
@@ -210,8 +310,28 @@ export class MillCommands {
     return this.mills.update(uuid, finishedAs(false));
   }
 
-  /** Puts a grinder back as it was read before a write. */
-  private restore(mill: DeepReadonly<IMill>): Promise<boolean> {
-    return this.mills.replace(() => [structuredClone(mill) as IMill]);
+  /**
+   * Saves the grinders `build` makes of the one with this uuid and of all of
+   * them, as they are then, with one save. Nothing is written and it resolves
+   * false when it is not stored or `build` returns undefined.
+   */
+  private async changeMill(
+    uuid: string,
+    build: (
+      mill: DeepReadonly<IMill>,
+      mills: readonly DeepReadonly<IMill>[],
+    ) => IMill[] | undefined,
+  ): Promise<boolean> {
+    const { saved } = await this.mills.change((mills) => {
+      const mill = mills.find((one) => one.config.uuid === uuid);
+      const update = mill && build(mill, mills);
+      return update && { update };
+    });
+    return saved;
+  }
+
+  /** Puts grinders back as they were read before a write. */
+  private restore(...mills: DeepReadonly<IMill>[]): Promise<boolean> {
+    return this.mills.replace(() => structuredClone(mills) as IMill[]);
   }
 }

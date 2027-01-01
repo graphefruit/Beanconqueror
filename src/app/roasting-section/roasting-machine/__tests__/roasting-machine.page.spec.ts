@@ -77,6 +77,27 @@ describe('RoastingMachinePage', () => {
   const names = (shown: RoastingMachinePage) =>
     shown.shownEntries().map((entry) => entry.name);
 
+  it('keeps the first card off the bar without a search, as with one', async () => {
+    const fixture = TestBed.createComponent(RoastingMachinePage);
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.setProperty('--bq-space-3', '12px');
+    element.style.setProperty('--bq-space-1', '4px');
+    document.body.append(element);
+    try {
+      await fixture.whenStable();
+      const head = element.querySelector('app-list-head');
+      expect(head.classList).not.toContain('searchable');
+      expect(getComputedStyle(head).marginBottom).toBe('14px');
+
+      // The sentence of an empty list brings its own room.
+      stores.machines.set([]);
+      await fixture.whenStable();
+      expect(getComputedStyle(head).marginBottom).toBe('0px');
+    } finally {
+      element.remove();
+    }
+  });
+
   it('lists the machines used last first, those never used at the end by name', () => {
     stores.machines.set([NANO, GENE, BULLET, BEHMOR, machine('a', 'Ikawa')]);
 

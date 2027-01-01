@@ -2,9 +2,13 @@
 // foot 8/16/12 with the buttons.
 @use 'sr-rows';
 
-// The shadow over the foot runs across the whole sheet, also in the dialog.
+// The foot stands off the content by its hairline only, as in the other sheets.
 ion-footer {
-  box-shadow: var(--bq-shadow-bar);
+  box-shadow: none;
+
+  .sr-foot {
+    border-block-start: 1px solid var(--bq-border-card);
+  }
 }
 
 // On a tablet the sheet is a dialog whose content and foot already keep the
@@ -25,6 +29,11 @@ ion-footer .sr-foot {
 
 .sr-body .bq-section-title {
   padding-inline: 0;
+
+  // The first one follows the title of the sheet.
+  &:first-child {
+    padding-block-start: 0;
+  }
 }
 
 // A card after a block that is no section title keeps 12 off it. The card

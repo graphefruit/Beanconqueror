@@ -30,6 +30,7 @@ import { add } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
@@ -75,6 +76,7 @@ interface TabbableRadio extends HTMLElement {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    SheetEdgeComponent,
     SheetHeadComponent,
     NgTemplateOutlet,
     AsyncImageComponent,

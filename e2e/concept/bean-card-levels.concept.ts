@@ -30,7 +30,7 @@ const APP: Targets = {
   rowName: 'app-card-level-list ion-item .name',
   rowHint: 'app-card-level-list ion-item .hint',
   previewTitle: 'app-bean-card-preview h2',
-  chips: 'app-bean-card-preview app-chip-group',
+  chips: 'app-bean-card-preview app-segment',
   card: 'app-bean-card-preview app-list-row',
 };
 /** The sheet of a value, on top of the page. */

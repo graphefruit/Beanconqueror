@@ -5,6 +5,9 @@
 }
 
 .foot .bq-primary {
+  // It fills its place, so its words may come close to its edge before it needs its own line.
+  --padding-start: var(--bq-space-2);
+  --padding-end: var(--bq-space-2);
   flex: 999 1 9em;
 }
 

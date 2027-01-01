@@ -17,8 +17,12 @@ $bq-page: ':where(.bq-page):is(html *)';
 :root {
   // ── What every redesigned page shares ─────────────────────────────────────
   #{$bq-page} {
-    // A long word breaks with a hyphen at large text sizes (html[lang]).
+    // A long word breaks with a hyphen at large text sizes (html[lang]); a short
+    // one goes to the next line whole. Safari knows only the prefixed names.
     hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
 
     // A word of a name as its own box (pipe `words`): it moves down whole and
     // is hyphenated only when it alone is wider than its line.
@@ -156,6 +160,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   ion-searchbar.bq-search {
     --bq-search-icon: calc(var(--bq-space-4) + var(--bq-space-1));
     --background: var(--bq-surface-card);
+    --color: var(--bq-text-primary);
     --border-radius: var(--bq-radius-field);
     --box-shadow: none;
     --icon-color: var(--bq-text-secondary);
@@ -200,7 +205,6 @@ $bq-page: ':where(.bq-page):is(html *)';
   // of 44, the magnifier 10 from its edge and 10 before the text.
   :is(#{on-head.$ground}) ion-searchbar.bq-search {
     --background: var(--bq-surface-fill);
-    --color: var(--bq-text-primary);
 
     .searchbar-input {
       min-height: var(--bq-touch-target);
@@ -779,7 +783,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   // The answers of a sheet side by side, alike in width, "Cancel" as an outline
-  // before the main one; where they do not fit, each fills its own line.
+  // before the main one; where the words of both do not fit, each fills its own line.
   .bq-answers {
     display: flex;
     flex-wrap: wrap;
@@ -787,6 +791,7 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-button {
       flex: 1 1 8em;
+      min-width: fit-content;
     }
   }
 
@@ -1190,6 +1195,10 @@ $bq-page: ':where(.bq-page):is(html *)';
   @container bq-ion-segment (max-width: 14em) {
     ion-segment-button {
       grid-area: auto / 1;
+
+      :is(ion-label, .tab-label) {
+        margin-block: calc(var(--bq-space-1) * 1.5);
+      }
     }
   }
 

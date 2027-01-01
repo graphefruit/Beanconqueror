@@ -1,9 +1,16 @@
-// Measures of the design: rows of at least 52, the name
-// in the body size with its hint below, switch, then the handle at the end.
+// The name in the body size with its hint below, the switch, then the handle
+// at the end.
 ion-list.toggle-rows ion-item {
-  --min-height: 52px;
+  --min-height: var(--bq-row-height);
   --padding-start: 0;
   --inner-padding-end: 0;
+}
+
+.row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
 }
 
 .open {
@@ -11,12 +18,12 @@ ion-list.toggle-rows ion-item {
   flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
-  gap: calc(var(--bq-space-1) / 2);
+  gap: var(--bq-space-1);
   min-width: 0;
-  min-height: 52px;
-  // No padding at its end: switch and "always" keep 8 before them, so a
-  // long word gets the room at large text ("Bohnen-" / "sorte").
-  padding: var(--bq-space-2) 0 var(--bq-space-2) var(--bq-card-pad);
+  min-height: var(--bq-row-height);
+  // No padding at its end: switch and state keep 8 before them, so a
+  // long word gets the room.
+  padding: var(--bq-space-3) 0 var(--bq-space-3) var(--bq-section-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -39,7 +46,8 @@ ion-list.toggle-rows ion-item {
 
 .name {
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
   overflow-wrap: break-word;
 }
 
@@ -49,21 +57,24 @@ ion-list.toggle-rows ion-item {
 }
 
 .hint,
-.always {
+.state {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.always {
+.state {
   flex: none;
+  font-size: var(--bq-type-group);
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
 
 // In an item Ionic stretches a switch over the whole row (flex 1, width
 // 100%), which would squeeze the name to a letter per line.
-// The switch a target of 44 around its track of 32.
+// The switch a target of 44, its track in the middle, level with the handle.
 ion-toggle {
+  display: flex;
+  align-items: center;
   flex: none;
   width: auto;
   height: auto;
@@ -71,16 +82,41 @@ ion-toggle {
   padding-inline: var(--bq-space-2) var(--bq-space-1);
 }
 
-// The handle: two lines of 24 in a target of 44, growing with the text, in
-// full contrast (Ionic draws its own lines at 40 %).
+// The handle: two lines of 24 in a target of 44 at every text size, in full
+// contrast (Ionic draws its own lines at 40 %).
 ion-reorder {
-  width: 44px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
   margin: 0;
-  font-size: 1.5rem;
-  color: var(--bq-text-secondary);
+  font-size: var(--bq-space-6);
 
+  // On the icon itself: every icon has a colour of its own in the app.
   ion-icon {
     display: block;
     margin-inline: auto;
+    color: var(--bq-text-secondary);
+  }
+}
+
+// Without a handle the row ends at the edge of the card.
+.open:last-child,
+.state:last-child,
+ion-toggle:last-child {
+  padding-inline-end: var(--bq-section-pad);
+}
+
+// At large text the name has the whole width, switch and handle a line below;
+// a handle alone stays beside it.
+:host(.bq-large) .row:has(ion-toggle, .state) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+
+  .open {
+    flex-basis: 100%;
+    padding-inline-end: var(--bq-section-pad);
+    padding-block-end: 0;
   }
 }

@@ -973,10 +973,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 **R8. Data is only added to; data updates are pure and backed up.**
 
 - Rule: New fields are optional and have a default. Device state goes into the local-only keys
-  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). Values the user
-  changed (e.g. `graph_colors`) are not overwritten. A new data update is a function from stored data
-  to stored data in a file of its own and runs only through the start-up update, which writes a
-  backup first ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
+  (`LOCAL_ONLY_STORAGE_KEYS`, `src/classes/changeTracking/localStorageKeys.ts`). The one exception:
+  the device an entry **is** (the machine of a preparation method, the Bluetooth device of a
+  grinder) stands at the entry with its id and name, so it goes with the entry into the backup;
+  states such as "connected now" never do. Values the user changed (e.g. `graph_colors`) are not
+  overwritten. A new data update is a function from stored data to stored data in a file of its own
+  and runs only through the start-up update, which writes a backup first
+  ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#backup-before-the-first-open-update)).
   Its spec covers running twice equals running once, empty and broken data, a large data set, and
   that the backup is written before the update. A backup of 8.x survives an import and export
   without loss.
@@ -1377,6 +1380,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A message with a key of its own; one in the place of the one before      | `UIToast.showActionToast()`, `showUndoToast()`, both with `key`        | `src/services/uiToast.ts`                                     |
 | Say that something was done, was not done, or went wrong                 | `UIToast`: `showInfoToast()`, `showNoteToast()`, `showErrorToast()`    | `src/services/uiToast.ts`                                     |
 | Close a full-screen view with Android back                               | `dismissOnHardwareBack()`                                              | `src/services/discardGuard/`                                  |
+| Android back leads up one level in a view: its search, a page of a sheet | `leadUpWithHardwareBack()`, in a sheet `leadUpInSheet()`               | `src/classes/angular/lead-one-level-up.ts`                    |
 | Equipment form in a modal or beside the list                             | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | The head of a sheet: its title, "✕", "‹" where it leads on from another  | `app-sheet-head`                                                       | `src/components/ui/sheet-head/`                               |
 | Open a sheet (phone height, tablet dialog) and close it                  | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
@@ -1384,7 +1388,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A sheet that is not opened by `openSheet()`: class `bq-sheet` and this   | `sheetFrame()`                                                         | `src/components/ui/sheet/open-sheet.ts`                       |
 | A part of a sheet that stays folded until somebody asks for it           | `app-fold-section`: `heading`, `count`, `said`, `expanded`             | `src/components/ui/fold-section/`                             |
 | Keys at the foot of a sheet, a line above while more lies below          | `app-sheet-keys`: `keys`, `below`, `pressed`                           | `src/components/ui/sheet-keys/`                               |
-| The same line below its head or its search while more lies above         | `app-sheet-edge`, first in its `ion-content`                           | `src/components/ui/sheet-edge/`                               |
+| The same line below its head or its search while more lies above         | `app-sheet-edge`, first in its `ion-content` or in its menu            | `src/components/ui/sheet-edge/`                               |
+| Open a sheet with a long choice at the value chosen                      | `openAtChosen()`                                                       | `src/components/ui/sheet/open-at-chosen.ts`                   |
 | A number on a sign in a head, such as how many filters are set           | `app-header-button` with `count`, `app-sheet-head` with `actionCount`  | `src/theme/_count-badge.scss`                                 |
 | The symbol of "Share" in a head or a sheet of actions                    | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end       | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
@@ -1412,6 +1417,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Rows, chips, empty state, split view                                     | the building blocks                                                    | `src/components/ui/`                                          |
 | A form value, or a choice, as a box; boxes side by side as they fit      | `app-cell`, `app-cell-grid`, `.bq-pick`; `.bq-field` on Ionic's input  | `src/components/ui/cell/`, `_bq-blocks.scss`                  |
 | The card of a form with boxes and rows                                   | `.bq-form-card`                                                        | `src/theme/_bq-blocks.scss`                                   |
+| The sign of something that runs: the turning bean, or the logo           | `app-busy-mark` (`look`, `size`), beside the words for it              | `src/components/ui/busy-mark/`                                |
+| The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                             | `src/components/ui/step-list/`                                |
 | How full something is, or that it is waited for, as a quiet bar          | `app-rest-bar`: `value`, `waiting`, or `--bq-rest` written to it       | `src/components/ui/rest-bar/`                                 |
 | An exact number set with − and +, in a row; large where it leads a sheet | `app-stepper` in `.bq-stepper-row`, `longest`; `big` with `notation`   | `src/components/ui/stepper/`                                  |
 | A key that steps a value and goes on while it is held down               | `(appHoldRepeat)`                                                      | `src/components/ui/hold-repeat/`                              |

@@ -1,6 +1,7 @@
 import type { DeviceInfo } from '@capacitor/device';
 
 import { BluetoothTypes, ScaleType } from '../../../classes/devices';
+import { GrinderType } from '../../../classes/devices/types';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { supportInfo } from '../support-info-rules';
@@ -24,7 +25,7 @@ function settings(fields: Partial<ISettings> = {}): ISettings {
 
 describe('supportInfo', () => {
   it('names app, system and device model, but not the device name', () => {
-    const info = supportInfo(settings(), DEVICE, '9.0.0');
+    const info = supportInfo(settings(), [], DEVICE, '9.0.0');
 
     expect(info).toEqual(
       jasmine.objectContaining({
@@ -47,6 +48,7 @@ describe('supportInfo', () => {
         pressure_id: '',
         temperature_type: null,
       }),
+      [],
       DEVICE,
       '9.0.0',
     );
@@ -56,6 +58,7 @@ describe('supportInfo', () => {
       pressure: null,
       temperature: null,
       refractometer: null,
+      grinder: null,
     });
     expect(JSON.stringify(info)).not.toContain('AA:BB:CC:DD:EE:FF');
   });
@@ -67,6 +70,7 @@ describe('supportInfo', () => {
         pressure_threshold_bar: 2,
         visualizer_password: 'secret',
       }),
+      [],
       DEVICE,
       '9.0.0',
     );
@@ -105,6 +109,7 @@ describe('supportInfo', () => {
           },
         ],
       }),
+      [],
       DEVICE,
       '9.0.0',
     );
@@ -113,5 +118,31 @@ describe('supportInfo', () => {
     expect(said).not.toContain('known_bluetooth_devices');
     expect(said).not.toContain('Kitchen scale');
     expect(said).not.toContain('AA:BB:CC:DD:EE:01');
+  });
+
+  it('names the type of the connected grinder, not its id or its names', () => {
+    const info = supportInfo(
+      settings(),
+      [
+        {},
+        { connectedMillDevice: null },
+        {
+          connectedMillDevice: {
+            type: GrinderType.BOOKOO_MOTTO,
+            bluetoothId: 'invented-id-1',
+            bluetoothName: 'invented grinder 1',
+            label: 'Kitchen grinder',
+            stayConnected: true,
+          },
+        },
+      ],
+      DEVICE,
+      '9.0.0',
+    );
+
+    expect(info.devices.grinder).toBe('BOOKOO_MOTTO');
+    const said = JSON.stringify(info);
+    expect(said).not.toContain('invented');
+    expect(said).not.toContain('Kitchen grinder');
   });
 });

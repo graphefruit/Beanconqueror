@@ -2,6 +2,7 @@
  * Created by lars on 12/21/2017.
  */
 import { IConfig } from '../objectConfig/iObjectConfig';
+import { IConnectedMillDevice } from './iConnectedMillDevice';
 
 /** How the grind setting of a grinder is read; smaller is always finer. */
 export type GrindScaleKind = 'number' | 'clicks' | 'turns' | 'micron' | 'text';
@@ -49,7 +50,7 @@ export interface IMill {
   note: string;
   finished: boolean;
   config: IConfig;
-  attachments: Array<string>;
+  attachments: string[];
   has_adjustable_speed: boolean;
   has_timer: boolean;
   /** Id in the model list (`mill-models.ts`) the grinder was set up from. */
@@ -62,6 +63,6 @@ export interface IMill {
   has_adjustable_feed?: boolean;
   /** Missing or empty: the grinder has one set of burrs. */
   burrs?: IMillBurr[];
-  /** Whether the grinder can connect; never a device id (it stays on the phone). */
-  bluetooth?: boolean;
+  /** The Bluetooth device this grinder is; missing: none. */
+  connectedMillDevice?: IConnectedMillDevice;
 }

@@ -1,6 +1,7 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { REDUCE_MOTION_ATTRIBUTE } from '../../../../services/a11y/reduced-motion.service';
 import { RestBarComponent } from '../rest-bar.component';
 
 /** 200 between the three gaps of 3, so a quarter is 50; with the tokens of the app. */
@@ -176,12 +177,28 @@ describe('RestBarComponent', () => {
       }
     });
 
-    it('stands still in the second part where less motion is asked for', () => {
-      bar()
-        .getAnimations({ subtree: true })
-        .forEach((motion) => motion.cancel());
+    describe('where less motion is asked for', () => {
+      const root = document.documentElement;
 
-      expect(running()).toEqual([50, 0, -50, -100]);
+      beforeEach(() => root.setAttribute(REDUCE_MOTION_ATTRIBUTE, 'true'));
+      afterEach(() => root.removeAttribute(REDUCE_MOTION_ATTRIBUTE));
+
+      it('is not seen, as a bar at rest would look like a share, and keeps its room', () => {
+        expect(getComputedStyle(bar()).visibility).toBe('hidden');
+        for (const part of parts()) {
+          expect(getComputedStyle(part).visibility).toBe('hidden');
+          expect(getComputedStyle(part, '::after').visibility).toBe('hidden');
+        }
+        expect(bar().getBoundingClientRect().height).toBe(8);
+      });
+
+      it('is seen with a share as ever', async () => {
+        host.waiting.set(false);
+        await render();
+
+        expect(getComputedStyle(bar()).visibility).toBe('visible');
+        expect(filled()).toEqual([50, 50, 20, 0]);
+      });
     });
 
     it('shows its share again afterwards', async () => {

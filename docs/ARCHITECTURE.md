@@ -937,6 +937,12 @@ new code ◀─signal── CollectionStore      entries
   through `MillCommands` (`src/stores/mills/mill-commands.ts`: add, edit,
   archive) and deletes through `DeleteCommands`; a write that fails tells
   the user once (`storedOrReported`) and shows no success.
+  The Bluetooth device a grinder is stands at the grinder
+  (`IMill.connectedMillDevice`, read only through `storedGrinder` in
+  `src/stores/mills/grinder-link-rules.ts`) and belongs to one grinder:
+  connecting it takes it from the others in the same save, and a merged
+  grinder hands it to its target. It goes into the backup with the grinder;
+  its id and names never into the log, the tracking or the support info.
   The brew form picks the grinder with `withBurrs`: from two active burrs
   on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
   and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
@@ -2374,7 +2380,12 @@ style. The plugins (`@capacitor/status-bar`, `SystemBars`, the edge-to-edge
 plugin) are injected through `THEME_PLUGINS`
 (`src/services/theme/theme-plugins.ts`) so the service is unit-testable.
 `src/index.html` and the Android resources repeat the colours because they cannot
-read CSS. The app begins below the notch of an iPhone (`ion-app` in
+read CSS. Below Android 15 the window draws a navigation bar of its own over that
+of the edge-to-edge plugin; `BCAndroidNativeCalls.setBackgroundColor` colours it.
+A patch leaves Cordova's `SystemBarPlugin` out of `@capacitor/android`: it painted
+the bars anew on every resume, and from Android 11 on the signs it had set could
+not be changed by the Capacitor plugins, which write the older window flags. The
+app begins below the notch of an iPhone (`ion-app` in
 `src/app/app.scss`), so the strip above it is drawn by `_bq-blocks.scss`.
 Covered by `e2e/system-bars.spec.ts`.
 

@@ -70,15 +70,10 @@ export interface CardLevelRow<K extends string> {
 export interface CardLevelSection<K extends string> {
   readonly group: CardGroup;
   readonly rows: readonly CardLevelRow<K>[];
-  /** Its own values, as many as its rows. */
+  /** Its own values, as many as its rows; over `max` those from before the limit. */
   readonly count: number;
   /** The limit of its own values; the smaller views have their own. */
   readonly max: number | undefined;
   /** No other value can come into this view. */
   readonly full: boolean;
-  /** The note of a view over its limit, from before the limit: a text key and its numbers. */
-  readonly over?: {
-    readonly key: string;
-    readonly params: Readonly<Record<string, number>>;
-  };
 }

@@ -1,0 +1,13 @@
+diff --git a/capacitor-cordova/src/main/java/com/getcapacitor/cordova/CordovaPlugin.java b/capacitor-cordova/src/main/java/com/getcapacitor/cordova/CordovaPlugin.java
+index 0f42d5aae626af34758254910de9f750a07a15f7..bb0687fe6f531041c38b84b77dde6df92e2d7b46 100644
+--- a/capacitor-cordova/src/main/java/com/getcapacitor/cordova/CordovaPlugin.java
++++ b/capacitor-cordova/src/main/java/com/getcapacitor/cordova/CordovaPlugin.java
+@@ -33,6 +33,8 @@ public class CordovaPlugin extends Plugin implements CordovaBridgeConfig {
+         preferences = parser.getPreferences();
+         preferences.setPreferencesBundle(getActivity().getIntent().getExtras());
+         List<PluginEntry> pluginEntries = parser.getPluginEntries();
++        // Paints the system bars anew on every resume, over the colours and signs the app has set.
++        pluginEntries.removeIf((entry) -> "SystemBarPlugin".equals(entry.service));
+ 
+         cordovaInterface = new MockCordovaInterfaceImpl(getActivity());
+ 

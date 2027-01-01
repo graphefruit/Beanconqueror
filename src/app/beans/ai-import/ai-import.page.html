@@ -16,9 +16,9 @@
   <div class="column">
     @if (stage()) {
       <div class="wait">
-        <ion-spinner aria-hidden="true" />
+        <app-busy-mark look="logo" />
         <h2 id="ai-import-wait" tabindex="-1">{{ 'AI_IMPORT_WAIT_TITLE' | translate }}</h2>
-        <app-step-list class="bq-card steps" look="row" [steps]="steps()" />
+        <app-step-list class="bq-card steps" [steps]="steps()" />
         <p class="hint">{{ waitHint() | translate }}</p>
       </div>
     } @else {

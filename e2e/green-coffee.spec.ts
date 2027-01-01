@@ -243,7 +243,9 @@ test('the sheet sorts by name and shows the archive as a filter, the sort stored
     .click();
   await page.getByRole('radio', { name: 'Name', exact: true }).click();
   await page.getByRole('checkbox', { name: /^Archive/ }).click();
-  await page.getByRole('button', { name: 'Show 4 green beans' }).click();
+  await page
+    .getByRole('button', { name: 'Show 4 green beans', exact: true })
+    .click();
   await dialogsClosed(page);
   await expect(
     page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),

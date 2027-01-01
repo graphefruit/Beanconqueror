@@ -114,8 +114,8 @@ describe('a card of rows and the heading above it', () => {
         const { left, top, width } = part.getBoundingClientRect();
         return { left, top, width: Math.round(width) };
       });
-    const answers = (width: number) =>
-      `<div style="width: ${width}px"><div class="bq-page"><div class="bq-answers"><ion-button class="bq-secondary" fill="outline">Cancel</ion-button><ion-button class="bq-primary" color="accent">Freeze 4 portions</ion-button></div></div></div>`;
+    const answers = (width: number, main = 'Freeze 4 portions') =>
+      `<div style="width: ${width}px"><div class="bq-page"><div class="bq-answers"><ion-button class="bq-secondary" fill="outline">Cancel</ion-button><ion-button class="bq-primary" color="accent">${main}</ion-button></div></div></div>`;
     const segment = `<div style="width: ${SMALLEST}px"><ion-segment value="list"><ion-segment-button value="list"><ion-label>Felder</ion-label></ion-segment-button><ion-segment-button value="preview"><ion-label>Vorschau</ion-label></ion-segment-button></ion-segment></div>`;
 
     afterEach(() => {
@@ -133,6 +133,19 @@ describe('a card of rows and the heading above it', () => {
       expect(freeze.width).toBe(232);
       expect(freeze.top).toBe(cancel.top);
       expect(freeze.left).toBeGreaterThan(cancel.left);
+    });
+
+    it('never breaks the words of an answer: it takes the room it needs, else its own line', async () => {
+      const long = '4 Portionen einfrieren';
+      const wide = await show(answers(358, long));
+      const [cancel, freeze] = places(wide, '.bq-answers ion-button');
+      expect(freeze.top).toBe(cancel.top);
+      expect(freeze.width).toBeGreaterThan(cancel.width);
+
+      const small = await show(answers(SMALLEST, long));
+      const [first, second] = places(small, '.bq-answers ion-button');
+      expect([first.width, second.width]).toEqual([SMALLEST, SMALLEST]);
+      expect(second.top).toBeGreaterThan(first.top);
     });
 
     it('gives each answer the whole width at large text', async () => {
@@ -156,6 +169,18 @@ describe('a card of rows and the heading above it', () => {
       expect(second.top).toBeGreaterThan(first.top);
       expect(second.left).toBe(first.left);
       expect(first.width).toBeGreaterThan(SMALLEST - 40);
+    });
+
+    it('gives the parts of a stacked segment the height of app-segment', async () => {
+      defineSegment();
+      defineSegmentButton();
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(segment);
+      const heights = [...host.querySelectorAll('ion-segment-button')].map(
+        (part) => part.getBoundingClientRect().height,
+      );
+      // A line of 37.5 with 6 above and below.
+      expect(heights).toEqual([49.5, 49.5]);
     });
 
     it('keeps the name of a stepper within its row at large text', async () => {

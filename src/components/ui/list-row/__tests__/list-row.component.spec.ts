@@ -231,6 +231,34 @@ describe('ListRowComponent', () => {
     ).toBeTrue();
   });
 
+  it('is flat as the other rows of a sheet where it is ticked, not a card', async () => {
+    const drawn = () => {
+      const row = element().querySelector('app-list-row');
+      const { backgroundColor, boxShadow, marginBottom } =
+        getComputedStyle(row);
+      return { backgroundColor, boxShadow, marginBottom };
+    };
+    const flat = {
+      backgroundColor: 'rgba(0, 0, 0, 0)',
+      boxShadow: 'none',
+      marginBottom: '0px',
+    };
+    document.documentElement.style.setProperty('--bq-card-gap', '12px');
+    document.documentElement.style.setProperty('--bq-text-primary', 'black');
+    fixture.componentInstance.object.set(true);
+    await settle();
+    expect(drawn().marginBottom).toBe('12px');
+
+    fixture.componentInstance.checked.set(false);
+    await settle();
+    expect(drawn()).toEqual(flat);
+    fixture.componentInstance.checked.set(true);
+    await settle();
+    expect(drawn()).toEqual(flat);
+    document.documentElement.style.removeProperty('--bq-card-gap');
+    document.documentElement.style.removeProperty('--bq-text-primary');
+  });
+
   it('puts the box to tick at the end of the name line and leaves the width below to the text', async () => {
     fixture.componentInstance.object.set(true);
     fixture.componentInstance.checked.set(false);

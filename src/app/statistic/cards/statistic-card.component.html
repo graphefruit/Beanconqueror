@@ -82,7 +82,7 @@
   @if (card.axis; as axis) {
     <div class="axis" aria-hidden="true">
       @for (label of axis; track $index) {
-        <span [class.spare]="label.spare">{{ label.text }}</span>
+        <span [class.spare]="label.spare" [class.end]="label.isEnd">{{ label.text }}</span>
       }
     </div>
   }

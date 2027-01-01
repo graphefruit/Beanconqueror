@@ -5,6 +5,8 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
 import {
   ChoiceMultiSheetComponent,
   MultiChoiceSection,
@@ -155,6 +157,46 @@ describe('FilterSheetComponent', () => {
     await settle();
     inModal();
   });
+
+  // The keys that the lists give the sheet for the words of its key.
+  for (const [language, texts, verb] of [
+    ['German', de, 'anzeigen'],
+    ['English', en, 'Show'],
+  ] as const) {
+    it(`says the verb of its key once for every list (${language})`, async () => {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', texts);
+      const lists = [
+        'BEAN_LIST_COUNT',
+        'BREW_LIST_COUNT',
+        'GRAPH_HITS',
+        'GRAPH_LIST_COUNT',
+        'GREEN_BEAN_LIST_COUNT',
+        'MILL_LIST_COUNT',
+        'PREPARATION_LIST_COUNT',
+        'ROASTING_MACHINE_LIST_COUNT',
+        'WATER_LIST_COUNT',
+      ];
+      for (const key of lists.flatMap((list) =>
+        Object.keys(texts).filter((one) =>
+          new RegExp(`^${list}_(ONE|TWO|FEW|MANY|OTHER|NONE)$`).test(one),
+        ),
+      )) {
+        const result = translate.instant(key, { count: 5 }) as string;
+        fixture.componentRef.setInput('model', {
+          ...MODEL,
+          result: () => result,
+        });
+        await settle();
+        const words = element()
+          .querySelector('ion-button.bq-primary')
+          .textContent.trim();
+        expect(words.split(verb).length - 1)
+          .withContext(`${key}: ${words}`)
+          .toBe(1);
+      }
+    });
+  }
 
   it('is titled as the dialog and names the orders in the words of the sort', () => {
     expect(element().querySelector('h1').textContent.trim()).toBe(

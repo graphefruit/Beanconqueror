@@ -39,6 +39,7 @@ const CHOSEN = 'chosen';
 @Component({
   selector: 'app-known-device-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [TranslatePipe, IonButton, IonIcon, IonInput, SheetHeadComponent],
   // The entries look like those of every other sheet of actions.
   styleUrls: [
