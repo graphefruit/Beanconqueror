@@ -5,6 +5,7 @@ import { ModalController } from '@ionic/angular';
 import { BluetoothTypes } from '../../classes/devices';
 import { Logger } from '../../classes/devices/common/logger';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { openSheet } from '../../components/ui/sheet/open-sheet';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -12,7 +13,6 @@ import {
   AddedScale,
   BluetoothDeviceChooserPopoverComponent,
 } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
-import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { SearchAccess } from '../../services/search-access.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -45,6 +45,7 @@ import {
 import { forgottenDevice, SettingsPatch } from '../settings/settings-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { blockedSearch, DeviceState } from './device-state';
+import { leaveTriedScale } from './tried-scale';
 
 type DeviceType =
   | BluetoothTypes.SCALE
@@ -107,23 +108,20 @@ export class DeviceCommands {
   }
 
   /**
-   * Opens the chooser: the whole screen of a phone, a dialog on a tablet,
-   * with the focus on its title. Resolves what it closed with.
+   * Opens the chooser: from the bottom of a narrow screen, a centred dialog on
+   * a wide one. Resolves what it closed with; closed by a swipe, Back or a tap
+   * beside it, its search ends as with "Close".
    */
   private async openChooser<T>(
     props: Record<string, unknown>,
   ): Promise<T | undefined> {
-    const modal = await this.modalCtrl.create({
+    const { data } = await openSheet<T>(this.modalCtrl, {
       component: BluetoothDeviceChooserPopoverComponent,
       id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: props,
-      ...(this.tabletLayout.tablet()
-        ? { cssClass: ['bq-sheet', 'bq-device-chooser'] }
-        : {}),
+      props,
+      tablet: this.tabletLayout.split(),
+      focus: 'title',
     });
-    await modal.present();
-    focusWhenShown(modal.querySelector<HTMLElement>('app-sheet-head h1'));
-    const { data } = await modal.onWillDismiss<T>();
     return data;
   }
 
@@ -179,15 +177,7 @@ export class DeviceCommands {
       this.bluetooth.useScale(added.id);
       return true;
     }
-    this.bluetooth.endScaleTrial();
-    await this.bluetooth.leaveScale(added.id);
-    const first = settings.scale_id;
-    if (first) {
-      void this.bluetooth.connectScale(
-        first,
-        scaleTypeOf(settings, first) ?? settings.scale_type,
-      );
-    }
+    await leaveTriedScale(this.bluetooth, settings, added.id);
     return false;
   }
 

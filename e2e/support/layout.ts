@@ -163,6 +163,8 @@ export interface SheetPanel {
   left: number;
   right: number;
   width: number;
+  top: number;
+  bottom: number;
   viewportWidth: number;
   sheetMaxWidth: number;
 }
@@ -180,6 +182,8 @@ export async function measureSheet(page: Page): Promise<SheetPanel> {
       left: rect.left,
       right: rect.right,
       width: rect.width,
+      top: rect.top,
+      bottom: rect.bottom,
       viewportWidth: window.innerWidth,
       sheetMaxWidth: parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue(

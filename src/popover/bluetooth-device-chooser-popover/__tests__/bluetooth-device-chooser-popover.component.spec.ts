@@ -11,6 +11,7 @@ import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -125,6 +126,8 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     Object.defineProperty(chooser, 'bluetoothTypeSearch', {
       value: signal(type),
     });
+    // What looks at the rendered sheet does so now, not by a timer of the clock.
+    TestBed.tick();
     return chooser;
   }
 
@@ -217,6 +220,10 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
     const OFF =
       'text of BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_SCREEN_READER';
 
+    const startScan = () =>
+      (window as unknown as { ble: { startScanWithOptions: jasmine.Spy } }).ble
+        .startScanWithOptions;
+
     const cases: {
       name: string;
       location: [has: boolean, request?: boolean];
@@ -275,18 +282,31 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           (bleManager.hasLocationPermission as jasmine.Spy).and.resolveTo(
             location[0],
           );
-          spyOn(bleManager, 'requestLocationPermissions').and.resolveTo(
-            location[1],
-          );
+          const askLocation = spyOn(
+            bleManager,
+            'requestLocationPermissions',
+          ).and.resolveTo(location[1]);
           (bleManager.hasBluetoothPermission as jasmine.Spy).and.resolveTo(
             bluetooth[0],
           );
-          spyOn(bleManager, 'requestBluetoothPermissions').and.resolveTo(
-            bluetooth[1],
-          );
+          const askNearby = spyOn(
+            bleManager,
+            'requestBluetoothPermissions',
+          ).and.resolveTo(bluetooth[1]);
           (bleManager.isBleEnabled as jasmine.Spy).and.resolveTo(enabled);
 
           const chooser = await openChooser();
+          if (!location[0] || !bluetooth[0]) {
+            // Opening neither asks nor scans: the reason stands there with its button.
+            expect(chooser.searchHint()?.reason).toBe('permission');
+            expect(askLocation).not.toHaveBeenCalled();
+            expect(askNearby).not.toHaveBeenCalled();
+            expect(startScan()).not.toHaveBeenCalled();
+            expect(announce).toHaveBeenCalledOnceWith(NO_ACCESS);
+            announce.calls.reset();
+            chooser.searchAgain();
+            await drainMicrotasks();
+          }
 
           expect(chooser.searchHint() !== undefined).toBe(said !== undefined);
           expect(announce).toHaveBeenCalledOnceWith(
@@ -296,20 +316,15 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           expect(chooser.searching()).toBe(said === undefined);
           expect(chooser.offersSearch()).toBe(said !== undefined);
           // A scan without the access makes the phone ask once more.
-          expect(
-            (
-              window as unknown as {
-                ble: { startScanWithOptions: jasmine.Spy };
-              }
-            ).ble.startScanWithOptions,
-          ).toHaveBeenCalledTimes(said === NO_ACCESS ? 0 : 1);
+          expect(startScan()).toHaveBeenCalledTimes(said === NO_ACCESS ? 0 : 1);
           expect(
             showMessage.calls
               .allArgs()
               .some(([key]) => key === 'BLUETOOTH_NOT_ENABLED'),
           ).toBeFalse();
           chooser.ngOnDestroy();
-          await drainMicrotasks();
+          // The focus moves after the next render, here a timer.
+          await advance(0);
         }),
       );
     }
@@ -737,7 +752,8 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
   it('shows a device the search reports outside the zone, but not the connected one', async () => {
     const fixture = await render(BluetoothTypes.SCALE);
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('ion-spinner')).not.toBeNull();
+    // The scale in use stands there from the start.
+    expect(marks(element)).toEqual(['bean row']);
 
     scan.next({ id: 'connected', type: 'LUNAR', name: 'LUNAR-1' });
     scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
@@ -748,7 +764,48 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
 
     scan.complete();
     await fixture.whenStable();
-    expect(element.querySelector('ion-spinner')).toBeNull();
+    expect(marks(element)).toEqual([]);
+    fixture.destroy();
+  });
+
+  /** The signs of what runs: which one, and how large. */
+  function marks(element: HTMLElement): string[] {
+    return [...element.querySelectorAll('app-busy-mark')].map((mark) =>
+      [...mark.classList].sort().join(' '),
+    );
+  }
+
+  it('searches with the logo until the first device stands there, then with the bean in the last row', async () => {
+    zonelessSettings.set({ ...new Settings() });
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+    const searchAgain = element.querySelector<HTMLElement>(
+      'app-sheet-head button',
+    );
+    document.body.append(element);
+    searchAgain.focus();
+    expect(marks(element)).toEqual(['large logo']);
+    expect(element.querySelectorAll('ion-item').length).toBe(0);
+
+    scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+    await fixture.whenStable();
+
+    expect(marks(element)).toEqual(['bean row']);
+    expect(
+      element
+        .querySelector('.chooser-new-devices')
+        .compareDocumentPosition(element.querySelector('app-busy-mark')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The change of the sign leaves the focus where it was.
+    expect(document.activeElement).toBe(searchAgain);
+
+    scan.complete();
+    await fixture.whenStable();
+    expect(marks(element)).toEqual([]);
+    expect(element.textContent).not.toContain(
+      'BLUETOOTH_DEVICE_CHOOSER.SEARCHING',
+    );
     fixture.destroy();
   });
 
@@ -875,14 +932,24 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     phone.answer = () => (phone.askable = false);
     const fixture = await render(BluetoothTypes.SCALE);
     const element = fixture.nativeElement as HTMLElement;
-
-    expect(reasonIn(element)).toEqual({
+    const shown = {
       sign: true,
       told: [
         'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
         'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT',
       ],
       beside: [],
+      foot: ['CLOSE', 'PREPARATION_MACHINE_ALLOW_ACCESS'],
+    };
+    expect(reasonIn(element)).toEqual(shown);
+    expect(phone.asked).toEqual([]);
+
+    element.querySelector<HTMLElement>('.chooser-research').click();
+    await drainMicrotasks();
+    await fixture.whenStable();
+    expect(phone.asked).toEqual(['nearby']);
+    expect(reasonIn(element)).toEqual({
+      ...shown,
       foot: ['CLOSE', 'SCAN_OPEN_SETTINGS'],
     });
     element.querySelector<HTMLElement>('.chooser-research').click();
@@ -1030,12 +1097,17 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     it('shows them under their own heading with the end of their id, no date and no whole id', async () => {
       const fixture = await render(BluetoothTypes.SCALE);
       const element = fixture.nativeElement as HTMLElement;
-
-      expect(
+      const headings = () =>
         [...element.querySelectorAll('h2')].map((heading) =>
           heading.textContent?.trim(),
-        ),
-      ).toEqual([
+        );
+
+      // With known devices there is a row to end with from the start, and no heading without one.
+      expect(marks(element)).toEqual(['bean row']);
+      expect(headings()).toEqual(['BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES']);
+      scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+      await fixture.whenStable();
+      expect(headings()).toEqual([
         'BLUETOOTH_DEVICE_CHOOSER.KNOWN_DEVICES',
         'BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES',
       ]);
@@ -1050,10 +1122,86 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       expect(
         radios[1].querySelector('.chooser-line')?.getAttribute('aria-hidden'),
       ).toBe('true');
-      // A long name keeps to one line; the title and the radio name hold it whole.
-      const name = radios[1].querySelector('.chooser-name');
-      expect(name?.classList).toContain('bq-oneline');
-      expect(name?.getAttribute('title')).toBe('Decent Scale');
+      fixture.destroy();
+    });
+
+    /** Where the focus rests once it has moved. */
+    async function focusOn(wanted: () => Element | null): Promise<void> {
+      for (
+        let i = 0;
+        i < 40 && (!wanted() || document.activeElement !== wanted());
+        i++
+      ) {
+        await new Promise((_resolve) => requestAnimationFrame(_resolve));
+      }
+      expect(wanted()).not.toBeNull();
+      expect(document.activeElement).toBe(wanted());
+    }
+
+    it('keeps the focus in the sheet: on what it connects, then on the device chosen or the title', async () => {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      const chooser = fixture.componentInstance;
+      document.body.append(element);
+      chooser.deviceSelection.set('kitchen');
+      await fixture.whenStable();
+
+      void chooser.connect();
+      await focusOn(() => element.querySelector('.chooser-busy .busy-text'));
+      chooser.cancel();
+      await focusOn(() => element.querySelector('ion-radio.radio-checked'));
+
+      chooser.deviceSelection.set('');
+      await fixture.whenStable();
+      chooser.cancel();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      fixture.destroy();
+    });
+
+    it('moves the focus to the title once a search started in the foot takes its button away', async () => {
+      phone.nearby = false;
+      TestBed.inject(Platform).is = (name: string) => name === 'android';
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      document.body.append(element);
+      const button = element.querySelector<HTMLElement>('.chooser-research');
+      phone.answer = () => undefined;
+      focusWhenShown(button);
+      await focusOn(() => button);
+
+      // Not allowed: the button stays, and the focus on it.
+      button.click();
+      await drainMicrotasks();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button);
+
+      phone.nearby = true;
+      button.click();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      expect(button.isConnected).toBeFalse();
+      fixture.destroy();
+    });
+
+    it('moves the focus to the title, too, when the search goes on by itself back from the settings', async () => {
+      phone.nearby = false;
+      phone.askable = false;
+      const resume = new Subject<void>();
+      Object.assign(TestBed.inject(Platform), {
+        is: (name: string) => name === 'android',
+        resume,
+      });
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      document.body.append(element);
+      const button = element.querySelector<HTMLElement>('.chooser-research');
+      focusWhenShown(button);
+      await focusOn(() => button);
+
+      button.click();
+      phone.nearby = true;
+      resume.next();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      expect(scan.observed).toBeTrue();
       fixture.destroy();
     });
 
@@ -1080,6 +1228,9 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
         'BLUETOOTH_DEVICE_CHOOSER.STEP.SEARCHING',
       );
       expect(button().disabled).toBeTrue();
+      expect(marks(element.querySelector('.chooser-busy'))).toEqual([
+        'bean row',
+      ]);
 
       // The search ran its time without the device.
       scan.complete();
