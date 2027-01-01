@@ -2,6 +2,8 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideIonicAngular } from '@ionic/angular';
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
+import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
 import { defineCustomElement as defineRange } from '@ionic/core/components/ion-range.js';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
@@ -20,6 +22,8 @@ describe('a card of rows and the heading above it', () => {
   // No test before may have started Ionic, which marks the page and draws its elements so.
   beforeEach(() => {
     document.documentElement.classList.add('md');
+    defineButton();
+    defineItem();
     TestBed.configureTestingModule({
       providers: [provideIonicAngular({ mode: 'md' })],
     });
