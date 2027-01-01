@@ -355,7 +355,7 @@ describe('machine sheets', () => {
 
     it('reads whether the machine answers and what it reports', async () => {
       link.reachable.and.resolveTo('ok');
-      link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+      link.readValues.and.resolveTo({ temperature: 93 });
       const fixture = open('values');
       await fixture.componentInstance.run();
       fixture.detectChanges();
@@ -386,7 +386,7 @@ describe('machine sheets', () => {
       });
       translate.use('zh_TW');
       link.reachable.and.resolveTo('ok');
-      link.readValues.and.resolveTo({ pressure: 9.04, temperature: 93.4 });
+      link.readValues.and.resolveTo({ temperature: 93.4 });
       const fixture = open('values');
       await fixture.componentInstance.run();
       fixture.detectChanges();

@@ -723,7 +723,7 @@ describe('MachineWizardComponent', () => {
 
   it('takes the second of two machines found with its address and its name', async () => {
     sanremoAt(false, { '192.168.1.40': 'Küche', '192.168.1.61': 'Büro' });
-    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    link.readValues.and.resolveTo({ temperature: 93 });
     const known = method('SANREMO_YOU');
     known.connectedPreparationDevice.url = 'http://192.168.1.40';
     const { fixture, element } = open(known);
@@ -786,7 +786,7 @@ describe('MachineWizardComponent', () => {
       };
       return Response.json(answers[url.pathname] ?? {});
     });
-    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    link.readValues.and.resolveTo({ temperature: 93 });
     TestBed.inject(TranslateService).setTranslation('en', {
       SANREMO_MACHINE_CONNECTED_TO: 'Connected to {{name}}',
     });
@@ -931,9 +931,7 @@ describe('MachineWizardComponent', () => {
   });
 
   /** A Xenia taken by its address, in the last step. */
-  async function atTheEnd(
-    values: MachineValues | null = { pressure: 0, temperature: 92 },
-  ) {
+  async function atTheEnd(values: MachineValues | null = { temperature: 92 }) {
     link.reachable.and.resolveTo('ok');
     link.readValues.and.resolveTo(values ?? undefined);
     TestBed.overrideProvider(DISCOVER_SERVICES, {
