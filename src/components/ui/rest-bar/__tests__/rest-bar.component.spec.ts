@@ -152,6 +152,20 @@ describe('RestBarComponent', () => {
     }
   });
 
+  it('ends round whatever its share, as its track does', async () => {
+    host.whole.set(true);
+    for (const share of [0.1, 0.5, 1]) {
+      host.value.set(share);
+      await render();
+      const [across, down] = getComputedStyle(
+        bar().querySelector('i'),
+      ).borderEndEndRadius.split(' ');
+      // One radius stands for both where they are alike.
+      expect(parseFloat(across) * share).toBeCloseTo(4, 1);
+      expect(parseFloat(down ?? across)).toBe(4);
+    }
+  });
+
   it('has its colour from its tone', async () => {
     const colours: string[] = [];
     for (const tone of ['plain', 'low', 'frozen'] as const) {

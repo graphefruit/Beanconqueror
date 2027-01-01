@@ -113,7 +113,11 @@ import {
 
     /* One piece for a share that is compared with others, not read by quarters. */
     :host(.whole) i {
-      transform: scaleX(clamp(0, var(--bq-rest, 0), 1));
+      --share: clamp(0, var(--bq-rest, 0), 1);
+      transform: scaleX(var(--share));
+      /* Its end stays round: the scale makes the radius as much shorter again. */
+      border-radius: calc(var(--bq-space-1) / max(var(--share), 0.01)) /
+        var(--bq-space-1);
     }
 
     /* What goes: hatched from what is left afterwards up to what there is now. */
