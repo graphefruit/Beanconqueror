@@ -5645,7 +5645,6 @@
         "NEVER_CONNECTED": "noch nicht verbunden",
         "CONNECTED": "verbunden",
         "AWAY": "nicht verbunden",
-        "NAME_CONNECTED": "{{millName}} · verbunden",
         "SEARCHING": "sucht …",
         "WHICH_TYPE": "Welche Mühle hast du?",
         "CHOOSE_TYPE_LIST_SCREEN_READER": "Mühlen, die sich verbinden lassen",
