@@ -9,6 +9,8 @@ import { CardValue, CardValuesComponent } from '../card-values.component';
   imports: [CardValuesComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../../theme/bq-tokens.scss',
+  // The class of the app (app.scss), which tests do not load.
+  styles: '.visually-hidden { position: absolute; }',
   template: `<div [style.width.px]="width()">
     @for (card of cards(); track $index) {
       <app-card-values
@@ -130,11 +132,14 @@ describe('the fixed places of a card', () => {
   });
 
   describe('with the label before its value', () => {
-    const MILL = [
-      number('Brühungen', '187'),
-      number('Letzter Mahlgrad', '14,5'),
-    ];
-    const NEW_MILL = [number('Brühungen', ''), number('Letzter Mahlgrad', '9')];
+    // The short word stands on the card, the whole one is said: only the short fits in one line.
+    const grind = (value: string): CardValue => ({
+      ...number('Letzter Mahlgrad', value),
+      label: 'Mahlgrad',
+      labelSaid: 'Letzter Mahlgrad',
+    });
+    const MILL = [number('Brühungen', '187'), grind('14,5')];
+    const NEW_MILL = [number('Brühungen', ''), grind('9')];
     const LONG = [
       number('Brühungen', '3'),
       {
@@ -167,13 +172,11 @@ describe('the fixed places of a card', () => {
 
     it('sets both in one line, the second column alike in every card', async () => {
       const host = await showBefore(258, [MILL, NEW_MILL]);
-      const [label, value] = [
-        at(host, 'Brühungen', 'dt'),
-        at(host, 'Brühungen', 'dd'),
-      ];
-
-      expect(value.left).toBeGreaterThan(label.right);
-      expect(value.top).toBeLessThan(label.bottom);
+      for (const key of ['Brühungen', 'Letzter Mahlgrad']) {
+        const [label, value] = [at(host, key, 'dt'), at(host, key, 'dd')];
+        expect(value.left).withContext(key).toBeGreaterThan(label.right);
+        expect(value.top).withContext(key).toBeLessThan(label.bottom);
+      }
       const second = [
         ...host.querySelectorAll('[data-key="Letzter Mahlgrad"] dt'),
       ].map((each) => each.getBoundingClientRect().left);
