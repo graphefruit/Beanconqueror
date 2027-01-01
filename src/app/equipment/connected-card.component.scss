@@ -34,7 +34,7 @@
 
   h3 {
     // No larger than the headings of the cards below.
-    font-size: min(1.0625rem, 30px);
+    font-size: min(1.0625rem, var(--bq-type-section));
     font-weight: 700;
     line-height: 1.35;
   }
