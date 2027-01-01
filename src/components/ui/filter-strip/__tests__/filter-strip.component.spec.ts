@@ -60,6 +60,12 @@ describe('FilterStripComponent', () => {
     refreshTextScale(document);
   });
 
+  it('keeps the width of its chips while the counts change', async () => {
+    const digits = () =>
+      getComputedStyle(element().querySelector('.count')).fontVariantNumeric;
+    expect(digits()).toBe('tabular-nums');
+  });
+
   it('is a named radio group of all and each group, with how many each holds', () => {
     const group = element().querySelector('[role="radiogroup"]');
     expect(group.getAttribute('aria-label')).toBe('Nach Art filtern');

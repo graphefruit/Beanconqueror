@@ -5,7 +5,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { SaveLineComponent } from '../save-line.component';
 
 describe('SaveLineComponent', () => {
-  it('saves on a tap and stays off while busy', () => {
+  it('saves on a tap, and while busy takes none but keeps the focus', async () => {
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', { SAVE: 'Speichern' });
@@ -13,19 +13,43 @@ describe('SaveLineComponent', () => {
     const fixture = TestBed.createComponent(SaveLineComponent);
     const save = jasmine.createSpy('save');
     fixture.componentInstance.save.subscribe(save);
-    fixture.detectChanges();
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
     const button = (
       fixture.nativeElement as HTMLElement
     ).querySelector<HTMLIonButtonElement>('ion-button');
+    const key = await new Promise<HTMLButtonElement>((resolve) => {
+      const look = () => {
+        const drawn = button.shadowRoot?.querySelector('button');
+        if (drawn) {
+          resolve(drawn);
+        } else {
+          requestAnimationFrame(look);
+        }
+      };
+      look();
+    });
 
     expect(button.textContent?.trim()).toBe('Speichern');
-    expect(button.disabled).toBeFalse();
+    expect(key.ariaDisabled).toBeNull();
     button.click();
     expect(save).toHaveBeenCalledTimes(1);
+    key.focus();
 
     fixture.componentRef.setInput('busy', true);
-    fixture.detectChanges();
-    expect(button.disabled).toBeTrue();
+    await fixture.whenStable();
+    expect(key.ariaDisabled).toBe('true');
+    expect(getComputedStyle(button).opacity).toBe('0.5');
+    button.click();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(button);
+
+    fixture.componentRef.setInput('busy', false);
+    await fixture.whenStable();
+    expect(key.ariaDisabled).toBeNull();
+    button.click();
+    expect(save).toHaveBeenCalledTimes(2);
+    fixture.destroy();
   });
 
   it('shows a sign before its text only where it has one', () => {

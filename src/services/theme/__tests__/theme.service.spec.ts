@@ -24,6 +24,7 @@ describe('ThemeService', () => {
   let systemDark: boolean;
   let colorSchemeListeners: (() => void)[];
   let themeMode: THEME_MODE_ENUM;
+  let blackAndWhite: boolean;
   let statusBar: jasmine.SpyObj<ThemePlugins['statusBar']>;
   let systemBars: jasmine.SpyObj<ThemePlugins['systemBars']>;
   let edgeToEdge: jasmine.SpyObj<ThemePlugins['edgeToEdge']>;
@@ -48,11 +49,14 @@ describe('ThemeService', () => {
     systemDark = false;
     colorSchemeListeners = [];
     themeMode = THEME_MODE_ENUM.LIGHT;
+    blackAndWhite = false;
 
     tokens = document.createElement('style');
     tokens.textContent = `
       :root { --bq-system-bar-light: ${LIGHT_BAR}; --bq-system-bar-dark: ${DARK_BAR}; --bq-head: ${LIGHT_HEAD}; }
-      :root.ion-palette-dark { --bq-head: ${DARK_HEAD}; }`;
+      :root.ion-palette-dark { --bq-head: ${DARK_HEAD}; }
+      :root[data-pref-black-and-white='true'] { --bq-system-bar-light: #ffffff; --bq-system-bar-dark: #000000; --bq-head: #ffffff; }
+      :root.ion-palette-dark[data-pref-black-and-white='true'] { --bq-head: #000000; }`;
     document.head.appendChild(tokens);
     metas = [
       addMeta('(prefers-color-scheme: light)'),
@@ -101,7 +105,12 @@ describe('ThemeService', () => {
         { provide: UILog, useValue: uiLog },
         {
           provide: UISettingsStorage,
-          useValue: { getSettings: () => ({ theme_mode: themeMode }) },
+          useValue: {
+            getSettings: () => ({
+              theme_mode: themeMode,
+              black_and_white: blackAndWhite,
+            }),
+          },
         },
       ],
     });
@@ -112,6 +121,7 @@ describe('ThemeService', () => {
     tokens.remove();
     metas.forEach((meta) => meta.remove());
     document.documentElement.classList.remove('ion-palette-dark');
+    document.documentElement.removeAttribute('data-pref-black-and-white');
   });
 
   /**
@@ -321,5 +331,147 @@ describe('ThemeService', () => {
     expect(edgeToEdge.setNavigationBarColor).not.toHaveBeenCalled();
     expect(androidNativeCalls.setBackgroundColor).not.toHaveBeenCalled();
     expect(metas.map((meta) => meta.content)).toEqual(['initial', 'initial']);
+  });
+
+  describe('in black and white', () => {
+    const attribute = () =>
+      document.documentElement.getAttribute('data-pref-black-and-white');
+
+    /** Every call to the system since the last reset, by plugin. */
+    function callsToTheSystem(): unknown[] {
+      const calls = [
+        statusBar.setStyle,
+        statusBar.setBackgroundColor,
+        systemBars.setStyle,
+        edgeToEdge.setStatusBarColor,
+        edgeToEdge.setNavigationBarColor,
+        androidNativeCalls.setBackgroundColor,
+        keyboard.setStyle,
+      ].map((spy) => {
+        const args = (spy as jasmine.Spy).calls.allArgs();
+        (spy as jasmine.Spy).calls.reset();
+        return args;
+      });
+      return calls;
+    }
+
+    beforeEach(() => {
+      blackAndWhite = true;
+    });
+
+    for (const { mode, color, style, systemBarsStyle, signs } of [
+      {
+        mode: THEME_MODE_ENUM.LIGHT,
+        color: '#ffffff',
+        style: Style.Light,
+        systemBarsStyle: SystemBarsStyle.Light,
+        signs: 'dark signs on white bars in light mode',
+      },
+      {
+        mode: THEME_MODE_ENUM.DARK,
+        color: '#000000',
+        style: Style.Dark,
+        systemBarsStyle: SystemBarsStyle.Dark,
+        signs: 'light signs on black bars in dark mode',
+      },
+    ]) {
+      it(`has ${signs}`, async () => {
+        themeMode = mode;
+        await service.adjustTheme();
+
+        expect(attribute()).toBe('true');
+        expect(service.blackAndWhite()).toBeTrue();
+        expect(callsToTheSystem()).toEqual([
+          [[{ style }]],
+          [[{ color }]],
+          [
+            [{ style: systemBarsStyle, bar: SystemBarType.StatusBar }],
+            [{ style: systemBarsStyle, bar: SystemBarType.NavigationBar }],
+          ],
+          [[{ color }]],
+          [[{ color }]],
+          [[{ color }]],
+          [],
+        ]);
+        expect(metas.map((meta) => meta.content)).toEqual([color, color]);
+      });
+    }
+
+    it('has dark signs on an iPhone, too', async () => {
+      platform = 'ios';
+      await service.adjustTheme();
+
+      expect(callsToTheSystem()).toEqual([
+        [[{ style: Style.Light }]],
+        [[{ color: '#ffffff' }]],
+        [[{ style: SystemBarsStyle.Light, bar: SystemBarType.StatusBar }]],
+        [],
+        [],
+        [],
+        [[{ style: KeyboardStyle.Light }]],
+      ]);
+    });
+
+    it('comes and goes while the app runs, and leaves the bars as they were before', async () => {
+      blackAndWhite = false;
+      await service.initialize();
+      expect(attribute()).not.toBe('true');
+      expect(service.blackAndWhite()).toBeFalse();
+      const coloured = callsToTheSystem();
+
+      blackAndWhite = true;
+      await service.adjustTheme();
+      expect(attribute()).toBe('true');
+      expect(callsToTheSystem()).not.toEqual(coloured);
+
+      blackAndWhite = false;
+      await service.adjustTheme();
+      expect(attribute()).not.toBe('true');
+      expect(service.blackAndWhite()).toBeFalse();
+      expect(callsToTheSystem()).toEqual(coloured);
+    });
+
+    it('stays when the device appearance changes', async () => {
+      themeMode = THEME_MODE_ENUM.DEVICE;
+      await service.initialize();
+
+      systemDark = true;
+      colorSchemeListeners[0]();
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(attribute()).toBe('true');
+      expect(metas.map((meta) => meta.content)).toEqual(['#000000', '#000000']);
+    });
+
+    it('is signalled after the page has its new tokens', async () => {
+      platform = 'web';
+      blackAndWhite = false;
+      await service.initialize();
+      const seen: [boolean, boolean, string][] = [];
+      const watcher = effect(
+        () => {
+          seen.push([
+            service.blackAndWhite(),
+            service.dark(),
+            getComputedStyle(document.documentElement).getPropertyValue(
+              '--bq-head',
+            ),
+          ]);
+        },
+        { injector: TestBed.inject(Injector) },
+      );
+      TestBed.tick();
+
+      blackAndWhite = true;
+      themeMode = THEME_MODE_ENUM.DARK;
+      await service.adjustTheme();
+      TestBed.tick();
+
+      expect(seen).toEqual([
+        [false, false, LIGHT_HEAD],
+        [true, true, '#000000'],
+      ]);
+      watcher.destroy();
+    });
   });
 });

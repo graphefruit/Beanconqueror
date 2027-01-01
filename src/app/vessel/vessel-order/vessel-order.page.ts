@@ -63,27 +63,7 @@ import { VesselWording } from '../vessel-wording';
     IonReorder,
     IonReorderGroup,
   ],
-  styles: `
-    ion-item {
-      --min-height: var(--bq-touch-target);
-    }
-
-    .text {
-      display: flex;
-      flex: 1 1 auto;
-      flex-direction: column;
-      gap: var(--bq-space-1);
-      min-width: 0;
-      padding-block: var(--bq-space-2);
-      overflow-wrap: anywhere;
-    }
-
-    .line {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-    }
-  `,
+  styleUrl: '../../equipment/order-rows.scss',
   template: `
     <ion-header>
       <app-header
@@ -115,18 +95,20 @@ import { VesselWording } from '../vessel-wording';
             let last = $last
           ) {
             <ion-item role="listitem" [lines]="last ? 'none' : 'full'">
-              <span class="text">
-                <span>{{ row.name }}</span>
-                @if (row.line) {
-                  <span class="line">{{ row.line }}</span>
-                }
-              </span>
-              <app-reorder-buttons
-                [index]="index"
-                [count]="rows().length"
-                [name]="row.name"
-                (moved)="move($event)"
-              />
+              <div class="row">
+                <span class="text">
+                  <span>{{ row.name }}</span>
+                  @if (row.line) {
+                    <span class="line">{{ row.line }}</span>
+                  }
+                </span>
+                <app-reorder-buttons
+                  [index]="index"
+                  [count]="rows().length"
+                  [name]="row.name"
+                  (moved)="move($event)"
+                />
+              </div>
               <ion-reorder slot="end" aria-hidden="true">
                 <ion-icon name="beanconqueror-grip" />
               </ion-reorder>

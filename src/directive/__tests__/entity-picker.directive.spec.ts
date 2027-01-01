@@ -238,7 +238,8 @@ describe('EntityPickerDirective', () => {
       );
       expect(shown[0].componentProps).toEqual(
         jasmine.objectContaining({
-          multiple: false,
+          // Of the tools there can always be several.
+          ...(kind === 'preparation-tool' ? {} : { multiple: false }),
           selectedValues: ['a'],
           showFinished: false,
         }),

@@ -252,6 +252,13 @@ export class GrinderWizardComponent implements OnInit {
       this.standing() === 'silent' ? search && problemOf(search) : undefined;
     return problem && this.access.told(problem);
   });
+  /** Once it was connected the key tries again; it does not search. */
+  private readonly lostText = computed(() => {
+    const { text } = this.stoppedBy() ?? { text: 'GRINDER.LOST_TEXT' };
+    return text === 'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON'
+      ? 'GRINDER.LOST_BLUETOOTH_OFF'
+      : text;
+  });
   protected readonly said = computed((): ConnectedText => {
     const device = this.deviceName();
     switch (this.standing()) {
@@ -272,7 +279,7 @@ export class GrinderWizardComponent implements OnInit {
           title: this.text(
             this.stoppedBy()?.title ?? 'MACHINE_CONNECT.LOST_TITLE',
           ),
-          text: this.text(this.stoppedBy()?.text ?? 'GRINDER.LOST_TEXT'),
+          text: this.text(this.lostText()),
           sign: 'warning',
         };
     }

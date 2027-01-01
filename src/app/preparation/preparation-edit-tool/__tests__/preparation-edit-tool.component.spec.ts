@@ -10,6 +10,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -17,7 +18,6 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIStorage } from '../../../../services/uiStorage';
@@ -132,7 +132,6 @@ async function startApp(_device: Device) {
   uiSettingsStorage.getSettings.and.returnValue(new Settings());
   uiSettingsStorage.saveSettings.and.resolveTo(true);
   const dismiss = jasmine.createSpy('dismiss');
-  const editPreparationTool = jasmine.createSpy('editPreparationTool');
 
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -173,7 +172,6 @@ async function startApp(_device: Device) {
       },
       { provide: UISettingsStorage, useValue: uiSettingsStorage },
       { provide: HttpClient, useValue: {} },
-      { provide: UIPreparationHelper, useValue: { editPreparationTool } },
       {
         provide: UIImage,
         useValue: { deleteAddedPhotos: () => Promise.resolve() },
@@ -194,7 +192,6 @@ async function startApp(_device: Device) {
     uiAlert,
     uiSettingsStorage,
     dismiss,
-    editPreparationTool,
   };
 }
 
@@ -397,7 +394,7 @@ describe('PreparationEditToolComponent changing a tool', () => {
       'renamed',
       async (dialog: PreparationEditToolComponent) => {
         dialog.name.set('Scale renamed');
-        await dialog.editTool();
+        await dialog.save();
       },
       ['Paper filter', 'Kettle', 'Scale renamed'],
     ],
@@ -446,5 +443,40 @@ describe('PreparationEditToolComponent changing a tool', () => {
       undefined,
       PreparationEditToolComponent.COMPONENT_ID,
     );
+  });
+
+  it('stores a new accessory once, however often "Save" is tapped', async () => {
+    const app = await startApp(device);
+    const fixture = TestBed.createComponent(PreparationEditToolComponent);
+    fixture.componentRef.setInput('preparation', {
+      config: { uuid: PREPARATION_UUID },
+    });
+    const sheet = fixture.componentInstance;
+
+    sheet.name.set(' Sieve ');
+    await Promise.all([sheet.save(), sheet.save()]);
+
+    const { tools } = app.preparationStorage.getByUUID(PREPARATION_UUID);
+    expect(tools.map((tool: PreparationTool) => tool.name)).toEqual([
+      'Paper filter',
+      'Kettle',
+      'Scale',
+      'Sieve',
+    ]);
+    expect(tools[3].archived).toBeFalse();
+    expect(app.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores no accessory without a name', async () => {
+    const { dialog, toolsInMemory } = await openDialog();
+
+    const announce = spyOn(TestBed.inject(Announcer), 'announce');
+    dialog.name.set('  ');
+    await dialog.save();
+
+    expect(announce).toHaveBeenCalledTimes(1);
+
+    expect(toolsInMemory()).toEqual(['Paper filter', 'Kettle', 'Scale']);
+    expect(device.writes).toEqual([]);
   });
 });

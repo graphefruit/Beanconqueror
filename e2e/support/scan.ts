@@ -37,12 +37,19 @@ export async function fakeCamera(
   });
 }
 
-/** The NFC adapter of the device; `switchTo` is NFC switched on or off in the system. */
+/**
+ * The NFC adapter of the device; `switchTo` is NFC switched on or off in the system, `written` the
+ * links on the tags that were held to it while the app waited to write one.
+ */
 export async function fakeNfc(
   native: NativeBoundary,
   initial: NfcStatus | 'none',
-): Promise<{ switchTo(status: NfcStatus): Promise<void> }> {
+): Promise<{
+  switchTo(status: NfcStatus): Promise<void>;
+  readonly written: readonly string[];
+}> {
   let status = initial;
+  const written: string[] = [];
   await native.mockCapacitor<CapacitorNfcPlugin>('CapacitorNfc', {
     isSupported: () => ({ supported: status !== 'none' }),
     getStatus: () => ({ status: status === 'none' ? 'NO_NFC' : status }),
@@ -53,8 +60,14 @@ export async function fakeNfc(
     },
     stopScanning: () => undefined,
     showSettings: () => undefined,
+    write: ({ records }) => {
+      // After the code of the prefix, which the app leaves at "none".
+      const [, ...link] = records[0].payload ?? [];
+      written.push(Buffer.from(link).toString('utf8'));
+    },
   });
   return {
+    written,
     switchTo: (next) => {
       status = next;
       return native.emit('CapacitorNfc', 'nfcStateChange', {

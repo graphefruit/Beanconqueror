@@ -1103,16 +1103,17 @@ new code ◀─signal── CollectionStore      entries
   (`toLegacyPreparation`). Adding, editing, copying and archiving a method go
   through `PreparationCommands` (`src/stores/preparations/preparation-commands.ts`),
   deleting through `DeleteCommands`; a write that fails tells the user once
-  (`storedOrReported`) and shows no success. The tool dialog
-  (`preparation-edit-tool`) stores a changed tool at once through
+  (`storedOrReported`) and shows no success. The sheet of a
+  tool (`preparation-edit-tool`), opened from the page of accessories for a
+  new or a stored one, stores its name at once through
   `PreparationCommands.saveTool`, into the stored method and without the
-  form's other changes, and deletes one through `deleteTool`: the brews of
-  the method lose the tool as stored (`brewsWithoutTool`), nothing else of
+  form's other changes. The page deletes one through `deleteTool`: the brews
+  of the method lose the tool as stored (`brewsWithoutTool`), nothing else of
   them changes. Sorting the tools stores their order alone (`sortTools`), so
   one deleted since the dialog opened stays deleted. The tool chooser
   (`preparation-tool-modal-select`, opened only by
-  `appEntityPicker="preparation-tool"`) reads the store and returns the
-  tools in their stored order. The custom parameters dialog
+  `appEntityPicker="preparation-tool"`) is a sheet; it reads the store and
+  returns the ticked tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
   tabs (`src/components/parameter`, shared with the brew parameters of the
   settings) store each change at once through
@@ -2367,7 +2368,8 @@ file maps them onto Ionic's variables at the end.
   at least the same specificity; light values use `:root.md, :root.ios`.
 - Black and white: `data-pref-black-and-white="true"` on `<html>` turns every colour
   token, the Ionic ones too, into paper or ink, in light and dark mode (mixin
-  `black-and-white`). Nothing sets the attribute yet. Only the roast degrees and the
+  `black-and-white`). `ThemeService` sets it from `SETTINGS.black_and_white`, which has
+  no switch yet. Only the roast degrees and the
   steps Ionic mixes are grey, and the palette keeps its colours, so nobody outside
   `src/theme/` reads it but the white ground of a QR code. A new colour token goes into
   one of the lists above the mixin, or `e2e/tokens.check.ts` fails.
@@ -2496,7 +2498,8 @@ as the live view does on a wide tablet, sets the property to `100%`.
 
 `ThemeService` colours what the system draws around the app from the tokens. In
 both modes the status bar and the `theme-color` meta tags take the colour of the
-dark head (`--bq-head`), with light signs. The Android navigation bar and the
+dark head (`--bq-head`), with light signs; only in black and white the head of light
+mode is white, with dark signs. The Android navigation bar and the
 strip beside a display cutout take the colour of the page
 (`--bq-system-bar-light` / `--bq-system-bar-dark`), as does the iOS keyboard
 style. The plugins (`@capacitor/status-bar`, `SystemBars`, the edge-to-edge
