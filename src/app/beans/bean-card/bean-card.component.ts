@@ -88,7 +88,6 @@ import {
   dateFormatsOf,
   dayText,
   figureText,
-  ratingText,
   restText,
   ValueText,
 } from '../../../stores/core/value-text';
@@ -97,7 +96,6 @@ import {
   spokenFormats,
   spokenName,
 } from '../../../stores/preparations/preparation-card-rules';
-import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { shownFlavors } from '../../cupping/cupping-texts';
 import {
@@ -108,7 +106,12 @@ import {
   BeanCardLineComponent,
   BeanLinePart,
 } from './bean-card-line.component';
-import { BeanCardCell, beanCardView, beanRestLine } from './bean-card-texts';
+import {
+  BeanCardCell,
+  beanCardView,
+  beanRating,
+  beanRestLine,
+} from './bean-card-texts';
 import { BeanQuietValuesComponent } from './bean-quiet-values.component';
 import { BeanRestComponent } from './bean-rest.component';
 import { BeanValueGroupsComponent } from './bean-value-groups.component';
@@ -822,19 +825,16 @@ export class BeanCardComponent {
 
   /** The rating, on a scale of stars with the share of them that is filled. */
   private rated(rating: BeanCardCell): CardRating {
-    const { rating: value } = this.bean();
-    const shown = ratingDisplay(
-      value,
-      this.ratingMax(),
-      this.ratingSteps(),
+    return { ...rating, stars: this.ratingOf(this.bean())?.stars };
+  }
+
+  private ratingOf(bean: BeanEntry) {
+    return beanRating(
+      bean.rating,
+      { max: this.ratingMax(), steps: this.ratingSteps() },
       this.language(),
+      this.t,
     );
-    return shown.stars && !shown.over
-      ? {
-          ...rating,
-          stars: { share: value / this.ratingMax(), number: shown.number },
-        }
-      : rating;
   }
 
   /**
@@ -880,20 +880,7 @@ export class BeanCardComponent {
     const language = this.language();
     switch (key) {
       case 'rating':
-        return ratingDisplay(
-          bean.rating,
-          this.ratingMax(),
-          this.ratingSteps(),
-          language,
-        ).empty
-          ? undefined
-          : ratingText(
-              bean.rating,
-              this.ratingMax(),
-              this.ratingSteps(),
-              language,
-              this.t,
-            );
+        return this.ratingOf(bean);
       case 'roastingDate':
         return this.ageText();
       case 'weight': {
