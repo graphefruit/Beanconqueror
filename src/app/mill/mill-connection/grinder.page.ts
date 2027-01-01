@@ -155,10 +155,12 @@ export class GrinderPage implements OnInit {
 
   private readonly routeUuid =
     this.route?.snapshot.paramMap.get('uuid') ?? undefined;
-  private readonly mill = computed(() => {
-    const uuid = this.uuid() ?? this.routeUuid;
-    return this.mills().find((mill) => mill.config.uuid === uuid);
-  });
+  private readonly millUuid = computed(
+    () => this.uuid() ?? this.routeUuid ?? '',
+  );
+  private readonly mill = computed(() =>
+    this.mills().find((mill) => mill.config.uuid === this.millUuid()),
+  );
   protected readonly millName = computed(() => this.mill()?.name ?? '');
   protected readonly isArchived = computed(() => {
     const mill = this.mill();
@@ -298,7 +300,7 @@ export class GrinderPage implements OnInit {
   }
 
   public comeBack(): void {
-    this.link.open(this.mill()?.config.uuid ?? '');
+    this.link.open(this.millUuid());
   }
 
   protected act(): void {
@@ -356,13 +358,13 @@ export class GrinderPage implements OnInit {
     patch: Parameters<MillCommands['changeGrinder']>[1],
   ): Promise<boolean> {
     return storedOrReported(this.alert, () =>
-      this.commands.changeGrinder(this.mill()?.config.uuid ?? '', patch),
+      this.commands.changeGrinder(this.millUuid(), patch),
     );
   }
 
   /** Asks nothing, as it can be undone; the connection ends with it. */
   protected async forget(): Promise<void> {
-    const uuid = this.mill()?.config.uuid ?? '';
+    const uuid = this.millUuid();
     const device = this.device();
     if (
       !device ||

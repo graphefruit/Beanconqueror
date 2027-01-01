@@ -164,13 +164,15 @@ export class GrinderWizardComponent implements OnInit {
   /** Whether a grinder was connected. */
   public readonly closed = output<boolean>();
 
-  protected readonly mill = computed(() => {
-    const uuid = this.uuid() ?? this.routeUuid;
-    return this.mills().find((mill) => mill.config.uuid === uuid);
-  });
+  private readonly millUuid = computed(
+    () => this.uuid() ?? this.routeUuid ?? '',
+  );
+  protected readonly mill = computed(() =>
+    this.mills().find((mill) => mill.config.uuid === this.millUuid()),
+  );
   protected readonly millName = computed(() => this.mill()?.name ?? '');
   protected readonly brews = computed(() =>
-    this.usage.storedBrewsOf('mill', this.mill()?.config.uuid ?? ''),
+    this.usage.storedBrewsOf('mill', this.millUuid()),
   );
 
   protected readonly model = MODEL_OF_GRINDER[KIND];
@@ -207,7 +209,7 @@ export class GrinderWizardComponent implements OnInit {
   });
   private readonly ownerOfDevice = computed(() => {
     const mills = this.mills();
-    const uuid = this.mill()?.config.uuid ?? '';
+    const uuid = this.millUuid();
     return (device: NearbyDevice) => ownerOf(mills, device, uuid);
   });
 
@@ -338,7 +340,7 @@ export class GrinderWizardComponent implements OnInit {
 
   public ngOnInit(): void {
     const mill = this.mill();
-    this.link.open(mill?.config.uuid ?? '');
+    this.link.open(this.millUuid());
     const connected = this.link.connected();
     if (mill && connected && isGrinderOf(mill, connected)) {
       this.idBefore = connected.id;
@@ -385,7 +387,7 @@ export class GrinderWizardComponent implements OnInit {
       return;
     }
     this.isResting = false;
-    this.link.open(this.mill()?.config.uuid ?? '');
+    this.link.open(this.millUuid());
     this.nearby()?.comeBack();
     this.reconnect();
   }
