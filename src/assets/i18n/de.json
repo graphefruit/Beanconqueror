@@ -5758,10 +5758,10 @@
         "EXPORT": "Export wird geschrieben …",
         "EXPORT_OF": "Export: {{done}} von {{total}} Dateien",
         "EXCEL_IMPORT": "Excel-Datei wird übernommen …",
-        "UPLOAD": "Brühungen hochladen: {{done}} von {{total}}",
+        "UPLOAD": "Brühungen hochladen: {{done}} von {{total}}",
         "UPLOAD_ONE": "Brühung wird hochgeladen …",
         "BREW": "Brühung wird übernommen …",
         "BEAN": "Bohne wird geladen …",
-        "PHOTOS": "Fotos übernehmen: {{done}} von {{total}}"
+        "PHOTOS": "Fotos übernehmen: {{done}} von {{total}}"
     }
 }
