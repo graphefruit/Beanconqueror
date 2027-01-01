@@ -1521,6 +1521,12 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A graph with its labels around it or lines open where a device was away  | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                                        | `src/components/brews/graph/`                                 |
 | A reference curve in the colours of the lines that it belongs to         | `matchedToLines()`                                                                      | `src/components/brews/graph/reference-look.ts`                |
 | Connect a machine over Bluetooth only to read it, and let go of it       | `MachineLink.connectToRead()`, `BluetoothPreparationDevice.holderOf()`                  | `src/services/move2-reading.ts`                               |
+| Search for devices over Bluetooth in a wizard, and connect one of them   | `app-nearby-devices` with the `NearbyTexts` of its kind, its `search` and `state`       | `src/app/equipment/`                                          |
+| How connecting a device went; the values that it reports now             | `app-connected-card`, `app-reported-values` with `ReportRow`s                           | `src/app/equipment/`                                          |
+| The rows, keys and sentences of the steps of connecting a device         | `@use` of `connect`                                                                     | `src/app/equipment/_connect.scss`                             |
+| The Bluetooth grinder of a mill, for a screen about its connection       | `GrinderLink`, provided by the screen; `open()`, `close()`, `pick()`, `connect()` …     | `src/services/grinder-link.service.ts`                        |
+| "Rebuilt?" where the scale of a grinder with brews is to change          | `askRebuilt()`                                                                          | `src/app/mill/mill-form/ask-rebuilt.ts`                       |
+| The speed of a grinder, or its scale, in short                           | `speedSummary()`, `scaleSummary()`                                                      | `src/stores/mills/mill-form-rules.ts`                         |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

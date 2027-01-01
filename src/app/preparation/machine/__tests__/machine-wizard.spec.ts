@@ -1037,7 +1037,7 @@ describe('MachineWizardComponent', () => {
     const { fixture, element } = open(method('MOVE2'));
     const title = element.querySelector('#machine-wizard-title');
     await until(fixture, () => document.activeElement === title);
-    const status = element.querySelector('app-machine-nearby [role=status]');
+    const status = element.querySelector('app-nearby-devices [role=status]');
     const times = () =>
       element.textContent.split('PREPARATION_MACHINE_SEARCHING').length - 1;
     expect(times()).toBe(1);
@@ -1049,7 +1049,7 @@ describe('MachineWizardComponent', () => {
     search.next({ id: 'AA', name: 'MOVE2' });
     await settle(fixture);
     expect(times()).toBe(1);
-    expect(element.querySelector('app-machine-nearby [role=status]')).toBe(
+    expect(element.querySelector('app-nearby-devices [role=status]')).toBe(
       status,
     );
     expect(element.querySelector('app-busy-mark[data-look=logo]')).toBeNull();
