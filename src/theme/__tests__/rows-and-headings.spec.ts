@@ -194,6 +194,35 @@ describe('a card of rows and the heading above it', () => {
       );
     });
 
+    /** Where the parts of the one slider in `host` are drawn. */
+    const drawn = (host: HTMLElement) => {
+      const { shadowRoot } = host.querySelector('ion-range');
+      const name = document.createRange();
+      name.selectNodeContents(shadowRoot.querySelector('.label-text'));
+      const edges = box(host.querySelector('section'));
+      return {
+        name: name.getBoundingClientRect(),
+        value: box(host.querySelector('ion-range > span')),
+        bar: box(shadowRoot.querySelector('.range-bar')),
+        knob: box(shadowRoot.querySelector('.range-knob')),
+        // The card without the room at its sides.
+        left: edges.left + 12,
+        right: edges.right - 12,
+      };
+    };
+
+    it('sets the value of a slider at the end of its row, also from right to left', async () => {
+      defineRange();
+      const row = card(slider('Tonhöhe', '0.0–16.0'));
+      const ltr = drawn(await show(row));
+      expect(ltr.value.right).toBeCloseTo(ltr.right, 0);
+      expect(ltr.value.left).toBeGreaterThan(ltr.name.right);
+
+      const rtl = drawn(await show(`<div dir="rtl">${row}</div>`));
+      expect(rtl.value.left).toBeCloseTo(rtl.left, 0);
+      expect(rtl.value.right).toBeLessThan(rtl.name.left);
+    });
+
     it('keeps the value 12 off the bar of a slider at large text, up to the edge of the words', async () => {
       defineRange();
       document.documentElement.style.fontSize = '200%';
