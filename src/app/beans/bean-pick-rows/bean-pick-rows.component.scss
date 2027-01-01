@@ -15,7 +15,7 @@ app-list-row::before {
 }
 
 // The rows above it keep no gap of their own.
-app-group-head {
+:host app-group-head {
   --bq-group-above: 0px;
 }
 

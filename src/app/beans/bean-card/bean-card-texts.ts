@@ -304,12 +304,9 @@ function withOrigin(
 export function beanCardView(input: BeanCardViewInput): BeanCardView {
   const { level, keys, expanded, t } = input;
   const filled = (key: BeanCardKey) => input.value(key).shown !== '';
-  const inLine = new Set(
-    keys.short.filter(
-      (key) =>
-        IN_LINE.includes(key) && (level !== 'detailed' || key === 'roaster'),
-    ),
-  );
+  const belowName = (key: BeanCardKey) =>
+    IN_LINE.includes(key) && (level !== 'detailed' || key === 'roaster');
+  const inLine = new Set(keys.short.filter(belowName));
   const ageInLine = level === 'compact' && keys.short.includes('roastingDate');
   const ratingShown =
     (keys.short.includes('rating') ||
@@ -317,7 +314,7 @@ export function beanCardView(input: BeanCardViewInput): BeanCardView {
     filled('rating');
   const placed = (key: BeanCardKey) =>
     key === 'rating' ||
-    inLine.has(key) ||
+    belowName(key) ||
     key === 'weight' ||
     (ageInLine && key === 'roastingDate');
   const apart = level !== 'detailed';

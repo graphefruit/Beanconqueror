@@ -28,10 +28,13 @@ import {
       --bq-group-above: var(--bq-space-2);
     }
 
-    /* No card above it: the first row of a list, or a group of tiles. */
-    :host(.strong),
-    :host-context([data-index='0']) {
+    :host(.strong) {
       --bq-group-above: 0px;
+    }
+
+    /* The first row of a list stands below the chips of what it shows. */
+    :host-context([data-index='0']) {
+      --bq-group-above: calc(var(--bq-space-1) * 2.5);
     }
 
     h2 {

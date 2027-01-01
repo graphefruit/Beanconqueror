@@ -44,7 +44,7 @@ describe('GroupHeadComponent', () => {
     expect(getComputedStyle(heading(), '::after').content).toBe('none');
   });
 
-  it('stands 26 off the card above it, which keeps its own gap, and off the head as the first one', async () => {
+  it('stands 26 off the card above it, which keeps its own gap, and as much off the chips as the first one', async () => {
     const above = async (row: number, dense: boolean) => {
       fixture.componentInstance.row.set(row);
       fixture.componentInstance.dense.set(dense);
@@ -55,7 +55,8 @@ describe('GroupHeadComponent', () => {
     // 12 below a card, 8 in the compact view.
     expect(await above(3, false)).toBe('14px');
     expect(await above(3, true)).toBe('18px');
-    expect(await above(0, false)).toBe('26px');
+    // 10 below the chips, which lead a list of several states.
+    expect(await above(0, false)).toBe('16px');
   });
 
   it('is larger over a group of cards, with a line of 2 to the edge', async () => {

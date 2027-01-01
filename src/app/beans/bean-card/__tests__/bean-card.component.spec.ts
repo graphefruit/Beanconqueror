@@ -252,6 +252,11 @@ describe('BeanCardComponent', () => {
     await show(stored({ roastingDate: '' }));
     expect(element().querySelector('[data-key=roastingDate]')).toBeNull();
     expect(column()).toBe('2');
+
+    // Neither do values that stand below the name on other cards.
+    await show(stored({ roaster: '', roast: 'UNKNOWN' as IBean['roast'] }));
+    expect(sub()).toBe('');
+    expect(column()).toBe('2');
   });
 
   it('writes the degree of roast in the language of the app', async () => {
