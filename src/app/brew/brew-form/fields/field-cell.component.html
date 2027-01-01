@@ -9,6 +9,7 @@
   [literal]="!isNote() && !isInTerms()"
   [terms]="isInTerms()"
   [wide]="isNote()"
+  [flat]="flat()"
   [enterKeyHint]="isNote() ? null : 'done'"
   [placeholder]="asksFor() ? (asksFor() | translate) : none"
   [readonly]="field.state !== 'open'"
