@@ -16,6 +16,7 @@ import {
 import { brewCards, openCardSheet, startWithBrews } from './support/brew-list';
 import { detailBarButton, details, detailTitle } from './support/details';
 import { answerDiscardQuestion, discardQuestion } from './support/discard';
+import { measureLayout } from './support/layout';
 import { mainNavItem } from './support/navigation';
 
 /**
@@ -85,6 +86,39 @@ test.describe('across', () => {
     await expect(head).toHaveAttribute('aria-expanded', 'true');
     await head.click();
     await expect(head).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the cards of the column are as wide as in any pane, in the middle of it, and nothing scrolls sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    const column = async (name: string) => {
+      const { x, width } = (await pane(page, name).boundingBox())!;
+      return { from: x, to: x + width };
+    };
+    /** From the edges of the column to the first card in it. */
+    const edges = async (name: string, card: Locator) => {
+      const { from, to } = await column(name);
+      const { x, width } = (await card.boundingBox())!;
+      return [x - from, to - x - width, width];
+    };
+    const roast = pane(page, BEANS.alpha).getByRole('region', {
+      name: 'Roast',
+      exact: true,
+    });
+    const [before, after, width] = await edges(BEANS.alpha, roast);
+    expect(width).toBe(600);
+    expect(before).toBeCloseTo(after, 0);
+
+    await pane(page, BEANS.alpha)
+      .getByRole('button', { name: 'Edit bean' })
+      .click();
+    const field = pane(page, 'Edit bean').getByRole('textbox').first();
+    await expect(field).toBeVisible();
+    const [fieldBefore, fieldAfter] = await edges('Edit bean', field);
+    expect(fieldBefore).toBeGreaterThan(before);
+    expect(fieldAfter).toBeGreaterThan(after);
+    expect((await measureLayout(page)).overflowing).toEqual([]);
   });
 
   test('a bean is edited in the column, and × leads back to it', async ({
