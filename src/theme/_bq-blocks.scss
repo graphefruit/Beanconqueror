@@ -1146,7 +1146,8 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // At large text the explanation takes the whole row, also below the switch, the arrow or
   // the sign, which stands beside the first line of the name then.
-  .bq-large :is(.bq-section-card, .bq-fold) ion-list.bq-rows {
+  :is(.bq-large :is(.bq-section-card, .bq-fold), .bq-large.bq-fold)
+    ion-list.bq-rows {
     ion-toggle.toggle-alignment-start {
       &::part(label) {
         margin-inline-end: 0;
@@ -1782,7 +1783,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // As large as the arrows of its rows.
     .ion-accordion-toggle-icon {
+      font-size: 1.25rem;
       color: var(--bq-text-secondary);
     }
   }

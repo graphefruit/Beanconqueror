@@ -15,6 +15,8 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+
 /**
  * How many levels the headings of a settings page go down where it is shown
  * below another title, e.g. beside the hub on a wide tablet (1), instead of on
@@ -111,12 +113,17 @@ export class SectionTitleComponent {
  * The headers of an accordion group as headings of `level`, following
  * HEADING_OFFSET like app-section-title. Ionic puts the heading role on a
  * wrapper inside the accordion's shadow root, out of reach of
- * SubordinateHeadingsDirective, so the level is given here.
+ * SubordinateHeadingsDirective, so the level is given here. At large text their rows lie
+ * as those of an `app-section-card`.
  */
-@Directive({ selector: 'ion-accordion-group[appSectionHeadings]' })
+@Directive({
+  selector: 'ion-accordion-group[appSectionHeadings]',
+  host: { '[class.bq-large]': 'large()' },
+})
 export class SectionHeadingsDirective {
   /** The level on a page of its own. */
   public readonly level = input<2 | 3>(2);
+  protected readonly large = largeTextOfApp();
 
   public constructor() {
     const group =

@@ -195,11 +195,11 @@ describe('a card of rows and the heading above it', () => {
     });
 
     /** Where the parts of the one slider in `host` are drawn. */
-    const drawn = (host: HTMLElement) => {
+    const drawn = (host: HTMLElement, card = 'section') => {
       const { shadowRoot } = host.querySelector('ion-range');
       const name = document.createRange();
       name.selectNodeContents(shadowRoot.querySelector('.label-text'));
-      const edges = box(host.querySelector('section'));
+      const edges = box(host.querySelector(card));
       return {
         name: name.getBoundingClientRect(),
         value: box(host.querySelector('ion-range > span')),
@@ -256,6 +256,21 @@ describe('a card of rows and the heading above it', () => {
 
       document.documentElement.style.fontSize = '200%';
       expect(sizes(await show(rows))).toEqual(['40px', '40px']);
+    });
+
+    it('sets the rows folded under a head as those of a section at large text, with the arrow of the head as large as theirs', async () => {
+      defineRange();
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(
+        `<div class="bq-page" style="width: 320px"><ion-accordion-group class="bq-fold bq-large" style="--bq-section-pad: 12px"><ion-item><ion-icon class="ion-accordion-toggle-icon"></ion-icon></ion-item><ion-list class="bq-rows">${slider('Heartbeat-Timer, nur Acaia', '1000<small> ms</small>')}</ion-list></ion-accordion-group></div>`,
+      );
+      const group = box(host.querySelector('ion-accordion-group'));
+      const { name, value, bar } = drawn(host, 'ion-accordion-group');
+      expect(value.top).toBeGreaterThanOrEqual(name.bottom);
+      expect(bar.right + 13).toBeLessThanOrEqual(group.right);
+      expect(getComputedStyle(host.querySelector('ion-icon')).fontSize).toBe(
+        '40px',
+      );
     });
 
     it('sets a switch beside the first line of its name at large text, in a card only', async () => {
