@@ -84,9 +84,10 @@ ion-content {
   border-block-start: 1px solid var(--bq-card-line);
 }
 
-// Beside the name, whatever follows below it.
+// Beside the first line of the name, whatever follows below it.
 .rename > .arrow {
   align-self: flex-start;
+  height: 1.3rem;
 }
 
 .title {
@@ -140,6 +141,17 @@ ion-content {
     --bq-type-body: var(--bq-type-caption);
     font-size: inherit;
     font-weight: 600;
+  }
+}
+
+// Between the edges of the tips, as a part of them.
+.log {
+  margin-inline: var(--bq-section-pad);
+  border-block-start: 1px solid var(--bq-card-line);
+
+  ion-list {
+    --bq-section-pad: 0px;
+    --bq-type-micro: var(--bq-type-caption);
   }
 }
 

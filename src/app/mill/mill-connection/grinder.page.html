@@ -152,9 +152,7 @@
             </ul>
             <!-- It leads to another page, which would open behind a dialog. -->
             @if (!inModal) {
-              <ion-list class="bq-rows">
-                <app-device-log-link />
-              </ion-list>
+              <div class="log"><ion-list class="bq-rows" lines="none"><app-device-log-link /></ion-list></div>
             }
           </div>
         }
