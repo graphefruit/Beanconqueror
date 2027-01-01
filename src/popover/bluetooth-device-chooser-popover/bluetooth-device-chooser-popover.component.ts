@@ -74,7 +74,10 @@ import {
   brandCommandDelay,
   replacedScalePatch,
 } from '../../stores/settings/scale-role-rules';
-import { SearchBlocked } from '../../stores/settings/search-blocked-rules';
+import {
+  SearchBlocked,
+  toldAnew,
+} from '../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import {
   forgottenDevice,
@@ -276,7 +279,7 @@ export class BluetoothDeviceChooserPopoverComponent
   public readonly foundDevices = signal<FoundDevice[]>([]);
   /** Undefined until the first search starts. */
   public readonly searchRunning = signal<boolean | undefined>(undefined);
-  /** Why the search cannot find devices; the next search that passes the checks clears it. */
+  /** Why the search cannot find devices; the next look that finds nothing missing clears it. */
   public readonly searchHint = signal<SearchBlocked | undefined>(undefined);
   /** Android up to 11: the location must be on to find devices. */
   public readonly locationNeeded = signal(false);
@@ -349,12 +352,18 @@ export class BluetoothDeviceChooserPopoverComponent
       });
   });
 
+  /** The reason among the new devices; once only, so not below the card of a picked device that tells it. */
+  public readonly shownHint = computed(() =>
+    this.problem()?.blocked ? undefined : this.searchHint(),
+  );
+
   /** A search ran its time without a new device; not when it could not search. */
   public readonly nothingFound = computed(
     () =>
       this.newDevices().length === 0 &&
       this.searchRunning() === false &&
-      this.searchHint() === undefined,
+      this.searchHint() === undefined &&
+      !this.problem()?.blocked,
   );
 
   /** "Searching …" stands while a search runs that can find something. */
@@ -363,6 +372,15 @@ export class BluetoothDeviceChooserPopoverComponent
       this.searchRunning() === true &&
       this.searchHint() === undefined &&
       this.busy()?.step !== 'waiting-start',
+  );
+
+  /** Without any of it the card of the new devices would be empty. */
+  public readonly showsNew = computed(
+    () =>
+      this.shownHint() !== undefined ||
+      this.nothingFound() ||
+      this.newDevices().length > 0 ||
+      this.searching(),
   );
 
   /** Where the search found nothing or could not search, the foot offers to search again. */
@@ -554,7 +572,7 @@ export class BluetoothDeviceChooserPopoverComponent
 
   /**
    * Back in the app, where the user may have allowed what was missing: searches
-   * on by itself then, else the reason is told anew. Asks nothing.
+   * on by itself then, else the reason is told anew if it changed. Asks nothing.
    */
   private async lookAgain() {
     const hint = this.searchHint();
@@ -567,7 +585,8 @@ export class BluetoothDeviceChooserPopoverComponent
       return;
     }
     const blocked = found && this.access.told(found);
-    this.searchHint.set(hint && blocked);
+    this.announceChange(problem?.blocked ?? hint, blocked);
+    this.setHint(hint && blocked);
     if (problem?.blocked) {
       if (blocked) {
         this.problem.set({ ...problem, reason: blocked.reason, blocked });
@@ -579,6 +598,24 @@ export class BluetoothDeviceChooserPopoverComponent
       this.foundDevices.set([]);
       await this.searchDevices();
     }
+  }
+
+  private announceChange(
+    before: SearchBlocked | undefined,
+    now: SearchBlocked | undefined,
+  ) {
+    const changed = toldAnew(before, now);
+    if (changed) {
+      this.announce(changed.said);
+    }
+  }
+
+  private setHint(hint: SearchBlocked | undefined) {
+    if (this.searchHint() && !hint) {
+      // That search could not run: its end does not mean that nothing was found.
+      this.searchRunning.set(undefined);
+    }
+    this.searchHint.set(hint);
   }
 
   private announce(key: string, params?: Record<string, string>) {
@@ -621,7 +658,7 @@ export class BluetoothDeviceChooserPopoverComponent
 
   private async searchDevices() {
     const hint = await this.checkAccess();
-    this.searchHint.set(hint);
+    this.setHint(hint);
     if (hint) {
       this.announce(hint.said);
     } else {
@@ -629,7 +666,18 @@ export class BluetoothDeviceChooserPopoverComponent
     }
     this.destroySearchSubscription();
 
-    // Searched even so: a device that is found still shows.
+    if (hint?.reason === 'permission') {
+      // The native scan would find nothing and ask for the permission once more by
+      // itself. A sensor in use as the other kind shows without a scan.
+      const connected = this.bleManager.connectedAsOther(
+        this.bluetoothTypeSearch(),
+      );
+      if (connected) {
+        this.foundDevices.set([connected]);
+      }
+      return;
+    }
+    // Searched even with Bluetooth off: an iPhone may report it late, and a device that is found still shows.
     this.searchRunning.set(true);
     this.subscriptionToSearchDevices = this.bleManager
       .scanForDevicesAndReport(this.bluetoothTypeSearch())
@@ -857,6 +905,7 @@ export class BluetoothDeviceChooserPopoverComponent
       if (stale()) {
         return;
       }
+      this.setHint(hint);
       if (hint) {
         this.showProblem(hint.reason, device, previous, hint);
         return;

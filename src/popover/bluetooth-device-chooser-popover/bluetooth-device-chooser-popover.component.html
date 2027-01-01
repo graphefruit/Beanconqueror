@@ -23,6 +23,7 @@
             {{ problemKey() | translate: { name: names.device } }}
           }
         </div>
+        <div class="chooser-actions">
         @if (canRetry()) {
           <ion-button (click)="tryAgain()" color="accent" size="small" tappable>{{ problem()?.blocked?.button ?? "BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN" | translate }}</ion-button>
         }
@@ -31,6 +32,7 @@
           <ion-button (click)="reconnectPrevious()" fill="outline" color="accent" size="small" tappable>{{ "BLUETOOTH_DEVICE_CHOOSER.RECONNECT_PREVIOUS" | translate: { name: previous } }}</ion-button>
         }
         <ion-button (click)="cancel()" fill="clear" color="accent" size="small" tappable>{{ (canRetry() ? "CANCEL" : "OK") | translate }}</ion-button>
+        </div>
     </div>
   }
 
@@ -51,12 +53,13 @@
     </section>
   }
 
+  @if (showsNew()) {
   <section class="chooser-card">
       @if (knownDevices().length > 0) {
         <h2 class="chooser-title">{{ "BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES" | translate }}</h2>
       }
       <!-- Bluetooth off or not allowed: only the finding, no "Searching" and no "nothing found". -->
-      @if (searchHint(); as hint) {
+      @if (shownHint(); as hint) {
         <div class="chooser-hint">
           <ng-container [ngTemplateOutlet]="why" [ngTemplateOutletContext]="{ $implicit: hint }" />
           <ng-container [ngTemplateOutlet]="settingsToo" [ngTemplateOutletContext]="{ $implicit: hint }" />
@@ -90,6 +93,7 @@
         </p>
       }
   </section>
+  }
 
   <!-- At large text the foot scrolls with the devices, which would else have little room. -->
   @if (footScrolls()) {
@@ -117,7 +121,7 @@
 
 <!-- Why nothing can be searched. -->
 <ng-template #why let-reason>
-  <div class="chooser-why">
+  <div class="chooser-why" [class.chooser-why-large]="footScrolls()">
     <ion-icon name="warning-outline" aria-hidden="true" />
     <div>
       <strong>{{ reason.title | translate }}</strong>

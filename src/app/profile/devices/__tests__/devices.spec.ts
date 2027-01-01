@@ -1026,6 +1026,54 @@ describe('devices group', () => {
           expect(phone.asked).toEqual(['nearby']);
         });
 
+        it('announces why it still cannot search, after a refusal and with Bluetooth off', async () => {
+          await showBlocked('android', { state: 'permission' });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          announce.calls.reset();
+
+          await press('Allow access');
+          expect(announce.calls.allArgs()).toEqual([
+            [
+              'Access missing. The app needs the permission for Bluetooth and, depending on the Android version, location.',
+            ],
+          ]);
+
+          announce.calls.reset();
+          phone.on = false;
+          phone.answer = () => (phone.nearby = true);
+          await press('Allow access');
+          expect(statusLine()).toBe('S2 · Bluetooth is off');
+          expect(announce.calls.allArgs()).toEqual([
+            ['Bluetooth is off. Turn Bluetooth on, then search again.'],
+          ]);
+        });
+
+        it('announces the reason on the way back from the settings only where it changed', async () => {
+          await showBlocked('android', {
+            state: 'permission',
+            askable: false,
+          });
+          Object.assign(harness.bluetooth, phone);
+          phone.nearby = false;
+          phone.askable = false;
+          announce.calls.reset();
+
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(announce).not.toHaveBeenCalled();
+
+          phone.nearby = true;
+          phone.on = false;
+          await press('Open settings');
+          harness.resume.next();
+          await harness.settle();
+          expect(announce.calls.allArgs()).toEqual([
+            ['Bluetooth is off. Turn Bluetooth on, then search again.'],
+          ]);
+        });
+
         it('connects nothing when the user only comes back to the app', async () => {
           await showBlocked('android', {
             state: 'permission',

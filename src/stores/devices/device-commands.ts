@@ -37,7 +37,7 @@ import {
   setupOf,
   withoutScaleSetup,
 } from '../settings/scale-role-rules';
-import { SearchProblem } from '../settings/search-blocked-rules';
+import { SearchBlocked, SearchProblem } from '../settings/search-blocked-rules';
 import {
   SettingsChange,
   SettingsCommands,
@@ -209,31 +209,32 @@ export class DeviceCommands {
       );
   }
 
-  /** "Allow access": asks for what the search for the scale lacks, then connects it. */
-  public allowScaleSearch(id: string): Promise<void> {
+  /** "Allow access": asks for what the search for the scale lacks, then connects it. Resolves what still keeps it from searching. */
+  public allowScaleSearch(id: string): Promise<SearchBlocked | undefined> {
     return this.searchOn(id, () => this.access.ask());
   }
 
-  /** Back from the settings of the app: connects the scale if that helped, and asks nothing. */
-  public resumeScaleSearch(id: string): Promise<void> {
+  /** Back from the settings of the app: connects the scale if that helped, and asks nothing. Resolves as above. */
+  public resumeScaleSearch(id: string): Promise<SearchBlocked | undefined> {
     return this.searchOn(id, () => this.access.read());
   }
 
   private async searchOn(
     id: string,
     look: () => Promise<SearchProblem | undefined>,
-  ): Promise<void> {
+  ): Promise<SearchBlocked | undefined> {
     const search = this.deviceState.scaleSearch();
     const problem = await look();
     // Another search, e.g. of a brew, or a connection may have come meanwhile.
     if (search !== this.deviceState.scaleSearch()) {
-      return;
+      return undefined;
     }
     if (problem) {
       this.deviceState.setScaleSearch(blockedSearch(id, problem));
-    } else {
-      this.connectScaleNow(id);
+      return this.access.told(problem);
     }
+    this.connectScaleNow(id);
+    return undefined;
   }
 
   /** Disconnects one of two scales; it keeps its role. */

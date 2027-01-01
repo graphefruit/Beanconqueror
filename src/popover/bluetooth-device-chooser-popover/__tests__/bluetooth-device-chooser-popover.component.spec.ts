@@ -295,6 +295,14 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
           // Neither "Searching …" nor "nothing found" beside the finding.
           expect(chooser.searching()).toBe(said === undefined);
           expect(chooser.offersSearch()).toBe(said !== undefined);
+          // A scan without the access makes the phone ask once more.
+          expect(
+            (
+              window as unknown as {
+                ble: { startScanWithOptions: jasmine.Spy };
+              }
+            ).ble.startScanWithOptions,
+          ).toHaveBeenCalledTimes(said === NO_ACCESS ? 0 : 1);
           expect(
             showMessage.calls
               .allArgs()
@@ -692,6 +700,7 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
             ...phone,
             stopScanning,
             scanForDevicesAndReport: () => scan,
+            connectedAsOther: () => undefined,
           },
         },
       ],
@@ -703,8 +712,8 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       BluetoothDeviceChooserPopoverComponent,
     );
     fixture.componentRef.setInput('bluetoothTypeSearch', _type);
-    // The search starts after the permission checks resolve.
-    while (!scan.observed) {
+    // The search starts after the permission checks resolve, or does not without the access.
+    while (!scan.observed && !fixture.componentInstance.searchHint()) {
       await new Promise((_resolve) => setTimeout(_resolve));
     }
     await fixture.whenStable();
@@ -811,6 +820,53 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
     await drainMicrotasks();
     await fixture.whenStable();
     expect(reasonIn(element)).toEqual({ ...shown, beside: [] });
+    fixture.destroy();
+  });
+
+  it('tells the reason once: in the card of a picked device, among the new devices again once that is cancelled', async () => {
+    phone.on = false;
+    const fixture = await render(BluetoothTypes.SCALE);
+    const element = fixture.nativeElement as HTMLElement;
+    const chooser = fixture.componentInstance;
+    scan.next({ id: 'aa', type: 'LUNAR', name: 'LUNAR-2' });
+    scan.complete();
+    const reasons = () =>
+      [...element.querySelectorAll('.chooser-why')].map(
+        (each) => each.parentElement.className,
+      );
+    await fixture.whenStable();
+    expect(reasons()).toEqual(['chooser-hint']);
+
+    chooser.problem.set({
+      reason: 'bluetooth-off',
+      device: {
+        id: 'bb',
+        type: 'LUNAR',
+        name: '',
+        title: 'Kitchen',
+        short: '',
+        found: false,
+      },
+      blocked: chooser.searchHint(),
+    });
+    await fixture.whenStable();
+    expect(reasons().length).toBe(1);
+    expect(
+      element.querySelector('.chooser-problem .chooser-why'),
+    ).not.toBeNull();
+    expect(shownDevices(element)).toEqual(['LUNAR-2 AA']);
+
+    // Without a device the card of the new ones is left out, not told as "nothing found".
+    chooser.foundDevices.set([]);
+    await fixture.whenStable();
+    expect(element.querySelector('.chooser-nothing')).toBeNull();
+    expect(element.textContent).not.toContain(
+      'BLUETOOTH_DEVICE_CHOOSER.NEW_DEVICES',
+    );
+
+    chooser.cancel();
+    await fixture.whenStable();
+    expect(reasons()).toEqual(['chooser-hint']);
     fixture.destroy();
   });
 

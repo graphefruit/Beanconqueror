@@ -50,6 +50,16 @@ const NO_ACCESS = {
   settingsToo: false,
 } as const;
 
+/** `now` where it reads or offers something else than `before`, to announce it. */
+export function toldAnew(
+  before: SearchBlocked | undefined,
+  now: SearchBlocked | undefined,
+): SearchBlocked | undefined {
+  return now?.said !== before?.said || now?.action !== before?.action
+    ? now
+    : undefined;
+}
+
 /** The same reason reads the same and offers the same wherever the app searches. */
 export function searchBlocked(
   reason: SearchBlockedReason,

@@ -60,6 +60,10 @@ import {
   setupValues,
   swapPartner,
 } from '../../../stores/settings/scale-role-rules';
+import {
+  SearchBlocked,
+  toldAnew,
+} from '../../../stores/settings/search-blocked-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
@@ -414,8 +418,11 @@ export class ScaleSetupComponent {
     this.access.returned.pipe(takeUntilDestroyed()).subscribe(() => {
       const id = this.inSettingsFor;
       this.inSettingsFor = undefined;
-      if (id !== undefined && this.scale()?.id === id && this.scale().blocked) {
-        void this.devices.resumeScaleSearch(id);
+      const before = this.scale()?.id === id && this.scale()?.blocked;
+      if (id !== undefined && before) {
+        void this.devices
+          .resumeScaleSearch(id)
+          .then((blocked) => this.announceBlocked(toldAnew(before, blocked)));
       }
     });
     // Only the end of a search started here is spoken, as in the brew.
@@ -504,13 +511,22 @@ export class ScaleSetupComponent {
     }
     switch (scale.blocked?.action) {
       case 'ask':
-        void this.devices.allowScaleSearch(scale.id);
+        void this.devices
+          .allowScaleSearch(scale.id)
+          .then((blocked) => this.announceBlocked(blocked));
         break;
       case 'settings':
         void this.openSettings();
         break;
       default:
         this.devices.connectScaleNow(scale.id);
+    }
+  }
+
+  /** No search ran whose end would be spoken. */
+  private announceBlocked(blocked: SearchBlocked | undefined): void {
+    if (blocked) {
+      this.announcer.announce(this.translate.instant(blocked.said));
     }
   }
 

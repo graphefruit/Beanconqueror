@@ -623,7 +623,7 @@ export class CoffeeBluetoothDevicesService {
    * A device in use as the other kind of sensor that is one of `kind` too. While
    * it is connected it need not advertise, so no scan would find it.
    */
-  private connectedAsOther(kind: BluetoothTypes) {
+  public connectedAsOther(kind: BluetoothTypes) {
     const device =
       kind === BluetoothTypes.PRESSURE
         ? this.temperatureDevice

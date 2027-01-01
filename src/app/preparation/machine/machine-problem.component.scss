@@ -54,7 +54,14 @@ ul {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--bq-space-1) var(--bq-space-2);
+  gap: var(--bq-space-1) var(--bq-space-4);
+  // With the gap of the card 10 below the sentence.
+  margin-top: calc(var(--bq-space-1) + var(--bq-space-1) / 2);
+
+  // Flush with the button above it once it stands on a line of its own.
+  .m-text {
+    margin-inline-start: calc(-1 * var(--bq-space-2));
+  }
 }
 
 // The heading takes the focus so a screen reader starts there; it cannot be

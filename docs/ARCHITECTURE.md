@@ -1509,7 +1509,8 @@ thermometer instead.
 Where nothing can be searched, `SearchAccess` (`src/services/search-access.service.ts`)
 finds out why and `searchBlocked()` (`src/stores/settings/search-blocked-rules.ts`) puts it
 into words with the button that helps; the page of the scale, the search and the machine
-wizard all take both from there. Only a press asks for a permission. Once Android shows no
+wizard all take both from there. Only a press asks for a permission; without it no scan is
+started, as the native one would ask by itself. Once Android shows no
 question any more (`askable`), the button opens the settings of the app. Back from there the
 permission is read again, and the search goes on by itself if it is there: `returned` tells
 of it, not the end of `openSettings()`, which on Android comes at the same moment. iOS does

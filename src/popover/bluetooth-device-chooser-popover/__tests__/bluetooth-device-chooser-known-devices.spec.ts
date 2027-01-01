@@ -80,6 +80,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     | 'requestBluetoothPermissions'
     | 'enableIOSBluetooth'
     | 'scanForDevicesAndReport'
+    | 'connectedAsOther'
     | 'connectPickedDevice'
     | 'disconnectById'
     | 'disconnect'
@@ -135,6 +136,7 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
         scans.push(scan);
         return scan;
       }),
+      connectedAsOther: jasmine.createSpy().and.returnValue(undefined),
       connectPickedDevice: jasmine
         .createSpy()
         .and.callFake((_kind: unknown, _type: string, id: string) => {
@@ -525,6 +527,94 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       expect(chooser.searchHint()?.action).toBe('settings');
       expect(scans.length).toBe(before);
       expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
+    }),
+  );
+
+  it(
+    'starts no scan without the access, which would ask once more by itself, and still shows a sensor in use as the other kind',
+    withClock(async () => {
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      fake.connectedAsOther.and.returnValue({ id: 'ff', type: 'X', name: '' });
+      const chooser = await openChooser(BluetoothTypes.PRESSURE);
+
+      expect(fake.requestBluetoothPermissions).toHaveBeenCalledTimes(1);
+      expect(scans.length).toBe(0);
+      expect(chooser.newDevices().map((device) => device.id)).toEqual(['ff']);
+      expect(chooser.searchHint()?.action).toBe('ask');
+
+      fake.hasBluetoothPermission.and.resolveTo(true);
+      chooser.searchAgain();
+      await drainMicrotasks();
+      expect(scans.length).toBe(1);
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'still scans where Bluetooth seems to be off, as an iPhone may report it late',
+    withClock(async () => {
+      fake.isBleEnabled.and.resolveTo(false);
+      const chooser = await openChooser();
+
+      expect(chooser.searchHint()?.reason).toBe('bluetooth-off');
+      expect(scans.length).toBe(1);
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'announces the reason on the way back only where it changed',
+    withClock(async () => {
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      fake.permissionAskable.and.resolveTo(false);
+      const chooser = await openChooser();
+      announce.calls.reset();
+
+      resume.next();
+      await drainMicrotasks();
+      expect(announce).not.toHaveBeenCalled();
+
+      // Allowed in the settings, but Bluetooth is off.
+      fake.hasBluetoothPermission.and.resolveTo(true);
+      fake.isBleEnabled.and.resolveTo(false);
+      resume.next();
+      await drainMicrotasks();
+      expect(announce.calls.allArgs()).toEqual([
+        ['BLUETOOTH_DEVICE_CHOOSER_HINT.BLUETOOTH_OFF_SCREEN_READER()'],
+      ]);
+
+      // The card of a picked device likewise.
+      await pick(chooser, NEW_ID);
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      announce.calls.reset();
+      resume.next();
+      await drainMicrotasks();
+      expect(chooser.problem()?.reason).toBe('permission');
+      expect(announce.calls.allArgs()).toEqual([
+        ['BLUETOOTH_DEVICE_CHOOSER_HINT.NO_ACCESS_SCREEN_READER()'],
+      ]);
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'no longer says the access is missing once it was allowed for a picked device',
+    withClock(async () => {
+      fake.hasBluetoothPermission.and.resolveTo(false);
+      const chooser = await openChooser();
+      expect(chooser.searchHint()?.reason).toBe('permission');
+
+      fake.requestBluetoothPermissions.and.callFake(() => {
+        fake.hasBluetoothPermission.and.resolveTo(true);
+        return Promise.resolve(true);
+      });
+      await pick(chooser, NEW_ID);
+
+      expect(chooser.busy()?.step).toBe('searching');
+      expect(chooser.searchHint()).toBeUndefined();
+      // Nothing was searched for among the new devices.
+      expect(chooser.nothingFound()).toBeFalse();
+      chooser.cancel();
     }),
   );
 
