@@ -62,7 +62,7 @@ import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { AppClock } from '../../stores/core/app-clock';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { AsyncImageComponent } from '../async-image/async-image.component';
 

@@ -10,13 +10,15 @@ import { UILog } from '../../../services/uiLog';
 import { advance, createMockUILog, useFakeClock } from '../../../test-utils';
 import { SettingsStore } from '../../settings/settings.store';
 import { BrewCommands } from '../brew-commands';
-import { BrewFollowUps } from '../brew-follow-ups';
-import { BrewSaveRunner } from '../brew-save-runner';
+import { BrewFollowUps, type SavedBrew } from '../brew-follow-ups';
+import { BrewSaveRunner, type BrewFormSave } from '../brew-save-runner';
 import { FlowFiles } from '../flow-files';
 
 /** The ways of saving have specs of their own, with the real forms. */
 describe('BrewSaveRunner', () => {
   let add: jasmine.Spy;
+  let update: jasmine.Spy;
+  let followUps: { run: BrewFollowUps['run'] };
   let brew: Brew;
   let runner: BrewSaveRunner;
 
@@ -30,11 +32,16 @@ describe('BrewSaveRunner', () => {
       .and.callFake((entry: Brew) =>
         Promise.resolve({ entry: StorageClass.cloneData(entry), saved: true }),
       );
+    update = jasmine.createSpy('update').and.resolveTo(true);
+    followUps = { run: () => Promise.resolve() };
     TestBed.configureTestingModule({
       providers: [
-        { provide: BrewCommands, useValue: { add } },
-        { provide: BrewFollowUps, useValue: {} },
-        { provide: FlowFiles, useValue: {} },
+        { provide: BrewCommands, useValue: { add, update } },
+        { provide: BrewFollowUps, useValue: followUps },
+        {
+          provide: FlowFiles,
+          useValue: { delete: () => Promise.resolve() },
+        },
         {
           provide: UIAlert,
           useValue: {
@@ -132,6 +139,98 @@ describe('BrewSaveRunner', () => {
 
       expect((await saving).machineLogLost).toBeTrue();
       expect(storedNote()).toBe('Sweet');
+    });
+  });
+
+  it('hands on whose photos the form of an edited brew has changed', async () => {
+    const photos = { config: { uuid: 'a' }, attachments: ['photos/new.jpg'] };
+
+    const saved = await runner.edit({ brew, photos });
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(saved?.photos).toBe(photos);
+  });
+
+  describe('saving the brew of a form', () => {
+    const SAVED: SavedBrew = { brew: new Brew(), flowProfileLost: false };
+    let order: string[];
+
+    beforeEach(() => {
+      order = [];
+      followUps.run = async (_saved, way, closed) => {
+        order.push(`steps after ${way}`);
+        await closed;
+        order.push('told');
+      };
+    });
+
+    const formOf = (form: Partial<BrewFormSave> = {}): BrewFormSave => ({
+      way: 'byHand',
+      saving: signal(false),
+      store: () => {
+        order.push('stored');
+        return Promise.resolve(SAVED);
+      },
+      close: () => order.push('closed'),
+      ...form,
+    });
+    /** Its form takes a moment to leave. */
+    const closesSlowly = async () => {
+      order.push('closes');
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      order.push('closed');
+    };
+
+    it('closes it once all that follows is done', async () => {
+      await runner.saveForm(formOf());
+
+      expect(order).toEqual(['stored', 'steps after byHand', 'told', 'closed']);
+    });
+
+    it('closes one that closes first as soon as the brew is stored, and tells the user behind it', async () => {
+      const saving = runner.saveForm(
+        formOf({ closesFirst: true, close: closesSlowly }),
+      );
+      await advance(299);
+      expect(order).toEqual(['stored', 'closes', 'steps after byHand']);
+
+      await advance(1);
+      await saving;
+
+      expect(order.slice(3)).toEqual(['closed', 'told']);
+    });
+
+    it('lets all follow also where a form that closes first does not close', async () => {
+      const form = formOf({
+        closesFirst: true,
+        close: () => Promise.reject(new Error('overlay does not exist')),
+      });
+
+      await runner.saveForm(form);
+
+      expect(order).toEqual(['stored', 'steps after byHand', 'told']);
+      expect(form.saving()).toBeTrue();
+    });
+
+    it('stores it once, however often somebody asks for it', async () => {
+      const form = formOf({ closesFirst: true });
+
+      await Promise.all([runner.saveForm(form), runner.saveForm(form)]);
+      await runner.saveForm(form);
+
+      expect(order.filter((one) => one === 'stored').length).toBe(1);
+    });
+
+    it('leaves the form open where the brew was not stored', async () => {
+      const form = formOf({
+        closesFirst: true,
+        store: () => Promise.resolve(undefined),
+      });
+
+      await runner.saveForm(form);
+
+      expect(order).toEqual([]);
+      expect(form.saving()).toBeFalse();
     });
   });
 });

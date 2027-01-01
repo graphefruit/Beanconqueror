@@ -417,21 +417,6 @@ describe('leaving the form of a brew', () => {
       expect(waiting()).toBe(draft);
       expect(form.messages.texts).toEqual([]);
     });
-
-    it('that was saved waits no more, and another one does', async () => {
-      const draft = draftOf('this morning');
-      await openNew(draft);
-
-      await form.get(BrewDuties).close();
-      expect(form.closed).toBe(1);
-      expect(waiting()).toBeUndefined();
-
-      form.close();
-      TestBed.resetTestingModule();
-      await openNew(draft, { bean_preset: { config: { uuid: 'brazil' } } });
-      await form.get(BrewDuties).close();
-      expect(waiting()).toBe(draft);
-    });
   });
 
   describe('and giving it up', () => {
@@ -590,7 +575,7 @@ describe('leaving the form of a brew', () => {
       enter('note', 'for guests');
       await leave();
 
-      await form.get(BrewDuties).close();
+      await form.modal.element.dismiss();
       await heard();
 
       expect(form.questions.title).toBeUndefined();

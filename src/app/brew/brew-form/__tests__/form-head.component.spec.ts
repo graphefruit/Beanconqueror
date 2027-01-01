@@ -53,6 +53,26 @@ describe('the title row of the form', () => {
     expect(told).toEqual([{ do: 'save' }]);
   });
 
+  it('shows a tick in the place of "Save" once the brew is stored', async () => {
+    fixture.componentRef.setInput('saves', true);
+    const tick = () => element.querySelector('app-head-save ion-icon');
+    for (const progress of [undefined, 'runs'] as const) {
+      fixture.componentRef.setInput('progress', progress);
+      await fixture.whenStable();
+      expect(tick()).withContext(`${progress}`).toBeNull();
+    }
+
+    fixture.componentRef.setInput('progress', 'done');
+    await fixture.whenStable();
+
+    expect(tick()).not.toBeNull();
+    // The word is still there for its room, and nothing is read out for the tick.
+    expect(element.querySelector('app-head-save .word').textContent).toBe(
+      'Save',
+    );
+    expect(tick().getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('says below the title where the values come from, and what was left out', async () => {
     await shows({
       text: 'Filled in like today, 07:42',

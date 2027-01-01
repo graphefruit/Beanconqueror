@@ -284,7 +284,9 @@ that makes this data in a file beside it, one line in `BrewFormView` and its pla
 `brew-form.component.html`. A new sheet is a name in `BrewSheet`, a file in `src/app/brew/sheets/`
 that exports `open`, and one line in `brew-form-sheets.ts`. A spec has the whole form on a stand-in
 for its session with `OpenedForm`, and its brew alone with `HeldBrew`
-(`src/app/brew/brew-form/__tests__/`).
+(`src/app/brew/brew-form/__tests__/`). What is stored of a brew, and what follows, is tested with
+the storages of the app: `new BrewSaveHarness(NewBrewForm)` has the new form in any build, on a
+`BrewingSession` that does what the keys of the bar ask for.
 
 The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
@@ -1356,6 +1358,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What is special to a machine in the new brew form                        | `MACHINE_FACES`                                                        | `src/app/brew/machines/`                                      |
 | A shot that a brew takes over from its machine, with its undo            | `withImport()`                                                         | `src/stores/brews/brew-entry-import-rules.ts`                 |
 | What the session is asked for, and what a brew of the new form stores    | `planOf()`, `brewOf()`, `besideBrew()`, `savedTime()`                  | `src/stores/brews/brew-entry-save-rules.ts`                   |
+| Store the brew of a form once, let follow what has to, and close it      | `BrewSaveRunner.saveForm()`; `closesFirst`: before anything is asked   | `src/stores/brews/brew-save-runner.ts`                        |
 | Extraction yield and grams per litre of a brew, unrounded                | `extractionYield()`, `gramsPerLiter()`                                 | `src/stores/brews/brew-extraction-rules.ts`                   |
 | Each field of a brew: its place, kind, unit, tools; which a brew has     | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
 | The heading of a card of the brew form: its text and its sign            | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
@@ -1400,6 +1403,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether what the head has below its bar has rolled away under it         | `rollsAwayUnderBar()` there, `headBelowBar()` in the bar               | `src/components/header/rolling-heads.ts`                      |
 | The screen stays on as long as a page is open and wants it               | `injectScreenOn()`                                                     | `src/app/brew/screen-on.ts`                                   |
 | The bar at the foot of the new brew form and its live view               | `barOf()`, `sessionActionOf()`; `app-brew-bar` with `round`            | `src/stores/brews/brew-bar-rules.ts`                          |
+| A tick on the key that has saved something, in the place of its word     | mixins `word`, `tick`, `movement`                                      | `src/theme/_done-tick.scss`                                   |
 | The column of a brew on a wide screen; the whole width instead of it     | `--bq-brew-column`; set to `100%` by the page                          | `src/theme/bq-tokens.scss`                                    |
 | An outline for a bean, scale, grinder, frozen, roasted, vessel, buy …    | `ion-icon name="beanconqueror-nodo-…"`, thawed `…-iconoven-thaw`       | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet side by side while they fit, Cancel first         | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
@@ -1456,6 +1460,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A task after the next frame (not before its paint), with `DestroyRef`    | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 | Data for the parts of a screen of which only what has changed is new     | `keptView()`, `keptParts()`                                            | `src/classes/angular/kept-view.ts`                            |
 | Whether a brew is recorded right now, in whichever form                  | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
+| Let the next brew wait for what the one before has still to ask          | `OpenQuestions`: `hold()`, `answered()`                                | `src/stores/brews/open-questions.ts`                          |
 | The graph of a brew from before its start until after its end            | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
 | The numbers of a brew before, in and after the shot, none rendered anew  | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |
 | A text that can change with every frame, past every signal               | `oncePerFrame()`, `writeText()`                                        | `src/components/brews/live/readings/frame-writer.ts`          |

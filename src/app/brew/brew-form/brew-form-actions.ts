@@ -56,6 +56,7 @@ export class BrewFormActions {
   };
 
   public run(told: Told): void {
+    this.countdown.stop();
     if (told.do !== 'enter') {
       // A number that is still being typed counts before whatever this does.
       leaveField(this.page.nativeElement);

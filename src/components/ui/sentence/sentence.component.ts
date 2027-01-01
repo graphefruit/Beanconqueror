@@ -82,6 +82,7 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
       color: var(--bq-sentence-figure-color, inherit);
       font-size: var(--bq-sentence-figure, 1.0625em);
       font-weight: var(--bq-sentence-figure-weight, 600);
+      padding-inline-start: var(--bq-sentence-figure-pad, 0);
       line-height: 1;
       unicode-bidi: embed;
     }

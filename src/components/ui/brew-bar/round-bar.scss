@@ -1,3 +1,5 @@
+@use '../../../theme/done-tick';
+
 // The bar of the new brew form, on top of brew-bar.component.scss: 68 high at 100 %, what
 // can be tapped is round, and beside the main button the sign stands over the word. Its
 // widths go by the size of the text, not by the screen; on a wide one it keeps to the
@@ -84,11 +86,24 @@
       font-size: 1.1875em;
     }
 
-    // Held down, or counting down to the brew: the same button, not another one.
+    // Held down, counting down to the brew, or storing it: the same button, not another one.
     &:active,
-    &[aria-disabled] {
+    &[aria-disabled],
+    &.saves {
       background: var(--bq-action-primary-shade);
       opacity: 1;
+    }
+
+    &.saved {
+      position: relative;
+
+      > :not(.tick) {
+        @include done-tick.word;
+      }
+
+      > .tick {
+        @include done-tick.tick;
+      }
     }
   }
 
@@ -204,3 +219,5 @@
     opacity: 0;
   }
 }
+
+@include done-tick.movement;

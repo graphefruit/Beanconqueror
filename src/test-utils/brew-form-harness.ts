@@ -112,7 +112,7 @@ export class BrewFormHarness {
         WATER: [...(data.waters ?? [])],
         VESSEL: [...(data.vessels ?? [])],
       }),
-      instead,
+      [...BrewForm.providers(this.around), ...instead],
     );
     this.around.speakEnglish();
     TestBed.inject(UIHelper).setAppReady(2);
@@ -209,7 +209,11 @@ export class BrewFormHarness {
     if (this.page.liveViewOpen()) {
       await this.tap('Back to the brew');
     }
-    await this.tap('Back');
+    await this.tap(BrewForm.leaves);
+    // The form that asks in a sheet of its own; the other one asks the app, which answers yes.
+    if (this.around.closeDialog('', { data: 'discard', role: 'answered' })) {
+      await advance();
+    }
   }
 
   /**

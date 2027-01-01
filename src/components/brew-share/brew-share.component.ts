@@ -34,7 +34,7 @@ import {
 } from '../../stores/brews/brew-share-card-rules';
 import { numberText } from '../../stores/core/number-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
-import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ShareSheetComponent,

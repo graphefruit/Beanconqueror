@@ -27,7 +27,7 @@ import {
 import { formPreview } from '../../../stores/brews/brew-form-preview-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
-import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { StarRatingComponent } from '../../ui/star-rating/star-rating.component';
 import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';

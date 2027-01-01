@@ -5,14 +5,12 @@ import { IonModalToken } from '@ionic/angular';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import { injectScreenOn } from '../screen-on';
 import { BrewAnew } from './brew-anew';
-import { BrewEntryState } from './brew-entry-state';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { DoubleTap } from './double-tap';
-import { KeptDraft } from './kept-draft';
 import { injectWebhookLesson } from './webhook-lesson';
 
 /**
@@ -24,8 +22,6 @@ import { injectWebhookLesson } from './webhook-lesson';
 export class BrewDuties {
   private readonly modal = inject(IonModalToken, { optional: true });
   private readonly mode = inject(BREW_FORM_MODE);
-  private readonly brew = inject(BrewEntryState);
-  private readonly draft = inject(KeptDraft);
   private readonly place = inject(BrewPlace);
   private readonly leaving = new BrewLeaving();
   private readonly anew = new BrewAnew();
@@ -70,11 +66,5 @@ export class BrewDuties {
   /** "Start anew": the brew gives way to a new one, and only a message can bring it back. */
   public beginAnew(): Promise<void> {
     return this.anew.begin();
-  }
-
-  /** The brew is stored: its form closes, and no draft of it waits any more. */
-  public async close(): Promise<void> {
-    this.draft.drop(this.brew.entry().uuid);
-    await this.modal?.dismiss({ dismissed: true });
   }
 }

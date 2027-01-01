@@ -39,6 +39,12 @@ import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { announceStep } from '../../settings/group/open-choice';
 
+/** Which of several bags a sheet asks about, from 1. */
+export interface BagPlace {
+  readonly at: number;
+  readonly of: number;
+}
+
 /** What the sheet shows and how it stores the answer. */
 export interface BeanArchiveSheetProps {
   readonly name: string;
@@ -54,6 +60,14 @@ export interface BeanArchiveSheetProps {
   readonly left?: number;
   /** All of the bag went into frozen portions. */
   readonly frozen?: boolean;
+  /** Asked by the form of a brew: "Keep" in place of "Cancel", and half stars where they are given. */
+  readonly keeps?: boolean;
+  readonly place?: BagPlace;
+  /**
+   * Told the rating and the note as somebody has changed them, with each change: who wipes the
+   * sheet away has given them all the same.
+   */
+  readonly given?: (values: Partial<ArchivedValues>) => void;
   readonly language: string;
   /** Stores the answer and resolves whether it was stored; reports a failure itself. */
   readonly save: (values: ArchivedValues) => Promise<boolean>;
@@ -70,6 +84,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
  * the bean is found, then its rating and note to give a last verdict, with
  * "Archive" and "Cancel" fixed below. Archiving stores both in one write;
  * the sheet stays open when that fails, the store has said why.
+ * The form of a brew asks about its bags one after the other, `place` says which.
  */
 @Component({
   selector: 'app-bean-archive-sheet',
@@ -121,6 +136,14 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       color: var(--bq-text-secondary);
     }
 
+    .place {
+      display: block;
+      color: var(--bq-text-secondary);
+      font-size: var(--bq-type-caption);
+      font-weight: 600;
+      line-height: var(--bq-leading-caption);
+    }
+
     .stars {
       display: flex;
       flex-wrap: wrap;
@@ -154,7 +177,11 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       [title]="'BEAN_ARCHIVE_SHEET_TITLE' | translate: { name: name() }"
       [closable]="!saving()"
       (closed)="close($event)"
-    />
+    >
+      @if (place(); as place) {
+        <span class="place">{{ 'EMPTY_BAG.PLACE' | translate: place }}</span>
+      }
+    </app-sheet-head>
     <ion-content>
       <app-sheet-edge />
       <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
@@ -168,8 +195,11 @@ const FLOWING_ANSWERS_SCALE = 1.75;
               <app-star-rating
                 [label]="'BREW_DATA_RATING' | translate"
                 [describedBy]="suggested() ? hintId : null"
+                [brass]="keeps()"
+                [half]="rating().half ?? false"
                 [value]="value()"
                 (valueChange)="choose($event)"
+                (announce)="keeps() && announce($event)"
               />
               <!-- The checked star says the number already. -->
               <span class="number" aria-hidden="true">{{ ratingText() }}</span>
@@ -200,7 +230,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
             [multiline]="true"
             [wide]="true"
             [value]="noteText()"
-            (valueChange)="noteText.set($event)"
+            (valueChange)="write($event)"
           />
         </app-cell-grid>
       }
@@ -221,7 +251,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
           [disabled]="saving()"
           (click)="close($event.target)"
         >
-          {{ 'CANCEL' | translate }}
+          {{ (keeps() ? 'EMPTY_BAG.KEEP' : 'CANCEL') | translate }}
         </ion-button>
         <ion-button
           class="bq-primary"
@@ -247,6 +277,9 @@ export class BeanArchiveSheetComponent {
   public readonly note = input('');
   public readonly left = input<number | undefined>(undefined);
   public readonly frozen = input(false);
+  public readonly keeps = input(false);
+  public readonly place = input<BagPlace>();
+  public readonly given = input<BeanArchiveSheetProps['given']>();
   public readonly language = input('en');
   public readonly save =
     input.required<(values: ArchivedValues) => Promise<boolean>>();
@@ -311,15 +344,19 @@ export class BeanArchiveSheetComponent {
     tablet: boolean,
     props: BeanArchiveSheetProps,
   ): Promise<ArchivedValues | undefined> {
+    const { name, place } = props;
     const { data, role } = await openSheet<ArchivedValues>(modalController, {
       component: BeanArchiveSheetComponent,
       props: { ...props },
       tablet,
       focus: 'title',
       // The title in the head is a heading, not the dialog's name.
-      label: translate.instant('BEAN_ARCHIVE_SHEET_TITLE', {
-        name: props.name,
-      }) as string,
+      label: [
+        translate.instant('BEAN_ARCHIVE_SHEET_TITLE', { name }) as string,
+        ...(place
+          ? [translate.instant('EMPTY_BAG.PLACE', place) as string]
+          : []),
+      ].join(', '),
     });
     return role === ARCHIVED ? data : undefined;
   }
@@ -327,9 +364,18 @@ export class BeanArchiveSheetComponent {
   protected choose(value: number): void {
     this.touched.set(true);
     this.value.set(value);
+    this.tellGiven();
+  }
+
+  protected write(note: string): void {
+    this.noteText.set(note);
+    this.tellGiven();
   }
 
   protected async archive(from: EventTarget | null): Promise<void> {
+    if (this.saving()) {
+      return;
+    }
     const values: ArchivedValues = {
       rating: this.asks().rating ? this.value() : this.rating().value,
       note: this.asks().note ? this.noteText() : this.note(),
@@ -353,7 +399,14 @@ export class BeanArchiveSheetComponent {
     await closeSheet(from, undefined, 'cancel');
   }
 
-  private text(key: string, params?: Record<string, unknown>): string {
+  private tellGiven(): void {
+    this.given()?.({
+      ...(this.touched() && { rating: this.value() }),
+      ...(this.noteText() !== this.note() && { note: this.noteText() }),
+    });
+  }
+
+  private text(key: string, params?: object): string {
     return this.translate.instant(key, params) as string;
   }
 }

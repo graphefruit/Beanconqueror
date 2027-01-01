@@ -12,6 +12,7 @@ import type {
   BrewPlan,
   BrewSession,
   Measured,
+  Shot,
 } from '../../../brew-session/brew-session';
 import { fieldsWith, storedOne } from '../../../stores/brews/brew-choice-rules';
 import type {
@@ -40,11 +41,16 @@ import type {
 } from '../../../stores/brews/brew-entry-open-rules';
 import { isBegun, shownValues } from '../../../stores/brews/brew-entry-rules';
 import {
+  besideBrew,
   brewOf,
   planOf,
   withClocks,
 } from '../../../stores/brews/brew-entry-save-rules';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
+import type {
+  EditedBrew,
+  NewBrew,
+} from '../../../stores/brews/brew-save-runner';
 import { withShotTime } from '../../../stores/brews/shot-import-rules';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewFormSources } from './brew-form-sources';
@@ -200,6 +206,19 @@ export class BrewEntryState {
       style: this.style(),
       fields: this.fields(),
     });
+  }
+
+  /** For BrewSaveRunner; `shot` is what the brew session has given for that. */
+  public toSave(shot: Shot | undefined): NewBrew & EditedBrew {
+    const entry = this.whole();
+    return {
+      ...besideBrew(entry, shot, this.fields()),
+      brew: toLegacyBrew(
+        brewOf(entry, { measured: this.measured() }, this.fields()),
+      ),
+      formerGraph: this.now().opened.stored?.flow_profile,
+      photos: entry.photos,
+    };
   }
 
   /** Whether something would be lost if the form closed now. */

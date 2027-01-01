@@ -124,7 +124,7 @@ describe('the form of a brew', () => {
   it('plays a shot with its bar: what stands above changes with it', async () => {
     await form.filled();
     const before = cards();
-    expect(form.all('app-form-head .head-save').length).toBe(1);
+    expect(form.all('app-form-head app-head-save button').length).toBe(1);
 
     tap(bar(), 'Start timer');
     expect(form.session.pressed).toEqual(['start']);
@@ -132,7 +132,7 @@ describe('the form of a brew', () => {
     await form.drawn();
 
     // It cannot be saved while it runs, neither above nor below.
-    expect(form.all('app-form-head .head-save').length).toBe(0);
+    expect(form.all('app-form-head app-head-save button').length).toBe(0);
     tap(bar(), 'Done');
     form.session.stop();
     await form.drawn();
