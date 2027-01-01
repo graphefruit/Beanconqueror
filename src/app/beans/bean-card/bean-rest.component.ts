@@ -8,21 +8,27 @@ import {
 
 import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
+import { ValueText } from '../../../stores/core/value-text';
+import {
+  BeanCardLineComponent,
+  BeanLinePart,
+} from './bean-card-line.component';
 import { BeanRestLine } from './bean-card-texts';
 
 /**
- * The rest of a bag below the head of a bean card: "213 g von 250 g" over a bar filled
- * in proportion, red from a quarter left and in the colour of ice while frozen; several
- * portions with their grams, without a bar. Only shown: the card says it with its name.
- * `small` keeps both in one line for the compact view; `large` stands in the head of the
- * details, with how many brews the rest is enough for at the end.
+ * What is left of a bag and its age below the head of a bean card: "213 g von 250 g" and
+ * "14 Tage alt" over a bar filled in proportion, red from a quarter left and in the colour
+ * of ice while frozen, a piece for each of several portions. Only shown: the card says it
+ * with its name. `small` keeps age, a short bar and the rest in one line for the compact
+ * view, where a frozen bean has its `state` in the place of the age; `large` stands in the
+ * head of the details, with how many brews the rest is enough for at the end.
  */
 @Component({
   selector: 'app-bean-rest',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RestBarComponent],
+  imports: [BeanCardLineComponent, RestBarComponent],
   styles: `
-    /* 14, the amount 22 in the digits font, the bag quieter; the bar 4 below. */
+    /* 14, the amounts 22 in the digits font, the bag quieter; the bar 4 below. */
     :host {
       display: flex;
       flex-direction: column;
@@ -48,17 +54,22 @@ import { BeanRestLine } from './bean-card-texts';
       white-space: nowrap;
     }
 
-    .bq-figure {
-      font-size: var(--bq-type-card-value);
+    .age {
+      color: var(--bq-text-primary);
     }
 
-    :host(.low) .strong {
-      color: var(--bq-text-accent);
+    .bq-figure {
+      font-size: var(--bq-type-card-value);
     }
 
     .quiet,
     .side {
       color: var(--bq-text-secondary);
+    }
+
+    .low {
+      font-weight: 600;
+      color: var(--bq-text-accent);
     }
 
     :host(.missing) .quiet {
@@ -68,18 +79,49 @@ import { BeanRestLine } from './bean-card-texts';
     :host(.small) {
       flex-flow: row wrap;
       align-items: center;
-      gap: 0 var(--bq-space-3);
+      gap: 0 calc(var(--bq-space-1) * 2.5);
 
-      .bq-figure {
+      .row {
+        display: contents;
+      }
+
+      .text {
+        order: 3;
+        margin-inline-start: auto;
+      }
+
+      .text .bq-figure {
         font-size: var(--bq-type-lead);
       }
 
+      .age .bq-figure {
+        font-size: var(--bq-type-body);
+      }
+
       app-rest-bar {
+        order: 2;
         flex: 1;
         min-width: 4em;
         max-width: 150px;
+        height: calc(var(--bq-space-1) * 1.75);
         margin-inline-start: auto;
       }
+    }
+
+    :host(.small.barred) .text {
+      margin-inline-start: 0;
+    }
+
+    /* The bar takes the line below both. */
+    :host(.small.wrapped) app-rest-bar {
+      order: 4;
+      flex-basis: 100%;
+      max-width: none;
+    }
+
+    /* The word behind the days moves below them where the card is too narrow. */
+    :host(.wrapped) .age .bq-figure {
+      white-space: normal;
     }
 
     :host(.large) {
@@ -92,54 +134,52 @@ import { BeanRestLine } from './bean-card-texts';
   `,
   host: {
     '[class.large]': 'large()',
-    '[class.small]': 'small() && !largeText()',
-    '[class.low]': 'rest().low',
-    '[class.missing]': '!rest().portions && rest().share === undefined',
+    '[class.small]': 'small()',
+    '[class.barred]': 'rest()?.share !== undefined',
+    '[class.wrapped]': 'largeText()',
+    '[class.missing]': '!!rest() && !rest().strong',
   },
   template: `
     <span class="row">
-      <span class="text">
-        @if (rest().figure; as figure) {
-          <!-- prettier-ignore -->
-          <span class="strong bq-figure">{{ figure.number }}<small>&#160;{{ figure.unit }}</small></span>
-        } @else if (rest().strong) {
-          <span class="strong">{{ strong() }}</span>
+      @if (rest(); as rest) {
+        <!-- prettier-ignore -->
+        <span class="text">@if (rest.figure; as figure) {<span class="strong bq-figure">{{ figure.number }}<small>&#160;{{ figure.unit }}</small></span>} @else if (rest.strong) {<span class="strong">{{ rest.strong }}</span>}@if (rest.quiet) {<span class="quiet">{{ rest.strong ? ' ' : '' }}{{ rest.quiet }}</span>}@if (rest.note) {<span class="quiet">&#160;· <span [class.low]="rest.share > 0">{{ rest.note }}</span></span>}</span>
+        @if (rest.side; as side) {
+          <span class="side">{{ side }}</span>
         }
-        @if (rest().quiet) {
-          <span class="quiet">{{ quiet() }}</span>
-        }
-      </span>
-      @if (rest().side; as side) {
-        <span class="side">{{ side }}</span>
+      }
+      @if (age(); as age) {
+        <!-- prettier-ignore -->
+        <span class="age">@if (age.figure; as figure) {<span class="bq-figure">{{ figure.number }}<small>&#160;{{ figure.unit }}</small></span>} @else {{{ age.shown }}}</span>
+      } @else if (state().length > 0) {
+        <app-bean-card-line [parts]="state()" />
       }
     </span>
-    @if (rest().share !== undefined) {
+    @if (rest()?.parts; as parts) {
+      @if (!small()) {
+        <app-rest-bar [parts]="parts" [tone]="tone()" />
+      }
+    } @else if (rest()?.share !== undefined) {
       <app-rest-bar [value]="rest().share" [tone]="tone()" [large]="large()" />
     }
   `,
 })
 export class BeanRestComponent {
-  public readonly rest = input.required<BeanRestLine>();
+  /** None where the card only has the age to show. */
+  public readonly rest = input<BeanRestLine | undefined>();
+  /** "14 Tage alt", "14 Tage alt · pausiert". */
+  public readonly age = input<ValueText | undefined>();
+  /** Without an age: the state of a frozen bean. */
+  public readonly state = input<readonly BeanLinePart[]>([]);
   /** In the head of the details. */
   public readonly large = input(false, { transform: booleanAttribute });
   /** In one line, for the compact view. */
   public readonly small = input(false);
 
-  /** Each takes a line of its own. */
   protected readonly largeText = largeTextOfApp();
 
   protected readonly tone = computed(() => {
     const { frozen, low } = this.rest();
     return frozen ? 'frozen' : low ? 'low' : 'plain';
-  });
-  /** "leer ·" where a note on the bag follows. */
-  protected readonly strong = computed(() => {
-    const { strong, dot } = this.rest();
-    return dot ? `${strong}\u00a0·` : strong;
-  });
-  /** The space before the note belongs to it, so the two keep one line. */
-  protected readonly quiet = computed(() => {
-    const { strong, quiet } = this.rest();
-    return strong ? ` ${quiet}` : quiet;
   });
 }

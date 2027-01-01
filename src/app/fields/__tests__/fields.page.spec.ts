@@ -12,8 +12,10 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
+import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
@@ -24,9 +26,11 @@ describe('FieldsPage', () => {
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let editCustomParameters: jasmine.Spy;
   let focus: string | null;
+  let settings: Settings;
 
   beforeEach(() => {
     focus = null;
+    settings = new Settings();
     entries = signal<IPreparation[]>([]);
     editCustomParameters = jasmine
       .createSpy('editCustomParameters')
@@ -52,8 +56,12 @@ describe('FieldsPage', () => {
         { provide: PreparationStore, useValue: { entries } },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
         {
+          provide: BrewUsageStore,
+          useValue: { byPreparation: signal(new Map()) },
+        },
+        {
           provide: SettingsStore,
-          useValue: { settings: signal(new Settings()) },
+          useValue: { settings: signal(settings) },
         },
       ],
     });
@@ -73,11 +81,22 @@ describe('FieldsPage', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-item'),
     ].map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
 
-  it('is named "Fields" and lists each method with its fields, then the template for those without', async () => {
+  const heads = (fixture: ComponentFixture<unknown>) =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('h2')].map(
+      (head) => head.getAttribute('aria-label') ?? head.textContent?.trim(),
+    );
+
+  it('lists the template first, then the methods that follow it and those with own fields, each with its count', async () => {
     entries.set([
       storedPreparation('v', { name: 'V60', use_custom_parameters: true }),
-      storedPreparation('a', { name: 'AeroPress' }),
-      storedPreparation('c', { name: 'Chemex' }),
+      storedPreparation('c', {
+        name: 'Chemex',
+        type: PREPARATION_TYPES.CHEMEX,
+      }),
+      storedPreparation('a', {
+        name: 'AeroPress',
+        type: PREPARATION_TYPES.AEROPRESS,
+      }),
     ]);
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;
@@ -85,25 +104,116 @@ describe('FieldsPage', () => {
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
       de.FIELDS_TITLE,
     );
-    expect(element.querySelector('app-section-title')?.textContent).toContain(
-      de.PREPARATION_LIST_TITLE,
-    );
+    expect(heads(fixture)).toEqual([
+      'Brühung',
+      'Wie Vorlage: 2 Zubereitungen',
+      'Eigene Felder: 1 Zubereitung',
+      'Bohne',
+    ]);
     const shown = rows(fixture);
-    expect(shown[0]).toBe(`AeroPress ${de.PREPARATION_DETAIL_FIELDS_TEMPLATE}`);
-    expect(shown[2]).toMatch(/^V60 \d+ von 25 im Formular$/);
-    expect(shown[3]).toBe(`${de.FIELDS_TEMPLATE} gilt für AeroPress, Chemex`);
+    // A filter that follows the template has no first drip: one less than the template.
+    expect(shown.slice(0, 3)).toEqual([
+      'Vorlage 14 von 25 im Formular · nichts vorbelegt',
+      'AeroPress 13 Felder',
+      'Chemex 13 Felder',
+    ]);
+    expect(shown[3]).toMatch(/^V60 \d+ Felder$/);
+    expect(element.querySelectorAll('ion-item app-thumb').length).toBe(4);
+  });
+
+  it('says what a new brew takes, and that it is as in the template only where own fields leave it to that one', async () => {
+    settings.manage_parameters.set_last_coffee_brew = true;
+    const own = storedPreparation('o', {
+      name: 'Own',
+      use_custom_parameters: true,
+    });
+    Object.assign(own.manage_parameters, { set_last_coffee_brew: true });
+    entries.set([
+      storedPreparation('v', { name: 'V60', type: PREPARATION_TYPES.V60 }),
+      own,
+      storedPreparation('p', { name: 'Plain', use_custom_parameters: true }),
+    ]);
+    const shown = rows(await render());
+
+    expect(shown[0]).toBe('Vorlage 14 von 25 im Formular · 10 vorbelegt');
+    expect(shown[1]).toBe('V60 13 Felder · 9 vorbelegt');
+    expect(shown[2]).toMatch(/^Own \d+ Felder · \d+ vorbelegt$/);
+    expect(shown[3]).toMatch(
+      /^Plain \d+ Felder · \d+ vorbelegt nach der Vorlage$/,
+    );
+  });
+
+  it('ends the chevron of a row as far from the edge as its words begin', async () => {
+    const element = (await render()).nativeElement as HTMLElement;
+    const row = element.querySelector('ion-item');
+    const chevron = () => row.shadowRoot?.querySelector('.item-detail-icon');
+    for (let frame = 0; frame < 60 && !chevron(); frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+
+    expect(getComputedStyle(chevron()).marginInlineEnd).toBe('0px');
+  });
+
+  it('has no group without a method: all with own fields, an archived one left out', async () => {
+    const archived = storedPreparation('x', { name: 'Old press' });
+    archived.finished = true;
+    entries.set([
+      archived,
+      storedPreparation('v', { name: 'V60', use_custom_parameters: true }),
+    ]);
+    const fixture = await render();
+
+    expect(heads(fixture)).toEqual([
+      'Brühung',
+      'Eigene Felder: 1 Zubereitung',
+      'Bohne',
+    ]);
+    expect(rows(fixture).join()).not.toContain('Old press');
+  });
+
+  it('calls a method without a name by its type', async () => {
+    entries.set([
+      storedPreparation('v', { name: '', type: PREPARATION_TYPES.V60 }),
+    ]);
+
+    expect(rows(await render())[1]).toBe('V60 13 Felder');
+  });
+
+  it('says when the card of the bean is fuller than it has room for', async () => {
+    Object.assign(settings.bean_visible_list_view_parameters, {
+      url: true,
+      cost: true,
+      beanMix: true,
+      roast: true,
+      roast_range: true,
+      bean_roasting_type: true,
+      aromatics: true,
+      rating: true,
+      roaster: true,
+    });
+
+    expect(rows(await render()).at(-1)).toMatch(
+      /^Auf der Karte Standard: \d+ Werte, Platz für 6$/,
+    );
   });
 
   it('opens the fields of a method in its dialog', async () => {
-    const v60 = storedPreparation('v', { name: 'V60' });
+    const v60 = storedPreparation('v', {
+      name: 'V60',
+      type: PREPARATION_TYPES.V60,
+    });
     entries.set([v60]);
     const fixture = await render();
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('ion-item')
-      ?.click();
+      .querySelectorAll<HTMLElement>('ion-item')[1]
+      .click();
 
-    expect(editCustomParameters).toHaveBeenCalledOnceWith(v60);
+    expect(editCustomParameters).toHaveBeenCalledOnceWith(
+      v60,
+      undefined,
+      'form',
+    );
   });
 
   it('shows the template and the beans without methods, and opens them in the stack of its tab', async () => {
@@ -113,16 +223,12 @@ describe('FieldsPage', () => {
     );
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(
-      [...element.querySelectorAll('app-section-title')].map((title) =>
-        title.textContent?.trim(),
-      ),
-    ).toEqual([de.NAV_BEANS]);
-    // The defaults: the card holds more than six values from before.
+    expect(heads(fixture)).toEqual(['Brühung', 'Bohne']);
+    // The defaults from before: one more in standard than it has room for.
     expect(rows(fixture)).toEqual([
-      `${de.FIELDS_TEMPLATE} gilt für keine Zubereitung`,
+      'Vorlage 14 von 25 im Formular · nichts vorbelegt',
       `${de.FIELDS_BEANS_FORM} 24 Felder`,
-      `${de.FIELDS_BEANS_CARD} 9 Werte`,
+      `${de.FIELDS_BEANS_CARD} Standard: 7 Werte, Platz für 6`,
     ]);
     const items = element.querySelectorAll<HTMLElement>('ion-item');
     const route = TestBed.inject(ActivatedRoute);
@@ -133,12 +239,16 @@ describe('FieldsPage', () => {
       [['beans/card'], { relativeTo: route }],
     ]);
   });
+
   it('says the methods and the beans anew when the language of the app changes', async () => {
-    entries.set([storedPreparation('a', { name: 'AeroPress' })]);
+    entries.set([
+      storedPreparation('a', {
+        name: 'AeroPress',
+        type: PREPARATION_TYPES.AEROPRESS,
+      }),
+    ]);
     const fixture = await render();
-    expect(rows(fixture)[0]).toBe(
-      `AeroPress ${de.PREPARATION_DETAIL_FIELDS_TEMPLATE}`,
-    );
+    expect(rows(fixture)[1]).toBe('AeroPress 13 Felder');
 
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
@@ -146,15 +256,17 @@ describe('FieldsPage', () => {
     await fixture.whenStable();
 
     expect(rows(fixture)).toEqual([
-      `AeroPress ${en.PREPARATION_DETAIL_FIELDS_TEMPLATE}`,
-      `${en.FIELDS_TEMPLATE} applies to AeroPress`,
+      'Template 14 of 25 in the form · none prefilled',
+      'AeroPress 13 fields',
       `${en.FIELDS_BEANS_FORM} 24 fields`,
-      `${en.FIELDS_BEANS_CARD} 9 values`,
+      `${en.FIELDS_BEANS_CARD} Standard: 7 values, room for 6`,
     ]);
   });
 
   it('opens at the fields of a bean when a bean way leads here', async () => {
-    entries.set([storedPreparation('v', { name: 'V60' })]);
+    entries.set([
+      storedPreparation('v', { name: 'V60', type: PREPARATION_TYPES.V60 }),
+    ]);
     focus = 'fields.beans';
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

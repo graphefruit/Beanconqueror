@@ -95,9 +95,7 @@ export class BrewFieldSheetComponent {
   }
 
   protected switchInForm(on: boolean): void {
-    this.height.set(
-      Math.ceil(this.body().nativeElement.getBoundingClientRect().height),
-    );
+    this.height.set(this.body().nativeElement.getBoundingClientRect().height);
     void this.list().switchInForm(this.key(), on);
   }
 

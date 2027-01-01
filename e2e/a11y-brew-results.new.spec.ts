@@ -12,6 +12,7 @@ import {
   startBrew,
 } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
+import { isLinedAtItsEnd } from './support/overlays';
 
 /** Opens a new brew that is asked for all that these tests are about. */
 async function openForm(page: Page, settings: object = {}): Promise<void> {
@@ -107,6 +108,31 @@ test('Brix becomes TDS, and that leads to the chart of the extraction', async ({
   await expect(title(page)).toHaveText('New brew');
   await expect(chart).toBeFocused();
 });
+
+// For the eye, and here because this spec runs in WebKit too, which alone has drawn it.
+for (const width of [320, 390]) {
+  test(`a calculator has no line above its keys once nothing lies below them, ${width} wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openForm(page);
+    await brewIt(page);
+    // The sheets end exactly on the edge of their keys then. Asked until they have come to
+    // rest: one that still grows as it is scrolled has something below its keys again.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '131%';
+    });
+
+    await key(page, 'Units and calculator').click();
+    await expect(title(page)).toHaveText('Units and calculator');
+    await expect.poll(() => isLinedAtItsEnd(page)).toBe(false);
+    await page.keyboard.press('Escape');
+
+    await key(page, 'Calculate Brix to TDS').click();
+    await expect(title(page)).toHaveText('Calculate Brix to TDS');
+    await expect.poll(() => isLinedAtItsEnd(page)).toBe(false);
+  });
+}
 
 test('a brew is rated in stars, and a rating that is taken back is one left out', async ({
   page,

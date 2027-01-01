@@ -30,11 +30,10 @@ import {
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import {
+  methodName,
   styleOf,
-  typeNameKey,
 } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { SettingsStore } from '../../../stores/settings/settings.store';
 import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
 import { EitherTextComponent } from '../../ui/either-text/either-text.component';
 import { NoteCardComponent } from '../../ui/note-card/note-card.component';
@@ -85,7 +84,6 @@ export class BrewFieldsEditorComponent {
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly preparations = inject(PreparationStore).entries;
-  private readonly settings = inject(SettingsStore).settings;
   private readonly takeOverOf = injectTakeOver();
 
   public readonly data = input.required<CustomParameters>();
@@ -150,7 +148,7 @@ export class BrewFieldsEditorComponent {
     }
     return {
       // One that is being added may have no name yet.
-      name: data.name?.trim() || this.t(typeNameKey(data.type)),
+      name: methodName(data, this.t),
       line: [
         this.t(styleKey(styleOf(data))),
         this.t(this.follows() ? 'CARD_VIEWS_AS_TEMPLATE' : 'CARD_VIEWS_OWN'),
@@ -163,8 +161,9 @@ export class BrewFieldsEditorComponent {
   private readonly templateFor = computed(() => {
     const language = this.language();
     const shown = templateForLine(
-      fieldsOverview(this.preparations(), this.settings(), language)
-        .templateFor,
+      fieldsOverview(this.preparations(), language).following.map((method) =>
+        methodName(method, this.t),
+      ),
     );
     switch (shown.kind) {
       case 'none':

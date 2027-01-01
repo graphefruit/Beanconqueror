@@ -55,7 +55,7 @@
           </div>
         }
         @if (more()) {
-          <div class="more">
+          <div class="older">
             <ion-button class="bq-secondary quick" fill="outline" expand="block" [appHeldKey]="loadingMore()" [attr.aria-busy]="loadingMore() || null" (click)="loadMore()">
               @if (loadingMore()) {
                 <ion-spinner slot="start" class="bq-ring" name="crescent" aria-hidden="true" />
@@ -139,13 +139,10 @@
       }
     }
   }
+  <span #end class="bq-sheet-end"></span>
 </ion-content>
 @if (step() === 'shot') {
   <ion-footer class="ion-no-border">
-    <div class="foot">
-      <ion-button expand="block" color="accent" [disabled]="!shot()" (click)="takeOver()">
-        {{ (duplicate() && askDuplicates() ? 'SHOT_IMPORT.IMPORT_ANYWAY' : 'SHOT_IMPORT.TAKE_OVER') | translate }}
-      </ion-button>
-    </div>
+    <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="takeOver()" />
   </ion-footer>
 }

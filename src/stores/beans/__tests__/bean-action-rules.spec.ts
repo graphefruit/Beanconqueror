@@ -4,7 +4,7 @@ import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import {
-  beanBar,
+  beanKeys,
   beanMenu,
   BeanRole,
   beanShareMenu,
@@ -180,7 +180,7 @@ describe('bean action rules', () => {
         for (const freezeEnabled of [true, false]) {
           expect(
             beanMenu(bean(fields), { ...EVERYTHING, freezeEnabled })[1][0].role,
-          ).toBe(beanBar(bean(fields), freezeEnabled)[1].role);
+          ).toBe(beanKeys(bean(fields), freezeEnabled)[1].id);
         }
       }
     });
@@ -413,25 +413,55 @@ describe('bean action rules', () => {
     });
   });
 
-  describe('beanBar', () => {
-    const main = (fields: Partial<IBean>, freezeEnabled = true) =>
-      beanBar(bean(fields), freezeEnabled).map((entry) => entry.role);
+  describe('beanKeys', () => {
+    const keys = (fields: Partial<IBean>, freezeEnabled = true) =>
+      beanKeys(bean(fields), freezeEnabled).map((key) => key.id);
 
-    it('offers editing and brewing on a bean in stock', () => {
-      expect(main({})).toEqual([A.EDIT, 'BREW']);
-    });
-
-    it('offers taking back an archived bean, also a frozen one', () => {
-      expect(main({ finished: true })).toEqual([A.EDIT, A.UNARCHIVE]);
-      expect(main({ finished: true, frozenDate: FROZEN_AT })).toEqual([
-        A.EDIT,
-        A.UNARCHIVE,
+    it('offers buying again, brewing in red and editing as a symbol on a bean in stock', () => {
+      expect(beanKeys(bean({}), true)).toEqual([
+        {
+          id: A.REPEAT,
+          label: 'BEAN_ACTION_REBUY',
+          icon: 'beanconqueror-nodo-shopping-bag-plus',
+        },
+        { id: 'BREW', label: 'BEAN_ACTION_BREW', primary: true },
+        {
+          id: A.EDIT,
+          label: 'EDIT',
+          icon: 'pencil-outline',
+          iconOnly: true,
+        },
       ]);
     });
 
+    it('offers taking back an archived bean, also a frozen one', () => {
+      const back = [A.REPEAT, A.UNARCHIVE, A.EDIT];
+      expect(keys({ finished: true })).toEqual(back);
+      expect(keys({ finished: true, frozenDate: FROZEN_AT })).toEqual(back);
+    });
+
     it('offers thawing a frozen bean, and brewing when freezing is off', () => {
-      expect(main({ frozenDate: FROZEN_AT })).toEqual([A.EDIT, A.UNFREEZE]);
-      expect(main({ frozenDate: FROZEN_AT }, false)).toEqual([A.EDIT, 'BREW']);
+      const frozen = { frozenDate: FROZEN_AT };
+      expect(keys(frozen)).toEqual([A.REPEAT, A.UNFREEZE, A.EDIT]);
+      expect(keys(frozen, false)).toEqual([A.REPEAT, 'BREW', A.EDIT]);
+    });
+
+    it('offers only buying again on a bag of portions, each of which has its own key', () => {
+      const portions = beanKeys(bean({ frozenDate: FROZEN_AT }), true, true);
+      expect(portions.map((key) => key.id)).toEqual([A.REPEAT]);
+    });
+
+    it('has a symbol alone only for what the sheet of "…" offers as well', () => {
+      const sheet = beanMenu(bean({}), {
+        freezeEnabled: true,
+        hasActiveBrews: false,
+        brews: 0,
+      })
+        .flat()
+        .map((entry) => entry.role);
+      for (const key of beanKeys(bean({}), true)) {
+        expect(sheet).toContain(key.id);
+      }
     });
   });
 
