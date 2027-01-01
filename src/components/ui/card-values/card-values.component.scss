@@ -147,9 +147,8 @@
 
     // Its words keep their place where the value before it is missing.
     &.later:first-child {
-      padding-inline-start: calc(
-        var(--bq-space-2) + var(--bq-space-1) / 4 + 1px
-      );
+      padding-inline-start: calc(var(--bq-space-2) + var(--bq-space-1) / 4);
+      border-inline-start: 1px solid transparent;
     }
 
     &.bq-card-value > :is(dt, dd) {
