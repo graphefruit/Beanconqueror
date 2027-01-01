@@ -228,7 +228,12 @@ const ALL = '';
 
     <ng-template #lines let-lines let-section="section">
       @for (line of lines; track line.key) {
-        <button type="button" class="line" (click)="open(section, line.row)">
+        <button
+          type="button"
+          class="line"
+          [class.wordy]="line.isWordy"
+          (click)="open(section, line.row)"
+        >
           <span class="visually-hidden">{{ line.said }}</span>
           <span class="bean" aria-hidden="true">{{ line.bean }}</span>
           @if (line.last) {

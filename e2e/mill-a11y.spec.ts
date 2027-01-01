@@ -89,7 +89,7 @@ test('the detail names each burrs with its use, and each statistics row in the s
     'aria-expanded',
     'true',
   );
-  const original = fold('Original, 2 entries');
+  const original = fold('Original, 1 entry');
   await expect(original).toHaveAttribute('aria-expanded', 'false');
   await original.click();
   await expectNoAxeViolations(page);

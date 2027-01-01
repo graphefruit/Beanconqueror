@@ -125,12 +125,18 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
 function twoPreparations() {
   const data = clicksDataSet();
   const hand = data.MILL.find((mill) => mill.name === MILLS.hand)!;
-  const other = data.PREPARATION.find((entry) => entry.name !== 'V60')!;
+  const [v60] = data.PREPARATION;
+  const other = {
+    ...v60,
+    name: 'Chemex',
+    config: { ...v60.config, uuid: 'preparation-chemex' },
+  };
   const brew = data.BREWS.find((one) => one.mill === hand.config.uuid)!;
   return {
     other: other.name,
     data: {
       ...data,
+      PREPARATION: [...data.PREPARATION, other],
       BREWS: [
         ...data.BREWS,
         {

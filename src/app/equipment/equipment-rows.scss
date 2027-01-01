@@ -2,6 +2,8 @@
 // end, which moves below both at large text.
 ion-list.bq-rows ion-item {
   --min-height: var(--bq-row-height);
+  // The edge of the card in the dark lies inside it.
+  --background: transparent;
   --detail-icon-font-size: 1.25rem;
   // Ionic moves the arrow 6 towards the edge; here it stands below those of other rows.
   --inner-padding-end: calc(var(--bq-section-pad) + var(--bq-space-1) * 1.5);
@@ -21,6 +23,20 @@ ion-label {
   display: flex;
   align-items: center;
   gap: var(--bq-space-3);
+}
+
+// A value in so many words goes below the name.
+.entry.wordy {
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-3);
+
+  > .words {
+    flex-basis: 100%;
+  }
+
+  .last {
+    flex: 1;
+  }
 }
 
 .words {

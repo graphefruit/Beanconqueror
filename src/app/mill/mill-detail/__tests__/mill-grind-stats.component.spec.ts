@@ -305,6 +305,21 @@ describe('MillGrindStatsComponent', () => {
       'Guji, V60, 3 brews, last 24 fine, 24 clicks, mostly 24 clicks, show brews',
     ]);
     expect(texts(element, 'button.line .last')).toEqual(['last 24 fine']);
+    expect(element.querySelector('.wordy')).toBeNull();
+  });
+
+  it('puts a last setting in so many words below the bean, not as a figure that cannot break', async () => {
+    brews = [
+      brew({ grind_size: '24' }),
+      brew({ grind_size: 'between 3 and 4' }),
+    ];
+    const element = (await render(entry({}))).nativeElement as HTMLElement;
+    const top = (selector: string) =>
+      element.querySelector(selector).getBoundingClientRect();
+
+    expect(texts(element, '.wordy .last')).toEqual(['last between 3 and 4']);
+    expect(element.querySelector('.last .bq-figure')).toBeNull();
+    expect(top('.last').top).toBeGreaterThanOrEqual(top('.bean').bottom);
   });
 
   it('opens the brews of a row, narrowed to its bean, preparation and burrs', async () => {

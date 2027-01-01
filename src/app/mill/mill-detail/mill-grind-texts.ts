@@ -15,6 +15,7 @@ import {
   shownGrind,
 } from '../../../stores/mills/grind-scale';
 import { BestBrew, GrindStatRow } from '../../../stores/mills/grind-stats';
+import { grindPart, isLongGrind } from '../../../stores/mills/mill-card-rules';
 import { ratingDisplay } from '../../../stores/settings/settings-view-rules';
 
 /** A row of the statistics as shown and as said. */
@@ -24,6 +25,8 @@ export interface StatLine {
   readonly bean: string;
   /** Empty without a grind size. */
   readonly last: Sentence;
+  /** It is a text that needs the width of the row. */
+  readonly isWordy: boolean;
   readonly brews: string;
   /** "30–33" and "mostly 32", each kept on its line. */
   readonly range: readonly string[];
@@ -120,6 +123,7 @@ export class GrindTexts {
       row,
       bean,
       last: last?.shown ?? '',
+      isWordy: isLongGrind(row.last?.text ?? ''),
       brews: `${preparation} · ${this.number(row.brews)}×`,
       range: range.shown,
       best: best?.shown ?? '',
@@ -140,7 +144,7 @@ export class GrindTexts {
       last.grind === undefined ? shown : this.heard(last.grind, scale);
     return {
       shown: sentenceOf(this.words.t, 'MILL_DETAIL_LAST', {
-        grind: { number: shown, unit: '' },
+        grind: grindPart(shown),
       }),
       said: this.words.t('MILL_DETAIL_LAST', { grind: said }),
     };

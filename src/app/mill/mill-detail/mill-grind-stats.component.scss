@@ -11,6 +11,7 @@ app-filter-strip {
   --bq-surface-page: var(--bq-surface-card);
   --bq-gutter: var(--bq-section-pad);
   position: static;
+  background: none;
   margin-block: calc(var(--bq-space-1) / -2) var(--bq-space-1);
 }
 
@@ -83,6 +84,21 @@ app-detail-group > app-fold-section.burrs:first-child {
   font-size: var(--bq-type-caption);
 }
 
+// A setting in so many words takes the width below the bean.
+.line.wordy {
+  :is(.bean, .last) {
+    grid-column: 1 / 3;
+  }
+
+  .last {
+    --bq-sentence-figure: 1rem;
+  }
+
+  > ion-icon {
+    grid-row-end: 4;
+  }
+}
+
 .use {
   display: flex;
   flex-wrap: wrap;
@@ -141,7 +157,8 @@ app-detail-group > app-fold-section.burrs:first-child {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .use {
+  .use,
+  .line.wordy :is(.bean, .last) {
     grid-column: 1;
   }
 

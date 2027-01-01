@@ -48,6 +48,7 @@ import {
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import {
+  grindPart,
   isLongGrind,
   lastUsedText,
   millCardFacts,
@@ -173,7 +174,11 @@ interface FieldRow {
               >
                 <ion-label>
                   <span class="visually-hidden">{{ burr.said }}</span>
-                  <span class="entry" aria-hidden="true">
+                  <span
+                    class="entry"
+                    aria-hidden="true"
+                    [class.wordy]="burr.isWordy"
+                  >
                     <span class="words">
                       <span class="name">{{ burr.name }}</span>
                       <span class="hint">
@@ -416,6 +421,7 @@ export class MillDetailComponent {
             ...used.map((text) => ({ text, isInstalled: false })),
           ],
           last,
+          isWordy: isLongGrind(burr.lastGrind ?? ''),
           said: [
             burr.name,
             ...states.map((state) => state.text),
@@ -433,9 +439,9 @@ export class MillDetailComponent {
 
   /** "last 14.5", the grind size in the digits of values. */
   private lastOf(raw: string): Sentence {
-    const number = shownGrind(raw, grindScaleOf(this.mill()), this.language());
+    const grind = shownGrind(raw, grindScaleOf(this.mill()), this.language());
     return sentenceOf(this.t, 'MILL_DETAIL_LAST', {
-      grind: { number, unit: '' },
+      grind: grindPart(grind),
     });
   }
 
