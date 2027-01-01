@@ -22,6 +22,16 @@ import { ProfilePane } from '../profile-pane';
   selector: 'app-device-log-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RowLinkDirective, TranslatePipe, IonItem, IonLabel],
+  styles: `
+    /* A row of Ionic takes no weight from the card it is in, so that says it. */
+    ion-label {
+      font-weight: var(--device-log-weight, inherit);
+    }
+
+    p {
+      font-weight: 400;
+    }
+  `,
   template: `
     <ion-item
       detail="true"
