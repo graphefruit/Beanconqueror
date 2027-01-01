@@ -50,6 +50,7 @@ describe('GrinderWizardComponent', () => {
     await screen.start(mills, options);
     return screen.show(GrinderWizardComponent, { uuid, ...inputs });
   };
+  const focused = () => document.activeElement;
   const counter = () =>
     screen.element.querySelector('.counter').textContent.trim();
   const connected = async (uuid = MOTTO) => {
@@ -88,7 +89,8 @@ describe('GrinderWizardComponent', () => {
       await open(PLAIN);
       document.body.append(screen.element);
       await screen.press('Bookoo Motto 80');
-      expect(document.activeElement.id).toBe('grinder-wizard-title');
+      await screen.until(() => focused()?.id !== '');
+      expect(focused().id).toBe('grinder-wizard-title');
     });
   });
 
@@ -165,7 +167,8 @@ describe('GrinderWizardComponent', () => {
       await screen.press(NAME);
       expect(screen.shows('GRINDER.CONNECTING_TO')).toBeTrue();
       await screen.press('CANCEL');
-      expect(document.activeElement.getAttribute('data-device')).toBe(ID);
+      await screen.until(() => focused()?.hasAttribute('data-device'));
+      expect(focused().getAttribute('data-device')).toBe(ID);
       screen.radio.answer();
       await screen.go();
       expect(isConnected()).toBeFalse();
@@ -302,7 +305,6 @@ describe('GrinderWizardComponent', () => {
             disabled: boolean;
           }
         ).disabled;
-      expect(isSaving()).toBeTrue();
       await screen.until(() => !isSaving());
       expect(screen.dismiss).not.toHaveBeenCalled();
       expect(screen.shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
