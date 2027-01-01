@@ -817,6 +817,37 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // Something runs: the turning bean (`app-busy-mark`) and the words for it beside each
+  // other, `quiet` where it is no more than a line among others.
+  .bq-busy-line {
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-3);
+    min-height: var(--bq-row-height);
+    margin: 0;
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--bq-text-primary);
+    overflow-wrap: break-word;
+
+    &.quiet {
+      font-weight: 400;
+      color: var(--bq-text-secondary);
+    }
+  }
+
+  // The ring in a key that works, in the colour of its word.
+  ion-spinner.bq-ring {
+    width: calc(var(--bq-space-1) * 4.5);
+    height: calc(var(--bq-space-1) * 4.5);
+    color: inherit;
+
+    &[slot='start'] {
+      margin-inline-end: var(--bq-space-2);
+    }
+  }
+
   // ── A section of a page as a card of its own ─────────────────────────────
   // <section class="bq-section-card"><h2 class="bq-section-head"><ion-icon/>Words</h2>
   // and then either content, in a .bq-section-body with room around it, or rows, a

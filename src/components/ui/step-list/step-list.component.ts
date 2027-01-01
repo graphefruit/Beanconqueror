@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -58,7 +59,10 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
     BusyMarkComponent,
     RestBarComponent,
   ],
-  host: { '[class.large-text]': 'largeText()' },
+  host: {
+    '[class.large-text]': 'largeText()',
+    '[class.roomy]': 'roomForDetails()',
+  },
   styleUrl: './step-list.component.scss',
   template: `
     <!-- WebKit takes a list without markers for none, unless it has its role. -->
@@ -101,6 +105,10 @@ export class StepListComponent {
   public readonly steps = input.required<readonly StepRow[]>();
   /** The name of the list, where no heading names it. */
   public readonly label = input<string | null>(null);
+  /** Each step has room for its detail from the start, so nothing moves as one comes. */
+  public readonly roomForDetails = input(false, {
+    transform: booleanAttribute,
+  });
 
   protected readonly largeText = largeTextOfApp();
   protected readonly rows = computed(() =>

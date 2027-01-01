@@ -1,16 +1,7 @@
-// The progress of the search: 8 high, a pill with an
-// edge, filled in ink.
-.progress {
-  height: var(--bq-space-2);
-  margin: var(--bq-space-2) var(--bq-gutter) 0;
-  overflow: hidden;
-  border: 1px solid var(--bq-border-strong);
-  border-radius: var(--bq-radius-pill);
-  background: var(--bq-surface-icon);
+@use 'connect' as *;
 
-  span {
-    display: block;
-    height: 100%;
-    background: var(--bq-text-primary);
-  }
+// Between the words it belongs to and the end of its card.
+app-rest-bar {
+  display: block;
+  margin: 0 var(--bq-section-pad) var(--bq-space-4);
 }

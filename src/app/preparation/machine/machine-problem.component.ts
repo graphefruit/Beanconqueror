@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -12,16 +13,23 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { warningOutline } from 'ionicons/icons';
 
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+
 /**
- * What went wrong while connecting a machine, in a card that a screen reader
- * reads at once (role alert): a heading, a sentence or a list of things to
- * check, and a button, with a quiet one beside it where a second way may help. The heading takes the focus when it shows.
+ * What went wrong while connecting a machine, read at once by a screen reader
+ * (role alert): a heading, a sentence or a list of things to check, and a
+ * button, with a quiet one beside it where a second way may help. The heading
+ * takes the focus when it shows. It is a card, or `plain` within one.
  */
 @Component({
   selector: 'app-machine-problem',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  host: { role: 'alert' },
+  host: {
+    role: 'alert',
+    '[class.alone]': '!plain()',
+    '[class.large-text]': 'largeText()',
+  },
   styleUrl: './machine-problem.component.scss',
   template: `
     <ion-icon name="warning-outline" aria-hidden="true" />
@@ -39,11 +47,19 @@ import { warningOutline } from 'ionicons/icons';
       }
       @if (action()) {
         <div class="actions">
-          <button type="button" class="m-outline" (click)="act.emit()">
+          <button
+            type="button"
+            class="bq-outline-pill bq-outline-pill-key"
+            (click)="act.emit()"
+          >
             {{ action() }}
           </button>
           @if (second()) {
-            <button type="button" class="m-text" (click)="actSecond.emit()">
+            <button
+              type="button"
+              class="bq-outline-pill bq-outline-pill-key quiet"
+              (click)="actSecond.emit()"
+            >
               {{ second() }}
             </button>
           }
@@ -60,6 +76,9 @@ export class MachineProblemComponent {
   public readonly act = output();
   public readonly second = input('');
   public readonly actSecond = output();
+  public readonly plain = input(false, { transform: booleanAttribute });
+
+  protected readonly largeText = largeTextOfApp();
 
   private readonly heading =
     viewChild.required<ElementRef<HTMLElement>>('heading');

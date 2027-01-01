@@ -3,15 +3,19 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { DeepReadonly } from '../core/read-only';
 import { scaleTypeOf } from '../settings/scale-role-rules';
 
-/** A second scale was tried and is not kept: leaves it and connects the first one again. */
+/**
+ * A second scale was tried and is not kept connected: leaves it and connects
+ * the one from before again, `before` or else the one stored as in use.
+ */
 export async function leaveTriedScale(
   bluetooth: CoffeeBluetoothDevicesService,
   settings: DeepReadonly<ISettings>,
   id: string,
+  before?: string,
 ): Promise<void> {
   bluetooth.endScaleTrial();
   await bluetooth.leaveScale(id);
-  const first = settings.scale_id;
+  const first = before || settings.scale_id;
   if (first) {
     void bluetooth.connectScale(
       first,

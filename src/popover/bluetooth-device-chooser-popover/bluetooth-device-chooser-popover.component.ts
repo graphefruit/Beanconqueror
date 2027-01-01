@@ -504,6 +504,8 @@ export class BluetoothDeviceChooserPopoverComponent
   private current?: { device: PickedDevice; previous?: PickedDevice };
   /** The scale the chooser asked the Bluetooth service to try; see ngOnDestroy. */
   private triedScale?: string;
+  /** The scale connected before the first one was tried. */
+  private scaleBefore?: string;
   private handedOver = false;
 
   constructor() {
@@ -761,11 +763,15 @@ export class BluetoothDeviceChooserPopoverComponent
     }
   }
 
-  /** The second scale gets no role: the first one is connected again. */
+  /** The scale tried is not kept: the one from before is connected again. */
   private leaveAdded(id: string) {
-    leaveTriedScale(this.bleManager, this.settings(), id).catch(
-      (error: unknown) =>
-        this.uiLog.error('The scale tried could not be left', error),
+    leaveTriedScale(
+      this.bleManager,
+      this.settings(),
+      id,
+      this.scaleBefore,
+    ).catch((error: unknown) =>
+      this.uiLog.error('The scale tried could not be left', error),
     );
   }
 
@@ -1007,6 +1013,9 @@ export class BluetoothDeviceChooserPopoverComponent
     if (kind === BluetoothTypes.SCALE) {
       // The one scale the app holds: wanting the new one ends the reconnecting of any other.
       this.bleManager.useScale(hit.id, true);
+      if (!this.triedScale) {
+        this.scaleBefore = this.bleManager.getScale()?.device_id;
+      }
       this.triedScale = hit.id;
       await this.leaveOtherScale(oldId, hit.id);
       if (stale()) {

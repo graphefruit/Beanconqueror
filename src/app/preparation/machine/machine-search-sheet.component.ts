@@ -10,6 +10,7 @@ import { IonContent, IonFooter, IonModalToken } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -30,6 +31,7 @@ import { MachineWifiSearchComponent } from './machine-wifi-search.component';
     SheetHeadComponent,
     TranslatePipe,
     MachineWifiSearchComponent,
+    SaveLineComponent,
     IonContent,
     IonFooter,
   ],
@@ -45,18 +47,16 @@ import { MachineWifiSearchComponent } from './machine-wifi-search.component';
         [preparation]="preparation()"
         [connection]="preparation().connectedPreparationDevice"
         [address]="preparation().connectedPreparationDevice.url"
-        (taken)="answer($event)"
+        (taken)="answer($event.url)"
       />
     </ion-content>
-    <ion-footer class="m-foot">
-      <button
-        type="button"
-        class="m-primary"
-        [attr.aria-disabled]="search().busy()"
-        (click)="search().act()"
-      >
-        {{ search().primary() | translate }}
-      </button>
+    <ion-footer class="ion-no-border">
+      <app-save-line
+        detail
+        [label]="search().primary()"
+        [busy]="search().busy()"
+        (save)="search().act()"
+      />
     </ion-footer>
   `,
 })

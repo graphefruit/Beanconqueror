@@ -52,7 +52,7 @@ h2 {
   white-space: nowrap;
 }
 
-// 14 in the second ink; a part keeps its line.
+// 14 in the second ink; a part keeps its line, and only one longer than that wraps.
 p {
   margin: calc(var(--bq-space-1) / 2) 0 0;
   font-size: var(--bq-type-caption);
@@ -61,7 +61,9 @@ p {
 }
 
 .part {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .rating {
@@ -75,20 +77,16 @@ p {
     display: none;
   }
 
-  :is(.word, .part) {
+  .word {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .word {
     hyphens: auto;
     hyphenate-limit-chars: 6 3 3;
   }
 
-  // The sign of a state goes down with its word.
-  .signed {
-    display: inline-block;
-    max-width: 100%;
+  // The sign of a state goes down with its word; the others fill the line.
+  .part:not(.signed) {
+    display: inline;
   }
 }
 

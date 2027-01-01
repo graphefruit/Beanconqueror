@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { errorSummary } from '../../classes/log/logSummary';
 import MILL_TRACKING from '../../data/tracking/millTracking';
+import { GrinderConnection } from '../../services/coffeeBluetoothDevices/grinder-connection';
 import { UILog } from '../../services/uiLog';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
@@ -25,6 +26,7 @@ export class MillActionRunner extends EquipmentActionRunner {
   private readonly deletes = inject(DeleteCommands);
   private readonly translate = inject(TranslateService);
   private readonly uiLog = inject(UILog);
+  private readonly grinder = inject(GrinderConnection);
 
   protected readonly tracking = MILL_TRACKING;
   protected readonly undoTexts = {
@@ -41,7 +43,7 @@ export class MillActionRunner extends EquipmentActionRunner {
   /**
    * Deletes the grinder once Undo is gone; with brews only after `ask` and a
    * backup of all data. `hidden` is called once the grinder has left the
-   * lists, while Undo is offered.
+   * lists, while Undo is offered; its Bluetooth device is left then.
    */
   public delete(
     mill: EquipmentRef,
@@ -52,7 +54,10 @@ export class MillActionRunner extends EquipmentActionRunner {
       brews: () => this.deletes.brewCount('mill', mill.uuid),
       ask,
       run: () => this.deletes.deleteMill(mill.uuid),
-      hidden,
+      hidden: () => {
+        this.grinder.leaveMill(mill.uuid);
+        hidden();
+      },
     });
   }
 

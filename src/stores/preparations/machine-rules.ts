@@ -6,10 +6,17 @@ import {
   sanremoProgramNamed,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
+import {
+  readSetups,
+  scaleFor,
+  scaleValuesPatch,
+  setupValues,
+} from '../settings/scale-role-rules';
 import {
   LagShot,
   lagShotsOf,
@@ -184,25 +191,27 @@ export function forgottenConnection(
 
 export interface MachineSettingsChoice {
   readonly wakeLock: boolean;
-  readonly stayConnected: boolean;
+  /** Of the scale for espresso; none without a scale. */
+  readonly stayConnected?: boolean;
   readonly stopOnNoWeightChange: boolean;
 }
 
-const MACHINE_SETTINGS = {
-  wakeLock: 'wake_lock',
-  stayConnected: 'bluetooth_scale_stay_connected',
-  stopOnNoWeightChange: 'bluetooth_scale_espresso_stop_on_no_weight_change',
-} as const satisfies Record<keyof MachineSettingsChoice, keyof ISettings>;
-
-type MachineSettingKey = (typeof MACHINE_SETTINGS)[keyof MachineSettingsChoice];
+/** The scale an espresso machine brews with; '' without one. */
+function espressoScale(settings: DeepReadonly<ISettings>): string {
+  const setups = readSetups(settings);
+  return scaleFor(PREPARATION_STYLE_TYPE.ESPRESSO, setups)?.id ?? '';
+}
 
 /** The wizard's choice as the settings stand now; they apply to all methods. */
 export function machineSettingsOf(
   settings: DeepReadonly<ISettings>,
 ): MachineSettingsChoice {
+  const scale = espressoScale(settings);
   return {
     wakeLock: settings.wake_lock,
-    stayConnected: settings.bluetooth_scale_stay_connected,
+    ...(scale && {
+      stayConnected: setupValues(settings, scale).stayConnected,
+    }),
     stopOnNoWeightChange:
       settings.bluetooth_scale_espresso_stop_on_no_weight_change,
   };
@@ -212,17 +221,36 @@ export function machineSettingsOf(
 export function chosenMachineSettings(
   choice: MachineSettingsChoice,
   settings: DeepReadonly<ISettings>,
-): Partial<Pick<ISettings, MachineSettingKey>> {
-  const patch: Partial<Pick<ISettings, MachineSettingKey>> = {};
-  for (const [key, setting] of Object.entries(MACHINE_SETTINGS) as [
-    keyof MachineSettingsChoice,
-    MachineSettingKey,
-  ][]) {
-    if (choice[key] !== settings[setting]) {
-      patch[setting] = choice[key];
-    }
+): Partial<ISettings> {
+  const now = machineSettingsOf(settings);
+  return {
+    ...(choice.wakeLock !== now.wakeLock && { wake_lock: choice.wakeLock }),
+    ...(choice.stopOnNoWeightChange !== now.stopOnNoWeightChange && {
+      bluetooth_scale_espresso_stop_on_no_weight_change:
+        choice.stopOnNoWeightChange,
+    }),
+    ...(choice.stayConnected !== undefined &&
+      now.stayConnected !== undefined &&
+      choice.stayConnected !== now.stayConnected &&
+      scaleValuesPatch(settings, espressoScale(settings), {
+        stay_connected: choice.stayConnected,
+      })),
+  };
+}
+
+/** What a machine tells for a check: its values, its profiles or its last shot. */
+export type MachineReport = 'values' | 'profiles' | 'shot';
+
+export function machineReport(type: PreparationDeviceType): MachineReport {
+  switch (type) {
+    case PreparationDeviceType.METICULOUS:
+      return 'profiles';
+    case PreparationDeviceType.GAGGIMATE:
+    case PreparationDeviceType.GAGGIUINO:
+      return 'shot';
+    default:
+      return 'values';
   }
-  return patch;
 }
 
 export interface MachinePageSections {

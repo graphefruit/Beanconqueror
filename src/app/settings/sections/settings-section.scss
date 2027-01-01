@@ -59,3 +59,8 @@
   min-width: var(--bq-touch-target);
   margin-inline-start: auto;
 }
+
+// "Check connection": as wide with its ring as with its sign, which is larger.
+.check {
+  width: calc(var(--bq-space-1) * 7 + 1.2rem);
+}

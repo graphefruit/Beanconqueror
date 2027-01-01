@@ -79,7 +79,11 @@ describe('GraphDetailComponent', () => {
     for (const [key, value] of Object.entries(props)) {
       fixture.componentRef.setInput(key, value);
     }
-    // Reading files, and the bundled samples in the browser, takes a few tasks.
+    await shown();
+  }
+
+  /** Reading files, and the bundled samples in the browser, takes a few tasks. */
+  async function shown(): Promise<void> {
     for (let i = 0; i < 50 && !graphView(); i++) {
       fixture.detectChanges();
       await fixture.whenStable();
@@ -157,7 +161,28 @@ describe('GraphDetailComponent', () => {
     expect(graphView().reference()).toBeNull();
     expect(graphView().interactive()).toBeTrue();
     expect(graphView().values()).toBeFalse();
-    expect(element().querySelector('ion-spinner')).toBeNull();
+    expect(element().querySelector('[role="status"]')).toBeNull();
+  });
+
+  it('says that it waits while the file of the graph is read', async () => {
+    let arrive: (read: BrewFlow) => void = () => undefined;
+    spyOn(TestBed.inject(UIFileHelper), 'readInternalJSONFile').and.returnValue(
+      new Promise((resolve) => (arrive = resolve)),
+    );
+    fixture = TestBed.createComponent(GraphDetailComponent);
+    fixture.componentRef.setInput('graph', { flow_profile: 'graphs/g1.json' });
+    fixture.detectChanges();
+
+    const status = element().querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe('PLEASE_WAIT');
+    expect(
+      status?.querySelector('app-busy-mark[data-size="large"]'),
+    ).not.toBeNull();
+
+    arrive(flow());
+    await shown();
+    expect(element().querySelector('[role="status"]')).toBeNull();
+    expect(graphView()).toBeDefined();
   });
 
   it('shows flow data that is not stored yet', async () => {
@@ -285,7 +310,7 @@ describe('GraphDetailComponent', () => {
     files['graphs/slow.json'] = flow();
     fixture.detectChanges();
 
-    expect(element().querySelector('.loading ion-spinner')).not.toBeNull();
+    expect(element().querySelector('.loading app-busy-mark')).not.toBeNull();
     expect(element().querySelector('.head .close')).not.toBeNull();
     expect(element().querySelector('.head .actions')).toBeNull();
   });

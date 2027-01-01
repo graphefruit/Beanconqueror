@@ -10,7 +10,12 @@
 <ion-content>
   <div class="column bq-measure">
     <h1 class="title" tabindex="-1">{{ 'CHOOSE_BACKUP' | translate }}</h1>
-    @if (foundBackupFiles().length <= 0) {
+    @if (listing()) {
+      <p class="bq-busy-line" role="status">
+        <app-busy-mark />
+        {{ 'PLEASE_WAIT' | translate }}
+      </p>
+    } @else if (foundBackupFiles().length <= 0) {
       <h2 class="empty">{{ 'NO_AUTOMATIC_BACKUPS_FOUND' | translate }}</h2>
       <p class="text">{{ 'NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION' | translate }}</p>
     } @else {

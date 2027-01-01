@@ -13,8 +13,7 @@
   color: var(--bq-text-secondary);
 }
 
-.lead,
-.preview {
+.lead {
   margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
 }
 
@@ -30,11 +29,45 @@
   margin-bottom: var(--bq-space-2);
 }
 
+// What merging does in a card, and below it that it is being done.
+.result.bq-card {
+  margin-block: var(--bq-space-3);
+  padding: var(--bq-section-before) var(--bq-section-pad)
+    var(--bq-section-after);
+
+  .lead {
+    margin: var(--bq-space-2) 0 0;
+    font-size: 0.9375rem;
+    line-height: var(--bq-leading-note);
+  }
+}
+
 .preview {
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-2);
-  padding-inline-start: var(--bq-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--bq-leading-body);
+}
+
+// Its room is kept from the start: a dialog in the middle of a tablet would grow
+// with it and move the keys away under the finger.
+.outcome {
+  display: flow-root;
+  min-height: calc(var(--bq-row-height) + var(--bq-space-3));
+}
+
+.busy.bq-card {
+  margin-block: 0 var(--bq-space-3);
+  padding: 0 var(--bq-section-pad);
+}
+
+// A dialog is as light as a card: there they are a part of it.
+:host-context(ion-modal.bq-sheet) :is(.result, .busy).bq-card {
+  padding: 0;
+  box-shadow: none;
 }
 
 .lead.failure {
@@ -64,11 +97,22 @@ ion-radio::part(label) {
   white-space: normal;
 }
 
-// "Back" as wide as its word, the step forward takes the rest.
+// Both keys alike; at large text one below the other, or a word has no room in them.
 ion-footer .bq-btnline {
+  align-items: stretch;
   padding: var(--bq-space-2) var(--bq-gutter);
 
-  .bq-primary {
-    flex: 1;
+  ion-button:is(.bq-primary, .bq-secondary) {
+    --padding-start: calc(var(--bq-space-1) * 2.5);
+    --padding-end: calc(var(--bq-space-1) * 2.5);
+    flex: 1 1 0;
+  }
+}
+
+:host(.bq-large) ion-footer .bq-btnline {
+  flex-direction: column;
+
+  ion-button:is(.bq-primary, .bq-secondary) {
+    flex: none;
   }
 }

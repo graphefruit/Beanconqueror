@@ -29,7 +29,7 @@ type ActiveSettings = Pick<
   ISettings,
   (typeof ACTIVE_FIELDS)[KnownDeviceKind][number]
 > &
-  Partial<Pick<ISettings, 'scale_setups'>>;
+  Partial<Pick<ISettings, 'scale_setups' | 'drink_scale'>>;
 
 const KINDS = Object.keys(ACTIVE_FIELDS) as KnownDeviceKind[];
 
@@ -145,8 +145,9 @@ export function activeId(
  * about it changed. On iOS a device gets another id on every phone and after
  * a reset, so a new id with the type and advertised name of a known iOS
  * device replaces that entry, unless that entry is a device of this phone in
- * use (the active one, or one of two scales with a role). On Android the MAC stays, and two scales of
- * the same name are two devices.
+ * use (the active one, one of two scales with a role, or the second one for
+ * the drink). On Android the MAC stays, and two scales of the same name are
+ * two devices.
  */
 export function withConnected(
   list: KnownDevices,
@@ -163,6 +164,7 @@ export function withConnected(
       ...(device.kind === BluetoothTypes.SCALE && setupIds(settings).length > 1
         ? setupIds(settings)
         : []),
+      ...drinkScaleIds(settings, device.kind),
     ];
     index = list.findIndex(
       (entry) =>
@@ -202,6 +204,7 @@ export function withConnected(
     device.id,
     activeId(settings, device.kind),
     ...(device.kind === BluetoothTypes.SCALE ? setupIds(settings) : []),
+    ...drinkScaleIds(settings, device.kind),
   ]);
 }
 
@@ -210,6 +213,17 @@ function setupIds(settings: DeepReadonly<ActiveSettings>): string[] {
   const setups: unknown = settings.scale_setups;
   return Array.isArray(setups)
     ? setups.map((setup: unknown) => (isObject(setup) ? text(setup.id) : ''))
+    : [];
+}
+
+/** The second scale for the drink of a filter brew, in a list as it may be none; read raw as well. */
+function drinkScaleIds(
+  settings: DeepReadonly<ActiveSettings>,
+  kind: KnownDeviceKind,
+): string[] {
+  const entry: unknown = settings.drink_scale;
+  return kind === BluetoothTypes.SCALE && isObject(entry)
+    ? [text(entry.id)]
     : [];
 }
 
@@ -378,6 +392,16 @@ export function phonePlatform(platform: {
     return 'ios';
   }
   return platform.is('android') ? 'android' : '';
+}
+
+/** Whether the id of a known device can be one on `platform`; iOS gives every phone its own. */
+export function connectsHere(
+  device: Pick<KnownDevice, 'platform'>,
+  platform: KnownDevicePlatform,
+): boolean {
+  return (
+    platform === '' || device.platform === '' || device.platform === platform
+  );
 }
 
 /** The name the user knows a device by; the id when nothing else is known. */
