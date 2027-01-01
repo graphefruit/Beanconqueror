@@ -77,6 +77,10 @@ import { largeTextOfApp } from '../cell-grid/large-text';
         grid-row: 2;
       }
 
+      .lines {
+        grid-row: var(--row);
+      }
+
       .marks:empty {
         display: none;
       }
@@ -226,7 +230,7 @@ import { largeTextOfApp } from '../cell-grid/large-text';
         @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
       </h2>
       @for (line of lines(); track $index) {
-        <p class="lines">
+        <p class="lines" [style.--row]="$index + 3">
           @for (part of line; track $index; let last = $last) {
             <!-- prettier-ignore -->
             <span class="part">{{ part }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span

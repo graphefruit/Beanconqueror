@@ -178,11 +178,17 @@ describe('detail building blocks', () => {
     const fixture = TestBed.createComponent(DetailHeadComponent);
     fixture.componentRef.setInput('name', 'Move 2');
     fixture.componentRef.setInput('dark', true);
+    fixture.componentRef.setInput('lines', [['Office'], ['Bluetooth']]);
     await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
 
-    expect((fixture.nativeElement as HTMLElement).classList).toContain(
-      'bq-on-head',
+    expect(element.classList).toContain('bq-on-head');
+    // Its name first, its lines below it in their order.
+    const tops = [...element.querySelectorAll('h2, p')].map(
+      (line) => line.getBoundingClientRect().top,
     );
+    expect(tops.length).toBe(3);
+    expect([...tops].sort((one, other) => one - other)).toEqual(tops);
     expect(fixture.componentInstance.rolled()).toBeDefined();
   });
 
