@@ -1185,6 +1185,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       // A row that opens a page ends in a quiet chevron (detail="true").
       --detail-icon-color: var(--bq-text-secondary);
       --detail-icon-opacity: 1;
+      // It stays as small at large text, where the words need the width.
+      --detail-icon-font-size: calc(var(--bq-space-1) * 5);
     }
 
     // An icon in a circle at the start of a row, e.g. the kind of a device.

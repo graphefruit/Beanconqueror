@@ -221,6 +221,16 @@ export function cardLevelSections<K extends string>(
   });
 }
 
+/** How many values standard holds of its own, and how many it has room for. */
+export function standardFill<K extends string>(
+  source: CardLevelSource<K>,
+): { readonly count: number; readonly max: number } {
+  const standard = cardLevelSections(source).find(
+    (section) => section.group === 'standard',
+  );
+  return { count: standard?.count ?? 0, max: CARD_FIELD_MAX };
+}
+
 /**
  * Whether `key` may go to `to`: into a view only while it has room; a
  * stored choice of more keeps its values.
