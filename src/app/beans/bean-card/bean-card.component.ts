@@ -774,7 +774,6 @@ export class BeanCardComponent {
       const weight = this.portionWeight(grams, lines);
       const id = portion.frozenId;
       const main = mainAction(portion, this.freezing());
-      const own = freezerLines(portion);
       const [state] = beanLine(portion, NONE, true).state;
       return {
         uuid: portion.config.uuid,
@@ -787,15 +786,7 @@ export class BeanCardComponent {
         description: joined(
           [
             ...differing.map((key) => this.portionValue(portion, key)?.shown),
-            shared.container === undefined && own.container
-              ? this.labelled(
-                  'BEAN_DATA_FROZEN_STORAGE_TYPE',
-                  asShown(this.t(own.container)),
-                ).shown
-              : '',
-            shared.note === undefined
-              ? this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(own.note))?.shown
-              : '',
+            ...this.unshared(portion, shared),
             notes
               ? this.labelled(
                   'NOTES',
@@ -849,9 +840,32 @@ export class BeanCardComponent {
     return packRows(beans, ownValues, this.packTexts());
   });
 
+  /** Container and note of the freezer of a portion where the others have others. */
+  private unshared(
+    portion: BeanEntry,
+    shared: ReturnType<typeof sharedFreezerLines>,
+  ): (string | undefined)[] {
+    const { container, note } = this.freezerTexts(portion);
+    return [
+      shared.container === undefined ? container?.shown : undefined,
+      shared.note === undefined ? note?.shown : undefined,
+    ];
+  }
+
+  private freezerTexts(bean: BeanEntry) {
+    const { container, note } = freezerLines(bean);
+    return {
+      container: this.labelled(
+        'BEAN_DATA_FROZEN_STORAGE_TYPE',
+        container ? asShown(this.t(container)) : undefined,
+      ),
+      note: this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(note)),
+    };
+  }
+
   /** Container and note of the freezer of a bag, and the day a portion was thawed. */
   private freezerValues(bean: BeanEntry): (ValueText | undefined)[] {
-    const { container, note } = freezerLines(bean);
+    const { container, note } = this.freezerTexts(bean);
     const isThawedPortion = !!bean.frozenGroupId && !!bean.unfrozenDate;
     return [
       isThawedPortion && !this.compact()
@@ -860,11 +874,8 @@ export class BeanCardComponent {
             this.day(moment(bean.unfrozenDate).unix()),
           )
         : undefined,
-      this.labelled(
-        'BEAN_DATA_FROZEN_STORAGE_TYPE',
-        container ? asShown(this.t(container)) : undefined,
-      ),
-      this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(note)),
+      container,
+      note,
     ];
   }
 
