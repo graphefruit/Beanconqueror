@@ -11,6 +11,10 @@ import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add } from 'ionicons/icons';
 
+/** The way to add on a list page: the button of its empty list, else the "+". */
+export const WAY_TO_ADD =
+  'app-empty-state ion-button.main, app-add-button:not([inert]) button';
+
 /** Scrolling of less than this is no change of direction. */
 const TURN_PX = 8;
 
@@ -73,7 +77,8 @@ export class ScrollAway {
   styleUrl: './add-button.component.scss',
   host: {
     '[class.away]': 'away() || typing()',
-    '[attr.inert]': "away() || typing() ? '' : null",
+    '[class.absent]': 'absent()',
+    '[attr.inert]': "away() || typing() || absent() ? '' : null",
   },
   template: `
     <button
@@ -90,6 +95,8 @@ export class AddButtonComponent {
   /** The name of the button, e.g. "Add grinder". */
   public readonly label = input.required<string>();
   public readonly away = input(false);
+  /** Without an entry the button of the empty list (`app-empty-state`) is the one way to add. */
+  public readonly absent = input(false);
   /** The search is used (ListHeadComponent.typing): "+" makes room. */
   public readonly typing = input(false);
   public readonly pressed = output<void>();

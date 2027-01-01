@@ -16,32 +16,3 @@ app-split-view {
 :host(.bq-split-page) .column {
   contain: layout;
 }
-
-// Without the search the first card is as far below the bar as below the search.
-app-list-head:not(.searchable):not(:has(+ app-virtual-list app-empty-state)) {
-  margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
-}
-
-div.pane-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--bq-space-4);
-  padding: var(--bq-space-12) var(--bq-content-gutter);
-  text-align: center;
-}
-
-.pane-title {
-  margin: 0;
-  font-size: var(--bq-type-head-title);
-  font-weight: 600;
-  line-height: var(--bq-leading-heading);
-  color: var(--bq-text-primary);
-}
-
-// The empty right column holds its block in the middle, without room for an add button.
-app-empty-state.pane-empty {
-  height: 100%;
-  justify-content: center;
-  padding-block: var(--bq-space-6);
-}

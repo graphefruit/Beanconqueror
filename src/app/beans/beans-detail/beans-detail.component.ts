@@ -15,7 +15,12 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import {
+  bagOutline,
+  chevronForwardOutline,
+  documentTextOutline,
+  imagesOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -25,7 +30,6 @@ import {
   CardHeartComponent,
   CardRating,
   CardRatingComponent,
-  CardSignComponent,
 } from '../../../components/ui/card-marks/card-marks.component';
 import {
   CardValue,
@@ -33,7 +37,10 @@ import {
 } from '../../../components/ui/card-values/card-values.component';
 import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
-import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import {
+  DetailHeadComponent,
+  DetailHeadPart,
+} from '../../../components/ui/detail/detail-head.component';
 import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -50,10 +57,12 @@ import {
   beanBrewsLeft,
   beanCardValue,
   beanRemaining,
-  beanSigns,
   portionsRest,
+  signOf,
+  withStates,
 } from '../../../stores/beans/bean-card-rules';
 import {
+  BEAN_DETAIL_ICONS,
   BeanDetailGroupId,
   beanDetailGroups,
   beanDetailHead,
@@ -187,7 +196,6 @@ interface ShownGroup {
     CardValuesComponent,
     CardRatingComponent,
     CardHeartComponent,
-    CardSignComponent,
     DetailBarComponent,
     DetailGroupComponent,
     DetailHeadComponent,
@@ -282,20 +290,12 @@ export class BeansDetailComponent {
     );
   });
   /** "Archived", frozen or thawed, and the roaster. */
-  protected readonly lines = computed((): string[][] => {
-    const parts = this.head().parts.map((part) => this.part(part));
+  protected readonly lines = computed((): DetailHeadPart[][] => {
+    const parts = withStates(this.shown(), this.head().parts).map((part) => ({
+      text: this.part(part),
+      sign: signOf(part),
+    }));
     return parts.length > 0 ? [parts] : [];
-  });
-  /**
-   * Snowflake and flame in the head as on the card, said where the lines do
-   * not name them: a portion names its id instead of "Frozen".
-   */
-  protected readonly signs = computed(() => {
-    const lines = this.lines().flat();
-    return beanSigns(this.shown()).map((sign) => {
-      const text = this.t(sign.key);
-      return { icon: sign.icon, said: lines.includes(text) ? '' : text };
-    });
   });
   /** "★ 4" in the head, where the rating is switched on and given. */
   protected readonly rating = computed((): CardRating | undefined => {
@@ -331,6 +331,7 @@ export class BeansDetailComponent {
             (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,
           )
         : undefined,
+      frozen: isFrozen(bean),
       language: this.language(),
       t: this.t,
     });
@@ -340,6 +341,7 @@ export class BeansDetailComponent {
     String(this.shown().note ?? '').trim(),
   );
 
+  protected readonly icons = BEAN_DETAIL_ICONS;
   /** The groups with their values; a group without one is gone. */
   protected readonly groups = computed((): ShownGroup[] => {
     const bean = this.shown();
@@ -399,7 +401,12 @@ export class BeansDetailComponent {
   );
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    addIcons({
+      bagOutline,
+      chevronForwardOutline,
+      documentTextOutline,
+      imagesOutline,
+    });
     closeWhenGone(
       () => this.beanStore.byUuid().has(this.bean().config.uuid),
       () => this.dismiss(),

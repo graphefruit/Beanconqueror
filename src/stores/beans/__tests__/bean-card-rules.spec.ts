@@ -15,7 +15,6 @@ import {
   beanOrigin,
   beanPickRow,
   beanRemaining,
-  beanSigns,
   beanSubline,
   DECAF_SHORT_KEY,
   portionDifferingKeys,
@@ -26,7 +25,9 @@ import {
   portionsUsage,
   RemainingLevel,
   SELF_ROASTED_KEY,
+  signOf,
   THAWED_KEY,
+  withStates,
 } from '../bean-card-rules';
 import { BEAN_CARD_KEYS, BeanCardKey } from '../bean-field-rows-rules';
 
@@ -73,18 +74,16 @@ describe('bean-card-rules', () => {
       });
     }
 
-    it('fills the four segments in proportion to the rest, a quarter of the bag each', () => {
-      const fills = (weight: number, grams: number) =>
-        beanRemaining({ weight }, { grams }).fills;
-      // 232 g of 250 g: three full and 71 % of the fourth.
-      expect(fills(250, 18)).toEqual([1, 1, 1, 0.71]);
-      expect(fills(250, 0)).toEqual([1, 1, 1, 1]);
-      expect(fills(250, 125)).toEqual([1, 1, 0, 0]);
-      expect(fills(250, 200)).toEqual([0.8, 0, 0, 0]);
-      expect(fills(250, 240)).toEqual([0.16, 0, 0, 0]);
+    it('gives the share that is left, a sliver for any rest', () => {
+      const share = (grams: number) =>
+        beanRemaining({ weight: 250 }, { grams }).share;
+      expect(share(18)).toBe(0.928);
+      expect(share(0)).toBe(1);
+      expect(share(125)).toBe(0.5);
+      expect(share(240)).toBe(0.04);
       // A rest of a gram still shows.
-      expect(fills(250, 249)).toEqual([0.1, 0, 0, 0]);
-      expect(fills(250, 300)).toEqual([0, 0, 0, 0]);
+      expect(share(249)).toBe(0.025);
+      expect(share(300)).toBe(0);
     });
 
     it('marks a bag with a quarter or less left as low, an empty one too', () => {
@@ -101,7 +100,7 @@ describe('bean-card-rules', () => {
     it('gives the grams left, never below 0', () => {
       expect(beanRemaining({ weight: 250 }, { grams: 36 })).toEqual({
         level: 3,
-        fills: [1, 1, 1, 0.42],
+        share: 0.856,
         grams: 214,
         low: false,
       });
@@ -114,7 +113,7 @@ describe('bean-card-rules', () => {
       const grams = doses.reduce((sum, dose) => sum + dose, 0);
       expect(beanRemaining({ weight: 250 }, { grams })).toEqual({
         level: 0,
-        fills: [0, 0, 0, 0],
+        share: 0,
         grams: 0,
         low: true,
       });
@@ -130,43 +129,48 @@ describe('bean-card-rules', () => {
     it('knows nothing of a bean without a weight', () => {
       expect(beanRemaining({ weight: 0 }, { grams: 36 })).toEqual({
         level: undefined,
-        fills: [],
+        share: undefined,
         grams: 0,
         low: false,
       });
     });
   });
 
-  describe('beanSigns', () => {
+  describe('withStates', () => {
     const roasted = { bean_roast_information: { bean_uuid: 'green-1' } };
+    const frozen = { frozenDate: '2026-11-01', unfrozenDate: '' };
 
-    it('signs a frozen bean with a snowflake and a self-roasted one with a flame', () => {
-      expect(beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '' })).toEqual(
-        [{ icon: 'beanconqueror-nodo-snowflake', key: 'FROZEN_BEANS' }],
-      );
-      expect(
-        beanSigns({ frozenDate: '', unfrozenDate: '', ...roasted }),
-      ).toEqual([{ icon: 'beanconqueror-nodo-flame', key: SELF_ROASTED_KEY }]);
-      expect(
-        beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '', ...roasted }),
-      ).toEqual([
-        { icon: 'beanconqueror-nodo-snowflake', key: 'FROZEN_BEANS' },
-        { icon: 'beanconqueror-nodo-flame', key: SELF_ROASTED_KEY },
+    it('adds the states that the line does not name', () => {
+      expect(withStates(frozen, [{ text: 'K1-3' }])).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { text: 'K1-3' },
+      ]);
+      expect(withStates({ ...frozen, ...roasted }, [])).toEqual([
+        { key: 'FROZEN_BEANS' },
+        { key: SELF_ROASTED_KEY },
       ]);
     });
 
-    it('gives a thawed bean and one bought roasted no sign', () => {
-      expect(
-        beanSigns({ frozenDate: '2026-11-01', unfrozenDate: '2026-12-01' }),
-      ).toEqual([]);
-      expect(
-        beanSigns({
-          frozenDate: '',
-          unfrozenDate: '',
-          bean_roast_information: { bean_uuid: '' },
-        }),
-      ).toEqual([]);
+    it('names no state twice, and none that is over', () => {
+      const line = [{ key: 'FROZEN_BEANS' }, { key: SELF_ROASTED_KEY }];
+      expect(withStates({ ...frozen, ...roasted }, line)).toEqual(line);
+      expect(withStates({ ...frozen, unfrozenDate: '2026-12-01' }, [])).toEqual(
+        [],
+      );
+      expect(withStates({ frozenDate: '', unfrozenDate: '' }, [])).toEqual([]);
     });
+  });
+
+  it('leads each state with its sign and nothing else', () => {
+    expect(
+      [
+        { key: 'FROZEN_BEANS' },
+        { key: 'BEAN_CARD_THAWED' },
+        { key: SELF_ROASTED_KEY },
+        { key: 'ARCHIVED' },
+        { text: 'The Barn' },
+      ].map(signOf),
+    ).toEqual(['frozen', 'thawed', 'selfRoasted', undefined, undefined]);
   });
 
   describe('beanBrewsLeft', () => {
@@ -546,7 +550,7 @@ describe('bean-card-rules', () => {
       ).toEqual(['roaster', 'rating', 'cost']);
     });
 
-    it('keeps the place of a chosen value the bean has not, only in compact and standard', () => {
+    it('leaves out a chosen value the bean has not, but for its weight and roast date', () => {
       const bean = filled();
       bean.rating = 0;
       bean.roastingDate = '';
@@ -560,11 +564,9 @@ describe('bean-card-rules', () => {
         bean_manage_parameters: chosen([]),
       };
       expect(beanLevelKeys(settings, bean, 'standard').short).toEqual([
-        'rating',
         'roastingDate',
         'cost',
       ]);
-      // Detailed leaves them out, but says that the weight was not recorded.
       expect(beanLevelKeys(settings, bean, 'detailed').short).toEqual([
         'roaster',
         'weight',
@@ -572,8 +574,11 @@ describe('bean-card-rules', () => {
       ]);
     });
 
-    it('holds the places of compact and six besides of the values as delivered', () => {
-      const keys = beanCardKeys(new BeanListViewParameter(), filled());
+    it('shows compact and six besides of the values as delivered', () => {
+      const bean = filled();
+      bean.roast = 'CITY_ROAST' as Bean['roast'];
+      bean.bean_roasting_type = 'FILTER' as Bean['bean_roasting_type'];
+      const keys = beanCardKeys(new BeanListViewParameter(), bean);
       expect(keys).toEqual([
         'roaster',
         'weight',
@@ -679,9 +684,12 @@ describe('bean-card-rules', () => {
         bean_manage_parameters: chosen([]),
         bean_card_view: { compact: 'rating', detailed: 7, order: null },
       } as unknown as Parameters<typeof beanLevelKeys>[0];
-      const keys = beanLevelKeys(settings, filled(), 'standard');
+      const bean = filled();
+      bean.roast = 'CITY_ROAST' as Bean['roast'];
+      bean.bean_roasting_type = 'FILTER' as Bean['bean_roasting_type'];
+      const keys = beanLevelKeys(settings, bean, 'standard');
       expect(keys.short).toEqual(
-        beanCardKeys(new BeanListViewParameter(), filled()),
+        beanCardKeys(new BeanListViewParameter(), bean),
       );
       expect(keys.short.length).toBe(8);
       expect(beanLevelKeys(settings, filled(), 'compact').short).toEqual([

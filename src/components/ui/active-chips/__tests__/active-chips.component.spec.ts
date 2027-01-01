@@ -1,8 +1,16 @@
+import { Component, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { ActiveChip, ActiveChipsComponent } from '../active-chips.component';
+
+@Component({
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../../theme/bq-tokens.scss',
+  template: '',
+})
+class TokensComponent {}
 
 describe('ActiveChipsComponent', () => {
   let fixture: ComponentFixture<ActiveChipsComponent>;
@@ -102,6 +110,27 @@ describe('ActiveChipsComponent', () => {
     expect(style.whiteSpace).toBe('normal');
     expect(parseFloat(style.maxWidth)).toBeLessThan(window.innerWidth);
     element().remove();
+  });
+
+  it('has chips of 44 with the count beside them, or below where there is no room', async () => {
+    TestBed.createComponent(TokensComponent);
+    document.body.appendChild(element());
+    element().style.width = '390px';
+    await settle();
+    const count = element().querySelector('.status');
+    const box = (part: Element) => part.getBoundingClientRect();
+    const words = () =>
+      box(count).left + parseFloat(getComputedStyle(count).paddingInlineStart);
+
+    expect(box(chips()[0]).height).toBe(44);
+    expect(getComputedStyle(chips()[0]).fontSize).toBe('15px');
+    expect(words() - box(chips()[0]).right).toBe(12);
+    expect(box(count).top).toBeGreaterThan(box(chips()[0]).top);
+    expect(box(count).bottom).toBeLessThan(box(chips()[0]).bottom);
+
+    await show(three);
+    expect(words()).toBe(box(chips()[0]).left);
+    expect(box(count).top).toBe(box(chips()[0]).bottom + 8);
   });
 
   it('keeps one line that scrolls and fades out where it runs on', async () => {

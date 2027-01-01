@@ -19,9 +19,13 @@ import { ellipsisHorizontal, ellipsisHorizontalOutline } from 'ionicons/icons';
 import { TranslateService } from '@ngx-translate/core';
 
 import { HEAD_FILTER } from '../../components/list-head/head-filter';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
 import { offerFilterUndo } from '../../components/list-head/offer-filter-undo';
 import { ActiveChip } from '../../components/ui/active-chips/active-chips.component';
-import { ScrollAway } from '../../components/ui/add-button/add-button.component';
+import {
+  ScrollAway,
+  WAY_TO_ADD,
+} from '../../components/ui/add-button/add-button.component';
 import {
   FilterSheetComponent,
   FilterSheetModel,
@@ -32,7 +36,10 @@ import { revealCard } from '../../components/ui/list-row/reveal-card';
 import { SplitShown } from '../../components/ui/split-view/split-view.component';
 import { VirtualListComponent } from '../../components/virtual-list/virtual-list.component';
 import { AppText } from '../../interfaces/i18n/appText';
-import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import {
+  focusAfterRender,
+  focusWhenShown,
+} from '../../services/a11y/focus-when-shown';
 import { listStatusAnnouncer } from '../../services/a11y/list-status';
 import { FOCUS_LOST_EVENT } from '../../services/a11y/page-focus.service';
 import { ReducedMotion } from '../../services/a11y/reduced-motion.service';
@@ -231,6 +238,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   public readonly addAway = computed(
     () => !this.screenReader() && this.scroll.away(),
   );
+  private readonly listHead = viewChild(ListHeadComponent);
 
   private readonly tabletLayout = inject(TabletLayoutService);
   /** List and detail side by side (TabletLayoutService.split). */
@@ -370,6 +378,17 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       t,
     );
   });
+  /**
+   * The list is empty and its card has the button to add: no "+" beside it. Neither
+   * while the form of the first one is open in the right column.
+   */
+  public readonly offersFirst = computed(
+    () =>
+      !this.paneForming() &&
+      this.shownEntries().length === 0 &&
+      !this.searching() &&
+      this.segment() === 'open',
+  );
   /** The entries shown, by name. */
   public readonly shownEntries = computed(() =>
     this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
@@ -492,7 +511,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.leftFocus = null;
       if (target) {
         event.preventDefault();
-        target.focus();
+        focusWhenShown(target);
       }
     };
     document.addEventListener(FOCUS_LOST_EVENT, onFocusLost);
@@ -848,13 +867,19 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
         const root = this.host.nativeElement;
         const target =
           root.querySelector<HTMLElement>('.pane-bar .edit') ??
-          root.querySelector<HTMLElement>('.pane-add, .pane-empty button');
+          root.querySelector<HTMLElement>(WAY_TO_ADD);
         if (target) {
           void focusControl(target);
         }
       },
       { injector: this.injector },
     );
+  }
+
+  /** "Reset search" where nothing is found. */
+  public resetSearch(): void {
+    this.query.set('');
+    this.listHead()?.focusSearch();
   }
 
   /**
@@ -924,7 +949,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     afterNextRender(
       () => {
         const target = this.afterLeaving(uuid);
-        target?.focus();
+        focusWhenShown(target);
         if (target?.ownerDocument.activeElement === target) {
           this.leftFocus = null;
         }
@@ -938,7 +963,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     return (
       (uuid && this.cardButton(uuid)) ||
       root.querySelector<HTMLElement>('app-archive-row button') ||
-      root.querySelector<HTMLElement>('app-add-button button')
+      root.querySelector<HTMLElement>(WAY_TO_ADD)
     );
   }
 

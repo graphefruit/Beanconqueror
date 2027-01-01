@@ -22,6 +22,11 @@
     opacity 0.2s ease-in;
 }
 
+// The empty list has a button to add of its own.
+:host(.absent) {
+  display: none;
+}
+
 // A round button of 56, Coral as its surface (kept for "+"
 // and "Start"), the "+" in the colour on it.
 .add {

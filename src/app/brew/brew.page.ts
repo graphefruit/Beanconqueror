@@ -377,8 +377,7 @@ export class BrewPage {
       return {
         text: this.t('PAGE_BREWS_NO_ENTRIES'),
         note: '',
-        action: this.t('BREW_LIST_ADD_FIRST'),
-        main: false,
+        action: this.t('ADD_BREW'),
         live: false,
       };
     }
@@ -396,7 +395,6 @@ export class BrewPage {
       note:
         archived > 0 ? this.t(note.key, { count: this.number(archived) }) : '',
       action: this.t('LIST_FILTER_RESET_ALL'),
-      main: true,
       live: true,
     };
   });
@@ -607,10 +605,16 @@ export class BrewPage {
     await this.uiBrewHelper.addBrew();
   }
 
-  /** A long press on "+": brew with a preset (a quiet shortcut). */
+  /**
+   * A long press on "+": brew with a preset (a quiet shortcut). Also on the card of the
+   * empty list, which adds instead of the "+"; not on that of no hits.
+   */
   public async longPressAdd(event: Event): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
+    if (this.empty()?.live) {
+      return;
+    }
     await this.uiBrewHelper.longPressAddBrew();
   }
 

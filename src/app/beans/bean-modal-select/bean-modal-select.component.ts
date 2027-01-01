@@ -43,6 +43,7 @@ import { AsyncImageComponent } from '../../../components/async-image/async-image
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { CardSignComponent } from '../../../components/ui/card-marks/card-marks.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -109,6 +110,7 @@ const SETTINGS_KEY = {
     VirtualListComponent,
     VirtualRowDirective,
     AsyncImageComponent,
+    CardSignComponent,
     DecimalPipe,
     PluralKeyPipe,
     TranslatePipe,

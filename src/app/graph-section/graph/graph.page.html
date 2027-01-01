@@ -27,7 +27,7 @@
     (typing)="typing.set($event)"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too. -->
-    <app-add-button [label]="'ADD_GRAPH' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+    <app-add-button [label]="'ADD_GRAPH' | translate" [away]="addAway()" [absent]="offersFirst()" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
   @if (purposeShown()) {
     <p class="purpose">{{ 'GRAPH_PURPOSE' | translate }}</p>
@@ -43,9 +43,9 @@
         icon="analytics-outline"
         [title]="noneAtAll() ? ('GRAPH_LIST_EMPTY_TITLE' | translate) : ''"
         [text]="(searching() ? 'GRAPH_SEARCH_NONE' : segment() === 'open' ? 'GRAPH_LIST_EMPTY' : 'GRAPH_SECTION.NO_ARCHIVED_ENTRIES') | translate: { query: query() }"
-        [action]="noneAtAll() ? ('ADD_GRAPH' | translate) : ''"
+        [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ADD_GRAPH' | translate) : ''"
         [live]="searching()"
-        (acted)="add()"
+        (acted)="searching() ? resetSearch() : add()"
       />
     }
     <ng-template [appVirtualRow]="shown" let-row>

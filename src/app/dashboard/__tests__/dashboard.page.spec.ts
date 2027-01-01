@@ -109,7 +109,7 @@ function setUp() {
       fixture.detectChanges();
     },
     button: () =>
-      element.querySelector<HTMLButtonElement>('app-empty-state button'),
+      element.querySelector<HTMLElement>('app-empty-state ion-button'),
     plus: () =>
       element.querySelector<HTMLButtonElement>('app-add-button button'),
   };
@@ -146,7 +146,7 @@ describe('DashboardPage', () => {
     expect(t.element.querySelector('app-empty-state h2')?.textContent).toBe(
       'No brew yet.',
     );
-    expect(t.element.querySelector('app-empty-state p')?.textContent).toBe(
+    expect(t.element.querySelector('app-empty-state .hint')?.textContent).toBe(
       'Bean · Preparation · Grinder',
     );
     expect(t.button()?.textContent?.trim()).toBe('Set up');
@@ -156,7 +156,7 @@ describe('DashboardPage', () => {
     t.beans.set([entry('bean')]);
     t.preparations.set([entry('old', true)]);
     await t.render();
-    expect(t.element.querySelector('app-empty-state p')?.textContent).toBe(
+    expect(t.element.querySelector('app-empty-state .hint')?.textContent).toBe(
       'Still missing: Preparation and Grinder',
     );
     t.button()?.click();
@@ -170,7 +170,7 @@ describe('DashboardPage', () => {
 
     t.mills.set([entry('mill')]);
     await t.render();
-    expect(t.element.querySelector('app-empty-state p')).toBeNull();
+    expect(t.element.querySelector('app-empty-state .hint')).toBeNull();
     expect(t.button()?.textContent?.trim()).toBe('New brew');
     t.button()?.click();
     expect(t.brewHelper.addBrew).toHaveBeenCalledTimes(1);

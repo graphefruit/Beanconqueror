@@ -10,7 +10,7 @@ import {
 } from './support/beans';
 import { cardLevelGrip } from './support/card-levels';
 import { FIRST_BREW_DATA } from './support/first-brew-data';
-import { SKIPPED_FIRST_RUN_DATA } from './support/first-run';
+import { homeStartButton, SKIPPED_FIRST_RUN_DATA } from './support/first-run';
 import { openFromProfile } from './support/profile';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
@@ -201,7 +201,7 @@ test('a stored card of more than six values in standard stays as it is and says 
     SETTINGS: FIRST_BREW_DATA.SETTINGS,
   });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
   const before = JSON.stringify(await cardSwitches(page));
   await openBeanCard(page);
 

@@ -433,7 +433,7 @@ describe('ReferenceChoiceSheetComponent', () => {
     const empty = element.querySelector('app-empty-state');
     expect(empty?.textContent).toContain('No curve matches the filters.');
     expect(empty?.textContent).toContain('1 more in the archive');
-    const button = empty?.querySelector<HTMLElement>('ion-button');
+    const button = empty?.querySelector<HTMLElement>('button');
     expect(button?.textContent.trim()).toBe('Including archive');
 
     button?.click();

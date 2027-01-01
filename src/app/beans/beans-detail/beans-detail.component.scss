@@ -4,7 +4,7 @@
 
 // The rest of the bag below the head over the width of the card.
 .rest {
-  margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  margin-block-start: var(--bq-space-2);
 }
 
 // "Brews of this bean · 12 · last 13.12.2026 ›" as a card of its own, one
@@ -15,15 +15,15 @@
   align-items: center;
   gap: var(--bq-space-1) var(--bq-space-2);
   width: 100%;
-  min-height: var(--bq-touch-target);
-  margin-block-start: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
-  padding: var(--bq-space-3) var(--bq-space-4);
+  min-height: var(--bq-row-height);
+  margin-block-start: var(--bq-card-gap);
+  padding: var(--bq-space-3) var(--bq-section-pad);
   border: 0;
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
   box-shadow:
     var(--bq-shadow-card),
-    inset 0 0 0 1px var(--bq-border-card);
+    inset 0 0 0 1px var(--bq-list-card-edge);
   color: var(--bq-text-primary);
   font: inherit;
   font-size: var(--bq-type-body);

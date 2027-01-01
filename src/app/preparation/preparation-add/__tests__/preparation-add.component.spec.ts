@@ -90,8 +90,8 @@ describe('PreparationAddComponent', () => {
 
   it('is "New method" with the types in their groups, machines named with how they are reached', async () => {
     const fixture = await render();
-    const titles = [...element(fixture).querySelectorAll('h2')].map((h) =>
-      h.textContent?.trim(),
+    const titles = [...element(fixture).querySelectorAll('h2 .label')].map(
+      (h) => h.textContent?.trim(),
     );
 
     expect(element(fixture).querySelector('h1')?.textContent?.trim()).toBe(

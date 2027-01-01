@@ -5,7 +5,7 @@ import { setDarkTheme, settle } from './support/axe';
 import { openBeanChooser } from './support/beans';
 import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
@@ -60,9 +60,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'home',
     open: async (page) => {
-      await expect(
-        page.getByRole('button', { name: 'New brew' }),
-      ).toBeVisible();
+      await expect(homeStartButton(page)).toBeVisible();
     },
   },
   {

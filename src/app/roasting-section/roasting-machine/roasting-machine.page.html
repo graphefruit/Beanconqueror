@@ -26,10 +26,11 @@
         @if (shownEntries().length === 0) {
           <!-- The first one is added right here; nothing found is said. -->
           <app-empty-state
+            icon="beanconqueror-nodo-flame"
             [text]="(searching() ? 'ROASTING_MACHINE_SEARCH_NONE' : 'ROASTING_MACHINE_LIST_EMPTY') | translate: { query: query() }"
-            [action]="searching() || segment() !== 'open' ? '' : ('ROASTING_MACHINE_ADD' | translate)"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ROASTING_MACHINE_ADD' | translate) : ''"
             [live]="searching()"
-            (acted)="add()"
+            (acted)="searching() ? resetSearch() : add()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -99,11 +100,11 @@
           </ion-content>
         </div>
       } @else {
-        <div class="pane-empty">
-          <h2 id="roasting-machine-pane-title" class="pane-title">
-            {{ (kind.entries().length > 0 ? 'ROASTING_MACHINE_PANE_NONE' : 'ROASTING_MACHINE_PANE_EMPTY') | translate }}
-          </h2>
-        </div>
+        <app-empty-state
+          quiet
+          titleId="roasting-machine-pane-title"
+          [text]="(kind.entries().length > 0 ? 'ROASTING_MACHINE_PANE_NONE' : 'ROASTING_MACHINE_PANE_EMPTY') | translate"
+        />
       }
     }
   </div>
@@ -123,7 +124,7 @@
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, not beside an open form. -->
     @if (!paneForming()) {
-      <app-add-button [label]="'ROASTING_MACHINE_ADD' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+      <app-add-button [label]="'ROASTING_MACHINE_ADD' | translate" [away]="addAway()" [absent]="offersFirst()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>
