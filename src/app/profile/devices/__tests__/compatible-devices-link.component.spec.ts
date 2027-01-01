@@ -8,7 +8,11 @@ import { CompatibleDevicesLinkComponent } from '../compatible-devices-link.compo
 describe('CompatibleDevicesLinkComponent', () => {
   let host: HTMLElement;
 
-  const show = async (width: number, fontSize: number) => {
+  const show = async (
+    width: number,
+    fontSize: number,
+    text = 'Kompatible Geräte auf beanconqueror.com',
+  ) => {
     TestBed.configureTestingModule({
       imports: [CompatibleDevicesLinkComponent],
       providers: [
@@ -22,7 +26,7 @@ describe('CompatibleDevicesLinkComponent', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       DEVICES: {
-        COMPATIBLE_DEVICES: 'Kompatible Geräte auf beanconqueror.com',
+        COMPATIBLE_DEVICES: text,
       },
     });
     translate.use('de');
@@ -91,4 +95,18 @@ describe('CompatibleDevicesLinkComponent', () => {
     await show(250, 16);
     expect(lines()).toEqual(['Kompatible Geräte auf', 'beanconqueror.com']);
   });
+
+  for (const [text, goesOn] of [
+    ['Compatible devices on beanconqueror.com', 1],
+    ['دستگاه‌های سازگار در beanconqueror.com', -1],
+  ] as const) {
+    it(`keeps the order of the words on a page from right to left: ${text}`, async () => {
+      await show(600, 16, text);
+      host.dir = 'rtl';
+      const [first, second] = [...host.querySelectorAll('.word')].map(
+        (word) => word.getBoundingClientRect().left,
+      );
+      expect(Math.sign(second - first)).toBe(goesOn);
+    });
+  }
 });

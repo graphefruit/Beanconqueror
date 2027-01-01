@@ -25,6 +25,8 @@ export const COMPATIBLE_DEVICES_URL =
   // text, so its symbol follows the last word, held to it by a word joiner
   // (U+2060, hidden from screen readers), also where the link wraps on a
   // narrow screen. The padding keeps a target of 44 around a line of text.
+  // It runs in the direction of its own language, as its words are boxes and a
+  // page from right to left may show it in English.
   styles: `
     :host {
       display: block;
@@ -54,7 +56,7 @@ export const COMPATIBLE_DEVICES_URL =
   `,
   template: `
     <!-- prettier-ignore -->
-    <a class="bq-textlink" [href]="url" (click)="open($event)">@for (word of 'DEVICES.COMPATIBLE_DEVICES' | translate | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="word">@if (word === 'beanconqueror.com') {beanconqueror<wbr />.com} @else {{{ word }}}@if ($last) {<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" />}</span>}</a>
+    <a class="bq-textlink" dir="auto" [href]="url" (click)="open($event)">@for (word of 'DEVICES.COMPATIBLE_DEVICES' | translate | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="word">@if (word === 'beanconqueror.com') {beanconqueror<wbr />.com} @else {{{ word }}}@if ($last) {<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" />}</span>}</a>
   `,
 })
 export class CompatibleDevicesLinkComponent {
