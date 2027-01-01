@@ -101,6 +101,10 @@ ion-label p.hint {
     overflow-wrap: anywhere;
   }
 
+  .name {
+    @include hyphens.long-words(6);
+  }
+
   .part,
   .last {
     flex: 0 1 auto;

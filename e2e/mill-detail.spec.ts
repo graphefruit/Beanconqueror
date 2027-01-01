@@ -331,3 +331,34 @@ test.describe('with the largest text on the smallest phone', () => {
     }
   });
 });
+
+test.describe('on a tablet, beside the list', () => {
+  test.use({
+    viewport: { width: 1180, height: 820 },
+    screen: { width: 1180, height: 820 },
+  });
+
+  test('keeps what was unfolded while the form stands in its place', async ({
+    page,
+  }) => {
+    await startWithMills(page, createBurrMillDataSet());
+    await page
+      .getByRole('button', { name: new RegExp(`^${MILLS.hand}`) })
+      .click();
+    const fold = page.getByRole('button', { name: /^Original, \d+ entr/ });
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+
+    await page
+      .getByRole('button', { name: /^Grind timer, (On|Off), Edit$/ })
+      .click();
+    await expect(
+      page.getByRole('switch', { name: 'Grind timer' }),
+    ).toBeVisible();
+    await expect(fold).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  });
+});

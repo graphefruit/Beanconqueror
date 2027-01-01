@@ -1,8 +1,9 @@
 // A name that somebody typed in: a word too long for its line breaks with a hyphen, and one
-// of fewer than `$from` letters goes to the next line whole.
-@mixin long-words($from: 16, $part: 4) {
+// of fewer than `$from` letters goes to the next line whole. What is left of a word after a
+// hyphen counts as one, so large text asks for fewer.
+@mixin long-words($from: 16) {
   hyphens: auto;
-  hyphenate-limit-chars: $from $part $part;
-  -webkit-hyphenate-limit-before: $part;
-  -webkit-hyphenate-limit-after: $part;
+  hyphenate-limit-chars: $from 3 3;
+  -webkit-hyphenate-limit-before: 3;
+  -webkit-hyphenate-limit-after: 3;
 }

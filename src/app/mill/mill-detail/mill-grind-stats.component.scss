@@ -161,7 +161,7 @@ app-detail-group > app-fold-section.burrs:first-child {
 // All below each other, the values at the start.
 :host(.large) {
   .bean {
-    @include hyphens.long-words(6, 3);
+    @include hyphens.long-words(6);
   }
 
   .line {
