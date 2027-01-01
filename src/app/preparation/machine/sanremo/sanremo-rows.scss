@@ -87,10 +87,11 @@
   // "YOUmod" never breaks into "YO-Umod".
   hyphens: manual;
 
+  // No larger than 36, which leaves "Vorgeschlagen," its room at 320 and 200 %.
   ion-icon {
     flex: none;
-    width: 1.375rem;
-    height: 1.375rem;
+    width: min(1.375rem, 36px);
+    height: min(1.375rem, 36px);
     color: var(--bq-brass);
   }
 

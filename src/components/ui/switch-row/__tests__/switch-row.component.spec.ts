@@ -65,6 +65,40 @@ describe('SwitchRowComponent', () => {
     expect(switched).toEqual([false]);
   });
 
+  it('switches once with each tap, on its name, its switch or the sentence below', async () => {
+    const switched: boolean[] = [];
+    fixture.componentInstance.switched.subscribe((on) => {
+      switched.push(on);
+      fixture.componentRef.setInput('on', on);
+    });
+    for (const inputs of [
+      { hint: 'Applies to all.', hintOff: '' },
+      { hint: 'Applies to all.', hintOff: 'Applies to none.' },
+    ]) {
+      await set(inputs);
+      for (const [place, at] of [
+        ['.hint', 0.1],
+        ['.hint', 0.9],
+        ['.name', 0.5],
+        ['ion-toggle', 0.97],
+      ] as const) {
+        switched.length = 0;
+        const was = toggle().checked;
+        const { left, width, top, height } = element
+          .querySelector(place)
+          .getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          left + width * at,
+          top + height / 2,
+        ) as HTMLElement;
+        hit.click();
+        await set({});
+        expect(switched).withContext(`${place} at ${at}`).toEqual([!was]);
+        expect(toggle().checked).toBe(!was);
+      }
+    }
+  });
+
   it('says what it does now as the description of the switch, and only there', async () => {
     const said = () => toggle().getAttribute('aria-description');
     await set({ hint: 'Applies to all.', hintOff: 'Applies to none.' });

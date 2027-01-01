@@ -912,16 +912,12 @@ describe('MachineWizardComponent', () => {
     const input = element.querySelector('input');
     input.value = 'gaggimate.local';
     input.dispatchEvent(new Event('input'));
-    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    const check = buttonNamed(element, 'PREPARATION_MACHINE_CHECK');
+    check.click();
     await settle(fixture);
-    expect(
-      (
-        buttonNamed(
-          element,
-          'PREPARATION_MACHINE_CHECK',
-        ) as HTMLIonButtonElement
-      ).disabled,
-    ).toBeTrue();
+    expect(check.ariaBusy).toBe('true');
+    check.click();
+    expect(link.reachable.calls.count()).toBe(1);
 
     element.querySelector<HTMLElement>('ion-buttons ion-button').click();
     await settle(fixture);

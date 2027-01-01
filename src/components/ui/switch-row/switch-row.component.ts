@@ -22,13 +22,14 @@ type LoadedToggle = HTMLElement & {
 /**
  * A row with a switch in the middle of its name, and what the switch does below both: the
  * switch stays where it is when that text changes, comes or goes. A screen reader hears it
- * with the switch, as its description, and not once more below it.
+ * with the switch, as its description, and not once more below it. A tap anywhere in the row
+ * switches.
  */
 @Component({
   selector: 'app-switch-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonToggle, EitherTextComponent],
-  host: { '[class.large]': 'large()' },
+  host: { '[class.large]': 'large()', '(click)': 'tapped($event)' },
   template: `
     <ion-toggle
       #toggle
@@ -58,6 +59,7 @@ type LoadedToggle = HTMLElement & {
       box-sizing: border-box;
       min-height: var(--bq-row-height);
       padding: var(--bq-space-3) var(--bq-section-pad);
+      cursor: pointer;
     }
 
     /* Its target reaches over the padding of the row. */
@@ -139,5 +141,13 @@ export class SwitchRowComponent {
   public restore(): void {
     const toggle = this.toggle().nativeElement as HTMLIonToggleElement;
     toggle.checked = this.on();
+  }
+
+  /** The switch takes a tap on itself and its name; one beside them is handed to it. */
+  protected tapped(event: Event): void {
+    const toggle = this.toggle().nativeElement;
+    if (!toggle.contains(event.target as Node)) {
+      toggle.click();
+    }
   }
 }

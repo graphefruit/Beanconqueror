@@ -112,6 +112,11 @@ app-bean-value-groups {
   color: var(--bq-text-secondary);
 }
 
+// The line of the first portion follows.
+.thawed-on {
+  margin-block-end: var(--bq-space-2);
+}
+
 .freezer {
   margin-block-start: var(--bq-space-1);
   overflow-wrap: anywhere;
