@@ -64,7 +64,9 @@ import { MachineProblemComponent } from './machine-problem.component';
           <div class="busy">
             <app-busy-mark />
             <span class="words" role="status">
-              {{ 'MACHINE_CONNECT.CONNECTING' | translate: { name: name() } }}
+              {{
+                'MACHINE_CONNECT.CONNECTING' | translate: { name: wholeName() }
+              }}
               <span class="hint">{{
                 'MACHINE_CONNECT.AT_MOST' | translate: { seconds: longest }
               }}</span>
@@ -216,6 +218,10 @@ export class MachineNearbyComponent implements OnInit {
   /** What had the focus is gone; the title of the page takes it. */
   public readonly focusLost = output();
 
+  /** Its hyphens are no places to break it. */
+  protected readonly wholeName = computed(() =>
+    this.name().replaceAll('-', '\u2011'),
+  );
   protected readonly longest = BLUETOOTH_CONNECT_MS / 1000;
   protected readonly found = signal<readonly FoundMachine[]>([]);
   protected readonly searching = signal(false);

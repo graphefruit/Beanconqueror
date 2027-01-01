@@ -175,6 +175,7 @@ const SETTINGS: readonly {
           <div class="entry">
             <ion-toggle
               labelPlacement="start"
+              [alignment]="row.hint ? 'start' : 'center'"
               justify="space-between"
               [checked]="row.on"
               (ionChange)="

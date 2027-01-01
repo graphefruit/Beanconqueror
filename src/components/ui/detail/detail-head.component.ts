@@ -72,8 +72,13 @@ import { largeTextOfApp } from '../cell-grid/large-text';
         grid-row: 1 / -1;
       }
 
-      .name {
+      .name,
+      .marks {
         grid-row: 2;
+      }
+
+      .marks:empty {
+        display: none;
       }
     }
 

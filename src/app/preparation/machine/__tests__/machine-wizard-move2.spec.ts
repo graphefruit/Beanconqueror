@@ -122,7 +122,8 @@ describe('MachineWizardComponent with a Move 2', () => {
     button.click();
   }
 
-  const shows = (text: string) => element.textContent.includes(text);
+  const shows = (text: string) =>
+    element.textContent.replaceAll('\u2011', '-').includes(text);
   const values = () =>
     [...element.querySelectorAll('.value')].map((one) =>
       one.textContent.replace(/\s+/g, ' ').trim(),

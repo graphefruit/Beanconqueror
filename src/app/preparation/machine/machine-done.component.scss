@@ -62,10 +62,6 @@ ion-toggle {
     margin-inline-end: var(--bq-space-3);
   }
 
-  &:has(.hint)::part(track) {
-    align-self: flex-start;
-  }
-
   .name {
     font-weight: 500;
   }
