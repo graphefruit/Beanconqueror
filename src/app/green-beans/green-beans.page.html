@@ -23,8 +23,10 @@
           <app-empty-state
             [text]="empty.text"
             [action]="empty.action"
-            [live]="empty.live"
+            [second]="empty.second"
+            [live]="!empty.adds"
             (acted)="emptyAction()"
+            (secondActed)="setArchive(true)"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -85,7 +87,7 @@
         </div>
       } @else {
         <app-empty-state
-          class="pane-empty"
+          quiet
           titleId="green-bean-pane-title"
           [title]="(noneAtAll() ? 'GREEN_BEAN_PANE_NONE' : 'GREEN_BEAN_PANE_EMPTY') | translate"
           text=""
@@ -110,6 +112,6 @@
     (recentCleared)="recent.clear()"
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'A11Y.ADD_GREEN_BEAN' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+    <app-add-button [label]="'A11Y.ADD_GREEN_BEAN' | translate" [away]="addAway()" [absent]="!!empty()?.adds" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>

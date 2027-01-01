@@ -459,11 +459,37 @@ describe('MillPage', () => {
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
     // The first one is added from the empty list, too.
-    const first = element.querySelector<HTMLElement>('app-empty-state button');
-    expect(first?.textContent?.trim()).toBe('MILL_LIST_EMPTY_ADD');
+    const first = element.querySelector<HTMLElement>(
+      'app-empty-state ion-button.main',
+    );
+    expect(first?.textContent?.trim()).toBe('ADD_MILL');
     const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
     first?.click();
     expect(add).toHaveBeenCalledTimes(1);
+    // It is the one way to add: no "+" beside it.
+    expect(
+      element.querySelector('app-add-button').hasAttribute('inert'),
+    ).toBeTrue();
+  });
+
+  it('takes the search back where nothing is found', async () => {
+    entries.set([mill('Hand')]);
+    const fixture = TestBed.createComponent(MillPage);
+    fixture.componentInstance.query.set('quartz');
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const back = element.querySelector<HTMLElement>('app-empty-state button');
+
+    expect(back.textContent.trim()).toBe('LIST_SEARCH_RESET');
+    // Nothing found is no empty list: the "+" stays.
+    expect(
+      element.querySelector('app-add-button').hasAttribute('inert'),
+    ).toBeFalse();
+    back.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.query()).toBe('');
+    expect(element.querySelector('app-empty-state')).toBeNull();
+    expect(fixture.componentInstance.shownEntries().length).toBe(1);
   });
 
   it('shows the neutral grinder drawing when no grinder was added', () => {
@@ -474,15 +500,9 @@ describe('MillPage', () => {
       'app-empty-state ion-icon',
     );
     expect(icon?.name).toBe('beanconqueror-mill');
-    // As in every list: a sentence and an outline button.
-    expect(
-      element
-        .querySelector('app-empty-state button.outline')
-        ?.textContent?.trim(),
-    ).toBe('MILL_LIST_EMPTY_ADD');
   });
 
-  it('beside an empty list offers adding as an outline button, the list only its title', async () => {
+  it('offers adding once beside an empty right column, which only says so', async () => {
     TestBed.overrideComponent(MillPage, {
       remove: { imports: [MillDetailComponent, MillFormComponent] },
       add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
@@ -493,18 +513,16 @@ describe('MillPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    // In the middle of the column: drawing, title, sentence, outline Add.
-    const pane = element.querySelector('app-empty-state.pane-empty');
+    const pane = element.querySelector('app-empty-state.quiet');
     expect(pane.querySelector('h2').id).toBe('mill-pane-title');
     expect(pane.querySelector('h2').textContent.trim()).toBe('MILL_PANE_NONE');
     expect(pane.querySelector('p').textContent.trim()).toBe(
       'MILL_PANE_NONE_HINT',
     );
-    expect(pane.querySelector('button.outline').textContent.trim()).toBe(
-      'ADD_MILL',
-    );
-    expect(element.querySelectorAll('app-empty-state').length).toBe(1);
-    expect(element.querySelector('app-add-button button')).not.toBeNull();
+    expect(pane.querySelector('button, ion-button, app-thumb')).toBeNull();
+    expect(
+      element.querySelectorAll('app-empty-state ion-button.main').length,
+    ).toBe(1);
   });
 
   describe('the menu of a card', () => {
@@ -603,9 +621,7 @@ describe('MillPage', () => {
       const fixture = TestBed.createComponent(MillPage);
       fixture.detectChanges();
       await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('app-add-button button');
-      const focus = spyOn(fab, 'focus');
+      const focus = spyOn(HTMLElement.prototype, 'focus');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
 
@@ -613,7 +629,9 @@ describe('MillPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(focus).toHaveBeenCalled();
+      // None is left: the way to add the first.
+      const target = focus.calls.first().object as HTMLElement;
+      expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
     });
 
     it('gives focus that is lost once the menu has closed to the next card, not the title', async () => {
@@ -645,13 +663,12 @@ describe('MillPage', () => {
       const fixture = TestBed.createComponent(MillPage);
       fixture.detectChanges();
       await fixture.whenStable();
-      const fab = (
-        fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('app-add-button button');
-      spyOn(fab, 'focus').and.callFake(() => {
+      spyOn(HTMLElement.prototype, 'focus').and.callFake(function (
+        this: HTMLElement,
+      ) {
         Object.defineProperty(document, 'activeElement', {
           configurable: true,
-          get: () => fab,
+          get: () => this,
         });
       });
       pick.and.resolveTo('ARCHIVE');

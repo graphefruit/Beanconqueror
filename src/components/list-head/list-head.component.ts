@@ -4,6 +4,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { addIcons } from 'ionicons';
@@ -88,7 +89,14 @@ export class ListHeadComponent implements SearchOfList {
   public readonly searchInBar = signal(false);
   protected readonly rolled = rollsAwayUnderBar(this).rolled;
 
+  private readonly search = viewChild(ListSearchComponent);
+
   public constructor() {
     addIcons({ optionsOutline });
+  }
+
+  /** Into the search field, e.g. once its text was taken out from elsewhere. */
+  public focusSearch(): void {
+    this.search()?.focus();
   }
 }

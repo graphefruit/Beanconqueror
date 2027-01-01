@@ -89,10 +89,10 @@ describe('RoastingMachinePage', () => {
       expect(head.classList).not.toContain('searchable');
       expect(getComputedStyle(head).marginBottom).toBe('14px');
 
-      // The sentence of an empty list brings its own room.
+      // The card of the empty list as well.
       stores.machines.set([]);
       await fixture.whenStable();
-      expect(getComputedStyle(head).marginBottom).toBe('0px');
+      expect(getComputedStyle(head).marginBottom).toBe('14px');
     } finally {
       element.remove();
     }
@@ -247,11 +247,10 @@ describe('RoastingMachinePage', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('.pane-title')?.textContent?.trim()).toBe(
-      'No roasting machine yet',
-    );
     expect(
-      element.querySelector('app-empty-state p')?.textContent?.trim(),
-    ).toBe('No roasting machine added yet.');
+      [...element.querySelectorAll('app-empty-state h2')].map((heading) =>
+        heading.textContent.trim(),
+      ),
+    ).toEqual(['No roasting machine added yet.', 'No roasting machine yet']);
   });
 });

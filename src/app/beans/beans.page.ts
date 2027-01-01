@@ -44,6 +44,7 @@ import {
 import {
   AddButtonComponent,
   ScrollAway,
+  WAY_TO_ADD,
 } from '../../components/ui/add-button/add-button.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
 import {
@@ -155,7 +156,7 @@ type Row = BeanRow<BeanEntry>;
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
-  compact: 120,
+  compact: 102,
   standard: 183,
   detailed: 260,
 };
@@ -401,8 +402,7 @@ export class BeansPage {
             : 'BEAN_LIST_EMPTY',
         ),
         note: archived,
-        action: this.t('BEAN_LIST_ADD_FIRST'),
-        main: false,
+        action: this.t('ADD_BEAN'),
         live: false,
       };
     }
@@ -413,7 +413,6 @@ export class BeansPage {
         : this.t('BEAN_LIST_NONE_SHOWN'),
       note: archived,
       action: this.t('LIST_FILTER_RESET_ALL'),
-      main: true,
       live: true,
     };
   });
@@ -824,7 +823,7 @@ export class BeansPage {
               `[data-bean="${CSS.escape(uuid)}"] button.head`,
             )) ||
           root.querySelector<HTMLElement>(HEAD_FILTER) ||
-          root.querySelector<HTMLElement>('app-add-button button');
+          root.querySelector<HTMLElement>(WAY_TO_ADD);
         focusWhenShown(target);
       },
       { injector: this.injector },

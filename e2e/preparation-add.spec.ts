@@ -53,10 +53,10 @@ test('the type grid shows the types in their groups, the machines with how they 
   await openTypes(page);
 
   await expect(grid(page).getByRole('heading', { level: 2 })).toHaveText([
-    'Pourover',
-    'Immersion',
-    'Espresso',
-    'Pot & machine',
+    'Pourover 21',
+    'Immersion 7',
+    'Espresso 12',
+    'Pot & machine 8',
   ]);
   const pourOver = grid(page).getByRole('group', { name: 'Pourover' });
   await expect(pourOver.getByRole('button').first()).toHaveAccessibleName(

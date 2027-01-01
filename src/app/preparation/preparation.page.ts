@@ -30,6 +30,7 @@ import { ActiveChipsComponent } from '../../components/ui/active-chips/active-ch
 import {
   AddButtonComponent,
   ScrollAway,
+  WAY_TO_ADD,
 } from '../../components/ui/add-button/add-button.component';
 import { ArchiveRowComponent } from '../../components/ui/archive-row/archive-row.component';
 import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state.component';
@@ -279,8 +280,7 @@ export class PreparationPage {
       return {
         text: this.t('PREPARATION_LIST_EMPTY'),
         note: '',
-        action: this.t('PREPARATION_LIST_ADD_FIRST'),
-        main: false,
+        action: this.t('ADD_PREPARATION'),
         live: false,
       };
     }
@@ -300,7 +300,6 @@ export class PreparationPage {
         : this.t('PREPARATION_LIST_NONE_SHOWN'),
       note: archived > 0 ? this.t(note.key, note.params) : '',
       action: this.t('LIST_FILTER_RESET_ALL'),
-      main: true,
       live: true,
     };
   });
@@ -530,7 +529,7 @@ export class PreparationPage {
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
           root.querySelector<HTMLElement>(HEAD_FILTER) ||
-          root.querySelector<HTMLElement>('app-add-button button');
+          root.querySelector<HTMLElement>(WAY_TO_ADD);
         focusWhenShown(target);
       },
       { injector: this.injector },

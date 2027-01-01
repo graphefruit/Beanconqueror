@@ -23,14 +23,14 @@
         @if (chips().length > 0) {
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip($event)" />
         }
-        <!-- The first one is added right here; nothing found is said. Beside the right column, which offers adding, the list has only its title. -->
-        @if (shownEntries().length === 0 && (searching() || segment() !== 'open' || !split())) {
+        <!-- The first one is added right here; nothing found is said. -->
+        @if (shownEntries().length === 0) {
           <app-empty-state
             icon="beanconqueror-mill"
             [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
-            [action]="searching() || segment() !== 'open' ? '' : ('MILL_LIST_EMPTY_ADD' | translate)"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('ADD_MILL' | translate) : ''"
             [live]="searching()"
-            (acted)="add()"
+            (acted)="searching() ? resetSearch() : add()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -98,15 +98,11 @@
           </ion-content>
         </div>
       } @else {
-        <!-- In the middle of the column, like the empty list on a phone. -->
         <app-empty-state
-          class="pane-empty"
-          icon="beanconqueror-mill"
+          quiet
           titleId="mill-pane-title"
           [title]="(noneAtAll() ? 'MILL_PANE_NONE' : 'MILL_PANE_EMPTY') | translate"
           [text]="noneAtAll() ? ('MILL_PANE_NONE_HINT' | translate) : ''"
-          [action]="'ADD_MILL' | translate"
-          (acted)="add()"
         />
       }
     }
@@ -130,7 +126,7 @@
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too, not beside an open form. -->
     @if (!paneForming()) {
-      <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+      <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [absent]="offersFirst()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>

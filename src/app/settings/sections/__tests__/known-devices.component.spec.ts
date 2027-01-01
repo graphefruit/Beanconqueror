@@ -430,7 +430,7 @@ describe('KnownDevicesComponent', () => {
     const empty = harness.element.querySelector('.known-empty');
     expect(empty.textContent).toContain('No devices saved.');
     expect(empty.textContent).toContain('This list stays on this device only.');
-    const connect = empty.querySelector('button');
+    const connect = empty.querySelector('ion-button');
     await until(() => document.activeElement === connect);
     expect(document.activeElement).toBe(connect);
   });

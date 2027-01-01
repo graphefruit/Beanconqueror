@@ -25,7 +25,7 @@
     (entered)="prepareSearch()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />
+    <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" (long-press)="longPressAdd($event)" />
   </app-list-head>
   @let shown = rows();
   <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="cards.estimate()">
@@ -38,9 +38,9 @@
         [text]="empty.text"
         [note]="empty.note"
         [action]="empty.action"
-        [main]="empty.main"
         [live]="empty.live"
         (acted)="emptyAction()"
+        (long-press)="longPressAdd($event)"
       />
     }
     <ng-template [appVirtualRow]="shown" let-row>

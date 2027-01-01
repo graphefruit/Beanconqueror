@@ -28,9 +28,9 @@
           <app-empty-state
             icon="beanconqueror-nodo-droplet"
             [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
-            [action]="searching() || segment() !== 'open' ? '' : ('WATER_LIST_EMPTY_ADD' | translate)"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('ADD_WATER' | translate) : ''"
             [live]="searching()"
-            (acted)="add()"
+            (acted)="searching() ? resetSearch() : add()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -96,10 +96,7 @@
           </ion-content>
         </div>
       } @else {
-        <div class="pane-empty">
-          <h2 id="water-pane-title" class="pane-title">{{ 'WATER_PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'ADD_WATER' | translate }}</ion-button>
-        </div>
+        <app-empty-state quiet titleId="water-pane-title" [text]="'WATER_PANE_EMPTY' | translate" />
       }
     }
   </div>
@@ -119,7 +116,7 @@
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too, not beside an open form. -->
     @if (!paneForming()) {
-      <app-add-button [label]="'ADD_WATER' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+      <app-add-button [label]="'ADD_WATER' | translate" [away]="addAway()" [absent]="offersFirst()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>

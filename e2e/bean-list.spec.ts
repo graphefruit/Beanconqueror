@@ -86,11 +86,7 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
     /, Weight not recorded$/,
   );
-  // Closed, a favourite is only said and marked; the heart to tap is in the opened card.
-  await expect(
-    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
-  ).toHaveCount(0);
-  await beanCardHead(page, BEANS.alpha).click();
+  // The heart can be tapped on the closed card.
   await expect(
     alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -184,7 +180,7 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
     .click();
   await dialogsClosed(page);
   await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset filters']);
-  await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
+  await expect(stateHeads(page)).toHaveText(['Frozen 2', 'Archived 3']);
   await expect(stateHeads(page).first()).toHaveAccessibleName(
     'Frozen, 2 beans',
   );
@@ -311,7 +307,7 @@ test('a search finds over all states and names the state of each card', async ({
     new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, `),
   );
   // The states found go apart, each under its head.
-  await expect(stateHeads(page)).toHaveText(['Frozen · 1', 'Archived · 1']);
+  await expect(stateHeads(page)).toHaveText(['Frozen 1', 'Archived 1']);
   await expect(
     page.getByRole('paragraph').filter({ hasText: /^2 of \d+ beans$/ }),
   ).toBeVisible();
@@ -423,12 +419,7 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   const bar = alpha
     .getByRole('group', { name: `Actions for ${BEANS.alpha}` })
     .getByRole('button');
-  const names = [
-    `Favourite, ${BEANS.alpha}`,
-    'Edit',
-    'Brew',
-    `More actions for ${BEANS.alpha}`,
-  ];
+  const names = ['Edit', 'Brew', `More actions for ${BEANS.alpha}`];
   await expect(bar).toHaveCount(names.length);
   for (const [index, name] of names.entries()) {
     await expect(bar.nth(index)).toHaveAccessibleName(name);

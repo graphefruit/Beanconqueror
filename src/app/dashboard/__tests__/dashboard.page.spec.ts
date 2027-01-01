@@ -109,7 +109,7 @@ function setUp() {
       fixture.detectChanges();
     },
     button: () =>
-      element.querySelector<HTMLButtonElement>('app-empty-state button'),
+      element.querySelector<HTMLElement>('app-empty-state ion-button'),
     plus: () =>
       element.querySelector<HTMLButtonElement>('app-add-button button'),
   };

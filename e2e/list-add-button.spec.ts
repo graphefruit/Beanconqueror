@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { answerDeleteQuestion } from './support/beans';
+import {
+  createMillDataSet,
+  millAction,
+  millField,
+  millNames,
+  startWithMills,
+} from './support/mills';
 import { openFromProfile } from './support/profile';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
@@ -212,3 +220,28 @@ for (const list of LISTS.filter((one) => one.search)) {
     await expect(host).not.toHaveAttribute('inert');
   });
 }
+
+test('an empty list has one way to add, and the floating button once there is an entry', async ({
+  page,
+}) => {
+  await startWithMills(page, { ...createMillDataSet(), MILL: [], BREWS: [] });
+  const add = addButton(page, 'Add grinder');
+  // eslint-disable-next-line playwright/no-raw-locators -- which of the two it is, its role does not say
+  const floating = page.locator('mill app-add-button');
+
+  await expect(add).toHaveCount(1);
+  await expect(floating).toHaveAttribute('inert', '');
+  await add.click();
+  await millField(page, 'Name').fill('Comandante');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => millNames(page)).toEqual(['Comandante']);
+  await expect(floating).not.toHaveAttribute('inert');
+  await expect(add).toHaveCount(1);
+
+  await millAction(page, 'Comandante', 'Delete');
+  await answerDeleteQuestion(page, 'Comandante', 'Yes');
+  await expect.poll(() => millNames(page)).toEqual([]);
+  await expect(add).toHaveCount(1);
+  await expect(floating).toHaveAttribute('inert', '');
+  await expect(add).toBeFocused();
+});
