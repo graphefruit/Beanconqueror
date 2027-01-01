@@ -8,11 +8,19 @@ ol {
   list-style: none;
 }
 
-li {
+li,
+.room {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr);
+  // The first is as high as the sign at least, also where the sign is missing.
+  grid-template: minmax(1.375rem, auto) auto auto auto 1fr / 1.5rem minmax(
+      0,
+      1fr
+    );
   align-items: center;
   column-gap: var(--bq-space-3);
+}
+
+li {
   box-sizing: border-box;
   min-block-size: calc(var(--bq-space-1) * 13);
   padding: var(--bq-space-3) var(--bq-section-pad);
@@ -24,22 +32,29 @@ li {
   }
 }
 
-ion-icon {
+ion-icon,
+app-busy-mark {
+  grid-area: 1 / 1;
   justify-self: center;
+}
+
+ion-icon {
   inline-size: 1.375rem;
   block-size: 1.375rem;
   color: var(--bq-brass);
 }
 
-app-busy-mark {
-  justify-self: center;
-}
-
 .words {
   display: flex;
   flex-wrap: wrap;
+  grid-area: 1 / 2;
   align-items: center;
   column-gap: var(--bq-space-3);
+}
+
+// Beside the padding it fills the least height of a row, so a name alone is in its middle.
+li:not(:has(.found, .count)) > .words {
+  min-block-size: calc(var(--bq-space-1) * 7);
 }
 
 // Its longest word is the least room it takes beside the state, so it is not hyphenated here.
@@ -49,62 +64,35 @@ app-busy-mark {
   line-height: 1.3;
   overflow-wrap: break-word;
   hyphens: manual;
-
-  // It is strong while the step runs, and may need a line more then: as long as its state may
-  // change, it has that room. The longest state takes a line of its own before the name needs two.
-  &[data-text] {
-    display: grid;
-    inline-size: auto;
-
-    &::after {
-      content: attr(data-text);
-      font-weight: 650;
-      visibility: hidden;
-    }
-
-    > span,
-    &::after {
-      grid-area: 1 / 1;
-      min-inline-size: 0;
-    }
-  }
 }
 
 .state {
-  display: grid;
   max-inline-size: 100%;
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
+}
 
-  // At the end of the line, also where the longest word takes the next one.
-  &:has(.room) {
+// A state that changes takes a line of its own before the name needs two, at the end there too.
+.changes {
+  .step {
+    inline-size: auto;
+  }
+
+  .state {
     margin-inline-start: auto;
     text-align: end;
-  }
-
-  > span {
-    grid-area: 1 / 1;
-    min-inline-size: 0;
-  }
-
-  .room {
-    font-weight: 600;
-
-    &::after {
-      content: attr(data-text);
-    }
   }
 }
 
 .count,
 .found {
-  grid-column: 2;
   margin-block-start: calc(var(--bq-space-1) / 2);
 }
 
 .count {
+  grid-area: 3 / 2;
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
@@ -120,19 +108,36 @@ app-busy-mark {
 }
 
 .found {
-  display: grid;
+  grid-area: 4 / 2;
   font-weight: 600;
   line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
-
-  > span {
-    grid-area: 1 / 1;
-    min-inline-size: 0;
-  }
 }
 
+// It lies over the whole row, whose last line takes what it is higher.
 .room {
+  grid-area: 1 / 1 / -1 / -1;
+  align-self: start;
   visibility: hidden;
+
+  .step,
+  .state {
+    font-weight: 650;
+  }
+
+  .state,
+  .found {
+    display: grid;
+
+    > span {
+      grid-area: 1 / 1;
+      min-inline-size: 0;
+    }
+  }
+
+  [data-text]::after {
+    content: attr(data-text);
+  }
 }
 
 .running,
@@ -171,9 +176,16 @@ app-busy-mark {
     display: contents;
   }
 
+  .step {
+    grid-area: 1 / 2;
+  }
+
+  .state {
+    grid-area: 2 / 2;
+  }
+
   .step,
   .state {
-    grid-column: 2;
     inline-size: auto;
     margin-inline-start: 0;
     text-align: start;

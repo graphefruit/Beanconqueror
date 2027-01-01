@@ -266,7 +266,7 @@ describe('MachineTestSheetComponent as it is drawn', () => {
   }
 
   const ENDS: [MachineReport, string, string, unknown][] = [
-    ['values', 'values', 'ok', { pressure: 10.4, temperature: 117 }],
+    ['values', 'values', 'ok', { temperature: 117 }],
     ['values', 'no values', 'ok', undefined],
     ['values', 'a machine that is off', 'no', undefined],
     ['values', 'no access to the Wi-Fi', 'blocked', undefined],
@@ -319,6 +319,41 @@ describe('MachineTestSheetComponent as it is drawn', () => {
       });
     }
   }
+
+  for (const [width, textSize] of [
+    [320, 100],
+    [320, 115],
+    [360, 115],
+    [390, 100],
+  ] as const) {
+    it(`has the word "erledigt" beside the name and the value right below it, at ${width} and ${textSize} %`, async () => {
+      await part.resize(width, textSize);
+      refreshTextScale(document);
+      part.host.isOpen.set(true);
+      await settle();
+      answer('ok');
+      await settle();
+      report({ temperature: 92 });
+      await settle();
+
+      const row = part.all('li')[1];
+      const [name, state, value] = ['.step', '.state', '.detail'].map((each) =>
+        part.place(row.querySelector(each)),
+      );
+      const middle = (place: typeof name) => (place.top + place.bottom) / 2;
+      expect(Math.abs(middle(state) - middle(name))).toBeLessThanOrEqual(2);
+      expect(value.top - name.bottom).toBeLessThanOrEqual(8);
+    });
+  }
+
+  it('gives the words of its key room above and below at 200 %', async () => {
+    await part.resize(320, 200);
+    refreshTextScale(document);
+    part.host.isOpen.set(true);
+    await settle();
+    const again = part.place('.again');
+    expect(again.bottom - again.top).toBeGreaterThanOrEqual(56);
+  });
 
   for (const [width, textSize] of TEST_SIZES) {
     for (const [name, end] of [

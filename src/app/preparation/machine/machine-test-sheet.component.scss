@@ -21,5 +21,7 @@ app-step-list {
   width: calc(100% - 2 * var(--bq-gutter));
   min-height: var(--bq-button-height);
   margin: var(--bq-space-4) var(--bq-gutter) 0;
+  // More above and below its words only where the text is large.
+  padding-block: 0.4375rem;
   font-weight: 600;
 }

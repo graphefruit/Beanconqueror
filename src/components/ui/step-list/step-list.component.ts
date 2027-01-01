@@ -70,7 +70,7 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
     <!-- WebKit takes a list without markers for none, unless it has its role. -->
     <ol role="list" [attr.aria-label]="label()">
       @for (step of rows(); track step.key) {
-        <li [class]="step.state">
+        <li [class]="step.state" [class.changes]="step.stateKeys">
           @if (step.icon) {
             <ion-icon [name]="step.icon" aria-hidden="true" />
           } @else {
@@ -78,22 +78,11 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
           }
           <!-- The spaces keep its parts words of their own for screen readers. -->
           <span class="words">
-            <span
-              class="step"
-              [attr.data-text]="step.stateKeys ? (step.key | translate) : null"
+            <span class="step"
               ><span>{{ step.key | translate }}</span></span
             >&ngsp;
             @if (step.stateKey) {
-              <span class="state"
-                ><span>{{ step.stateKey | translate }}</span>
-                @for (key of step.stateKeys; track key) {
-                  <span
-                    class="room"
-                    aria-hidden="true"
-                    [attr.data-text]="key | translate"
-                  ></span>
-                }</span
-              >&ngsp;
+              <span class="state">{{ step.stateKey | translate }}</span>&ngsp;
             }
           </span>
           @if (step.count; as count) {
@@ -105,16 +94,32 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
               <app-rest-bar [value]="count.done / count.total" />
             </div>
           }
-          @if (step.detail || step.details) {
-            <span class="found">
-              @if (step.detail) {
-                <!-- "0.0 bar" is not turned round in a line from right to left. -->
-                <span class="detail"
-                  ><bdi>{{ step.detail }}</bdi></span
-                >
-              }
-              @for (text of step.details; track text) {
-                <span class="room" aria-hidden="true">{{ text }}</span>
+          @if (step.detail) {
+            <!-- "0.0 bar" is not turned round in a line from right to left. -->
+            <span class="found detail"
+              ><bdi>{{ step.detail }}</bdi></span
+            >
+          }
+          @if (step.stateKeys || step.details) {
+            <!-- The row at its highest, unseen: what it has to spare stays below its last line. -->
+            <span class="room" aria-hidden="true">
+              <span class="words">
+                <span
+                  class="step"
+                  [attr.data-text]="step.key | translate"
+                ></span>
+                <span class="state">
+                  @for (key of step.stateKeys ?? [step.stateKey]; track key) {
+                    <span [attr.data-text]="key | translate"></span>
+                  }
+                </span>
+              </span>
+              @if (step.details) {
+                <span class="found">
+                  @for (text of step.details; track text) {
+                    <span [attr.data-text]="text"></span>
+                  }
+                </span>
               }
             </span>
           }
