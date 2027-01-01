@@ -1,4 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -14,6 +18,7 @@ import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { HEADING_OFFSET } from '../../../settings/group/section-title.component';
 import { MillFormFocus } from '../../mill-form/mill-form.component';
 import { MillGrindStatsComponent } from '../mill-grind-stats.component';
 
@@ -46,6 +51,20 @@ function brew(values: Record<string, unknown>) {
 
 function bean(uuid: string, name: string, values: object = {}) {
   return { config: { uuid }, name, finished: false, ...values };
+}
+
+/** The right column of a wide tablet, below the title of its entry. */
+@Component({
+  imports: [MillGrindStatsComponent],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  template: `@if (mill(); as shown) {
+    <app-mill-grind-stats [mill]="shown" />
+  }`,
+})
+class ColumnComponent {
+  public readonly mill = signal<ReturnType<typeof entry> | undefined>(
+    undefined,
+  );
 }
 
 describe('MillGrindStatsComponent', () => {
@@ -115,17 +134,20 @@ describe('MillGrindStatsComponent', () => {
     expect(texts(element, 'button.line .visually-hidden')).toEqual([
       'Guji, V60, 4 brews, last 25 clicks, 22 to 25 clicks, mostly 24 clicks, best brew 4.5 of 5 stars at 24 clicks, show brews',
     ]);
-    expect(texts(element, 'button.line .top > *')).toEqual(['Guji', 'last 25']);
-    expect(texts(element, 'button.line .bottom > *')).toEqual([
-      'V60 · 4×',
-      '22–25, mostly 24 · best ★ 4.5 at 24',
+    expect(texts(element, 'button.line > :is(.bean, .last)')).toEqual([
+      'Guji',
+      'last 25',
+    ]);
+    expect(texts(element, 'button.line .use > *')).toEqual([
+      'V60 · 4× · 22–25, mostly 24',
+      '★ 4.5 at 24',
     ]);
     // A list, not a slider: no bar, no axis, no legend of marks.
     for (const drawn of ['.track', '.range', '.dot', '.axis', '.legend']) {
       expect(element.querySelector(drawn)).withContext(drawn).toBeNull();
     }
     // No chips for a single preparation.
-    expect(element.querySelector('app-chip-group')).toBeNull();
+    expect(element.querySelector('app-filter-strip')).toBeNull();
   });
 
   it('shows and says a range of one setting as that setting', async () => {
@@ -133,10 +155,7 @@ describe('MillGrindStatsComponent', () => {
     const fixture = await render(entry({}));
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(texts(element, 'button.line .bottom > *')).toEqual([
-      'V60 · 2×',
-      '14',
-    ]);
+    expect(texts(element, 'button.line .use > *')).toEqual(['V60 · 2× · 14']);
     expect(texts(element, 'button.line .visually-hidden')).toEqual([
       'Guji, V60, 2 brews, last 14 clicks, 14 clicks, show brews',
     ]);
@@ -153,9 +172,9 @@ describe('MillGrindStatsComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(texts(element, '[role="radio"]')).toEqual([
-      'All · 3',
-      'AeroPress · 2',
-      'V60 · 1',
+      'All 3',
+      'AeroPress 2',
+      'V60 1',
     ]);
     element.querySelectorAll<HTMLElement>('[role="radio"]')[1].click();
     await fixture.whenStable();
@@ -176,7 +195,7 @@ describe('MillGrindStatsComponent', () => {
       .find((chip) => chip.textContent?.includes('AeroPress'))
       ?.click();
     await fixture.whenStable();
-    expect(chosen()).toEqual(['AeroPress · 1']);
+    expect(chosen()).toEqual(['AeroPress 1']);
 
     beans.set([
       bean('guji', 'Guji'),
@@ -184,7 +203,7 @@ describe('MillGrindStatsComponent', () => {
       bean('huila', 'Huila'),
     ]);
     await fixture.whenStable();
-    expect(chosen()).toEqual(['All · 2']);
+    expect(chosen()).toEqual(['All 2']);
     expect(texts(element, 'button.line .bean')).toEqual(['Huila', 'Guji']);
   });
 
@@ -209,14 +228,28 @@ describe('MillGrindStatsComponent', () => {
       'E',
       'D',
       'C',
+    ]);
+    const folds = () => [
+      ...element.querySelectorAll<HTMLButtonElement>('h3 button'),
+    ];
+    expect(folds().map((fold) => fold.ariaExpanded)).toEqual([
+      'false',
+      'false',
+    ]);
+    expect(texts(element, 'h3 .visually-hidden')).toEqual([
+      'More, 2 entries',
+      'Frozen, 1 entry',
+    ]);
+    folds().forEach((fold) => fold.click());
+    await fixture.whenStable();
+    expect(texts(element, 'button.line .bean').slice(5)).toEqual([
       'B',
       'A',
       'Ice',
     ]);
-    expect(texts(element, 'h3')).toEqual(['More · 2', 'Frozen · 1']);
-    expect(element.querySelector('app-chip-group')).toBeNull();
+    expect(element.querySelector('app-filter-strip')).toBeNull();
     // The best brews are those of all beans.
-    expect(texts(element, '.best-text')[0]).toMatch(/^Past V60/);
+    expect(texts(element, '.best .bean')[0]).toBe('Past');
   });
 
   it('says that all beans are archived, of the grinder or of its burrs', async () => {
@@ -226,9 +259,23 @@ describe('MillGrindStatsComponent', () => {
     ]);
     brews = [brew({})];
     let fixture = await render(entry({}));
-    const notes = () =>
-      texts(fixture.nativeElement as HTMLElement, '.bq-card .note');
+    const notes = () => texts(fixture.nativeElement as HTMLElement, 'p.text');
+    const unfold = async () => {
+      (fixture.nativeElement as HTMLElement)
+        .querySelectorAll<HTMLElement>('h3 [aria-expanded="false"]')
+        .forEach((key) => key.click());
+      await fixture.whenStable();
+    };
     expect(notes()).toEqual(['All beans of this grinder are archived.']);
+    // All its brews stay one tap away.
+    const all = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('.all-brews');
+    expect(texts(all, '.visually-hidden')).toEqual([
+      'Brews: 1, show all brews of this grinder',
+    ]);
+    all.click();
+    expect(showAssociatedBrews).toHaveBeenCalledOnceWith('c40', 'mill');
 
     const burrs = ['c40', 'ssp', 'new'].map((uuid): IMillBurr => ({
       config: { uuid, unix_timestamp: 1 },
@@ -237,6 +284,7 @@ describe('MillGrindStatsComponent', () => {
     }));
     brews.push(brew({ mill_burr: 'ssp', bean: 'kenia' }));
     fixture = await render(entry({ burrs }));
+    await unfold();
     expect(notes()).toEqual([
       'All beans of these burrs are archived.',
       'No brews with these burrs yet.',
@@ -293,7 +341,13 @@ describe('MillGrindStatsComponent', () => {
     const fixture = await render(entry({ burrs }));
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(texts(element, 'h3')).toEqual(['Original', 'Red Clix']);
+    expect(texts(element, 'h3 .visually-hidden')).toEqual([
+      'Original, 1 entry, installed',
+      'Red Clix, 1 entry',
+    ]);
+    expect(texts(element, 'button.line').length).toBe(1);
+    element.querySelector<HTMLElement>('[aria-expanded="false"]').click();
+    await fixture.whenStable();
     expect(texts(element, 'button.line .visually-hidden')[1]).toContain(
       'burrs Red Clix, 1 brew, last 38 clicks, 38 clicks, show brews',
     );
@@ -315,7 +369,7 @@ describe('MillGrindStatsComponent', () => {
     brews = [brew({}), brew({ bean: 'kenia' })];
     // The tokens of the app are not loaded here.
     const root = document.documentElement.style;
-    root.setProperty('--bq-border-subtle', 'gray');
+    root.setProperty('--bq-card-line', 'gray');
     const fixture = await render(entry({}));
     const lines = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('.line'),
@@ -324,14 +378,14 @@ describe('MillGrindStatsComponent', () => {
     expect(lines.length).toBe(2);
     expect(lines.map((line) => line.borderTopWidth)).toEqual(['0px', '1px']);
     expect(lines.map((line) => line.borderBottomWidth)).toEqual(['0px', '0px']);
-    root.removeProperty('--bq-border-subtle');
+    root.removeProperty('--bq-card-line');
   });
 
   it('says when the grinder has no brews', async () => {
     const fixture = await render(entry({}));
-    expect(
-      texts(fixture.nativeElement as HTMLElement, '.bq-card .note'),
-    ).toEqual(['No brews with this grinder yet.']);
+    expect(texts(fixture.nativeElement as HTMLElement, 'p.text')).toEqual([
+      'No brews with this grinder yet.',
+    ]);
   });
 
   it('lists the three best brews, the trophy first, with the rating of the settings', async () => {
@@ -345,18 +399,28 @@ describe('MillGrindStatsComponent', () => {
     const fixture = await render(entry({}));
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(texts(element, '.best-value')).toEqual([
-      '21 · 70/100',
-      '20 · 90/100',
-      'fine · 80/100',
+    expect(texts(element, '.best .bq-figure')).toEqual([
+      '21 clicks',
+      '20 clicks',
+      'fine',
     ]);
-    const said = texts(element, 'ion-label .visually-hidden');
+    expect(texts(element, '.best app-star-text')).toEqual([
+      '70/100',
+      '90/100',
+      '80/100',
+    ]);
+    const said = texts(element, '.best .visually-hidden');
     expect(said[0]).toMatch(
       /^Guji, V60, .+, marked as best brew, Grind size 21 clicks, 70 of 100$/,
     );
     // Not the best of its bean and preparation, still named by them.
     expect(said[1]).toMatch(/^Guji, V60, /);
-    expect(texts(element, '.best-text')[1]).toMatch(/^Guji V60 · /);
+    expect(texts(element, '.best .hint:not(app-star-text)')[1]).toMatch(
+      /^V60 · /,
+    );
+    expect(texts(element, '.best .hint:not(app-star-text)')[0]).toMatch(
+      /^Trophy · V60 · /,
+    );
   });
 
   it('leaves out the rating of a best brew without one, shown and said', async () => {
@@ -367,10 +431,93 @@ describe('MillGrindStatsComponent', () => {
     const fixture = await render(entry({}));
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(texts(element, '.best-value')[0]).toBe('fine');
-    expect(texts(element, '.best-value')[1]).toMatch(/^20 · /);
-    expect(texts(element, 'ion-label .visually-hidden')[0]).toMatch(
+    expect(texts(element, '.best .bq-figure')).toEqual(['fine', '20 clicks']);
+    expect(texts(element, '.best app-star-text')).toEqual(['★ 4']);
+    expect(texts(element, '.best .visually-hidden')[0]).toMatch(
       /, Grind size fine$/,
     );
+  });
+
+  it('folds five sets of burrs but the installed ones, and the fold of each choice of the strip on its own', async () => {
+    const burrs = ['c40', 'b', 'c', 'd', 'e'].map((uuid): IMillBurr => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid.toUpperCase(),
+      archived: uuid === 'e',
+      ...(uuid === 'b' ? { installed_at: 5 } : {}),
+    }));
+    brews = [
+      ...burrs.map(({ config }) => brew({ mill_burr: config.uuid })),
+      brew({ mill_burr: 'd', method_of_preparation: 'aero', bean: 'kenia' }),
+    ];
+    const fixture = await render(entry({ burrs }));
+    const element = fixture.nativeElement as HTMLElement;
+    const state = () =>
+      [...element.querySelectorAll<HTMLButtonElement>('h3 button')].map(
+        (key) =>
+          `${key.querySelector('.visually-hidden').textContent} ${key.ariaExpanded}`,
+      );
+    const whole = [
+      'C40, 1 entry false',
+      'B, 1 entry, installed true',
+      'C, 1 entry false',
+      'D, 2 entries false',
+      'E, 1 entry, archived false',
+    ];
+    expect(state()).toEqual(whole);
+    // "archived" goes without the dot of what is in use.
+    expect(texts(element, '.note.quiet')).toEqual(['archived']);
+
+    const chips = element.querySelectorAll<HTMLElement>('[role="radio"]');
+    chips[2].click();
+    await fixture.whenStable();
+    // The installed ones have no row here, so the first ones are open.
+    expect(state()).toEqual(['D, 1 entry true']);
+    chips[0].click();
+    await fixture.whenStable();
+    expect(state()).toEqual(whole);
+
+    element.querySelectorAll<HTMLElement>('h3 button')[2].click();
+    await fixture.whenStable();
+    chips[1].click();
+    await fixture.whenStable();
+    chips[0].click();
+    await fixture.whenStable();
+    expect(state()[2]).toBe('C, 1 entry true');
+  });
+
+  it('has its headings in steps, one lower beside the list', async () => {
+    const burrs = ['c40', 'b'].map((uuid): IMillBurr => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    }));
+    beans.update((all) => [
+      ...all,
+      bean('ice', 'Ice', { frozenDate: '2026-01-01T08:00:00.000Z' }),
+    ]);
+    brews = [brew({ rating: 4 }), brew({ bean: 'ice' })];
+    const levels = (element: HTMLElement) =>
+      [...element.querySelectorAll('h2, h3, h4, h5')].map(
+        (heading) => heading.tagName,
+      );
+    const page = await render(entry({ burrs }));
+    expect(levels(page.nativeElement as HTMLElement)).toEqual([
+      'H2',
+      'H3',
+      'H4',
+      'H3',
+      'H2',
+    ]);
+
+    const column = TestBed.createComponent(ColumnComponent);
+    column.componentInstance.mill.set(entry({ burrs }));
+    await column.whenStable();
+    expect(levels(column.nativeElement as HTMLElement)).toEqual([
+      'H3',
+      'H4',
+      'H5',
+      'H4',
+      'H3',
+    ]);
   });
 });

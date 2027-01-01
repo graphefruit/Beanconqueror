@@ -7,25 +7,39 @@ import {
   output,
 } from '@angular/core';
 
-import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
+import { IonItem, IonLabel, IonList } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { documentTextOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
-import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import {
   ValuePair,
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
+import {
+  Sentence,
+  sentenceOf,
+  sentenceText,
+} from '../../../interfaces/i18n/sentence';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
+import { kilograms } from '../../../stores/brews/brew-usage-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { grindUnitOf } from '../../../stores/brews/field-view-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { isArchived } from '../../../stores/core/archive-rules';
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { millSpeedText } from '../../../stores/core/value-text';
 import {
   burrUses,
   installedBurr,
@@ -34,19 +48,16 @@ import {
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { mergedInto } from '../../../stores/mills/merge-rules';
 import {
+  isLongGrind,
   lastUsedText,
   millCardFacts,
   millIllustration,
   millLead,
 } from '../../../stores/mills/mill-card-rules';
-import {
-  DetailBurr,
-  detailBurrs,
-} from '../../../stores/mills/mill-detail-rules';
+import { detailBurrs } from '../../../stores/mills/mill-detail-rules';
 import { scaleSummary } from '../../../stores/mills/mill-form-rules';
 import { MillStore, toLegacyMill } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
 import { MillFormFocus } from '../mill-form/mill-form.component';
 import { MillGrindStatsComponent } from './mill-grind-stats.component';
 
@@ -59,120 +70,185 @@ interface FieldRow {
 }
 
 /**
- * What the grinder detail shows below its head: the first
- * photo or the drawing of the grinder, the values of its card, the burrs from the second one on, the grind
- * statistics and the rows Scale, Speed and Grind timer, which open the form
- * at their field (`edit`). A page on a phone, the right column on a wide
- * tablet and a modal over a brew give it its head.
+ * What the grinder detail shows below its bar: the dark head with the first photo, which
+ * opens all, or the drawing of the grinder, its name, what it is and what its brews add up
+ * to; then a card each for the burrs from the second one on, the grind statistics, the rows
+ * Scale, Speed and Grind timer, which open the form at their field (`edit`), and the note. A
+ * page on a phone, the right column on a wide tablet and a modal over a brew give it its bar.
  */
 @Component({
   selector: 'app-mill-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    SectionTitleComponent,
-    AsyncImageComponent,
-    ValueRowComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
     MillGrindStatsComponent,
-    IonIcon,
+    SentenceComponent,
+    ThumbComponent,
+    ValueRowComponent,
     IonItem,
     IonLabel,
     IonList,
   ],
-  styleUrl: '../../equipment/equipment-detail.scss',
+  host: { '[class.large]': 'large()' },
+  styleUrls: [
+    '../../equipment/equipment-rows.scss',
+    './mill-detail.component.scss',
+  ],
   template: `
-    @if (photo(); as path) {
-      <button
-        type="button"
-        class="photo bq-detail-photo"
-        [attr.aria-label]="photoSaid()"
-        (click)="showPhotos()"
-      >
-        <async-image class="cover" [filePath]="path" aria-hidden="true" />
-        @if (photoCount() > 1) {
-          <span class="count bq-detail-photo-count" aria-hidden="true"
-            >1 / {{ photoCount() }}</span
-          >
-        }
-      </button>
-    } @else {
-      <!-- Without a photo the drawing on sand, never dark. -->
-      <span class="art bq-illu bq-illu--76" aria-hidden="true"
-        ><ion-icon [name]="illustration()"
-      /></span>
-    }
-    @if (heading()) {
-      <h2 class="title" tabindex="-1" [attr.id]="titleId() || null">
-        {{ heading() }}
-      </h2>
-    }
-    @if (meta()) {
-      <p class="meta">{{ meta() }}</p>
-    }
-    <app-value-row class="values" [values]="values()" />
-
-    @if (burrs().length > 0) {
-      <app-section-title>{{ 'MILL_BURRS' | translate }}</app-section-title>
-      <ion-list class="bq-rows" inset>
-        @for (burr of burrs(); track burr.uuid) {
-          <ion-item button detail="true" (click)="edit.emit(burr.focus)">
-            <span
-              class="mark"
-              [class.on]="burr.installed"
-              slot="start"
-              aria-hidden="true"
-            ></span>
-            <ion-label>
-              <span class="visually-hidden">{{ burr.said }}</span>
-              <span aria-hidden="true">
-                {{ burr.title }}
-                <p>{{ burr.line }}</p>
-              </span>
-            </ion-label>
-          </ion-item>
-        }
-        @if (canChangeBurrs()) {
-          <ion-item
-            class="change-burrs"
-            button
-            detail="false"
-            aria-haspopup="dialog"
-            (click)="changeBurrs.emit()"
-          >
-            <ion-label>{{ 'MILL_BURR_CHANGE' | translate }}</ion-label>
-          </ion-item>
-        }
-      </ion-list>
-    }
-
-    <app-mill-grind-stats [mill]="mill()" (edit)="edit.emit($event)" />
-
-    <app-section-title>{{
-      'MILL_SCALE_AND_BREWING' | translate
-    }}</app-section-title>
-    <ion-list class="bq-rows" inset>
-      @for (row of fields(); track row.focus) {
-        <ion-item
-          button
-          detail="true"
-          [attr.data-field]="row.focus"
-          (click)="edit.emit(row.focus)"
+    <app-detail-head
+      #head
+      [name]="mill().name"
+      [lines]="lines()"
+      [titleId]="titleId() || null"
+    >
+      @if (photo(); as path) {
+        <button
+          bqLead
+          type="button"
+          class="photo"
+          [attr.aria-label]="photoSaid()"
+          (click)="showPhotos()"
         >
-          <ion-label>
-            <span class="visually-hidden">{{ row.said }}</span>
-            <span class="field" aria-hidden="true">
-              <span>{{ row.label }}</span>
-              <span class="field-value">{{ row.value }}</span>
-            </span>
-          </ion-label>
-        </ion-item>
+          <app-thumb size="head" [icon]="illustration()" [photo]="path" />
+          @if (photoCount() > 1) {
+            <span class="count" aria-hidden="true">1 / {{ photoCount() }}</span>
+          }
+        </button>
+      } @else {
+        <app-thumb bqLead size="head" [icon]="illustration()" />
       }
-    </ion-list>
+      @if (values().length > 0) {
+        <app-value-row bqBelow class="values" inHead [values]="values()" />
+      }
+      @if (longGrind(); as long) {
+        <p bqBelow class="long">
+          <span class="label">{{
+            'LAST_USED_GRIND_SIZE_SETTING' | translate
+          }}</span>
+          &ngsp;<span class="value">{{ long.text }}</span>
+          @if (long.speed; as speed) {
+            &ngsp;<span class="label" aria-hidden="true">{{ speed.shown }}</span
+            ><span class="visually-hidden">{{ speed.said }}</span>
+          }
+        </p>
+      }
+      @if (used()) {
+        <p bqBelow class="used">{{ used() }}</p>
+      }
+      <!-- Without the picture its photos are opened by a word. -->
+      @if (photo() && head.bare()) {
+        <button
+          bqBelow
+          type="button"
+          class="photos"
+          [attr.aria-label]="
+            'MILL_DETAIL_PHOTOS_SCREEN_READER'
+              | translate: { millName: mill().name }
+          "
+          (click)="showPhotos()"
+        >
+          {{ 'PHOTOS' | translate }}
+        </button>
+      }
+    </app-detail-head>
 
-    @if (mill().note) {
-      <app-section-title>{{ 'NOTES' | translate }}</app-section-title>
-      <p class="note">{{ mill().note }}</p>
-    }
+    <div class="detail">
+      @if (burrs().length > 0) {
+        <app-detail-group
+          rows
+          icon="beanconqueror-nodo-coffee-grinder"
+          data-group="burrs"
+          [headingLevel]="2"
+          [heading]="'MILL_BURRS' | translate"
+        >
+          <ion-list class="bq-rows" lines="full">
+            @for (burr of burrs(); track burr.uuid) {
+              <ion-item
+                button
+                detail="true"
+                class="burr"
+                (click)="edit.emit(burr.focus)"
+              >
+                <ion-label>
+                  <span class="visually-hidden">{{ burr.said }}</span>
+                  <span class="entry" aria-hidden="true">
+                    <span class="words">
+                      <span class="name">{{ burr.name }}</span>
+                      <span class="hint">
+                        @for (part of burr.parts; track $index) {
+                          <!-- prettier-ignore -->
+                          <span class="part" [class.on]="part.isInstalled">{{ part.text }}</span>{{
+                            $last ? '' : ' · '
+                          }}
+                        }
+                      </span>
+                    </span>
+                    @if (burr.last; as last) {
+                      <app-sentence class="last" [text]="last" />
+                    }
+                  </span>
+                </ion-label>
+              </ion-item>
+            }
+            @if (canChangeBurrs()) {
+              <ion-item
+                class="change-burrs"
+                button
+                detail="false"
+                aria-haspopup="dialog"
+                (click)="changeBurrs.emit()"
+              >
+                <ion-label class="bq-action">{{
+                  'MILL_BURR_CHANGE' | translate
+                }}</ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        </app-detail-group>
+      }
+
+      <app-mill-grind-stats [mill]="mill()" (edit)="edit.emit($event)" />
+
+      <app-detail-group
+        rows
+        icon="beanconqueror-nodo-gauge"
+        data-group="scale"
+        [headingLevel]="2"
+        [heading]="'MILL_SCALE_AND_BREWING' | translate"
+      >
+        <ion-list class="bq-rows" lines="full">
+          @for (row of fields(); track row.focus) {
+            <ion-item
+              button
+              detail="true"
+              [attr.data-field]="row.focus"
+              (click)="edit.emit(row.focus)"
+            >
+              <ion-label>
+                <span class="visually-hidden">{{ row.said }}</span>
+                <span class="entry" aria-hidden="true">
+                  <span class="words name">{{ row.label }}</span>
+                  <span class="field-value">{{ row.value }}</span>
+                </span>
+              </ion-label>
+            </ion-item>
+          }
+        </ion-list>
+      </app-detail-group>
+
+      @if (mill().note) {
+        <app-detail-group
+          icon="document-text-outline"
+          data-group="note"
+          [headingLevel]="2"
+          [heading]="'NOTES' | translate"
+        >
+          <p class="note">{{ mill().note }}</p>
+        </app-detail-group>
+      }
+    </div>
   `,
 })
 export class MillDetailComponent {
@@ -184,8 +260,6 @@ export class MillDetailComponent {
   private readonly uiImage = inject(UIImage);
 
   public readonly mill = input.required<DeepReadonly<IMill>>();
-  /** The name below the photo; the bar above names the kind (h1). */
-  public readonly heading = input('');
   /** Beside the list: the name is the title of the column by this id. */
   public readonly titleId = input('');
   /** A value asks to open the form at its field. */
@@ -194,14 +268,18 @@ export class MillDetailComponent {
   public readonly changeBurrs = output<void>();
 
   private readonly language = appLanguage();
+  protected readonly large = largeTextOfApp();
 
   private readonly millBrews = computed(() =>
     this.usage.storedBrewsOf('mill', this.mill().config.uuid),
   );
+  private readonly millUsage = computed(() =>
+    this.usage.byMill().get(this.mill().config.uuid),
+  );
   private readonly facts = computed(() =>
     millCardFacts(
       this.mill(),
-      this.usage.byMill().get(this.mill().config.uuid),
+      this.millUsage(),
       () => this.millBrews(),
       this.language(),
     ),
@@ -223,40 +301,90 @@ export class MillDetailComponent {
     }),
   );
 
-  /** What the grinder is: its kind, the installed burrs or where it went. */
-  protected readonly meta = computed(() => {
+  /**
+   * What the grinder is: its kind, the installed burrs or where it went; whether it is
+   * archived, and that it was never used.
+   */
+  protected readonly lines = computed((): string[][] => {
     const mill = this.mill();
-    const into = isArchived(mill)
+    const archived = isArchived(mill);
+    const into = archived
       ? mergedInto(this.millStore.entries(), mill.config.uuid)
       : undefined;
-    return (
+    const { brews } = this.facts();
+    const line = [
       millLead(this.facts(), into?.name ?? '', (key, params) =>
         this.t(key, params),
-      ) ?? ''
-    );
+      ),
+      archived ? this.t('MILL_CARD_SAY_ARCHIVED') : undefined,
+      brews === 0 ? this.counted('MILL_CARD_SAY_BREWS', 0) : undefined,
+    ].filter((part): part is string => !!part);
+    return line.length > 0 ? [line] : [];
   });
 
+  /** The speed of the brew with the last grind size. */
+  private readonly speed = computed(() => {
+    const speed = millSpeedText(
+      this.facts().lastSpeed ?? 0,
+      this.language(),
+      this.t,
+    );
+    return speed && { shown: speed.shown, said: speed.spoken };
+  });
+
+  /** A last grind size in so many words that it takes the width of the head. */
+  protected readonly longGrind = computed(() => {
+    const { lastGrind } = this.facts();
+    return lastGrind && isLongGrind(lastGrind)
+      ? { text: lastGrind, speed: this.speed() }
+      : undefined;
+  });
+
+  /** Brews, last grind size and last use; nothing for a grinder never used. */
   protected readonly values = computed((): ValuePair[] => {
     const facts = this.facts();
-    const at = facts.lastAt;
+    if (facts.brews === 0) {
+      return [];
+    }
+    const { lastGrind: grind, lastGrindHeard: heard } = facts;
+    const used = lastUsedText(
+      facts.lastAt,
+      this.settings().date_format,
+      (key) => this.t(key),
+      moment(this.today()),
+    );
     return [
-      {
-        label: 'PAGE_HOME_TOTAL_BREWS',
-        value: numberText(facts.brews, this.language(), { max: 0 }),
-      },
-      {
-        label: 'LAST_USE',
-        value:
-          lastUsedText(
-            at,
-            this.settings().date_format,
-            (key) => this.t(key),
-            moment(this.today()),
-          ) ?? '–',
-        date: true,
-      },
-      { label: 'LAST_USED_GRIND_SIZE_SETTING', value: facts.lastGrind ?? '–' },
+      { label: 'PAGE_HOME_TOTAL_BREWS', value: this.number(facts.brews) },
+      ...(grind && !this.longGrind()
+        ? [
+            {
+              label: 'LAST_USED_GRIND_SIZE_SETTING',
+              value: grind,
+              unit:
+                heard &&
+                grindUnitOf(grind, {
+                  t: this.t,
+                  grindScale: grindScaleOf(this.mill()),
+                }),
+              said: heard && this.t(heard.key, heard.params),
+              note: this.speed(),
+            },
+          ]
+        : []),
+      ...(used ? [{ label: 'LAST_USE', value: used, date: true }] : []),
     ];
+  });
+
+  /** "23 beans · 12.4 kg ground": the different beans and what was ground of them. */
+  protected readonly used = computed(() => {
+    const usage = this.millUsage();
+    const beans = [...(usage?.beans ?? [])].filter((bean) => !!bean).length;
+    return [
+      beans > 0 ? this.counted('PREPARATION_DETAIL_BEANS', beans) : '',
+      this.kilogramsText(usage?.grindWeight ?? 0),
+    ]
+      .filter((part) => part !== '')
+      .join(' · ');
   });
 
   protected readonly canChangeBurrs = computed(() =>
@@ -268,52 +396,62 @@ export class MillDetailComponent {
     const uses = burrUses(this.millBrews(), mill);
     return detailBurrs(mill, uses, installedBurr(mill)?.config.uuid).map(
       (burr) => {
-        const parts = this.burrFacts(burr);
-        const name = [
-          burr.name,
-          burr.installed ? this.t('MILL_BURR_INSTALLED') : '',
-          burr.archived ? this.t('MILL_CARD_SAY_ARCHIVED') : '',
+        const states = [
+          { text: burr.installed ? 'MILL_BURR_INSTALLED' : '', on: true },
+          { text: burr.archived ? 'MILL_CARD_SAY_ARCHIVED' : '', on: false },
+        ]
+          .filter((state) => state.text !== '')
+          .map(({ text, on }) => ({ text: this.t(text), isInstalled: on }));
+        const used = [
+          burr.brews > 0 ? this.counted('MILL_CARD_SAY_BREWS', burr.brews) : '',
+          this.kilogramsText(burr.grams),
         ].filter((part) => part !== '');
+        const last = burr.lastGrind ? this.lastOf(burr.lastGrind) : undefined;
         return {
           uuid: burr.uuid,
-          installed: burr.installed,
           focus: `burr:${burr.uuid}` as MillFormFocus,
-          title: name.join(' · '),
-          line: parts.join(' · '),
-          said: [...name, ...parts, this.t('EDIT')].join(', '),
+          name: burr.name,
+          parts: [
+            ...states,
+            ...used.map((text) => ({ text, isInstalled: false })),
+          ],
+          last,
+          said: [
+            burr.name,
+            ...states.map((state) => state.text),
+            ...used.slice(0, 1),
+            last ? sentenceText(last) : '',
+            ...used.slice(1),
+            this.t('EDIT'),
+          ]
+            .filter((part) => part !== '')
+            .join(', '),
         };
       },
     );
   });
 
-  /**
-   * Brews, last grind size and ground kilograms; unused burrs say neither
-   * "0 brews" nor "0.0 kg".
-   */
-  private burrFacts(burr: DetailBurr): string[] {
-    const brews = countKey('MILL_CARD_SAY_BREWS', burr.brews, this.language());
-    return [
-      burr.brews > 0
-        ? this.t(brews.key, { count: this.number(burr.brews) })
-        : '',
-      burr.lastGrind
-        ? this.t('MILL_DETAIL_LAST', {
-            grind: shownGrind(
-              burr.lastGrind,
-              grindScaleOf(this.mill()),
-              this.language(),
-            ),
-          })
-        : '',
-      burr.grams > 0
-        ? this.t('MILL_DETAIL_KG_GROUND', {
-            kg: numberText(burr.grams / 1000, this.language(), {
-              min: 1,
-              max: 1,
-            }),
-          })
-        : '',
-    ].filter((part) => part !== '');
+  /** "last 14.5", the grind size in the digits of values. */
+  private lastOf(raw: string): Sentence {
+    const number = shownGrind(raw, grindScaleOf(this.mill()), this.language());
+    return sentenceOf(this.t, 'MILL_DETAIL_LAST', {
+      grind: { number, unit: '' },
+    });
+  }
+
+  /** "1.5 kg ground", empty below 50 g. */
+  private kilogramsText(grams: number): string {
+    const kg = kilograms(grams);
+    return kg > 0
+      ? this.t('MILL_DETAIL_KG_GROUND', {
+          kg: numberText(kg, this.language(), { min: 1, max: 1 }),
+        })
+      : '';
+  }
+
+  private counted(prefix: string, count: number): string {
+    const text = countKey(prefix, count, this.language());
+    return this.t(text.key, { count: this.number(count) });
   }
 
   protected readonly fields = computed((): FieldRow[] => {
@@ -352,6 +490,10 @@ export class MillDetailComponent {
       row('timer', 'MILL_TIMER', timer),
     ];
   });
+
+  public constructor() {
+    addIcons({ documentTextOutline });
+  }
 
   protected async showPhotos(): Promise<void> {
     await this.uiImage.viewPhotos(toLegacyMill(this.mill()));

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { BEANS } from './support/bean-data';
 import { BEAN_TEST_NOW } from './support/beans';
 import { chooseInBrewSelect, openAddBrew } from './support/brew-form';
@@ -78,12 +79,20 @@ test('the detail names each burrs with its use, and each statistics row in the s
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
   }
 
-  // A heading per burrs, so a screen reader can jump between them.
-  for (const name of ['Original', 'SSP']) {
-    await expect(
-      page.getByRole('heading', { level: 3, name, exact: true }),
-    ).toBeVisible();
-  }
+  // A heading per burrs, so a screen reader can jump between them: the installed ones are
+  // open, and each says how many rows it folds.
+  const fold = (name: string) =>
+    page
+      .getByRole('heading', { level: 3, name, exact: true })
+      .getByRole('button');
+  await expect(fold('SSP, 2 entries, installed')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  const original = fold('Original, 2 entries');
+  await expect(original).toHaveAttribute('aria-expanded', 'false');
+  await original.click();
+  await expectNoAxeViolations(page);
   await expect(
     page.getByRole('button', {
       name: `${BEANS.overused}, V60, burrs Original, 2 brews, last 14 clicks, 14 clicks, show brews`,

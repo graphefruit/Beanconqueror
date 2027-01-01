@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
@@ -48,6 +49,11 @@ function brew(at: number, values: Record<string, unknown> = {}) {
   };
 }
 
+const headings = (element: HTMLElement) =>
+  [...element.querySelectorAll('h1, h2, h3, h4, h5')].map(
+    (one) => `${one.tagName} ${one.textContent?.trim()}`,
+  );
+
 describe('MillDetailComponent', () => {
   let brews: Record<string, unknown>[];
   let viewPhotos: jasmine.Spy;
@@ -65,12 +71,24 @@ describe('MillDetailComponent', () => {
           provide: BrewUsageStore,
           useValue: {
             byMill: () =>
-              new Map([
-                [
-                  'df64',
-                  { brews: brews.length, lastBrew: brews[brews.length - 1] },
-                ],
-              ]),
+              new Map(
+                brews.length === 0
+                  ? []
+                  : [
+                      [
+                        'df64',
+                        {
+                          brews: brews.length,
+                          beans: new Set(brews.map((one) => one.bean)),
+                          grindWeight: brews.reduce(
+                            (sum, one) => sum + Number(one.grind_weight),
+                            0,
+                          ),
+                          lastBrew: brews[brews.length - 1],
+                        },
+                      ],
+                    ],
+              ),
             storedBrewsOf: () => brews,
           },
         },
@@ -111,74 +129,116 @@ describe('MillDetailComponent', () => {
       (one) => one.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
 
-  it('shows the values of the card and no photo area without a photo', async () => {
-    brews = [brew(1), brew(2, { grind_size: '16' })];
-    const fixture = await render(entry({ name: 'DF64', note: 'Two\nlines' }));
+  const label = 'app-value-row .label';
+  const shownValues = (element: HTMLElement) =>
+    texts(element, 'app-value-row .value > [aria-hidden], app-value-row .date');
+
+  it('shows brews, last grind size and last use in the head, and below what was ground', async () => {
+    brews = [
+      brew(1, { bean: 'kenia', grind_weight: 12_000 }),
+      brew(2, { grind_size: '16', mill_speed: 900, grind_weight: 400 }),
+    ];
+    const fixture = await render(
+      entry({
+        name: 'DF64',
+        note: 'Two\nlines',
+        grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40 },
+      }),
+    );
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('.photo')).toBeNull();
-    const values = texts(element, 'app-value-row .value');
-    expect(values[0]).toBe('2');
-    expect(values[2]).toBe('16');
-    expect(texts(element, 'app-value-row .date')).toEqual([values[1]]);
-    expect(element.querySelector('.note')?.textContent).toBe('Two\nlines');
+    expect(texts(element, label)).toEqual([
+      'Brews',
+      'Last grind setting',
+      'Last used',
+    ]);
+    expect(texts(element, '.value')[0]).toBe('2');
+    expect(shownValues(element)[0]).toBe('16 clicks');
+    expect(texts(element, '.value .visually-hidden')).toEqual(['16 clicks']);
+    // The speed of that brew, quiet below its grind size.
+    expect(texts(element, 'app-value-row .note > *')).toEqual([
+      '900 rpm',
+      '900 revolutions per minute',
+    ]);
+    expect(texts(element, '.used')).toEqual(['2 beans · 12.4 kg ground']);
+    expect(element.querySelector('.note p, p.note')?.textContent).toBe(
+      'Two\nlines',
+    );
     // No burrs section for a grinder with one set of burrs.
-    expect(texts(element, 'h2')).not.toContain('Burrs');
+    expect(headings(element)).toEqual([
+      'H2 DF64',
+      'H2 Grind size per bean',
+      'H2 Scale and brewing',
+      'H2 Notes',
+    ]);
   });
 
-  it('shows the drawing of the grinder on sand without a photo, hidden from screen readers', async () => {
-    let element = (
+  it('names no kilograms below 50 g and no speed without one', async () => {
+    brews = [brew(1, { grind_weight: 49, mill_speed: 0 })];
+    const element = (await render(entry({ name: 'DF64' })))
+      .nativeElement as HTMLElement;
+
+    expect(texts(element, '.used')).toEqual(['1 bean']);
+    expect(element.querySelector('app-value-row .note')).toBeNull();
+  });
+
+  it('gives a long grind size in words the width of the head, with its speed', async () => {
+    brews = [brew(1, { grind_size: 'between 3 and 4', mill_speed: 900 })];
+    const element = (await render(entry({ name: 'DF64' })))
+      .nativeElement as HTMLElement;
+
+    expect(texts(element, label)).toEqual(['Brews', 'Last used']);
+    expect(texts(element, '.long .value')).toEqual(['between 3 and 4']);
+    expect(texts(element, '.long .label')).toEqual([
+      'Last grind setting',
+      '900 rpm',
+    ]);
+  });
+
+  it('says "0 brews" below the name of a grinder never used, and shows no values', async () => {
+    const element = (await render(entry({ name: 'DF64' })))
+      .nativeElement as HTMLElement;
+
+    expect(texts(element, '.lines')).toEqual(['0 brews']);
+    expect(element.querySelector('app-value-row, .used, .long')).toBeNull();
+  });
+
+  it('shows the drawing of the grinder without a photo, hidden from screen readers', async () => {
+    const element = (
       await render(entry({ name: 'Niche Zero', model: 'niche-zero' }))
     ).nativeElement as HTMLElement;
-    const art = element.querySelector('.art');
-    expect(art?.getAttribute('aria-hidden')).toBe('true');
-    expect(art?.querySelector('ion-icon')?.getAttribute('name')).toBe(
+    const thumb = element.querySelector('app-thumb');
+
+    expect(thumb?.getAttribute('aria-hidden')).toBe('true');
+    expect(thumb?.querySelector('ion-icon')?.getAttribute('name')).toBe(
       'beanconqueror-mill-electric',
     );
-
-    element = (await render(entry({ name: 'DF64', attachments: ['a.jpg'] })))
-      .nativeElement as HTMLElement;
-    expect(element.querySelector('.art')).toBeNull();
+    expect(element.querySelector('button.photo')).toBeNull();
   });
 
-  it('says below the name what the grinder is, not its scale', async () => {
-    let fixture = await render(
-      entry({ name: 'Niche Zero', model: 'niche-zero' }),
-    );
-    expect(texts(fixture.nativeElement as HTMLElement, '.meta')).toEqual([
-      'Electric grinder',
+  it('says below the name what the grinder is, not its scale, and that it is archived', async () => {
+    brews = [brew(1)];
+    const line = async (mill: ReturnType<typeof entry>) =>
+      texts((await render(mill)).nativeElement as HTMLElement, '.lines');
+
+    expect(
+      await line(entry({ name: 'Niche Zero', model: 'niche-zero' })),
+    ).toEqual(['Electric grinder']);
+    expect(await line(entry({ name: 'DF64' }))).toEqual([]);
+    expect(await line(entry({ name: 'DF64', finished: true }))).toEqual([
+      'archived',
     ]);
-
-    fixture = await render(entry({ name: 'DF64' }));
-    expect(texts(fixture.nativeElement as HTMLElement, '.meta')).toEqual([]);
   });
 
-  it('shows the name below the bar, which names the kind, only when given one', async () => {
-    let fixture = await render(entry({ name: 'Electric grinder' }));
-    expect(texts(fixture.nativeElement as HTMLElement, 'h2.title')).toEqual([]);
-
-    fixture = TestBed.createComponent(MillDetailComponent);
-    fixture.componentRef.setInput('mill', entry({ name: 'Electric grinder' }));
-    fixture.componentRef.setInput('heading', 'Electric grinder');
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('h1')).toBeNull();
-    expect(texts(element, 'h2.title')).toEqual(['Electric grinder']);
-    expect(element.querySelector('h2.title')?.hasAttribute('id')).toBeFalse();
-  });
-
-  it('names the column beside the list with the name below the photo', async () => {
+  it('names the column beside the list with the name in the head', async () => {
     const fixture = TestBed.createComponent(MillDetailComponent);
     fixture.componentRef.setInput('mill', entry({ name: 'Electric grinder' }));
-    fixture.componentRef.setInput('heading', 'Electric grinder');
     fixture.componentRef.setInput('titleId', 'mill-pane-title');
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
     expect(element.querySelector('h1')).toBeNull();
-    const title = element.querySelector('h2#mill-pane-title');
-    expect(title?.textContent?.trim()).toBe('Electric grinder');
-    expect(title?.getAttribute('tabindex')).toBe('-1');
+    expect(texts(element, 'h2#mill-pane-title')).toEqual(['Electric grinder']);
   });
 
   it('shows the first photo with a counter and opens the photo viewer', async () => {
@@ -191,9 +251,33 @@ describe('MillDetailComponent', () => {
     expect(photo.getAttribute('aria-label')).toBe(
       'Photo 1 of 2 of the grinder DF64, show full screen',
     );
+    expect(photo.closest('[aria-hidden="true"]')).toBeNull();
     expect(photo.querySelector('.count')?.textContent?.trim()).toBe('1 / 2');
     photo.click();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the photos by a word at large text, where the picture has gone', async () => {
+    const mill = entry({ name: 'DF64', attachments: ['a.jpg'] });
+    const word = (host: HTMLElement) =>
+      host.querySelector<HTMLButtonElement>('button.photos');
+    let element = (await render(mill)).nativeElement as HTMLElement;
+    expect(word(element)).toBeNull();
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      element = (await render(mill)).nativeElement as HTMLElement;
+      expect(word(element).textContent.trim()).toBe('Photos');
+      expect(word(element).getAttribute('aria-label')).toMatch(
+        /^Photos .*DF64/,
+      );
+      word(element).click();
+      expect(viewPhotos).toHaveBeenCalledTimes(1);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
   });
 
   it('opens the form at the field of a value row', async () => {
@@ -249,13 +333,23 @@ describe('MillDetailComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(texts(element, 'h2')).toContain('Burrs');
-    expect(texts(element, 'ion-item:has(.mark) .visually-hidden')).toEqual([
+    expect(texts(element, 'ion-item.burr .visually-hidden')).toEqual([
       'Original, 1 brew, last 14, 1.5 kg ground, Edit',
-      'SSP MP, installed, 1 brew, last 38, 0.0 kg ground, Edit',
+      'SSP MP, installed, 1 brew, last 38, Edit',
       'Gen 1, archived, Edit',
     ]);
-    expect(element.querySelectorAll('.mark.on').length).toBe(1);
-    element.querySelectorAll<HTMLElement>('ion-item:has(.mark)')[1].click();
+    // The word says it, not the dot alone.
+    expect(texts(element, '.on')).toEqual(['installed']);
+    expect(texts(element, 'ion-item.burr .hint')).toEqual([
+      '1 brew · 1.5 kg ground',
+      'installed · 1 brew',
+      'archived',
+    ]);
+    expect(texts(element, 'ion-item.burr .last')).toEqual([
+      'last 14',
+      'last 38',
+    ]);
+    element.querySelectorAll<HTMLElement>('ion-item.burr')[1].click();
     expect(asked).toEqual(['burr:ssp']);
     // Scale and speed are the grinder's, whatever burrs are in.
     expect(texts(element, 'ion-item[data-field] .field-value')).toEqual([
@@ -297,7 +391,7 @@ describe('MillDetailComponent', () => {
     );
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(texts(element, 'ion-item:has(.mark) .visually-hidden')[1]).toContain(
+    expect(texts(element, 'ion-item.burr .visually-hidden')[1]).toContain(
       'last 2,6',
     );
   });

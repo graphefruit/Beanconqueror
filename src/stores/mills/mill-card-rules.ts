@@ -8,7 +8,7 @@ import { field } from '../core/stored-entry-fields';
 import { TranslatedText } from '../delete-rules';
 import { installedBurr, showsBurrChoice } from './burr-rules';
 import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
-import { brewSeconds, enteredGrind, lastEnteredGrind } from './last-grind';
+import { brewSeconds, lastEnteredGrind, LastGrind } from './last-grind';
 import { MILL_MODELS, MillKind } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
@@ -28,6 +28,8 @@ export interface MillCardFacts {
   readonly lastGrind: string | undefined;
   /** How a screen reader says a grind size that fits the scale. */
   readonly lastGrindHeard: TranslatedText | undefined;
+  /** Speed of the grinder in the brew of that grind size, where it has one. */
+  readonly lastSpeed: number | undefined;
 }
 
 const SCALE_KEYS: Readonly<Record<IGrindScale['kind'], string>> = {
@@ -67,7 +69,7 @@ export function millCardFacts(
     installed: showsBurrChoice(mill) ? installedBurr(mill)?.name : undefined,
     brews: usage?.brews ?? 0,
     lastAt: lastBrew ? (config?.unix_timestamp ?? -1) : undefined,
-    ...lastGrindOf(mill, lastGrindText(lastBrew, millBrews), language),
+    ...lastGrindOf(mill, lastGrind(lastBrew, millBrews), language),
   };
 }
 
@@ -75,29 +77,29 @@ export function millCardFacts(
  * The grind size entered last. The last brew of the usage tells it, unless
  * it has none or an old time in milliseconds made it the last.
  */
-function lastGrindText(
+function lastGrind(
   lastBrew: Record<string, unknown> | undefined,
   millBrews: () => readonly unknown[],
-): string {
+): LastGrind | undefined {
   if (!lastBrew) {
-    return '';
+    return undefined;
   }
   const config = field(lastBrew, 'config', null) as {
     unix_timestamp?: unknown;
   } | null;
   const inSeconds = brewSeconds(lastBrew) === config?.unix_timestamp;
   return (
-    (inSeconds ? enteredGrind(lastBrew) : undefined) ??
-    lastEnteredGrind(millBrews())?.text ??
-    ''
+    (inSeconds ? lastEnteredGrind([lastBrew]) : undefined) ??
+    lastEnteredGrind(millBrews())
   );
 }
 
 function lastGrindOf(
   mill: Mill,
-  raw: string,
+  last: LastGrind | undefined,
   language: string,
-): Pick<MillCardFacts, 'lastGrind' | 'lastGrindHeard'> {
+): Pick<MillCardFacts, 'lastGrind' | 'lastGrindHeard' | 'lastSpeed'> {
+  const raw = last?.text ?? '';
   const scale = grindScaleOf(mill);
   const value = parseGrind(raw, scale);
   const text = shownGrind(raw, scale, language);
@@ -106,7 +108,13 @@ function lastGrindOf(
     lastGrind: text === '' ? undefined : text,
     lastGrindHeard:
       value === undefined ? undefined : hearGrind(value, scale, language),
+    lastSpeed: last?.speed,
   };
+}
+
+/** A grind size in so many words needs a line of its own. */
+export function isLongGrind(grind: string): boolean {
+  return grind.length > 9;
 }
 
 const KIND_KEYS: Readonly<Record<MillKind, string>> = {
