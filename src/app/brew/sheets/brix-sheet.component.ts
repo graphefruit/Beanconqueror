@@ -49,7 +49,7 @@ import { calculatorKeys, TAKEN_OVER } from './calculator-keys';
     />
     <ion-content>
       <app-sheet-edge />
-      <app-cell-grid box [maxColumns]="2" (keydown.enter)="endTyping()">
+      <app-cell-grid [maxColumns]="2" (keydown.enter)="endTyping()">
         <app-cell
           label="BREW_BRIX_CALCULATION"
           enterKeyHint="done"

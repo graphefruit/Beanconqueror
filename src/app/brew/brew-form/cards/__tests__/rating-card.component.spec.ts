@@ -247,6 +247,17 @@ describe('RatingCardComponent', () => {
     });
   });
 
+  it('shows and says a rating between two steps as it is stored', async () => {
+    page.host.scale.set({ max: 10, step: 1 });
+    await show({ ...RATING, text: '4,25', number: 4.25 });
+
+    expect(points().value).toBe('4,25');
+    expect(points().getAttribute('aria-valuetext') ?? '').not.toBe('4');
+    for (const name of names().filter((one) => one.includes('erhöhen'))) {
+      expect(name).toMatch(/4[.,]25/);
+    }
+  });
+
   it('names the notes where nobody is asked for a rating, in a line as high as in other cards', async () => {
     page.host.title.set('BREW_DATA_NOTES');
     page.host.views.set([NOTE]);

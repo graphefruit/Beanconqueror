@@ -1,3 +1,11 @@
+import {
+  numberReader,
+  type StepperNotation,
+} from '../../../../components/ui/stepper/stepper-rules';
+import {
+  rangeValueText,
+  spokenValueText,
+} from '../../../../directive/range-name.directive';
 import { typedNumberText } from '../../../../stores/core/number-text';
 import { roundedNumber } from '../../../../stores/core/rounded-number';
 import { ratingAsStars } from '../../../../stores/settings/rating-as-stars';
@@ -42,6 +50,21 @@ export function pointsOf(rating: number | undefined, { max }: RatingScale) {
 export function middleOf({ max, step }: RatingScale): number {
   const steps = Math.round(roundedNumber(max / 2 / step, DECIMALS));
   return roundedNumber(Math.max(1, steps) * step, DECIMALS);
+}
+
+/** Of stored ratings as of typed ones; the stepper would round one to its steps. */
+const RATING_STEP = 0.01;
+
+/** Writes and says a rating as it is, also between two steps. */
+export function ratingNotation(
+  language: string,
+  unit: string,
+): StepperNotation {
+  return {
+    show: (rating) => rangeValueText(rating, RATING_STEP, '', language),
+    say: (rating) => spokenValueText(rating, RATING_STEP, unit),
+    read: numberReader(language),
+  };
 }
 
 /** What is told of a rating that somebody has given or taken back, as it is typed. */

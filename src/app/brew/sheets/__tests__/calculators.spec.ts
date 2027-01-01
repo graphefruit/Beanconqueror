@@ -9,6 +9,7 @@ import { ModalController } from '@ionic/angular';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { sourcesWith } from '../../../../test-utils/sources-with';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
 import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
 import { BrewFormSources } from '../../brew-form/brew-form-sources';
@@ -93,6 +94,17 @@ describe('what works something out for a brew', () => {
       expect(values().brew_quantity).toBe(260);
       expect(values().brew_quantity_type as string).toBe('ML');
       expect(sheets.open.length).toBe(1);
+    });
+
+    it('close as a scale begins the brew, whose amount has no unit to choose then', async () => {
+      await open(openAmounts);
+
+      form.session.sources.set(sourcesWith({ scale: true }));
+      form.session.start();
+      await settled();
+      await settled();
+
+      expect(sheets.open).toEqual([]);
     });
 
     it('has the vessel of the brew in it, and takes the beverage over once it knows both weights', async () => {

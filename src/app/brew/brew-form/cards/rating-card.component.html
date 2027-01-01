@@ -19,7 +19,8 @@
         clears
         holds
         [label]="name"
-        [unit]="'BREW_RATING.OF' | translate: { max: scale().max }"
+        [unit]="unit()"
+        [notation]="notation()"
         [min]="scale().step"
         [max]="points().max"
         [step]="scale().step"

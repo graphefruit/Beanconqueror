@@ -24,7 +24,7 @@ import {
 } from '../../../../components/ui/stepper/stepper.component';
 import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
 import { Announcer } from '../../../../services/a11y/announcer.service';
-import { appLanguage } from '../../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { PhotoOwner } from '../../../../stores/photo-rules';
 import { BrewFieldComponent } from '../fields/brew-field.component';
@@ -37,6 +37,7 @@ import {
   NONE_GIVEN,
   pointsOf,
   ratingGiven,
+  ratingNotation,
   type RatingScale,
 } from './rating-rules';
 
@@ -68,6 +69,7 @@ export class RatingCardComponent {
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly announcer = inject(Announcer);
   private readonly language = appLanguage();
+  private readonly text = appText();
 
   /** The key of its heading. */
   public readonly title = input.required<string>();
@@ -104,6 +106,12 @@ export class RatingCardComponent {
   });
   protected readonly points = computed(() =>
     pointsOf(this.rating()?.number, this.scale()),
+  );
+  protected readonly unit = computed(() =>
+    this.text('BREW_RATING.OF', { max: this.scale().max }),
+  );
+  protected readonly notation = computed(() =>
+    ratingNotation(this.language(), this.unit()),
   );
   protected readonly middle = computed(() => middleOf(this.scale()));
   protected readonly foot = () => formFoot(this.host.closest('app-brew-form'));

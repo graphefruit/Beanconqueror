@@ -17,6 +17,7 @@ import {
   type BeverageNote,
 } from '../../../stores/vessels/vessel-choice-rules';
 import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
 import { FieldAnswers } from './field-answers';
@@ -52,6 +53,7 @@ const VESSEL_NOTES: Readonly<Record<Exclude<BeverageNote, undefined>, string>> =
 export class ValueTakes {
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly brew = inject(BrewEntryState);
   private readonly editor = inject(BrewEntryEditor);
   private readonly facts = inject(BrewFormFacts);
   private readonly session = inject(BREW_SESSION);
@@ -62,6 +64,8 @@ export class ValueTakes {
   private readonly toast = inject(UIToast);
   private readonly names = inject(BrewBeanNames);
   private readonly translated = appText();
+  /** The brew that the refractometer was asked for last. */
+  private askedFor: string | undefined;
 
   constructor() {
     this.refractometer.readings$.subscribe((tds) => this.measured(tds));
@@ -162,7 +166,8 @@ export class ValueTakes {
     }
     this.answers.remark('tds', undefined);
     this.announcer.announce(this.translated('BREW_AMOUNT.READS_SAID'));
-    if (await this.refractometer.ask()) {
+    this.askedFor = this.brew.entry().uuid;
+    if ((await this.refractometer.ask()) || !this.isOfAsked()) {
       return;
     }
     const hint = this.translated('BREW_AMOUNT.NO_ANSWER');
@@ -170,10 +175,15 @@ export class ValueTakes {
     this.announcer.announce(hint);
   }
 
+  /** Not once another brew was begun in the form meanwhile. */
+  private isOfAsked(): boolean {
+    return this.brew.entry().uuid === this.askedFor;
+  }
+
   /** What is measured while the brew has no place for it is another coffee. */
   private measured(tds: number): void {
     const isAsked = this.refractometer.isReading();
-    if (!this.has('tds', 'refractometer')) {
+    if ((isAsked && !this.isOfAsked()) || !this.has('tds', 'refractometer')) {
       return;
     }
     this.speech.say(this.bring('tds', tds, 'measured'));

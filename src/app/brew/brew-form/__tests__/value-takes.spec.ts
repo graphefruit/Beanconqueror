@@ -343,6 +343,27 @@ describe('what the refractometer reads', () => {
       expect(tds().hint).toBeUndefined();
     });
 
+    it('is nothing to the brew that was begun anew since it was asked', async () => {
+      ask();
+      form.get(BrewEntryEditor).type('note', 'sour');
+      form.get(BrewEntryEditor).beginAnew();
+      await advance();
+      reads(1.38);
+      await advance();
+      expect(form.brew.shown().values.tds).toBe(0);
+
+      ask();
+      form.get(BrewEntryEditor).type('note', 'sweet');
+      form.get(BrewEntryEditor).beginAnew();
+      await advance(5000);
+      expect(tds().hint).toBeUndefined();
+
+      // What is read from then on is of this one.
+      reads(1.4);
+      await advance();
+      expect(form.brew.shown().values.tds).toBe(1.4);
+    });
+
     it('is said no more once it is asked again, and a second tap asks nobody', async () => {
       const asked = spyOn(device, 'requestRead');
       ask();
