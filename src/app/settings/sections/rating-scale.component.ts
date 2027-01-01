@@ -64,10 +64,13 @@ const TEXTS: Readonly<
   },
 };
 
-/** How long a lowered maximum rests before it is asked about, so not at every step. */
+/** How long a lowered maximum rests before it is stored or asked about, so not at every step. */
 export const ASK_AFTER_MS = 900;
 
-/** A lower scale that hides ratings and waits for the answer; nothing is stored until then. */
+/**
+ * A lower scale on its way: a maximum until it rests, one that hides ratings until the answer.
+ * Nothing is stored until then.
+ */
 interface Lowering {
   readonly bounds: RatingBounds;
   /** How many entries are rated above it. */
@@ -174,6 +177,17 @@ interface Lowering {
 
     .pending p {
       margin: 0 0 calc(var(--bq-space-1) * 2.5);
+      line-height: 1.4;
+    }
+
+    /* The answers share the line while both fit it. */
+    .pending .bq-btnline ion-button {
+      --padding-start: calc(var(--bq-space-1) * 2.5);
+      --padding-end: calc(var(--bq-space-1) * 2.5);
+      flex: 1 1 0;
+      min-width: fit-content;
+      min-height: var(--bq-touch-target);
+      font-size: var(--bq-type-group);
     }
   `,
 })
@@ -239,7 +253,10 @@ export class RatingScaleComponent {
   });
 
   public constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.restTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.restTimer);
+      void this.storeHarmless();
+    });
   }
 
   protected async chooseScale(): Promise<void> {
@@ -325,19 +342,37 @@ export class RatingScaleComponent {
             bounds.max,
           )
         : 0;
-    if (count === 0) {
+    if (count === 0 && !(from === 'max' && bounds.max < this.bounds().max)) {
       this.lowering.set(null);
       await this.editor.change(ratingPatch(this.kind(), bounds));
       return;
     }
-    // A question that stands already goes along with each step.
-    this.rested.set(this.asked()?.from === from);
+    // A question that stands already goes along with each step that hides ratings.
+    this.rested.set(count > 0 && this.asked()?.from === from);
     this.lowering.set({ bounds, count, from });
     if (from === 'scale') {
       this.ask();
     } else {
-      this.restTimer = setTimeout(() => this.ask(), ASK_AFTER_MS);
+      this.restTimer = setTimeout(() => void this.settle(), ASK_AFTER_MS);
     }
+  }
+
+  /** A maximum has come to rest. */
+  private async settle(): Promise<void> {
+    if (!(await this.storeHarmless())) {
+      this.ask();
+    }
+  }
+
+  /** Stores a lowered maximum that hides no rating; whether there was one. */
+  private async storeHarmless(): Promise<boolean> {
+    const lowering = this.lowering();
+    if (lowering?.count !== 0) {
+      return false;
+    }
+    this.lowering.set(null);
+    await this.editor.change(ratingPatch(this.kind(), lowering.bounds));
+    return true;
   }
 
   private ask(): void {

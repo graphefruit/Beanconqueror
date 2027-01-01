@@ -260,6 +260,34 @@ describe('RatingScaleComponent', () => {
       expect(document.activeElement).toBe(decrease());
     });
 
+    it('stores nothing on the way past values that hide no rating, so cancel leads back to the start', async () => {
+      brews = [{ rating: 16 }];
+      await stepDown(5);
+      expect(harness.stored().brew_rating).toBe(20);
+      await rest();
+      expect(warning()).not.toBeNull();
+
+      buttons()[1].click();
+      await harness.settle();
+
+      expect(maximum().value).toBe('20');
+      expect(harness.stored().brew_rating).toBe(20);
+    });
+
+    it('stores one that hides no rating once it rests, or when the page goes before', async () => {
+      brews = [{ rating: 3 }];
+      await stepDown(2);
+      expect(maximum().value).toBe('18');
+      await rest();
+      expect(harness.stored().brew_rating).toBe(18);
+      expect(warning()).toBeNull();
+
+      await stepDown(1);
+      harness.fixture.destroy();
+      await advance(0);
+      expect(harness.stored().brew_rating).toBe(17);
+    });
+
     it('takes the question back once it hides nothing any more', async () => {
       await stepDown(1);
       await rest();
