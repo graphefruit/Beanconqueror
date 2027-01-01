@@ -106,22 +106,28 @@ export async function standInMachines(
   };
   let frame: Record<string, unknown> = ON;
   const sockets = new Set<{ send(data: string): void; close(): unknown }>();
-  await page.routeWebSocket(/^ws:\/\/sanremo\.test:81\/?$/, (socket) => {
-    socket.onMessage((message) => all.push(`SOCKET ${String(message)}`));
-    if (!answering) {
-      void socket.close();
-      return;
-    }
-    sockets.add(socket);
-    socket.send(JSON.stringify(frame));
-    const stream = setInterval(() => socket.send(JSON.stringify(frame)), 1000);
-    const end = () => {
-      clearInterval(stream);
-      sockets.delete(socket);
-    };
-    socket.onClose(end);
-    page.once('close', end);
-  });
+  await page.routeWebSocket(
+    /^ws:\/\/(sanremo|second)\.test:81\/?$/,
+    (socket) => {
+      socket.onMessage((message) => all.push(`SOCKET ${String(message)}`));
+      if (!answering) {
+        void socket.close();
+        return;
+      }
+      sockets.add(socket);
+      socket.send(JSON.stringify(frame));
+      const stream = setInterval(
+        () => socket.send(JSON.stringify(frame)),
+        1000,
+      );
+      const end = () => {
+        clearInterval(stream);
+        sockets.delete(socket);
+      };
+      socket.onClose(end);
+      page.once('close', end);
+    },
+  );
   return {
     commands: () =>
       all.filter((request) => !READS.some((read) => read.test(request))),
