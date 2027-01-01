@@ -404,6 +404,41 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     expect(nfc.written).toEqual([]);
     expect(component.writing()).toBeFalse();
     expect(outcome()).toBe('');
+    expect(announce.calls.mostRecent().args).toEqual([
+      'The NFC tag is no longer being written, because you chose another action. To write it, tap “Write NFC tag” again.',
+      'polite',
+    ]);
+  });
+
+  it('says nothing of a tag when another action is chosen without waiting for one', async () => {
+    await open();
+    await choose(BEAN_CODE_ACTION.DETAIL);
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('leaves the name of the row and its sign where they are while it waits', async () => {
+    const component = await open();
+    await qrImage();
+    while (nfcRow().matches(':not(.hydrated)')) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    const place = () => {
+      const { top } = nfcRow().getBoundingClientRect();
+      return ['.sign', 'ion-label > div:first-child .name'].map(
+        (part) =>
+          nfcRow().querySelector(part).getBoundingClientRect().top - top,
+      );
+    };
+    const before = place();
+    const height = nfcRow().offsetHeight;
+
+    void component.writeNFC();
+    await fixture.whenStable();
+    expect(outcome()).toBe('Hold your phone to the tag.');
+
+    expect(place()).toEqual(before);
+    expect(nfcRow().offsetHeight).toBe(height);
   });
 
   it('keeps waiting when the same action is chosen again', async () => {

@@ -950,4 +950,9 @@
       content: '·';
     }
   }
+
+  // Behind its dot, not below it, where it would begin in the margin that is cut off.
+  .piece {
+    display: inline;
+  }
 }
