@@ -957,6 +957,27 @@ describe('BeanScanComponent', () => {
       );
     });
 
+    it('puts the title in the middle as soon as the camera rests, where it may wrap', async () => {
+      const loaded = later<BeanLoad>();
+      loadRoasterBean.and.returnValue(loaded.promise);
+      await open();
+      const centred = () =>
+        element()
+          .querySelector('#bean-scan-title')
+          ?.closest('.bq-form-title')
+          ?.classList.contains('centred');
+      expect(centred()).toBeFalse();
+
+      scan(ROASTER_LINK);
+      await settle();
+      expect(centred()).toBeTrue();
+
+      loaded.resolve({ ok: false, reason: 'offline' });
+      await settle();
+      expect(text('[role="heading"]')).toBe('No connection');
+      expect(centred()).toBeTrue();
+    });
+
     it('drops the answer once loading was cancelled', async () => {
       const loaded = later<BeanLoad>();
       loadRoasterBean.and.returnValue(loaded.promise);

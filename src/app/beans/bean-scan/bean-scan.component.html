@@ -12,9 +12,10 @@
         </ion-button>
       }
     </ion-buttons>
-    <ion-title>
+    <!-- Not ion-title: the title may wrap. -->
+    <div class="bq-form-title" [class.centred]="loading() || problem()">
       <span id="bean-scan-title" role="heading" aria-level="1" tabindex="-1">{{ title() | translate }}</span>
-    </ion-title>
+    </div>
     @if (torch() && !loading() && !problem()) {
       <ion-buttons slot="end">
         <ion-button class="light" [class.on]="torchOn()" [attr.aria-label]="'SCAN_LIGHT' | translate" [attr.aria-pressed]="torchOn()" (click)="toggleTorch()">
