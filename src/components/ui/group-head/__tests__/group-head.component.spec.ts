@@ -1,24 +1,75 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GroupHeadComponent } from '../group-head.component';
 
+@Component({
+  imports: [GroupHeadComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../../theme/bq-tokens.scss',
+  template: `<div style="width: 390px" [attr.data-index]="row()">
+    <app-group-head
+      label="Im Archiv"
+      say="Im Archiv, 1 Zubereitung"
+      [count]="1"
+      [strong]="strong()"
+      [dense]="dense()"
+    />
+  </div>`,
+})
+class HostComponent {
+  public readonly strong = signal(false);
+  public readonly dense = signal(false);
+  public readonly row = signal(3);
+}
+
 describe('GroupHeadComponent', () => {
-  let fixture: ComponentFixture<GroupHeadComponent>;
+  let fixture: ComponentFixture<HostComponent>;
+  const heading = () =>
+    (fixture.nativeElement as HTMLElement).querySelector('h2');
 
   beforeEach(async () => {
-    fixture = TestBed.createComponent(GroupHeadComponent);
-    fixture.componentRef.setInput('label', 'Im Archiv');
-    fixture.componentRef.setInput('count', 1);
-    fixture.componentRef.setInput('say', 'Im Archiv, 1 Zubereitung');
-    fixture.detectChanges();
+    fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
   });
 
-  it('is a heading of level 2 with the count, named without the dot', () => {
-    const heading = (fixture.nativeElement as HTMLElement).querySelector('h2');
-    expect(heading.textContent.replace(/\s+/g, ' ').trim()).toBe(
-      'Im Archiv · 1',
+  it('is a heading of level 2 with the quiet count, said in words', () => {
+    expect(heading().querySelector('.label').textContent).toBe('Im Archiv');
+    expect(heading().querySelector('.count').textContent).toBe('1');
+    expect(heading().getAttribute('aria-label')).toBe(
+      'Im Archiv, 1 Zubereitung',
     );
-    expect(heading.getAttribute('aria-label')).toBe('Im Archiv, 1 Zubereitung');
+    const { fontSize, fontWeight } = getComputedStyle(heading());
+    expect([fontSize, fontWeight]).toEqual(['18px', '650']);
+    expect(getComputedStyle(heading(), '::after').content).toBe('none');
+  });
+
+  it('stands 26 off the card above it, which keeps its own gap, and as much off the chips as the first one', async () => {
+    const above = async (row: number, dense: boolean) => {
+      fixture.componentInstance.row.set(row);
+      fixture.componentInstance.dense.set(dense);
+      await fixture.whenStable();
+      return getComputedStyle(heading().parentElement).paddingTop;
+    };
+
+    // 12 below a card, 8 in the compact view.
+    expect(await above(3, false)).toBe('14px');
+    expect(await above(3, true)).toBe('18px');
+    // 10 below the chips, which lead a list of several states.
+    expect(await above(0, false)).toBe('16px');
+  });
+
+  it('is larger over a group of cards, with a line of 2 to the edge', async () => {
+    fixture.componentInstance.strong.set(true);
+    await fixture.whenStable();
+
+    expect(getComputedStyle(heading()).fontSize).toBe('20px');
+    const line = getComputedStyle(heading(), '::after');
+    expect(line.height).toBe('2px');
+    expect(parseFloat(line.width)).toBeGreaterThan(200);
+    const { paddingTop, paddingBottom } = getComputedStyle(
+      heading().parentElement,
+    );
+    expect([paddingTop, paddingBottom]).toEqual(['26px', '10px']);
   });
 });

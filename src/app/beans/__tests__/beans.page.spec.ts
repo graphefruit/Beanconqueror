@@ -682,7 +682,6 @@ describe('BeansPage', () => {
       text: 'BEAN_LIST_NO_HITS',
       note: '',
       action: 'LIST_FILTER_RESET_ALL',
-      main: true,
       live: true,
     });
 
@@ -706,8 +705,7 @@ describe('BeansPage', () => {
     expect(page().empty()).toEqual({
       text: 'BEAN_LIST_EMPTY',
       note: '',
-      action: 'BEAN_LIST_ADD_FIRST',
-      main: false,
+      action: 'ADD_BEAN',
       live: false,
     });
     await page().emptyAction();

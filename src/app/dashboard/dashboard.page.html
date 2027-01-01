@@ -7,7 +7,7 @@
   <div class="column">
     <app-list-head [searchable]="false">
       <!-- Right after the title when tabbing; it floats over the bottom end of the page. -->
-      <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" (pressed)="add()" (long-press)="longPressAdd($event)" />
+      <app-add-button [label]="'ADD_BREW' | translate" [away]="addAway()" [absent]="!!empty()" (pressed)="add()" (long-press)="longPressAdd($event)" />
     </app-list-head>
     @if (empty(); as empty) {
       <app-empty-state
@@ -17,6 +17,7 @@
         [action]="empty.action"
         [hint]="empty.hint"
         (acted)="add()"
+        (long-press)="longPressAdd($event)"
       />
     } @else {
       <app-home-blocks />

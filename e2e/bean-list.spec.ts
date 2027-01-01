@@ -11,8 +11,7 @@ import {
   beanCardSigns,
   beanFilterButton,
   beanNames,
-  beanRestFills,
-  beanRestSigns,
+  beanRestShare,
   dialogsClosed,
   longPress,
   openBeanFilter,
@@ -83,15 +82,11 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(
     /, Remaining empty$/,
   );
-  // Without a weight the card says so.
-  await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
-    /, Weight not recorded$/,
+  // What was not recorded, such as a weight, is left out.
+  await expect(beanCardHead(page, BEANS.ethiopia)).not.toHaveAccessibleName(
+    /not recorded/,
   );
-  // Closed, a favourite is only said and marked; the heart to tap is in the opened card.
-  await expect(
-    alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
-  ).toHaveCount(0);
-  await beanCardHead(page, BEANS.alpha).click();
+  // The heart can be tapped on the closed card.
   await expect(
     alpha.getByRole('button', { name: `Favourite, ${BEANS.alpha}` }),
   ).toHaveAttribute('aria-pressed', 'true');
@@ -185,7 +180,7 @@ test('the boxes under "Show" add frozen and archived beans, each state under its
     .click();
   await dialogsClosed(page);
   await expect(chips).toHaveText(['Frozen', 'Archived', 'Reset filters']);
-  await expect(stateHeads(page)).toHaveText(['Frozen · 2', 'Archived · 3']);
+  await expect(stateHeads(page)).toHaveText(['Frozen 2', 'Archived 3']);
   await expect(stateHeads(page).first()).toHaveAccessibleName(
     'Frozen, 2 beans',
   );
@@ -232,17 +227,17 @@ test('roast type Filter with only the beans in stock shows no frozen bean, but a
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 6))
     .toEqual(STOCK.slice(0, 6));
-  // The thawed bag is in stock again; it keeps its frozen id and says so,
-  // without the snowflake of a frozen one.
+  // The thawed bag is in stock again; it keeps its frozen id and says so, with the
+  // sign of a thawed one.
   await expect(beanCardHead(page, BEANS.thawed)).toHaveAccessibleName(
     new RegExp(`^${BEANS.thawed} ?, Thawed, TA1,`),
   );
   await expect
     .poll(() => beanCardSigns(beanCard(page, BEANS.thawed)))
-    .toEqual([]);
+    .toEqual(['beanconqueror-iconoven-thaw']);
 });
 
-test('a frozen bean leads its rest with a snowflake and shows what is left without segments; several portions only their count', async ({
+test('a frozen bean is marked by a snowflake and shows what is left without a bar; several portions only their count', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -250,12 +245,11 @@ test('a frozen bean leads its rest with a snowflake and shows what is left witho
 
   const frost = beanCard(page, BEANS.frozen);
   await expect
-    .poll(() => beanRestSigns(frost))
+    .poll(() => beanCardSigns(frost))
     .toEqual(['beanconqueror-nodo-snowflake']);
-  expect(await beanCardSigns(frost)).toEqual([]);
-  // It waits in the freezer: what is left, no segments.
-  expect(await beanRestFills(frost)).toEqual([]);
-  expect(await beanRestFills(beanCard(page, BEANS.portion))).toEqual([]);
+  // It waits in the freezer: what is left, no bar.
+  expect(await beanRestShare(frost)).toBeNull();
+  expect(await beanRestShare(beanCard(page, BEANS.portion))).toBeNull();
   // Said once, with the line below the name: frozen with its id.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
     new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, Remaining 250 grams$`),
@@ -274,8 +268,8 @@ test('"Only self-roasted" keeps the beans roasted from own green beans, each wit
   await expect
     .poll(() => beanCardSigns(alpha))
     .toEqual(['beanconqueror-nodo-flame']);
-  // 213.5 g of 250 g: three segments and 42 % of the fourth.
-  expect(await beanRestFills(alpha)).toEqual([1, 1, 1, 0.42]);
+  // 213.5 g of 250 g.
+  expect(await beanRestShare(alpha)).toBeCloseTo(0.854, 3);
   expect(await beanCardSigns(beanCard(page, BEANS.ethiopia))).toEqual([]);
   await openBeanFilter(page);
   await sheet(page)
@@ -313,7 +307,7 @@ test('a search finds over all states and names the state of each card', async ({
     new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, `),
   );
   // The states found go apart, each under its head.
-  await expect(stateHeads(page)).toHaveText(['Frozen · 1', 'Archived · 1']);
+  await expect(stateHeads(page)).toHaveText(['Frozen 1', 'Archived 1']);
   await expect(
     page.getByRole('paragraph').filter({ hasText: /^2 of \d+ beans$/ }),
   ).toBeVisible();
@@ -425,12 +419,7 @@ test('an opened card ends with Edit, Brew and "…"; a long press opens the same
   const bar = alpha
     .getByRole('group', { name: `Actions for ${BEANS.alpha}` })
     .getByRole('button');
-  const names = [
-    `Favourite, ${BEANS.alpha}`,
-    'Edit',
-    'Brew',
-    `More actions for ${BEANS.alpha}`,
-  ];
+  const names = ['Edit', 'Brew', `More actions for ${BEANS.alpha}`];
   await expect(bar).toHaveCount(names.length);
   for (const [index, name] of names.entries()) {
     await expect(bar.nth(index)).toHaveAccessibleName(name);

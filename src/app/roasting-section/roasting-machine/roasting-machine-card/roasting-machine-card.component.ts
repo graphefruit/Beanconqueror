@@ -37,6 +37,7 @@ import { RoastingMachineWording } from '../roasting-machine-wording';
   styles: ':host { display: block; }',
   template: `
     <app-list-row
+      leadFill
       [title]="name()"
       [subtitle]="subline().shown"
       [said]="said()"
@@ -46,9 +47,12 @@ import { RoastingMachineWording } from '../roasting-machine-wording';
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      @if (photo(); as path) {
-        <app-thumb bqLead icon="beanconqueror-nodo-flame" [photo]="path" />
-      }
+      <app-thumb
+        bqLead
+        size="edge"
+        icon="beanconqueror-nodo-flame"
+        [photo]="photo()"
+      />
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded()) {

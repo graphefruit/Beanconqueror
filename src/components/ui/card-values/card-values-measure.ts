@@ -36,6 +36,7 @@ export interface FitMeasure {
 export interface GridMetrics {
   readonly gap: number;
   readonly fontSize: string;
+  readonly fontWeight: string;
   readonly rootFontSize: string;
 }
 
@@ -117,6 +118,7 @@ export function readGridMetrics(
   return {
     gap: parseFloat(style.columnGap) || 0,
     fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
     rootFontSize,
   };
 }
@@ -133,7 +135,7 @@ export function planCardValues(
   const form = formOf(gridWidth, metrics.fontSize);
   const column = columnWidthOf(gridWidth, metrics.gap);
   // Measured at max-content, so the form only decides which cells show.
-  const scope = `${metrics.fontSize}|${metrics.rootFontSize}|`;
+  const scope = `${metrics.fontSize}|${metrics.fontWeight}|${metrics.rootFontSize}|`;
   const widths: CellWidths[] = [];
   for (const value of values) {
     if (value.hiddenIn?.includes(form)) {

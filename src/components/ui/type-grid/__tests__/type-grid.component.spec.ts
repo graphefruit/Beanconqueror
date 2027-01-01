@@ -9,6 +9,7 @@ describe('TypeGridComponent', () => {
   const groups: TypeGridGroup[] = [
     {
       title: 'Pour-over',
+      said: 'Pour-over, 2 types',
       tiles: [
         { value: 'V60', name: 'V60', icon: 'beanconqueror-preparation-v60' },
         {
@@ -20,6 +21,7 @@ describe('TypeGridComponent', () => {
     },
     {
       title: 'Espresso',
+      said: 'Espresso, 1 type',
       tiles: [
         {
           value: 'MOVE2',
@@ -45,13 +47,18 @@ describe('TypeGridComponent', () => {
 
   it('shows each group under a heading as a named group of tiles', () => {
     const headings = [...host().querySelectorAll('h2')].map((h) =>
-      h.textContent?.trim(),
+      h.textContent?.replace(/\s/g, ''),
     );
     const named = [...host().querySelectorAll('[role="group"]')].map((g) =>
       g.getAttribute('aria-label'),
     );
 
-    expect(headings).toEqual(['Pour-over', 'Espresso']);
+    expect(headings).toEqual(['Pour-over2', 'Espresso1']);
+    expect(
+      [...host().querySelectorAll('h2')].map((h) =>
+        h.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Pour-over, 2 types', 'Espresso, 1 type']);
     expect(named).toEqual(['Pour-over', 'Espresso']);
   });
 

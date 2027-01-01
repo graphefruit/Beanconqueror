@@ -4,6 +4,11 @@
   container-type: inline-size;
 }
 
+// The first one stands right below the search.
+app-group-head:first-child {
+  padding-block-start: calc(var(--bq-space-1) * 1.5);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

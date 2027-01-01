@@ -53,6 +53,7 @@ export type BrewStateHeads = Readonly<
           [label]="words[head.state].label"
           [count]="head.count"
           [say]="words[head.state].say"
+          [dense]="list.level() === 'compact'"
         />
       }
     }

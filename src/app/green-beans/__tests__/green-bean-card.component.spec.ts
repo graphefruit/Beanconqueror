@@ -134,7 +134,12 @@ describe('GreenBeanCardComponent', () => {
     expect(text(element.querySelector('app-bean-rest'))).toBe(
       'Weight not recorded',
     );
-    expect(text(element.querySelector('[bqValues]'))).toContain('–');
+    // The place of the last roast stays free.
+    expect(
+      [...element.querySelectorAll('[bqValues] .bq-card-value')].map((cell) =>
+        cell.getAttribute('data-key'),
+      ),
+    ).toEqual(['roasts']);
     expect(element.querySelector('app-card-rating')).toBeNull();
     expect(element.querySelector('app-thumb')).not.toBeNull();
     expect(text(element.querySelector('app-card-actions'))).toContain(

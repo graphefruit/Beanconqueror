@@ -153,8 +153,7 @@ $bq-on-action-primary: #ffffff;
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
   --bq-card-edge: transparent;
-  // A brew or bean card: an edge in dark mode only, where its surface
-  // alone is too close to the page.
+  // The same edge where a sheet keeps it (.bq-sheet takes the other one away).
   --bq-list-card-edge: transparent;
   // The one line between the head and the values of a brew or bean card.
   --bq-card-line: rgba(33, 25, 20, 0.16);
@@ -486,12 +485,13 @@ $bq-font-stack-base:
   --bq-type-group: 0.9375rem;
   // The heading of a section in its card (20/700), of a group of cards (20/650)
   // and of a state of a list (18/650): each stronger than the names (16) and
-  // hints (14) it leads, and larger at the usual text size. At large text they
-  // stop growing while the names go on: their upper limits keep them below the
-  // title of the page (32), the heading of a state below the other two.
+  // hints (14) it leads, and larger at the usual text size. At large text the
+  // first stops growing while the names go on: its upper limit keeps it below the
+  // title of the page (32). The other two stand on the page over the names
+  // themselves and grow with them.
   --bq-type-section: min(1.25rem, 30px);
-  --bq-type-group-head: min(1.25rem, 30px);
-  --bq-type-state-head: min(1.125rem, 28px);
+  --bq-type-group-head: 1.25rem;
+  --bq-type-state-head: 1.125rem;
   // A heading within a form (17/700), such as "More fields".
   --bq-type-form-head: min(1.0625rem, 26px);
   // The name over or below a value, and the unit behind it: 13.
@@ -670,8 +670,7 @@ brew-timer,
   --bq-border-field: #{mode.$field-edge-dark};
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-shadow-card: 0 0 transparent;
-  // Dark cards are a lighter surface without an outline.
-  --bq-card-edge: transparent;
+  --bq-card-edge: var(--bq-border-card);
   --bq-list-card-edge: var(--bq-border-card);
   --bq-card-line: rgba(234, 217, 196, 0.18);
   --bq-surface-card-open: #33291f;

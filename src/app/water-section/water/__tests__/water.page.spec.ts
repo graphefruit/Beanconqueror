@@ -713,8 +713,10 @@ describe('WaterPage', () => {
     expect(element.querySelector('app-archive-row')).toBeNull();
     expect(element.querySelector('ion-searchbar')).toBeNull();
     // V4 C7: the first one is added from the empty list, too.
-    const first = element.querySelector<HTMLElement>('app-empty-state button');
-    expect(first?.textContent?.trim()).toBe('WATER_LIST_EMPTY_ADD');
+    const first = element.querySelector<HTMLElement>(
+      'app-empty-state ion-button.main',
+    );
+    expect(first?.textContent?.trim()).toBe('ADD_WATER');
     const add = spyOn(fixture.componentInstance, 'add').and.resolveTo();
     first?.click();
     expect(add).toHaveBeenCalledTimes(1);
@@ -836,9 +838,7 @@ describe('WaterPage', () => {
       const fixture = TestBed.createComponent(WaterPage);
       fixture.detectChanges();
       await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-      const fab = element.querySelector<HTMLElement>('app-add-button button');
-      const focus = spyOn(fab, 'focus');
+      const focus = spyOn(HTMLElement.prototype, 'focus');
       pick.and.resolveTo('ARCHIVE');
       entries.set([]);
 
@@ -846,7 +846,9 @@ describe('WaterPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(focus).toHaveBeenCalled();
+      // None is left: the way to add the first.
+      const target = focus.calls.first().object as HTMLElement;
+      expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
     });
 
     it('gives focus that is lost once the menu has closed to the next card, not the title', async () => {
@@ -878,13 +880,12 @@ describe('WaterPage', () => {
       const fixture = TestBed.createComponent(WaterPage);
       fixture.detectChanges();
       await fixture.whenStable();
-      const fab = (
-        fixture.nativeElement as HTMLElement
-      ).querySelector<HTMLElement>('app-add-button button');
-      spyOn(fab, 'focus').and.callFake(() => {
+      spyOn(HTMLElement.prototype, 'focus').and.callFake(function (
+        this: HTMLElement,
+      ) {
         Object.defineProperty(document, 'activeElement', {
           configurable: true,
-          get: () => fab,
+          get: () => this,
         });
       });
       pick.and.resolveTo('ARCHIVE');

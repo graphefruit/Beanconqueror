@@ -28,9 +28,9 @@
           <app-empty-state
             icon="beanconqueror-nodo-water-jug"
             [text]="(searching() ? 'VESSEL.SEARCH_NONE' : segment() === 'open' ? 'VESSEL.LIST_EMPTY' : 'VESSEL.NO_ARCHIVED') | translate: { query: query() }"
-            [action]="searching() || segment() !== 'open' ? '' : ('VESSEL.LIST_EMPTY_ADD' | translate)"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('VESSEL.ADD' | translate) : ''"
             [live]="searching()"
-            (acted)="add()"
+            (acted)="searching() ? resetSearch() : add()"
           />
         }
         <ng-template [appVirtualRow]="shown" let-row>
@@ -95,10 +95,7 @@
           </ion-content>
         </div>
       } @else {
-        <div class="pane-empty">
-          <h2 id="vessel-pane-title" class="pane-title">{{ 'VESSEL.PANE_EMPTY' | translate }}</h2>
-          <ion-button class="bq-primary pane-add" color="accent" (click)="add()">{{ 'VESSEL.ADD' | translate }}</ion-button>
-        </div>
+        <app-empty-state quiet titleId="vessel-pane-title" [text]="'VESSEL.PANE_EMPTY' | translate" />
       }
     }
   </div>
@@ -118,7 +115,7 @@
   >
     <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too, not beside an open form. -->
     @if (!paneForming()) {
-      <app-add-button [label]="'VESSEL.ADD' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+      <app-add-button [label]="'VESSEL.ADD' | translate" [away]="addAway()" [absent]="offersFirst()" [typing]="typing()" (pressed)="add()" />
     }
   </app-list-head>
 </ng-template>

@@ -5,7 +5,7 @@ import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { scan } from './support/axe';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
 import { openFromProfile } from './support/profile';
 
 /**
@@ -86,9 +86,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
         'aria-selected',
         'true',
       );
-      await expect(
-        page.getByRole('button', { name: 'New brew' }),
-      ).toBeVisible();
+      await expect(homeStartButton(page)).toBeVisible();
     },
   },
   {
