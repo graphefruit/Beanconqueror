@@ -5,7 +5,7 @@
 />
 <ion-content>
   <app-sheet-edge />
-  <div class="sr-body">
+  <div class="sr-body" [class.runs]="running()">
     @switch (phase().kind) {
       @case ('choose') {
         <p class="sr-text">{{ summary() }}</p>

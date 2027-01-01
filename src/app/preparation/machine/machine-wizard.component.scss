@@ -5,7 +5,8 @@ ion-content {
 }
 
 .counter {
-  font-size: var(--bq-type-caption);
+  // No larger than the title beside it, which ends at 20.
+  font-size: min(var(--bq-type-caption), 18px);
   color: var(--bq-text-secondary);
   white-space: nowrap;
   // No button, whose target would reach beyond the edge.

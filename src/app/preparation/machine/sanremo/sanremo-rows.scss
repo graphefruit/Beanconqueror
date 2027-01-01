@@ -35,6 +35,11 @@
     &.warn ion-icon {
       color: var(--bq-warn);
     }
+
+    ion-icon {
+      width: 1.375rem;
+      height: 1.375rem;
+    }
   }
 }
 
@@ -44,6 +49,11 @@
   min-height: calc(var(--bq-space-12) + var(--bq-space-2));
   padding-block: var(--bq-space-1);
   cursor: pointer;
+
+  // Nothing follows the words, so they take just the room beside the ring.
+  .m-texts {
+    min-width: 0;
+  }
 
   // A ring of 22 in the edge of a field, the chosen one red around a dot of 12.
   input {

@@ -54,9 +54,24 @@
   --bq-sentence-figure: 1.125rem;
 }
 
+:host(.large-text) .value {
+  flex-basis: 100%;
+}
+
+// The whole row is the switch.
+.entry.switch {
+  min-height: 0;
+  padding: 0;
+}
+
 // The switch stands beside the name, also above a line of its hint.
 ion-toggle {
-  width: 100%;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-3));
+  padding: var(--bq-space-3) var(--bq-section-pad);
 
   &::part(label) {
     margin-inline-end: var(--bq-space-3);

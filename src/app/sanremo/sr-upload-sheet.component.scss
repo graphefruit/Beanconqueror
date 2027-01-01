@@ -2,6 +2,15 @@ ion-radio::part(label) {
   white-space: normal;
 }
 
+// What is loaded stands close below the title.
+.runs {
+  padding-block-start: 0;
+
+  .sr-text {
+    margin-block-start: var(--bq-space-1);
+  }
+}
+
 // How much is sent: the number leads, its words behind it.
 .sent {
   --bq-sentence-figure: var(--bq-type-head-value);
@@ -15,6 +24,7 @@ ion-radio::part(label) {
   gap: calc(var(--bq-space-1) * 2.5);
   margin-block-start: var(--bq-space-4);
   color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
 
   ion-icon {
     flex: none;

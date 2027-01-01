@@ -79,10 +79,15 @@ li + li > button.entry {
   padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad);
 
   > .words {
-    flex: 1 1 9rem;
+    flex: 999 1 9rem;
     font-weight: 600;
     line-height: 1.35;
     overflow-wrap: anywhere;
+  }
+
+  // As wide as its word beside the words, as wide as the card below them.
+  > .words + button {
+    flex: 1 1 auto;
   }
 }
 
