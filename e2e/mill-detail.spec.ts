@@ -154,7 +154,7 @@ test('a strip of the preparations narrows the rows, also by the arrow keys', asy
 }) => {
   const { data, other } = twoPreparations();
   await startWithMills(page, data);
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
 
   const strip = page.getByRole('radiogroup', { name: 'Preparation' });
   const all = strip.getByRole('radio', { name: /^All \d+$/ });
@@ -180,7 +180,7 @@ test('the head says what was brewed and ground, with the speed of the last grind
   page,
 }) => {
   await startWithMills(page);
-  await millBarAction(page, MILLS.electric, 'Details');
+  await millBarAction(page, MILLS.electric, 'All details');
   const detail = millDetailPage(page);
 
   await expect(detail.getByText('800 rpm', { exact: true })).toBeVisible();
@@ -317,7 +317,7 @@ test.describe('with the largest text on the smallest phone', () => {
     page,
   }) => {
     await startWithMills(page, createBurrMillDataSet());
-    await millBarAction(page, MILLS.hand, 'Details');
+    await millBarAction(page, MILLS.hand, 'All details');
     await expect(
       page.getByRole('heading', { level: 2, name: 'Burrs' }),
     ).toBeVisible();
