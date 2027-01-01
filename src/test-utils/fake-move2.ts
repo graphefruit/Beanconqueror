@@ -14,7 +14,7 @@ import { MachineLink } from '../services/machine-link.service';
 import { UILog } from '../services/uiLog';
 import { FakeBle } from './fake-ble';
 
-/** The driver remembers a machine it has seen, so each one has its own id. */
+/** The driver remembers a machine it has seen, so each one has an id of its own in all specs. */
 let machines = 0;
 
 /**
@@ -23,7 +23,7 @@ let machines = 0;
  */
 export class FakeMove2 {
   public readonly ble = new FakeBle();
-  public readonly id = `move2-${++machines}`;
+  public readonly id = `read-only-move2-${++machines}`;
   /** Milliseconds a search for it takes. */
   public searchTakes = 0;
   /** What was asked of the connection, in turn. */
