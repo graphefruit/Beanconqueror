@@ -95,6 +95,7 @@ import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { MachineColumnComponent } from './machine/machine-column.component';
 import { MachineWizardComponent } from './machine/machine-wizard.component';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
@@ -131,6 +132,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     NgTemplateOutlet,
     SplitViewComponent,
     PreparationDetailPaneComponent,
+    MachineColumnComponent,
     MachineWizardComponent,
     HeaderComponent,
     BarTitleComponent,
@@ -185,6 +187,10 @@ export class PreparationPage {
   public readonly paneTitle = PREPARATION_PANE_TITLE;
   /** The uuid of the method whose machine is being connected in the column. */
   private readonly toConnect = signal<string | null>(null);
+  /** The uuid of the method whose machine pages are in the column. */
+  private readonly toSetUp = signal<string | null>(null);
+  /** Another tab or a page above it can lie over the list. */
+  private isInSight = true;
   private readonly wizard = viewChild(MachineWizardComponent);
   /** The terms searched last, on this device only. */
   public readonly recent = new RecentSearches('preparation');
@@ -234,6 +240,11 @@ export class PreparationPage {
   public readonly connecting = computed(() => {
     const pane = this.pane();
     return pane?.config.uuid === this.toConnect() ? pane : undefined;
+  });
+  /** The same for the pages of its machine. */
+  public readonly settingUp = computed(() => {
+    const pane = this.pane();
+    return pane?.config.uuid === this.toSetUp() ? pane : undefined;
   });
   public readonly query = computed(() => this.state().query);
   /** No search and no sort without a method. */
@@ -342,6 +353,14 @@ export class PreparationPage {
       if (!this.split() || !this.connecting()) {
         this.toConnect.set(null);
       }
+      const machine = this.settingUp();
+      if (!this.split() || !machine) {
+        this.toSetUp.set(null);
+        // A tablet that is turned has no column: the page of the machine goes on alone.
+        if (machine && this.isInSight) {
+          void this.menu.machineSettings(machine);
+        }
+      }
     });
     const destroyRef = this.destroyRef;
     afterNextRender(
@@ -350,10 +369,12 @@ export class PreparationPage {
   }
 
   public ionViewWillLeave(): void {
+    this.isInSight = false;
     this.wizard()?.rest();
   }
 
   public ionViewWillEnter(): void {
+    this.isInSight = true;
     this.wizard()?.comeBack();
   }
 
@@ -450,12 +471,15 @@ export class PreparationPage {
   }
 
   /**
-   * The settings of the machine of a method. One without a machine gets the
-   * wizard, beside the list where there is a column for it.
+   * The settings of the machine of a method, or for one without a machine the
+   * wizard: beside the list where there is a column for it.
    */
   public async openMachine(preparation: PreparationEntry): Promise<void> {
+    if (!this.split()) {
+      await this.menu.machineSettings(preparation);
+      return;
+    }
     if (
-      this.split() &&
       preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
     ) {
       this.uiAnalytics.trackEvent(
@@ -466,7 +490,20 @@ export class PreparationPage {
       this.toConnect.set(preparation.config.uuid);
       return;
     }
-    await this.menu.machineSettings(preparation);
+    this.choose(preparation);
+    this.toSetUp.set(preparation.config.uuid);
+  }
+
+  /** Back from the pages of a machine, or it is disconnected. */
+  public machineClosed(): void {
+    this.toSetUp.set(null);
+    this.focusPane();
+  }
+
+  private focusPane(): void {
+    focusAfterRender(this.injector, () =>
+      document.getElementById(this.paneTitle),
+    );
   }
 
   /** The wizard in the column has ended. */
@@ -477,25 +514,27 @@ export class PreparationPage {
     this.toConnect.set(null);
     const stored = this.entries().find((entry) => entry.config.uuid === uuid);
     if (isConnected && stored) {
-      await this.menu.machineSettings(stored);
+      await this.openMachine(stored);
     } else {
-      focusAfterRender(this.injector, () =>
-        document.getElementById(this.paneTitle),
-      );
+      this.focusPane();
     }
   }
 
   /** Beside the detail: a card shows its method in the column. */
   public choose(preparation: PreparationEntry): void {
     this.toConnect.set(null);
+    this.toSetUp.set(null);
     this.chosen.set(preparation.config.uuid);
   }
 
   /** A button of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
     if (
-      role === (PREPARATION_ACTION.CONNECT_DEVICE as string) &&
-      this.split()
+      this.split() &&
+      [
+        PREPARATION_ACTION.CONNECT_DEVICE as string,
+        PREPARATION_ACTION.EDIT_DEVICE_CONNECTION as string,
+      ].includes(role)
     ) {
       await this.openMachine(preparation);
       return;

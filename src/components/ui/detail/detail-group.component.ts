@@ -18,9 +18,10 @@ let nextId = 0;
  * heading, "Rezept" or "Mahlen", with a sign before the words if given: a region named by
  * the heading, so a screen reader can jump from group to group. What it holds as `rows`
  * goes from edge to edge below a line and brings its own padding; without the line (`lined`)
- * where a strip of chips or a folded part comes first. A key for the whole group (`[bqAction]`,
- * "Manage") stands at the end of its heading. Its heading goes a level down where the page
- * stands below another title.
+ * where words that belong to the heading, a strip of chips or a folded part come first. A
+ * short word at the end of the heading (`[bqTag]`) says what the group is for, a key for all
+ * of it (`[bqAction]`, "Manage") stands beside the heading. The heading goes a level down
+ * where the page stands below another title.
  */
 @Component({
   selector: 'app-detail-group',
@@ -63,10 +64,15 @@ let nextId = 0;
     }
 
     :host(.lined) {
-      :is(h2, h3, h4) {
+      .bq-section-head {
         padding-block-end: var(--bq-space-3);
         border-block-end: 1px solid var(--bq-card-line);
       }
+    }
+
+    /* A word at its end goes below the heading rather than break it. */
+    :host(.bq-large) .bq-section-head {
+      flex-wrap: wrap;
     }
 
     /* A sheet is no ground for cards: its parts follow each other on it. */
@@ -77,19 +83,23 @@ let nextId = 0;
         box-shadow: none;
       }
 
-      :is(h2, h3, h4) {
+      .bq-section-head {
         font-size: 1.0625rem;
       }
     }
   `,
   template: `
+    <ng-template #words>
+      @if (icon()) {
+        <ion-icon [name]="icon()" aria-hidden="true" />
+      }
+      <span [attr.aria-hidden]="said() ? 'true' : null">{{ heading() }}</span>
+      @if (said()) {
+        <span class="visually-hidden">{{ said() }}</span>
+      }
+      <ng-content select="[bqTag]" />
+    </ng-template>
     <section class="bq-section-card" [attr.aria-labelledby]="headingId">
-      <ng-template #words>
-        @if (icon()) {
-          <ion-icon [name]="icon()" aria-hidden="true" />
-        }
-        <span>{{ heading() }}</span>
-      </ng-template>
       <div class="top">
         @switch (shownLevel()) {
           @case (2) {
@@ -116,12 +126,14 @@ let nextId = 0;
 })
 export class DetailGroupComponent {
   public readonly heading = input.required<string>();
+  /** The heading as a screen reader says it, where it is short: "Own · 3". */
+  public readonly said = input('');
   /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
   public readonly rows = input(false, { transform: booleanAttribute });
   /** A line sets its rows apart from the heading. */
   public readonly lined = input(true);
-  /** The level of its heading where its page stands on its own. */
+  /** The level of its heading where its page stands on its own; 2 right below its bar. */
   public readonly headingLevel = input<2 | 3>(3);
 
   protected readonly large = largeTextOfApp();

@@ -11,14 +11,14 @@ import {
   untracked,
 } from '@angular/core';
 
-import {
-  IonIcon,
-  IonModalToken,
-  ModalController,
-  NavController,
-} from '@ionic/angular';
+import { IonModalToken, ModalController } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
+import {
+  settingsOutline,
+  thermometerOutline,
+  timeOutline,
+  waterOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -28,6 +28,8 @@ import {
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
 import { YoumodCommand } from '../../../../classes/preparationDevice/sanremo/youmod-channel';
 import { YoumodEcoMode } from '../../../../classes/preparationDevice/sanremo/youmod-telemetry';
+import { DetailGroupComponent } from '../../../../components/ui/detail/detail-group.component';
+import { OpenRowComponent } from '../../../../components/ui/open-row/open-row.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
@@ -72,6 +74,7 @@ import { SrConfirmSheetComponent } from '../../../sanremo/sr-confirm-sheet.compo
 import { openSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
 import { SrValueSheetComponent } from '../../../sanremo/sr-value-sheet.component';
 import { openChoice } from '../../../settings/group/open-choice';
+import { machineWay } from '../machine-way';
 import { MachineWrites } from '../machine-writes';
 import { SanremoFirmwareComponent } from '../sanremo/sanremo-firmware.component';
 import {
@@ -108,10 +111,13 @@ const CARE_HINTS = {
   unknown: 'SANREMO_MACHINE_CARE_UNKNOWN',
 } as const;
 
+/** The alarms and warnings a machine reports, as keys. */
+export type SanremoReport = NonNullable<ReturnType<typeof machineReport>>;
+
 type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 
 /**
- * The Sanremo YOU part of the machine page: what the machine reports, its firmware, temperatures and steam,
+ * The Sanremo YOU part of the machine page: its firmware, temperatures and steam,
  * the scheduler, the profiles, and care and energy.
  * Profiles, care and energy belong to custom; care and energy wait for the
  * machine to report YOUmod. Unlike a machine that is gone, what it cannot answer
@@ -121,143 +127,99 @@ type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 @Component({
   selector: 'app-machine-sanremo-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SanremoFirmwareComponent, IonIcon],
-  styleUrls: ['./machine-section.scss', '../sanremo/sanremo-rows.scss'],
+  imports: [
+    TranslatePipe,
+    DetailGroupComponent,
+    OpenRowComponent,
+    SanremoFirmwareComponent,
+  ],
+  styleUrl: './machine-section.scss',
   template: `
-    @if (report(); as shown) {
-      <div
-        class="m-state bare warn"
-        [attr.role]="shown.alarm ? 'alert' : 'status'"
-      >
-        <ion-icon name="warning-outline" aria-hidden="true" />
-        <span class="m-texts">
-          <span class="m-state-title">{{ shown.title | translate }}</span>
-          @for (key of shown.keys; track key) {
-            <span class="m-value">{{ key | translate }}</span>
-          }
-        </span>
-      </div>
-    }
+    <app-detail-group
+      rows
+      icon="settings-outline"
+      [heading]="'SANREMO_MACHINE_FIRMWARE' | translate"
+    >
+      <app-sanremo-firmware
+        [choice]="firmware()"
+        [state]="state()"
+        [standardLine]="texts().standard"
+        [detail]="texts().detected"
+        [waiting]="texts().waiting"
+        [checking]="checking()"
+        (chose)="choose($event)"
+        (recheck)="recheck()"
+      />
+    </app-detail-group>
 
-    <app-sanremo-firmware
-      [choice]="firmware()"
-      [state]="state()"
-      [standardLine]="texts().standard"
-      [detail]="texts().detected"
-      [checking]="checking()"
-      (chose)="choose($event)"
-      (recheck)="recheck()"
-    />
-
-    <h2 class="bq-section-title">
-      {{ 'SANREMO_MACHINE_TEMPERATURES' | translate }}
-    </h2>
-    <div class="m-card">
+    <app-detail-group
+      rows
+      icon="thermometer-outline"
+      [heading]="'SANREMO_MACHINE_TEMPERATURES' | translate"
+    >
       @for (row of tempRows(); track row.key) {
-        <button
-          type="button"
-          class="m-navrow"
-          [attr.aria-haspopup]="row.open ? 'dialog' : null"
-          [attr.aria-disabled]="row.idle"
-          [attr.aria-label]="row.said"
-          (click)="openTemperatures(row.key)"
-        >
-          <span class="m-texts">
-            <span class="m-label">{{ row.label }}</span>
-            <span class="m-value">{{ row.value }}</span>
-          </span>
-          <ion-icon
-            [flipRtl]="true"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      }
-    </div>
-    <h2 class="bq-section-title">
-      {{ 'SANREMO_MACHINE_SCHEDULE' | translate }}
-    </h2>
-    <div class="m-card">
-      <button
-        type="button"
-        class="m-navrow"
-        [attr.aria-disabled]="parts().schedule !== 'open'"
-        (click)="openSchedule()"
-      >
-        <span class="m-texts">
-          <span class="m-label">{{
-            'SANREMO_MACHINE_SCHEDULE' | translate
-          }}</span>
-          <span class="m-value">{{ texts().schedule }}</span>
-        </span>
-        <ion-icon
-          [flipRtl]="true"
-          name="chevron-forward-outline"
-          aria-hidden="true"
+        <app-open-row
+          [controlId]="'machine-temperature-' + row.key"
+          [opens]="row.open ? 'dialog' : 'page'"
+          [name]="row.label"
+          [hint]="row.value"
+          [said]="row.said"
+          [locked]="row.idle"
+          (opened)="openTemperatures(row.key)"
         />
-      </button>
-    </div>
-    @if (reach() === 'away') {
-      <p class="m-intro">{{ 'SANREMO_MACHINE_AWAY_HINT' | translate }}</p>
-    }
+      }
+    </app-detail-group>
+
+    <app-detail-group
+      rows
+      icon="time-outline"
+      [heading]="'SANREMO_MACHINE_SCHEDULE' | translate"
+    >
+      <app-open-row
+        opens="page"
+        controlId="machine-schedule"
+        [name]="'SANREMO_MACHINE_SCHEDULE' | translate"
+        [hint]="texts().schedule"
+        [locked]="parts().schedule !== 'open'"
+        (opened)="openSchedule()"
+      />
+    </app-detail-group>
 
     @if (parts().profiles !== 'hidden') {
-      <h2 class="bq-section-title">
-        {{ 'PREPARATION_MACHINE_PROFILES' | translate }}
-      </h2>
-      <div class="m-card">
-        <button
-          type="button"
-          id="machine-sanremo-profiles"
-          class="m-navrow"
-          [attr.aria-label]="
+      <app-detail-group
+        rows
+        icon="beanconqueror-nodo-chart-line-multiple"
+        [heading]="'PREPARATION_MACHINE_PROFILES' | translate"
+      >
+        <app-open-row
+          opens="page"
+          controlId="machine-sanremo-profiles"
+          [name]="'PREPARATION_MACHINE_PROFILES' | translate"
+          [hint]="'PREPARATION_MACHINE_SANREMO_PROFILES' | translate: counts()"
+          [said]="
             'PREPARATION_MACHINE_SANREMO_PROFILES_SAID' | translate: counts()
           "
-          (click)="openProfiles()"
-        >
-          <span class="m-texts">
-            <span class="m-label">{{
-              'PREPARATION_MACHINE_PROFILES' | translate
-            }}</span>
-            <span class="m-value">{{
-              'PREPARATION_MACHINE_SANREMO_PROFILES' | translate: counts()
-            }}</span>
-          </span>
-          <ion-icon
-            [flipRtl]="true"
-            name="chevron-forward-outline"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
+          (opened)="openProfiles()"
+        />
+      </app-detail-group>
     }
 
     @if (parts().care !== 'hidden') {
-      <h2 class="bq-section-title">
-        {{ 'SANREMO_MACHINE_CARE' | translate }}
-      </h2>
-      <div class="m-card">
+      <app-detail-group
+        rows
+        icon="water-outline"
+        [heading]="'SANREMO_MACHINE_CARE' | translate"
+      >
         @for (row of careRows(); track row.id) {
-          <button
-            type="button"
-            class="m-navrow"
-            [attr.aria-haspopup]="row.reason ? null : 'dialog'"
-            [attr.data-care]="row.id"
-            [attr.aria-disabled]="!!row.reason"
-            (click)="care(row.id, row.reason)"
-          >
-            <span class="m-texts">
-              <span class="m-label">{{ row.label | translate }}</span>
-              <span class="m-value">{{ row.value }}</span>
-            </span>
-            <ion-icon
-              [flipRtl]="true"
-              name="chevron-forward-outline"
-              aria-hidden="true"
-            />
-          </button>
+          <app-open-row
+            [controlId]="'machine-care-' + row.id"
+            [name]="row.label | translate"
+            [hint]="row.value"
+            [locked]="!!row.reason"
+            (opened)="care(row.id, row.reason)"
+          />
         }
-      </div>
+      </app-detail-group>
     }
   `,
 })
@@ -271,7 +233,7 @@ export class MachineSanremoSectionComponent {
   private readonly announcer = inject(Announcer);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
-  private readonly navController = inject(NavController);
+  private readonly way = machineWay();
   private readonly destroyRef = inject(DestroyRef);
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly choice = openChoice();
@@ -280,6 +242,9 @@ export class MachineSanremoSectionComponent {
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** Whether the machine answered the last read; the page above shows its power. */
   public readonly reached = output<boolean>();
+
+  /** A fault or a warning, which the page above shows on top. */
+  public readonly reported = output<SanremoReport | undefined>();
 
   private readonly machine = signal<SanremoMachine | undefined>(undefined);
   private readonly params = computed(
@@ -298,16 +263,8 @@ export class MachineSanremoSectionComponent {
     () => this.preparation().connectedPreparationDevice.url,
   );
   private readonly youmod = computed(() => this.machine()?.youmod());
-  protected readonly report = computed(() => {
-    const report = machineReport(this.telemetry());
-    return (
-      report && {
-        ...report,
-        title: report.alarm
-          ? 'SANREMO_MACHINE_REPORT_ALARM'
-          : 'SANREMO_MACHINE_REPORT_WARNING',
-      }
-    );
+  private readonly report = computed(() => machineReport(this.telemetry()), {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
 
   private readonly board = signal('');
@@ -365,6 +322,15 @@ export class MachineSanremoSectionComponent {
               celsius: celsiusText(youmod.groupCelsius, this.language()),
               mode: this.text(ENERGY_KEYS[youmod.eco ?? 'ready']),
             }),
+      // Before it has answered, nothing is known of its firmware either way.
+      waiting:
+        this.reach() === 'read' || this.online()
+          ? ''
+          : this.text(
+              this.reach() === 'away'
+                ? 'SANREMO_MACHINE_AWAY'
+                : 'SANREMO_MACHINE_READING',
+            ),
       schedule:
         this.reach() === 'away'
           ? this.text('SANREMO_MACHINE_AWAY')
@@ -424,7 +390,7 @@ export class MachineSanremoSectionComponent {
         idle: !reached || asking,
         said: unreadable
           ? this.text('SANREMO_MACHINE_UNREADABLE_SAID', { label: row.label })
-          : null,
+          : '',
       };
     });
   });
@@ -433,7 +399,11 @@ export class MachineSanremoSectionComponent {
     this.language();
     const waiting = careLock(this.state(), this.reach());
     const care = careState(this.telemetry());
-    const busy = waiting || (care === 'ready' ? '' : CARE_HINTS[care]);
+    // Nothing is known of its firmware before it has answered.
+    const isAsked = this.reach() === 'reading' && care === 'unknown';
+    const busy = isAsked
+      ? CARE_HINTS.unknown
+      : waiting || (care === 'ready' ? '' : CARE_HINTS[care]);
     const light = SANREMO_DECK_LIGHT.findIndex(
       (percent) => percent === this.deckLight(),
     );
@@ -479,7 +449,13 @@ export class MachineSanremoSectionComponent {
   });
 
   public constructor() {
-    addIcons({ chevronForwardOutline, warningOutline });
+    addIcons({
+      settingsOutline,
+      thermometerOutline,
+      timeOutline,
+      waterOutline,
+    });
+    effect(() => this.reported.emit(this.report()));
     // The address sheet or the Wi-Fi search may set an address while the page is open.
     effect(() => {
       this.address();
@@ -718,7 +694,7 @@ export class MachineSanremoSectionComponent {
   /** Over the barista mode the page is a modal; its subpages are pages. */
   private async navigate(path: string[]): Promise<void> {
     await this.hostModal?.dismiss(undefined, 'closed');
-    await this.navController.navigateForward(path);
+    await this.way.forward(path);
   }
 
   /** Before YOUmod, in standby or during a shot a care row says why instead of sending. */

@@ -46,6 +46,7 @@ const BREWS = [
   brew(1, { grind_size: IN_WORDS, rating: 5 }),
   brew(2, { grind_size: '400', rating: 4, mill_burr: 'word' }),
   brew(3, { grind_size: '1000', rating: 3 }),
+  brew(4, { grind_size: IN_WORDS }),
 ];
 
 @Component({
@@ -56,12 +57,14 @@ const BREWS = [
     '../../../../theme/bq-tokens.scss',
     '../../../../theme/_bq-blocks.scss',
   ],
-  template: `<div class="page" lang="de" [style.width.px]="width()">
+  template: `<div class="page" [lang]="lang()" [style.width.px]="width()">
     <app-mill-detail [mill]="mill" />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(320);
+  /** A browser may know no hyphens for a language, or not yet. */
+  public readonly lang = signal('de');
   public readonly mill = grinder();
 }
 
@@ -142,17 +145,32 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
       expect(part.all('.best:not(.wordy)').length).toBe(2);
     });
 
-    it(`shows the last grind size of burrs with a long name, at ${width} and ${textSize} %`, async () => {
-      await resize(width, textSize);
-      for (const row of part.all('ion-item.burr')) {
-        const last = row.querySelector<HTMLElement>('.last');
-        const words = row.querySelector('ion-label').getBoundingClientRect();
+    for (const lang of ['de', 'zxx']) {
+      it(`shows the last grind size of burrs with a long name, at ${width} and ${textSize} %, in ${lang}`, async () => {
+        part.host.lang.set(lang);
+        await resize(width, textSize);
+        for (const row of part.all('ion-item.burr')) {
+          const last = row.querySelector<HTMLElement>('.last');
+          const words = row.querySelector('ion-label').getBoundingClientRect();
 
-        expect(last.getBoundingClientRect().right)
-          .withContext(row.textContent)
-          .toBeLessThanOrEqual(words.right);
-        expect(beyondItsCard(row.querySelector('.name'))).toBeLessThan(0);
-      }
+          expect(last.getBoundingClientRect().right)
+            .withContext(row.textContent)
+            .toBeLessThanOrEqual(words.right);
+          expect(beyondItsCard(row.querySelector('.name'))).toBeLessThan(0);
+        }
+      });
+    }
+
+    it(`sets a last grind size in words below the name of its burrs, at ${width} and ${textSize} %`, async () => {
+      await resize(width, textSize);
+      const row = part
+        .all('ion-item.burr')
+        .find((item) => item.querySelector('.wordy'));
+      const [name, last] = ['.words', '.last'].map((selector) =>
+        part.place(row.querySelector(selector)),
+      );
+
+      expect(last.top).toBeGreaterThanOrEqual(name.bottom);
     });
   }
 

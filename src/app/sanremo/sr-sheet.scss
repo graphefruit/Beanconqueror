@@ -50,9 +50,15 @@ ion-footer .sr-foot {
 
 .sr-note {
   margin: var(--bq-space-2) 0 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
+  font-size: var(--bq-type-group);
+  line-height: 1.45;
   color: var(--bq-text-secondary);
+}
+
+// The name of a value that a stepper sets.
+.bq-stepper-label,
+.bq-stepper-label .sr-label {
+  font-weight: 500;
 }
 
 // A choice row is 56 high, its text 12 after the radio.
@@ -90,6 +96,23 @@ ion-footer .sr-foot {
   }
 }
 
-ion-button.danger {
+// Something is lost with it: as wide as the main button beside it.
+ion-footer .sr-foot .danger {
+  --color: var(--bq-text-accent);
+  --border-color: var(--bq-text-accent);
+  flex: 1 1 8em;
+  min-width: 0;
+
+  + .main {
+    flex-basis: 8em;
+  }
+}
+
+// A question: the answer from edge to edge, and the way back as a word below it.
+ion-footer .sr-foot.question ion-button {
+  flex: 1 1 100%;
+}
+
+ion-footer .sr-foot .quiet {
   --color: var(--bq-text-accent);
 }
