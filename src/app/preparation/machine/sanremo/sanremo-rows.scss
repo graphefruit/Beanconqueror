@@ -11,6 +11,10 @@
 :host(.plain) {
   --bq-card-pad: var(--bq-section-pad);
 
+  .radio {
+    padding-block: var(--bq-space-3);
+  }
+
   .radio + .radio,
   .m-state {
     border-block-start: 1px solid var(--bq-card-line);

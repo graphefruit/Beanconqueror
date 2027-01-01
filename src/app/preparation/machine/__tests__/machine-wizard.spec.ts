@@ -291,7 +291,7 @@ describe('MachineWizardComponent', () => {
       fixture,
       () => !!element.querySelector('[name=machine-found]:checked'),
     );
-    const row = element.querySelector('.m-row.radio');
+    const row = element.querySelector('.entry.radio');
     expect(row?.querySelector('.name')?.textContent).toBe(
       'MeticulousFierceFox',
     );
@@ -338,7 +338,7 @@ describe('MachineWizardComponent', () => {
     expect(element.querySelector('[role=progressbar]')).toBeNull();
     expect(discover.calls.mostRecent().args[0]).toBe('_http._tcp');
     expect(fetched).toHaveBeenCalledTimes(2);
-    const rows = element.querySelectorAll('.m-row.radio');
+    const rows = element.querySelectorAll('.entry.radio');
     expect(rows.length).toBe(1);
     expect(rows[0].querySelector('.name')?.textContent).toBe(
       'PREPARATION_DEVICE.TYPE.XENIA',
@@ -382,7 +382,7 @@ describe('MachineWizardComponent', () => {
       fixture,
       () => !!element.querySelector('[name=machine-found]:checked'),
     );
-    expect(element.querySelector('.m-row.radio .hint')?.textContent).toBe(
+    expect(element.querySelector('.entry.radio .hint')?.textContent).toBe(
       '192.168.1.40',
     );
   });
@@ -586,6 +586,20 @@ describe('MachineWizardComponent', () => {
     await drainMicrotasks();
 
     expect(link.searchMachines.calls.count()).toBe(0);
+  });
+
+  it('does not say that nothing was found where another search took over', async () => {
+    const search = new Subject<FoundMachine>();
+    link.searchMachines.and.returnValue(search);
+    const { fixture, element } = open(method('MOVE2'));
+    await settle(fixture);
+    search.error(new Error('displaced'));
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(
+      buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN'),
+    ).toBeDefined();
   });
 
   it('says that nothing was found when the search ends empty', async () => {

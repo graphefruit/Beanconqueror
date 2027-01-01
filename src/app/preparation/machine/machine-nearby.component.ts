@@ -109,7 +109,7 @@ import { MachineProblemComponent } from './machine-problem.component';
                 <li>
                   <button
                     type="button"
-                    class="row"
+                    class="entry"
                     [attr.data-device]="device.id"
                     (click)="pick(device)"
                   >
@@ -318,8 +318,8 @@ export class MachineNearbyComponent implements OnInit {
         this.found.update((found) => [...found, machine]);
         this.announceFound();
       },
-      // Another search took over the scan; the user can search again.
-      error: () => this.endSearch(),
+      // Another search took over the scan: that says nothing about the machine.
+      error: () => this.searching.set(false),
       complete: () => this.endSearch(),
     });
   }

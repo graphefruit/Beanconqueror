@@ -2,8 +2,8 @@
 // (app-detail-group rows), what runs, buttons and the quiet sentences between the cards.
 @use '../../../theme/row-key';
 
-// A row: its name and what belongs to it, 52 at least.
-.row {
+// A row: its name and what belongs to it, 52 at least. Not `row`, a class of `app-busy-mark`.
+.entry {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -18,20 +18,29 @@
   overflow-wrap: break-word;
 }
 
-.row + .row,
-li + li > .row,
+.entry + .entry,
+li + li > .entry,
 .below {
   border-block-start: 1px solid var(--bq-card-line);
 }
 
-button.row {
+button.entry {
   @include row-key.look;
   flex-wrap: nowrap;
   border-radius: 0;
 }
 
-li + li > button.row {
+li + li > button.entry {
   border-block-start: 1px solid var(--bq-card-line);
+}
+
+// A choice among them: its ring of 22 before the words.
+.radio {
+  padding: var(--bq-space-3) var(--bq-section-pad);
+
+  + .radio {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
 }
 
 .words {
@@ -79,6 +88,11 @@ li + li > button.row {
 
 .part {
   padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad) var(--bq-space-4);
+}
+
+// Alone below the heading, whose card has its own padding.
+app-detail-group:not(.rows) > .part {
+  padding: 0;
 }
 
 // A sentence at the end of a card, and one on the page between the cards.

@@ -37,6 +37,7 @@ import { largeTextOfApp } from '../cell-grid/large-text';
     '[class.bare]': 'bare()',
     '[class.bq-large]': 'large()',
     '[class.bq-on-head]': 'dark()',
+    '[style.--texts]': 'lines().length + 1',
   },
   styles: `
     /* A card: 12 round, 14 above and below, its words above those of the
@@ -62,12 +63,17 @@ import { largeTextOfApp } from '../cell-grid/large-text';
       box-shadow: none;
 
       .head {
+        /* The name and the lines below it in the middle beside the picture. */
+        grid-template-rows: 1fr repeat(var(--texts), auto) 1fr;
         column-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
       }
 
-      /* The name and the line below it share the height of the picture around their middle. */
+      .lead {
+        grid-row: 1 / -1;
+      }
+
       .name {
-        align-self: end;
+        grid-row: 2;
       }
     }
 

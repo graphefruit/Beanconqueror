@@ -8,6 +8,8 @@ ion-content {
   font-size: var(--bq-type-caption);
   color: var(--bq-text-secondary);
   white-space: nowrap;
+  // No button, whose target would reach beyond the edge.
+  margin-inline-end: var(--bq-head-outset);
 }
 
 // 14 below the red line of the head; the first card brings no gap of its own.

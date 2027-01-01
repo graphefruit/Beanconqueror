@@ -134,7 +134,7 @@ export const DISCOVER_SERVICES = new InjectionToken('DiscoverServices', {
         >
           <div role="radiogroup" [attr.aria-label]="foundTitle() | translate">
             @for (row of rows(); track row.ip) {
-              <label class="m-row radio">
+              <label class="entry radio">
                 <input
                   type="radio"
                   name="machine-found"

@@ -39,11 +39,11 @@
   }
 }
 
-.row > .words {
+.entry > .words {
   font-weight: 500;
 }
 
-.row > .hint {
+.entry > .hint {
   flex: 1 1 100%;
   margin: 0;
 }
@@ -54,10 +54,23 @@
   --bq-sentence-figure: 1.125rem;
 }
 
+// The switch stands beside the name, also above a line of its hint.
 ion-toggle {
   width: 100%;
 
+  &::part(label) {
+    margin-inline-end: var(--bq-space-3);
+  }
+
+  &:has(.hint)::part(track) {
+    align-self: flex-start;
+  }
+
   .name {
     font-weight: 500;
+  }
+
+  .hint {
+    margin-block-start: var(--bq-space-1);
   }
 }

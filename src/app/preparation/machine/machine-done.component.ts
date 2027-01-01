@@ -110,7 +110,7 @@ const SETTINGS: readonly {
         [heading]="'MACHINE_CONNECT.TELLS_NOW' | translate"
       >
         @for (row of rows; track row.key) {
-          <div class="row">
+          <div class="entry">
             <span class="words">{{ row.key | translate }}</span>
             <span class="value">
               <app-sentence [text]="row.value" />
@@ -172,7 +172,7 @@ const SETTINGS: readonly {
         [heading]="'PREPARATION_MACHINE_TURN_ON_FOR' | translate"
       >
         @for (row of settingRows(); track row.key) {
-          <div class="row">
+          <div class="entry">
             <ion-toggle
               labelPlacement="start"
               justify="space-between"
