@@ -20,6 +20,7 @@
 
 // As far off the lines of its row as the words of the others.
 app-note-line {
+  min-width: 0;
   padding-block: calc(var(--bq-space-1) * 1.5);
 }
 

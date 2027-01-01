@@ -4553,7 +4553,7 @@
         "CUSTOM_HEADER_NAME": "Header-Name",
         "CUSTOM_HEADER_NAME_PLACEHOLDER": "z.B. X-API-Key",
         "CUSTOM_HEADER_VALUE": "Header-Wert",
-        "HTTP_AUTH_WARNING": "Warnung: Die Übermittlung von Anmeldeinformationen über http:\/\/ kann abgefangen werden. Verwende https:\/\/ oder stellen sicher, dass du dich in einem vertrauenswürdigen lokalen Netzwerk befinden.",
+        "HTTP_AUTH_WARNING": "Warnung: Die Übermittlung von Anmelde\u00adinformationen über http:\/\/ kann abgefangen werden. Verwende https:\/\/ oder stelle sicher, dass du dich in einem vertrauens\u00adwürdigen lokalen Netzwerk befindest.",
         "TEST": "Webhook testen",
         "TEST_SUCCESS": "Webhook wurde erfolgreich ausgelöst.",
         "TEST_FAILED": "Der Webhook konnte nicht erreicht werden. Überprüfen Sie die URL und Ihr Netzwerk.",
