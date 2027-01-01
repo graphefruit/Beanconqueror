@@ -21,7 +21,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonProgressBar,
   IonSpinner,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -31,9 +30,15 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { leadUpInSheet } from '../../../classes/angular/lead-one-level-up';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
+import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { HeldKeyDirective } from '../../../directive/held-key.directive';
+import { sentenceOf } from '../../../interfaces/i18n/sentence';
 import {
   findShotBean,
   shotClock,
@@ -46,7 +51,7 @@ import {
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
 import { AppClock } from '../../../stores/core/app-clock';
-import { languageTag } from '../../../stores/core/number-text';
+import { languageTag, numberText } from '../../../stores/core/number-text';
 import { ShotEntry, ShotLoader, ShotPage } from './shot-loaders';
 
 /** What the sheet hands back on "Take over". */
@@ -91,9 +96,13 @@ interface ListRow {
     IonItem,
     IonLabel,
     IonList,
-    IonProgressBar,
     IonSpinner,
+    BusyMarkComponent,
+    HeldKeyDirective,
+    RestBarComponent,
+    SentenceComponent,
   ],
+  host: { class: 'bq-page', '[class.large-text]': 'largeText()' },
   styleUrl: './brew-import-sheet.component.scss',
   templateUrl: './brew-import-sheet.component.html',
 })
@@ -124,10 +133,29 @@ export class BrewImportSheetComponent implements OnInit {
   protected readonly listState = signal<'loading' | 'ready' | 'error'>(
     'loading',
   );
-  protected readonly progress = signal<{ current: number; total: number }>({
-    current: 0,
-    total: 0,
+  /** How many are loaded; only a machine that gives its shots one by one says so. */
+  private readonly progress = signal({ current: 0, total: 0 });
+  /** From 0 to 1; undefined as long as no number is known. */
+  protected readonly share = computed(() => {
+    const { current, total } = this.progress();
+    return total > 0 ? current / total : undefined;
   });
+  protected readonly loadingText = computed(() => {
+    const { current, total } = this.progress();
+    const text = (key: string, params?: object) =>
+      this.translate.instant(key, params) as string;
+    const figure = (count: number) => ({
+      number: numberText(count, this.lang(), { max: 0 }),
+      unit: '',
+    });
+    return total > 0
+      ? sentenceOf(text, 'SHOT_IMPORT.LOADING_COUNT', {
+          current: figure(current),
+          total: figure(total),
+        })
+      : text('SHOT_IMPORT.LOADING');
+  });
+  protected readonly largeText = largeTextOfApp();
   private readonly entries = signal<readonly ShotEntry[]>([]);
   protected readonly more = signal<(() => Promise<ShotPage>) | undefined>(
     undefined,

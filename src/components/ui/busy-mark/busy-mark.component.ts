@@ -4,16 +4,21 @@ import { IonIcon } from '@ionic/angular';
 
 /**
  * The sign of something that runs: the bean, which turns, in a text, in a row or on its own;
- * or the logo, its beans still on the ground of the pictures as the head of a card, and `large`,
- * swaying, on a page that has found nothing yet. It is only seen: a word beside it says what
- * is waited for. It moves as long as it is shown, and stands still where less motion is
- * asked for.
+ * or the logo, its beans still on the ground of the pictures in a card (`row`) and in the
+ * head of a page (`head`), and `large`, swaying, on a page that has found nothing yet. It is
+ * only seen: a word beside it says what is waited for. It moves as long as it is shown, and
+ * stands still where less motion is asked for.
  */
 @Component({
   selector: 'app-busy-mark',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  host: { 'aria-hidden': 'true', '[class]': '[look(), size()]' },
+  // Not as classes: a page with a class `bean` of its own would reach them.
+  host: {
+    'aria-hidden': 'true',
+    '[attr.data-look]': 'look()',
+    '[attr.data-size]': 'size()',
+  },
   template: `
     @if (look() === 'logo') {
       <img
@@ -38,17 +43,17 @@ import { IonIcon } from '@ionic/angular';
     }
 
     /* A sign grows with the text beside it. */
-    :host(.bean) {
+    :host([data-look='bean']) {
       --side: 1.375rem;
       color: var(--bq-brass);
     }
 
-    :host(.bean.text) {
+    :host([data-look='bean'][data-size='text']) {
       --side: 1.125rem;
       vertical-align: text-bottom;
     }
 
-    :host(.bean.large) {
+    :host([data-look='bean'][data-size='large']) {
       --side: 2.5rem;
     }
 
@@ -59,10 +64,14 @@ import { IonIcon } from '@ionic/angular';
       animation: turn var(--motion-turn) linear infinite;
     }
 
-    :host(.logo) {
+    :host([data-look='logo']) {
       --side: var(--bq-space-12);
       border-radius: var(--bq-radius-tile);
       background: var(--bq-tile);
+    }
+
+    :host([data-look='logo'][data-size='head']) {
+      --side: calc(var(--bq-space-1) * 19);
     }
 
     img {
@@ -70,12 +79,12 @@ import { IonIcon } from '@ionic/angular';
     }
 
     /* The mark is a disc of its own. */
-    :host(.logo.large) {
+    :host([data-look='logo'][data-size='large']) {
       --side: calc(var(--bq-space-1) * 21);
       background: none;
     }
 
-    :host(.large) img {
+    :host([data-size='large']) img {
       inline-size: 100%;
       transform-origin: 50% 92%;
       animation: sway var(--motion-sway) ease-in-out infinite;
@@ -100,5 +109,5 @@ import { IonIcon } from '@ionic/angular';
 })
 export class BusyMarkComponent {
   public readonly look = input<'bean' | 'logo'>('bean');
-  public readonly size = input<'text' | 'row' | 'large'>('row');
+  public readonly size = input<'text' | 'row' | 'head' | 'large'>('row');
 }

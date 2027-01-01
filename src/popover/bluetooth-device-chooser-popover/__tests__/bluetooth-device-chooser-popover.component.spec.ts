@@ -770,8 +770,8 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
 
   /** The signs of what runs: which one, and how large. */
   function marks(element: HTMLElement): string[] {
-    return [...element.querySelectorAll('app-busy-mark')].map((mark) =>
-      [...mark.classList].sort().join(' '),
+    return [...element.querySelectorAll<HTMLElement>('app-busy-mark')].map(
+      (mark) => [mark.dataset['look'], mark.dataset['size']].sort().join(' '),
     );
   }
 

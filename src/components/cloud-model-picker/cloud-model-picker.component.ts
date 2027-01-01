@@ -22,7 +22,6 @@ import {
   IonRadio,
   IonRadioGroup,
   IonSearchbar,
-  IonSpinner,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -35,6 +34,7 @@ import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import { fetchAvailableModels } from '../../services/aiBeanImport/cloud-model-list.service';
 import { nameMatches } from '../../stores/core/name-match';
 import { modelPlaceholder } from '../../stores/settings/settings-rules';
+import { BusyMarkComponent } from '../ui/busy-mark/busy-mark.component';
 import {
   CHOSEN_ROLE,
   chosenByPointer,
@@ -84,7 +84,7 @@ export interface ModelSheetProps {
     IonRadio,
     IonRadioGroup,
     IonSearchbar,
-    IonSpinner,
+    BusyMarkComponent,
   ],
 })
 export class CloudModelPickerComponent {
