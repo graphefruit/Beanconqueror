@@ -343,10 +343,13 @@ export class DataBackupComponent {
     let written = false;
     try {
       await this.uiAlert.withLoadingSpinner(async () => {
-        filesNotCopied = await this.backup.writeExport(DEFAULT_EXPORT_FOLDER);
+        filesNotCopied = await this.backup.writeExport(
+          DEFAULT_EXPORT_FOLDER,
+          (...files) => this.showExported(...files),
+        );
         written = true;
         await this.backup.shareExport(DEFAULT_EXPORT_FOLDER);
-      });
+      }, 'WAIT.EXPORT');
     } catch (error) {
       if (!written) {
         this.uiLog.error('Export failed', error);
@@ -361,6 +364,14 @@ export class DataBackupComponent {
     await this.reportFilesNotCopied(filesNotCopied);
   }
 
+  /** After the last file the zip is written and moved, which tells no number. */
+  private showExported(done: number, total: number): void {
+    this.uiAlert.setLoadingCount('WAIT.EXPORT_OF', done, total);
+    if (done === total) {
+      this.uiAlert.setLoadingSpinnerMessage('WAIT.EXPORT', true);
+    }
+  }
+
   protected async exportToSafDirectoryAndroid(): Promise<void> {
     const logTag = 'exportToDirectoryAndroid:';
     if (!this.isAndroid) {
@@ -371,9 +382,11 @@ export class DataBackupComponent {
       return;
     }
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('WAIT.EXPORT');
       this.trackExport();
-      const result = await this.backup.exportToFolder(safTreeUri);
+      const result = await this.backup.exportToFolder(safTreeUri, (...files) =>
+        this.showExported(...files),
+      );
       await this.uiAlert.hideLoadingSpinner();
       await this.reportFolderExport(result);
     } catch (error) {
@@ -398,9 +411,12 @@ export class DataBackupComponent {
       return;
     }
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('WAIT.EXPORT');
       this.trackExport();
-      const result = await this.backup.exportToPickedFolder(bookmark);
+      const result = await this.backup.exportToPickedFolder(
+        bookmark,
+        (...files) => this.showExported(...files),
+      );
       await this.uiAlert.hideLoadingSpinner();
       await this.reportFolderExport(result);
     } catch (error) {
@@ -449,7 +465,7 @@ export class DataBackupComponent {
   protected async exportBrewByWeight(
     machine: BrewByWeightMachine,
   ): Promise<void> {
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('WAIT.EXPORT');
     try {
       await this.uiExcel.exportBrewByWeightsSmall(
         await this.backup.brewsByWeight(machine),
@@ -562,7 +578,7 @@ export class DataBackupComponent {
     }
     let reading: BackupReading;
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('FULL_IMPORT_READING');
       reading = await this.backup.readZip(await file.arrayBuffer());
     } catch (error) {
       this.uiLog.error('Error while importing ZIP on web:', error);
@@ -582,9 +598,11 @@ export class DataBackupComponent {
   ): Promise<void> {
     let folder: string;
     try {
+      await this.uiAlert.showLoadingSpinner('FULL_IMPORT_READING');
       folder = await this.backup.importFolderOf(fileUri);
     } catch (error) {
       this.uiLog.error('Import - folder not found', error);
+      await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', error);
       return;
     }
@@ -628,13 +646,14 @@ export class DataBackupComponent {
     fileName: string,
     copier?: FolderCopier,
   ): Promise<void> {
+    // Shown while the file was read; what follows says or asks something.
+    await this.uiAlert.hideLoadingSpinner();
     if (reading.kind === 'refused') {
       // Before anything is asked.
       const { problem } = reading;
       this.uiLog.error(
         `Import - refused: ${problem instanceof Error ? problem.message : problem}`,
       );
-      await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails(
         reading.messageKey,
         reading.problem,
@@ -642,8 +661,6 @@ export class DataBackupComponent {
       return;
     }
     const summary = importSummary(reading.content);
-    // Reading the file may have shown the spinner; the sheet takes over.
-    await this.uiAlert.hideLoadingSpinner();
     if (summary.kind === 'broken') {
       this.uiLog.error(`Import - refused: ${summary.problem}`);
       await this.uiAlert.showMessageWithDetails(

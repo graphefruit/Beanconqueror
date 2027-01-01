@@ -238,6 +238,8 @@ describe('DataBackupComponent files of an export and an import', () => {
   let showMessageWithList: jasmine.Spy;
   let hideLoadingSpinner: jasmine.Spy;
   let showLoadingSpinner: jasmine.Spy;
+  /** What the card over the page said, one after the other, until it was gone. */
+  let card: string[];
   let deviceKeepAwake: jasmine.Spy;
   let deviceAllowSleepAgain: jasmine.Spy;
   let share: jasmine.Spy;
@@ -333,7 +335,23 @@ describe('DataBackupComponent files of an export and an import', () => {
       showMessageWithDetails,
       showLoadingSpinner,
       hideLoadingSpinner,
-      withLoadingSpinner: <T>(_work: () => Promise<T>) => _work(),
+      withLoadingSpinner: async <T>(
+        _work: () => Promise<T>,
+        _message: string,
+      ) => {
+        await showLoadingSpinner(_message);
+        try {
+          return await _work();
+        } finally {
+          await hideLoadingSpinner();
+        }
+      },
+      setLoadingCount: (_key: string, _done: number, _total: number) => {
+        card.push(`${_key} ${_done}/${_total}`);
+      },
+      setLoadingSpinnerMessage: (_key: string) => {
+        card.push(_key);
+      },
     };
     const providers = database.providers();
     (UIAlert.getInstance as jasmine.Spy).and.returnValue(alert);
@@ -459,10 +477,17 @@ describe('DataBackupComponent files of an export and an import', () => {
       .and.resolveTo();
     showLoadingSpinner = jasmine
       .createSpy('showLoadingSpinner')
-      .and.resolveTo();
+      .and.callFake((_message = 'PLEASE_WAIT') => {
+        card.push(_message);
+        return Promise.resolve();
+      });
     hideLoadingSpinner = jasmine
       .createSpy('hideLoadingSpinner')
-      .and.resolveTo();
+      .and.callFake(() => {
+        card.push('gone');
+        return Promise.resolve();
+      });
+    card = [];
     deviceKeepAwake = jasmine.createSpy('deviceKeepAwake');
     deviceAllowSleepAgain = jasmine.createSpy('deviceAllowSleepAgain');
     buildExportZIP = jasmine
@@ -688,6 +713,33 @@ describe('DataBackupComponent files of an export and an import', () => {
         'Beanconqueror.zip',
       ]);
       expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('counts the files while it copies them, and no more while it writes the zip and shares it', async () => {
+      database.values.set('BEANS', [
+        entry('bean', {
+          attachments: Array.from({ length: 60 }, (_, i) => `many/${i}.jpg`),
+        }),
+      ]);
+      await storages.beans.reinitializeStorage();
+      const total = SEEDED_FILES.length - 2 + 60;
+      let whenShared: string | undefined;
+      share.and.callFake(() => {
+        whenShared = card.at(-1);
+        return Promise.reject(new Error('Share canceled'));
+      });
+
+      await page.export();
+
+      expect(card).toEqual([
+        'WAIT.EXPORT',
+        `WAIT.EXPORT_OF 25/${total}`,
+        `WAIT.EXPORT_OF 50/${total}`,
+        `WAIT.EXPORT_OF ${total}/${total}`,
+        'WAIT.EXPORT',
+        'gone',
+      ]);
+      expect(whenShared).toBe('WAIT.EXPORT');
     });
 
     it('exports the photos of 300 beans', async () => {
@@ -3305,6 +3357,44 @@ describe('DataBackupComponent files of an export and an import', () => {
       expect(showMessageWithDetails).not.toHaveBeenCalled();
     });
 
+    it('says that the file is read, before it looks for its folder', async () => {
+      picked = [
+        {
+          path: 'file:///docs/Beanconqueror.zip',
+          mimeType: 'application/zip',
+          name: 'Beanconqueror.zip',
+        },
+      ];
+      await open(['capacitor', 'ios']);
+      doImport.and.callThrough();
+      assign({
+        backup: {
+          importFolderOf: () => {
+            card.push('folder');
+            return Promise.resolve('file:///docs');
+          },
+          readFile: () => {
+            card.push('read');
+            return Promise.reject(new Error('gone'));
+          },
+        },
+      });
+      showMessageWithDetails.and.callFake(() => {
+        card.push('message');
+        return Promise.resolve();
+      });
+
+      await page.import();
+
+      expect(card).toEqual([
+        'FULL_IMPORT_READING',
+        'folder',
+        'read',
+        'gone',
+        'message',
+      ]);
+    });
+
     it('tells when the folder of the photos and graphs is not found', async () => {
       picked = [
         {
@@ -3324,6 +3414,7 @@ describe('DataBackupComponent files of an export and an import', () => {
         'ERROR_ON_FILE_READING',
         error,
       );
+      expect(card).toEqual(['FULL_IMPORT_READING', 'gone']);
     });
 
     it('imports a file found with the automatic backups under its name', async () => {
@@ -3432,7 +3523,9 @@ describe('DataBackupComponent files of an export and an import', () => {
           'My Backup.ZIP',
         ],
       ]);
-      expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showLoadingSpinner.calls.allArgs()).toEqual([
+        ['FULL_IMPORT_READING'],
+      ]);
       expect(showMessage).not.toHaveBeenCalled();
     });
 
@@ -3574,7 +3667,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       expect(exportBrewByWeightsSmall.calls.argsFor(0)[0][0].FLOW).toEqual({
         weight: ['x1'],
       });
-      expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showLoadingSpinner.calls.allArgs()).toEqual([['WAIT.EXPORT']]);
     });
 
     it('tells when the brews cannot be exported and hides the spinner', async () => {

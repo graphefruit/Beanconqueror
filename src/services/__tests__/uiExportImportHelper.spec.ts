@@ -13,6 +13,7 @@ import {
 import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { StartPage } from '../../popover/start-data/start-page';
 import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
+import { appLanguageOfSystem } from '../i18n/start-language-rules';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIExportImportHelper } from '../uiExportImportHelper';
@@ -293,8 +294,33 @@ describe('UIExportImportHelper internal backup at start-up', () => {
         backedUp: false,
       },
     ]);
+    expect(uiAlert.showLoadingSpinner.calls.allArgs()).toEqual([
+      ['DATA_BACKUP.RUNNING_TITLE'],
+    ]);
     expect(startPage.closed).toBe(1);
     expect(uiAlert.showMessageWithDetails.calls.count()).toBe(0);
+  });
+
+  it('speaks the language of the system before it says that it restores', async () => {
+    const translate = TestBed.inject(TranslateService);
+    const order: string[] = [];
+    spyOn(translate, 'getCurrentLang').and.returnValue('none');
+    spyOn(translate, 'use').and.callFake((language) => {
+      order.push(language);
+      return of({});
+    });
+    uiAlert.showLoadingSpinner.and.callFake((message) => {
+      order.push(message);
+      return Promise.resolve();
+    });
+    spyOn(helper, 'importBackup').and.resolveTo({ BACKUP: true });
+
+    await steps().__restoreSilently({ BREWS: [{}] });
+
+    expect(order).toEqual([
+      appLanguageOfSystem(navigator.language.toLowerCase()),
+      'DATA_BACKUP.RUNNING_TITLE',
+    ]);
   });
 
   it('tells no time of the data that came back when no entry tells one', async () => {

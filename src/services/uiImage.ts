@@ -210,8 +210,14 @@ export class UIImage {
           });
         }
 
-        await this.uiAlert.showLoadingSpinner();
+        const total = result.files.length;
+        await this.uiAlert.showLoadingCount(
+          'WAIT.PHOTOS',
+          total,
+          'PLEASE_WAIT',
+        );
 
+        let done = 0;
         for await (const file of result.files) {
           try {
             let imageBase64 = '';
@@ -238,6 +244,7 @@ export class UIImage {
             }, 50);
             reject(ex);
           }
+          this.uiAlert.setLoadingCount('WAIT.PHOTOS', ++done, total);
         }
         setTimeout(() => {
           this.uiAlert.hideLoadingSpinner();

@@ -12,6 +12,7 @@ import {
   LoadingPopoverComponent,
   type LoadingState,
 } from '../popover/loading-popover/loading-popover.component';
+import { countsSentence } from '../stores/core/counts-sentence';
 import { Announcer, ProgressAnnouncement } from './a11y/announcer.service';
 import { describeError } from './describe-error';
 import { EventQueueService } from './queueService/queue-service.service';
@@ -109,6 +110,43 @@ export class UIAlert {
     total: number,
   ): void {
     this.updateLoading({ message, done, total }, true);
+  }
+
+  /**
+   * Starts presenting the popup for `total` things done one after the other.
+   * `key` names `done` and `total`; `single` is the text, without a number,
+   * where there is only one.
+   */
+  public async showLoadingCount(
+    key: string,
+    total: number,
+    single: string,
+  ): Promise<void> {
+    if (total < 2) {
+      await this.showLoadingSpinner(single);
+      return;
+    }
+    await this.showLoadingSpinner(
+      sentenceText(this.countText(key, 0, total)),
+      false,
+    );
+    this.setLoadingCount(key, 0, total);
+  }
+
+  /** As `setLoadingProgress`, by a key that names `done` and `total`; nothing where there is only one. */
+  public setLoadingCount(key: string, done: number, total: number): void {
+    if (total >= 2) {
+      this.setLoadingProgress(this.countText(key, done, total), done, total);
+    }
+  }
+
+  private countText(key: string, done: number, total: number): Sentence {
+    return countsSentence(
+      (text, params) => this.translate.instant(text, params) as string,
+      this.translate.getCurrentLang() ?? 'en',
+      key,
+      { done, total },
+    );
   }
 
   private updateLoading(state: LoadingState, announce: boolean): void {
