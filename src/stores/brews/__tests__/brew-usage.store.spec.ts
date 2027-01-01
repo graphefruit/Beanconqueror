@@ -48,8 +48,10 @@ function legacyUsage(
     brews: brews.length,
     grindWeight,
     quantity,
+    // Those counted a brew without a bean as one more bean.
     beans: brews.filter(
       (brew, i, all) =>
+        brew.bean !== '' &&
         all.indexOf(all.find((t) => t.bean === brew.bean)) === i,
     ).length,
     lastBrew: UIBrewHelper.sortBrews(brews)[0].config.uuid,
@@ -119,6 +121,21 @@ describe('buildEquipmentUsage', () => {
       });
     }
   }
+
+  it('counts no bean for a brew that has none', () => {
+    const usage = buildEquipmentUsage(
+      [
+        { mill: 'm', bean: '' },
+        { mill: 'm' },
+        { mill: 'm', bean: null },
+        { mill: 'm', bean: 'a' },
+      ],
+      'mill',
+    ).get('m');
+
+    expect(usage.brews).toBe(4);
+    expect([...usage.beans]).toEqual(['a']);
+  });
 
   it('adds weights and quantities stored as text instead of joining them', () => {
     const usage = buildEquipmentUsage(

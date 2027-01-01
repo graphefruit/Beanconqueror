@@ -89,12 +89,14 @@ function buildUsage(
       const beverage = numberField(brew, 'brew_beverage_quantity');
       sum.quantity +=
         beverage > 0 ? beverage : numberField(brew, 'brew_quantity');
-      if (hasBeanParts(brew)) {
-        for (const bean of beanUuidsOfBrew(brew)) {
+      const beans = hasBeanParts(brew)
+        ? beanUuidsOfBrew(brew)
+        : [field(brew, 'bean', '')];
+      for (const bean of beans) {
+        // A brew without a bean adds none.
+        if (bean) {
           sum.beans.add(bean);
         }
-      } else {
-        sum.beans.add(field(brew, 'bean', ''));
       }
     }
   }
