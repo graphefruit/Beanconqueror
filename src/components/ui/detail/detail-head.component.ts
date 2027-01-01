@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
-import { appTextScale } from '../../../classes/angular/text-scale';
+import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { rollsAwayUnderBar } from '../../header/rolling-heads';
 import {
@@ -81,15 +81,20 @@ export interface DetailHeadPart {
             <ng-container [ngTemplateOutlet]="called" />
           </h2>
         }
-        @for (line of shownLines(); track $index) {
-          <p class="lines">
-            @for (part of line; track $index; let last = $last) {
-              <!-- prettier-ignore -->
-              <span class="part" [class.signed]="!!part.sign">@if (part.sign) {<app-card-sign aria-hidden="true" [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span
-              >{{ last ? '' : ' ' }}
-            }
-          </p>
-        }
+        <div class="below">
+          @for (line of shownLines(); track $index) {
+            <p
+              [class]="line.isRoom ? 'room' : 'lines'"
+              [attr.aria-hidden]="line.isRoom || null"
+            >
+              @for (part of line.parts; track $index; let last = $last) {
+                <!-- prettier-ignore -->
+                <span class="part" [class.signed]="!!part.sign">@if (part.sign) {<app-card-sign aria-hidden="true" [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span
+                >{{ last ? '' : ' ' }}
+              }
+            </p>
+          }
+        </div>
         <span class="rating"><ng-content select="[bqRating]" /></span>
         @if (bare()) {
           <ng-content select="[bqBare]" />
@@ -106,6 +111,11 @@ export class DetailHeadComponent {
   public readonly lines = input<
     readonly (readonly (string | DetailHeadPart)[])[]
   >([]);
+  /**
+   * All that a single line can say while the name is typed. At large text, where no picture
+   * is as high as the words, its room is kept from the start.
+   */
+  public readonly lineRoom = input<readonly string[]>([]);
   /** The name follows what is typed: one line with "…". */
   public readonly typing = input(false);
   /** The picture tells something of its own and stays beside a long word. */
@@ -123,14 +133,18 @@ export class DetailHeadComponent {
   public readonly rolled = rollsAwayUnderBar(this).rolled;
 
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
-  protected readonly shownLines = computed(() =>
-    this.lines().map((line) =>
-      line.map((part): DetailHeadPart =>
-        typeof part === 'string' ? { text: part } : part,
-      ),
-    ),
-  );
   private readonly textScale = appTextScale();
+  protected readonly shownLines = computed(() => {
+    const room = isLargeText(this.textScale()) ? this.lineRoom() : [];
+    return [...this.lines(), ...(room.length > 0 ? [room] : [])].map(
+      (line, index) => ({
+        parts: line.map((part): DetailHeadPart =>
+          typeof part === 'string' ? { text: part } : part,
+        ),
+        isRoom: index === this.lines().length,
+      }),
+    );
+  });
   private readonly windowSize = windowSizes();
 
   private readonly large = largeTextOfApp();

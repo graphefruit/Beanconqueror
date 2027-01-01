@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Ajouter un nom",
             "NOTES": "Ajoutez des notes sur ce moulin"
         }
     },
@@ -1744,5 +1743,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "Au lieu de se déclencher exactement au poids cible, l'application déclenche légèrement plus tôt afin de compenser les premières gouttes. Le décalage est déterminé automatiquement au fil des shots : si l'on règle 36 g, le premier shot délivre 38 g, le suivant environ 37 g, puis les valeurs convergent vers 36 g."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Ajouter un nom"
 }

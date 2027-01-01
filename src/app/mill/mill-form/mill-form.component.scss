@@ -1,0 +1,16 @@
+.taken {
+  margin: 0;
+  font-size: var(--bq-type-group);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.bq-stepper-label {
+  font-weight: 500;
+}
+
+// Alone in its card, which gives it its room.
+app-more-row {
+  padding-block: calc(var(--bq-space-1) * 1.25);
+  --more-row-inset: var(--bq-section-pad);
+}
