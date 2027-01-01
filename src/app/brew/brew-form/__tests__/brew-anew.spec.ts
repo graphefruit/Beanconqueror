@@ -8,6 +8,7 @@ import { tap } from '../../../../test-utils/tap';
 import { BrewAnew } from '../brew-anew';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormActions } from '../brew-form-actions';
+import { BrewFormSave } from '../brew-form-save';
 import { BrewNewPage } from '../brew-new.page';
 import { KeptDraft } from '../kept-draft';
 import { OpenedForm } from './opened-form';
@@ -62,6 +63,29 @@ describe('a brew that is begun anew in its form', () => {
     expect(waiting()).toBe(draft);
     expect(form.messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
   });
+
+  for (const [when, goes] of Object.entries({
+    'the next one is being saved': () => void form.get(BrewFormSave).save(),
+    'the form closes': () => void form.modal.element.dismiss(),
+  })) {
+    it(`waits for the next "+" where somebody wants it back while ${when}`, async () => {
+      enterNote('for guests');
+      const given = form.brew.entry().uuid;
+      await beginAnew();
+      let store: (isStored: boolean) => void;
+      form.stores.writes = () => new Promise((resolve) => (store = resolve));
+
+      goes();
+      await heard();
+      await form.messages.tap(UNDO);
+      store?.(true);
+      await heard();
+
+      expect(note()).toBe('');
+      expect(waiting()?.entry.uuid).toBe(given);
+      expect(form.messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
+    });
+  }
 
   it('says all of it above the bar, where Tab comes to it from the form', async () => {
     const foot = form.find('app-form-foot');

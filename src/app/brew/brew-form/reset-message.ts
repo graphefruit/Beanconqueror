@@ -18,7 +18,8 @@ import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 
-const MESSAGE = { key: 'brew-reset' } as const;
+/** The key of its message. */
+export const BREW_RESET = 'brew-reset';
 
 /**
  * Says that a shot was thrown away, however that was done, and what has gone with it. It can be
@@ -48,7 +49,7 @@ export function injectResetMessage(): void {
     const isWanted = await toasts.showUndoToast(
       key,
       params as Record<string, string>,
-      { ...MESSAGE, until, above },
+      { key: BREW_RESET, until, above },
     );
     if (isWanted && editor.takeBack('reset')) {
       announcer.announce(text('BREW_RESET.BACK'));
@@ -70,7 +71,7 @@ export function injectResetMessage(): void {
         isNow = false;
         void tell();
       } else if (!shot) {
-        toasts.closeToast(MESSAGE.key);
+        toasts.closeToast(BREW_RESET);
       }
     });
   });

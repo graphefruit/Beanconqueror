@@ -116,6 +116,28 @@ describe('the photos of a brew in its form', () => {
     expect(form.files.deleted).toEqual(['one.jpg']);
   });
 
+  it('are in the brew also where somebody saves it while a photo is still coming', async () => {
+    await open();
+    let choose: (source: string) => void;
+    spyOn(images as never, 'chooseSource' as never).and.returnValue(
+      new Promise((resolve) => (choose = resolve)) as never,
+    );
+    spyOn(images as never, 'takePhoto' as never).and.resolveTo(
+      'late.jpg' as never,
+    );
+    tap(form.element, 'Add Photo');
+    await settled();
+
+    const saved = form.get(BrewFormSave).save();
+    await settled();
+    expect(form.stores.tried).toEqual([]);
+
+    choose('CAMERA');
+    await saved;
+    expect(form.stores.tried.length).toBe(1);
+    expect(form.stores.tried[0].brew.attachments).toEqual(['late.jpg']);
+  });
+
   it('leave that of a stored brew alone until it is saved without them', async () => {
     await open(BrewStoredPage);
     await view(0, 'delete');

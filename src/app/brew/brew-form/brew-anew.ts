@@ -15,6 +15,7 @@ import { AppClock } from '../../../stores/core/app-clock';
 import { BrewDrafts } from './brew-drafts';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
+import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 import { KeptDraft } from './kept-draft';
@@ -32,6 +33,7 @@ export class BrewAnew {
   private readonly clock = inject(AppClock);
   private readonly brew = inject(BrewEntryState);
   private readonly editor = inject(BrewEntryEditor);
+  private readonly saving = inject(BrewFormSave);
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
   private readonly images = inject(UIImage);
@@ -58,8 +60,9 @@ export class BrewAnew {
     });
     if (isWanted) {
       if (!this.takeBack(draft)) {
-        // A scale has begun the new one in this very moment, so it waits for the next "+".
+        // The new one has begun, is being saved or closes in this very moment.
         this.drafts.keep(brew);
+        this.drafts.tellBack();
       }
     } else if (this.destroyRef.destroyed) {
       void this.drafts.discard(brew);
@@ -74,6 +77,9 @@ export class BrewAnew {
 
   /** With the photos that the new brew has got; `draft` is what waited for "+" before. */
   private takeBack(draft: KeptEntry | undefined): boolean {
+    if (this.saving.holdsItsBrew()) {
+      return false;
+    }
     const { anew } = this.brew.undos();
     const added = anew ? photosSince(this.brew.entry(), anew) : [];
     if (!this.editor.takeBack('anew')) {

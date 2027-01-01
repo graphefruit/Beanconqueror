@@ -843,8 +843,8 @@ new code ◀─signal── CollectionStore      entries
   closed, the next one comes, and with the new form a rating or a note that somebody
   has given stays with the bean. The next brew waits for the answers
   (`OpenQuestions`), as the last bean can go to the archive with one of them; where a
-  form is open that is said at once. `asksFlat` in `brew-screens.ts` gives the
-  questions the look of the form that the app has.
+  form is open that is said at once. `asksToKeep` in `brew-screens.ts` says whether the
+  question ends in "Keep", as with the new form.
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.

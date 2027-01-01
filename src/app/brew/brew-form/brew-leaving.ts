@@ -173,19 +173,23 @@ export class BrewLeaving {
       },
       { injector: this.injector },
     );
-    const answer = await QuestionSheetComponent.ask(
-      this.modals,
-      questionOf(question, {
-        ...this.facts.dayWords(),
-        beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
-      }),
-      {
-        tablet: this.tablet(),
-        end: over.signal,
-        above: this.barInUse(),
-      },
-    );
-    watch.destroy();
+    let answer: LeaveAnswer | undefined;
+    try {
+      answer = await QuestionSheetComponent.ask(
+        this.modals,
+        questionOf(question, {
+          ...this.facts.dayWords(),
+          beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
+        }),
+        {
+          tablet: this.tablet(),
+          end: over.signal,
+          above: this.barInUse(),
+        },
+      );
+    } finally {
+      watch.destroy();
+    }
     if (!isStillIt()) {
       focusWhenShown(this.find('app-brew-bar .main'));
       return 'stay';

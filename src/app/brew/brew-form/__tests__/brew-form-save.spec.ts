@@ -402,6 +402,37 @@ describe('"Save" in the form of a brew', () => {
     });
   });
 
+  it('says nothing more of a log that has not come within five seconds', async () => {
+    const machine = new StandInMachine();
+    machine.answers(PreparationDeviceType.XENIA);
+    const driver = Object.assign(
+      Object.create(XeniaDevice.prototype) as XeniaDevice,
+      {
+        getSaveLogfilesFromMachine: () => true,
+        getLogs: () => new Promise(() => undefined),
+      },
+    );
+    machine.connection.update((now) => ({ ...now, driver }));
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    const connected = {
+      connectedPreparationDevice: { type: PreparationDeviceType.XENIA },
+    };
+    await open(BrewNewPage, {}, [espresso(connected as object)]);
+    form.stores.writes = () => new Promise(() => undefined);
+    installFakeClock();
+    form.find(SAVE_IN_HEAD).click();
+    await advance();
+
+    handed()
+      .readMachineLog()
+      .catch(() => undefined);
+    await advance(4999);
+    expect(waitsFor()).toBe('Reading the machine logs\u00a0…');
+    await advance(1);
+    await advance();
+    expect(waitsFor()).toBe('Saving\u00a0…');
+  });
+
   describe('leaves behind', () => {
     /** Saves the brew while this one waits for the next "+". */
     const saveBeside = async (uuid: (now: string) => string) => {

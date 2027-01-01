@@ -10,6 +10,7 @@ import {
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { BrewEntryEditor } from '../brew-entry-editor';
+import { BrewFormSave } from '../brew-form-save';
 import { BrewNewPage } from '../brew-new.page';
 import { formFoot } from '../form-foot';
 import { MACHINE_OF_BREW } from '../form-machine';
@@ -89,6 +90,14 @@ describe('a shot that was thrown away in the form of a brew', () => {
 
     expect(form.brew.undos().reset).not.toBe(reset);
     expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('is gone for good once the brew is saved without it', async () => {
+    await resets();
+    void form.get(BrewFormSave).save();
+    await form.drawn();
+
+    expect(form.messages.texts).toEqual([]);
   });
 
   it('is gone for good once the next one has begun', async () => {

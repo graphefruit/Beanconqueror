@@ -13,6 +13,7 @@ import type { BrewEvent, Shot } from '../../../brew-session/brew-session';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { isField } from '../../../services/a11y/leave-field';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { UIImage } from '../../../services/uiImage';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BrewFormSave } from './brew-form-save';
@@ -41,6 +42,7 @@ export class AutomaticSave {
   private readonly settings = inject(BrewFormSources).settings;
   private readonly saving = inject(BrewFormSave);
   private readonly typing = inject(FormTyping);
+  private readonly images = inject(UIImage);
   private readonly announcer = inject(Announcer);
   private readonly text = appText();
   private readonly language = appLanguage();
@@ -85,7 +87,8 @@ export class AutomaticSave {
       brew_save_automatic_active_delay: seconds,
     } = this.settings();
     const isSaved = stoppedBy === 'saving' || !this.mode.savesItself;
-    if (!isWanted || isSaved || this.typing.isTyping()) {
+    const isBusy = this.typing.isTyping() || this.images.isPicking();
+    if (!isWanted || isSaved || isBusy) {
       return;
     }
     this.stop();

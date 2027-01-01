@@ -1,7 +1,9 @@
 import type { Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { UIImage } from '../../../../services/uiImage';
 import {
   brewAt,
   kitchen,
@@ -133,6 +135,26 @@ describe('a brew that saves itself', () => {
       form.session.load(shotOf({ measured: { beverage: 36 } }));
       await advance(1000);
       expect(left()).toBeUndefined();
+    });
+
+    it('while somebody takes a photo, which the brew would be stored without', async () => {
+      await open();
+      const images = TestBed.inject(UIImage);
+      let choose: () => void;
+      spyOn(images as never, 'chooseSource' as never).and.returnValue(
+        new Promise<void>((resolve) => (choose = resolve)) as never,
+      );
+      form.session.start();
+      await advance();
+      const picked = images.pickPhotos();
+
+      form.session.stop();
+      await advance(60_000);
+      expect([left(), ways()]).toEqual([undefined, []]);
+
+      choose();
+      await picked;
+      expect(images.isPicking()).toBeFalse();
     });
 
     it('while somebody types, nor later', async () => {

@@ -17,7 +17,8 @@ import { BrewEntryEditor } from './brew-entry-editor';
 import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 
-const MESSAGE = { key: 'brew-emptied' } as const;
+/** The key of its message. */
+export const BREW_EMPTIED = 'brew-emptied';
 
 /**
  * "Empty": leaves out what was filled in from an earlier brew, as if prefilling were off. It can
@@ -38,7 +39,7 @@ export class BrewEmptying {
     const { state } = inject(BREW_SESSION);
     effect(() => {
       if (isUnderWay(state())) {
-        untracked(() => this.toasts.closeToast(MESSAGE.key));
+        untracked(() => this.toasts.closeToast(BREW_EMPTIED));
       }
     });
   }
@@ -48,7 +49,11 @@ export class BrewEmptying {
     const isWanted = await this.toasts.showUndoToast(
       'BREW_SOURCE.EMPTIED',
       undefined,
-      { ...MESSAGE, until: this.until, above: formFoot(this.page) },
+      {
+        key: BREW_EMPTIED,
+        until: this.until,
+        above: formFoot(this.page),
+      },
     );
     if (isWanted && this.editor.takeBack('emptied')) {
       this.announcer.announce(this.text('BREW_SOURCE.EMPTIED_BACK'));

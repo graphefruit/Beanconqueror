@@ -24,7 +24,7 @@ import { managedBrewParameters } from './brew-visibility-rules';
 import { FlowFiles } from './flow-files';
 
 /** A machine that is out of reach holds the save of a brew no longer than that. */
-const MACHINE_LOG_LIMIT_MS = 5000;
+export const MACHINE_LOG_LIMIT_MS = 5000;
 
 /** The form still holds the brew: closing the app first, as elsewhere, loses it. */
 const FROM_A_FORM = { failedMessage: 'BREW_STORAGE_SAVE_FAILED' };
