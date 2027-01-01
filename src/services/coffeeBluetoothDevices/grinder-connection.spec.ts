@@ -754,6 +754,20 @@ describe('GrinderConnection', () => {
 
       expect(seen).toEqual([B]);
     });
+
+    it('is offered at once by that search while it is connected, also once the scan sees it', async () => {
+      await opened();
+      const seen: string[] = [];
+      const search = bluetooth
+        .scanForDevicesAndReport(BluetoothTypes.GRINDER)
+        .subscribe(({ id }: { id: string }) => seen.push(id));
+      expect(seen).toEqual([A]);
+      radio.see({ id: A, name: NAME_A });
+      radio.see({ id: B, name: NAME_B });
+      search.unsubscribe();
+
+      expect(seen).toEqual([A, B]);
+    });
   });
 
   describe('where nothing can be searched', () => {
