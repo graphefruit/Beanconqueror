@@ -35,9 +35,10 @@
         @switch (card.card) {
           @case ('changed') {
             <app-note-line
+              icon="swap-horizontal-outline"
               opens="sheet"
-              [text]="view.changed()?.text ?? ''"
-              [shorter]="view.changed()?.shorter ?? []"
+              [text]="view.changed()?.title ?? ''"
+              [more]="view.changed()?.more ?? ''"
               [actions]="undo()"
               (opened)="run({ do: 'open', sheet: 'change' })"
               (acted)="run({ do: 'undo' })"

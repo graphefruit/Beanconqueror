@@ -1,4 +1,4 @@
-import { isEqual } from 'lodash';
+import { isEqual, pick } from 'lodash';
 
 import {
   inMilliseconds,
@@ -173,6 +173,8 @@ function withOther(
   return {
     held: {
       ...held,
+      // Only the last step can be taken back.
+      undos: pick(held.undos, 'imported'),
       entry:
         changed && dropsTime
           ? { ...after, changed: { ...changed, time } }

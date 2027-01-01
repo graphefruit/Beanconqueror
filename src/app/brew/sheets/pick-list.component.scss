@@ -1,0 +1,141 @@
+// The words at the edge of the title; the line, the pressed ground and the ring reach beyond them.
+:host {
+  --row-reach: calc(var(--bq-space-1) * 2.5);
+
+  display: block;
+  container-type: inline-size;
+  margin-inline: calc(var(--bq-gutter) - var(--row-reach));
+}
+
+.block + .block {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+.block:has([aria-checked='true']) + .block,
+.block + .block:has([aria-checked='true']) {
+  border-block-start-color: transparent;
+}
+
+.head,
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-2) var(--row-reach);
+  color: var(--bq-text-primary);
+}
+
+.row {
+  min-height: calc(var(--bq-space-1) * 15);
+  border-radius: var(--bq-radius-tile);
+  text-align: start;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &[aria-checked='true'] {
+    background: var(--bq-surface-fill);
+    box-shadow: inset 0 0 0 3px var(--bq-text-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+app-thumb {
+  flex: none;
+  align-self: flex-start;
+}
+
+// Below the words of their head.
+.several {
+  padding-block-end: var(--bq-space-2);
+
+  .row {
+    min-height: calc(var(--bq-space-1) * 13);
+    margin-inline-start: calc(var(--bq-space-12) + var(--bq-space-3));
+  }
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.note {
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: 1.4;
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    margin-inline-end: var(--bq-space-1);
+    color: inherit;
+    vertical-align: -0.15em;
+  }
+}
+
+.end {
+  flex: none;
+  max-width: 45%;
+  text-align: end;
+}
+
+.value {
+  display: block;
+  font-size: var(--bq-type-caption);
+  overflow-wrap: anywhere;
+
+  b {
+    font-size: var(--bq-type-subhead);
+  }
+}
+
+.tick {
+  flex: none;
+  font-size: 1.5rem;
+  color: var(--bq-action-primary);
+}
+
+// With very large text the words need the room of the picture, and the value a line of its own.
+@container (width <= 15em) {
+  app-thumb {
+    display: none;
+  }
+
+  .several .row {
+    margin-inline-start: 0;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .words {
+    flex-basis: 70%;
+  }
+
+  .end {
+    max-width: none;
+    text-align: start;
+  }
+}
+
+@media (forced-colors: active) {
+  .row[aria-checked='true'] {
+    outline: 3px solid SelectedItem;
+    outline-offset: -3px;
+  }
+}

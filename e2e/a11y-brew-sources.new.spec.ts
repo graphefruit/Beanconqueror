@@ -59,12 +59,12 @@ test('another earlier brew shows what it has changed, and goes with "Undo"', asy
   await expect(title(page, 'Filled in like')).toHaveCount(0);
   await expect(dose(page)).toHaveValue('17');
   await expect(line(page)).toBeFocused();
-  const changed = page.getByRole('button', { name: /: 2 new values$/ });
+  const changed = page.getByRole('button', { name: /^Preset changed/ });
   await changed.click();
   await expect(title(page, 'Preset changed')).toBeFocused();
-  await expect(page.getByRole('listitem')).toHaveText(
-    /18 grams before, now 17/,
-  );
+  await expect(
+    page.getByRole('listitem').filter({ hasText: /18 grams before, now 17/ }),
+  ).toHaveCount(1);
   await expectNoFault(page);
   await key(page, 'Undo').click();
 

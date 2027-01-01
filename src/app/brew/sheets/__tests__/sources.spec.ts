@@ -112,7 +112,7 @@ describe('where the values of a new brew come from', () => {
       jasmine.objectContaining({ grind_size: '15', grind_weight: 17 }),
     );
     expect(sheets.open).toEqual([]);
-    tap(form.find('app-note-line'), 'Undo');
+    tap(form.find('app-note-line'), 'Undo: Preset changed');
     await settled();
     expect(values().grind_size).toBe('14');
     expect(document.activeElement).toBe(line());

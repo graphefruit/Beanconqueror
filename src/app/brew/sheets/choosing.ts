@@ -56,7 +56,7 @@ export function injectChoose(above?: HTMLElement): Choose {
     const rule = computed(() => ruleOf(choice, taken()));
     const told = computed(() => change.wouldBe(rule()));
     // The first one of a brew takes nothing away.
-    const asks = told()?.isNews && told().view.tiles[0].instead !== undefined;
+    const asks = told()?.isNews && told().view.chosen.before !== undefined;
     if (asks) {
       const take = (of: ChangedOf) => {
         const said = told()?.view.kept.find((row) => row.of === of)?.take;

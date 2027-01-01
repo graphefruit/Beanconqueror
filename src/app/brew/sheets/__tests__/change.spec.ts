@@ -61,8 +61,9 @@ describe('what a choice has changed in the form of a brew', () => {
     await form.filled();
     load = spyOn(form.get(ScreenLoader), 'load').and.callThrough();
   }
-  const settled = async () => {
-    for (let i = 0; i < 20; i++) {
+  /** A sheet loads first, which takes longer than a few turns on a busy computer. */
+  const settled = async (isThere = () => true) => {
+    for (let i = 0; i < 20 || (!isThere() && i < 500); i++) {
       await new Promise((resolve) => setTimeout(resolve));
       await form.drawn();
     }
@@ -88,7 +89,7 @@ describe('what a choice has changed in the form of a brew', () => {
     form.get(BrewEntryEditor).type(field, text);
   const rows = () =>
     sheets.top
-      .all('.grind > .visually-hidden, .rows .visually-hidden')
+      .all('.rows .visually-hidden')
       .map(({ textContent }) => textContent.trim());
   const line = () => form.find('app-note-line button.words');
   const text = (part: HTMLElement) =>
@@ -108,6 +109,7 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(sheets.top.find('h1').textContent).toBe('Change preparation');
     expect(document.activeElement).toBe(sheets.top.find('h1'));
     expect(rows()).toEqual([
+      'Grinder: niche before, now comandante',
       'Grind Setting: 14 before, now 26',
       'Dose: 18 grams before, now 16 grams',
       'Amount of water: empty before, now 260 grams',
@@ -168,7 +170,7 @@ describe('what a choice has changed in the form of a brew', () => {
       methods: [espresso({ connectedPreparationDevice } as never), v60()],
     });
     await asks(V60);
-    expect(text(sheets.top.find('.from'))).toContain('will be disconnected');
+    expect(text(sheets.top.find('.machine'))).toContain('will be disconnected');
   });
 
   it('stays in a line that opens it again, and is marked', async () => {
@@ -178,12 +180,14 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(sheets.open).toEqual([]);
     expect(marked()).toEqual([true, true]);
     expect(document.activeElement).toBe(line());
-    expect(text(line())).toBe('Preparation → v60: 4 new values');
+    expect(text(line())).toBe(
+      'Preparation changed before: espresso, also changed: Grinder, Grind Setting and 3 more',
+    );
 
     line().click();
-    await settled();
+    await settled(() => sheets.open.length > 0);
     expect(sheets.top.find('h1').textContent).toBe('Preparation changed');
-    expect(rows().length).toBe(4);
+    expect(rows().length).toBe(5);
     sheets.top.close();
     await settled();
     expect(document.activeElement).toBe(line());
@@ -200,9 +204,9 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(document.activeElement).toBe(
       form.find('app-brew-choice button.bean'),
     );
-    expect(text(line())).toBe('Bean → brazil: changed');
+    expect(text(line())).toBe('Bean changed before: kenya');
 
-    tap(form.find('app-note-line'), 'Undo');
+    tap(form.find('app-note-line'), 'Undo: Bean changed');
     await settled();
     expect(values().bean).toBe('kenya');
     expect(form.all('app-note-line')).toEqual([]);
@@ -212,7 +216,7 @@ describe('what a choice has changed in the form of a brew', () => {
     await opened();
     await chooses(V60);
     line().click();
-    await settled();
+    await settled(() => sheets.open.length > 0);
     sheets.top.tap('Undo');
     await settled();
 
@@ -230,7 +234,7 @@ describe('what a choice has changed in the form of a brew', () => {
     // The only value that had come with the bean.
     types('grind_size', '9');
     await form.drawn();
-    tap(form.find('app-note-line'), 'Undo');
+    tap(form.find('app-note-line'), 'Undo: Bean changed');
     await settled();
 
     expect([values().bean, values().grind_size]).toEqual(['kenya', '14']);
@@ -247,7 +251,7 @@ describe('what a choice has changed in the form of a brew', () => {
     await opened();
     types('grind_weight', '18,5');
     await asks(V60);
-    expect(text(sheets.top.find('.kept'))).toContain('Dose 18,5 g stays');
+    expect(text(sheets.top.find('.kept'))).toContain('Dose 18,5 g');
 
     sheets.top.find('.kept button').click();
     await settled();
@@ -261,10 +265,32 @@ describe('what a choice has changed in the form of a brew', () => {
 
     await chooses(V60);
     line().click();
-    await settled();
+    await settled(() => sheets.open.length > 0);
     sheets.top.find('.kept button').click();
     await settled();
     expect(values().grind_weight).toBe(16);
+  });
+
+  it('takes back the last choice alone, and none before it', async () => {
+    await opened();
+    await chooses(BRAZIL);
+    await chooses(V60);
+    tap(form.find('app-note-line'), 'Undo: Preparation changed');
+    await settled();
+
+    expect([values().method_of_preparation, values().bean]).toEqual([
+      'espresso',
+      'brazil',
+    ]);
+    expect(form.all('app-note-line')).toEqual([]);
+  });
+
+  it('is no card any more once its shot is over', async () => {
+    await opened();
+    await chooses(V60);
+    await form.brews({ water: 250 });
+    expect(form.all('app-note-line button.words')).toEqual([]);
+    expect(values().method_of_preparation).toBe('v60');
   });
 
   it('is done at once with a bean that is taken out, which its line tells', async () => {
@@ -279,7 +305,7 @@ describe('what a choice has changed in the form of a brew', () => {
 
     expect(sheets.open).toEqual([]);
     line().click();
-    await settled();
+    await settled(() => sheets.open.length > 0);
     expect(sheets.top.find('h1').textContent).toBe('Bean removed');
     expect(rows()).toEqual(['Dose: 18 grams before, now 10 grams']);
   });
@@ -295,7 +321,9 @@ describe('what a choice has changed in the form of a brew', () => {
     await asks(V60);
     expect(sheets.top.find('h1').textContent).toBe('Correct preparation');
     expect(rows()).toEqual(['Accessories: tamper before, now cleared']);
-    expect(text(sheets.top.find('.from'))).toContain('Curve, time, amounts');
+    expect(text(sheets.top.all('.quiet').at(-1))).toContain(
+      'Curve, time, amounts',
+    );
     sheets.top.tap('Apply');
     await settled();
     expect(form.get(BrewFormView).cards()[0].card).toBe('changed');
@@ -308,7 +336,7 @@ describe('what a choice has changed in the form of a brew', () => {
     await opened();
     await chooses(V60);
     line().click();
-    await settled();
+    await settled(() => sheets.open.length > 0);
 
     form.session.start();
     await settled();

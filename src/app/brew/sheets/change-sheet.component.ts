@@ -14,7 +14,13 @@ import {
 
 import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { warningOutline } from 'ionicons/icons';
+import {
+  arrowUndoOutline,
+  swapHorizontalOutline,
+  warningOutline,
+} from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
@@ -24,7 +30,6 @@ import {
   type SheetKey,
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
-import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { appText } from '../../../services/i18n/app-language';
 import type { ChangedOf } from '../../../stores/brews/changed-value-rules';
 import type { ChangeView } from './change-view';
@@ -52,7 +57,7 @@ type Press = 'undo' | 'close' | 'apply';
     SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
-    ThumbComponent,
+    TranslatePipe,
   ],
   templateUrl: './change-sheet.component.html',
   styleUrl: './change-sheet.component.scss',
@@ -94,13 +99,17 @@ export class ChangeSheetComponent {
           },
         ]
       : [
-          { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
-          { press: 'close', text: this.text('CLOSE') },
+          {
+            press: 'undo',
+            text: this.text('TOAST_UNDO_BUTTON'),
+            icon: 'arrow-undo-outline',
+          },
+          { press: 'close', text: this.text('FINISHED'), isMain: true },
         ],
   );
 
   public constructor() {
-    addIcons({ warningOutline });
+    addIcons({ arrowUndoOutline, swapHorizontalOutline, warningOutline });
     effect(() => {
       if (!this.change()()) {
         untracked(() => this.close());

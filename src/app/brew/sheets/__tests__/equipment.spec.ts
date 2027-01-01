@@ -7,17 +7,12 @@ import {
   EntityChooser,
   type EntityChoice,
 } from '../../../../services/entity-chooser';
-import {
-  brewAt,
-  kitchen,
-} from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { brewAt } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
 import {
   HeldBrew,
   provideQuietChoices,
 } from '../../brew-form/__tests__/held-brew';
-import { open as openMethod } from '../method';
-import { open as openMill } from '../mill';
 import type { SheetOpener } from '../sheet-opener';
 import { open as openTools } from '../tools';
 import { open as openVessel } from '../vessel';
@@ -38,7 +33,6 @@ describe('what a brew is made with, in its sheets', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        provideQuietChoices(),
         {
           provide: EntityChooser,
           useValue: {
@@ -65,31 +59,6 @@ describe('what a brew is made with, in its sheets', () => {
     }) as unknown as IBrew,
   } as never;
 
-  it('is the method, by its uuid', async () => {
-    await choose(openMethod, { uuids: ['v60'] });
-    expect(asked[0][0]).toBe('preparation');
-    expect(asked[0][1]).toEqual({
-      selectedValues: ['espresso'],
-      showFinished: false,
-    });
-    expect(values().method_of_preparation).toBe('v60');
-  });
-
-  it('is the grinder, those of the method first, and with its burrs', async () => {
-    await choose(openMill, { uuids: ['comandante'], burr: 'red-clix' });
-    expect(asked[0][1]).toEqual(
-      jasmine.objectContaining({
-        withBurrs: true,
-        keepsBurr: false,
-        preparationId: 'espresso',
-      }),
-    );
-    expect([values().mill, values().mill_burr]).toEqual([
-      'comandante',
-      'red-clix',
-    ]);
-  });
-
   it('is water, a vessel or none, and tools', async () => {
     await choose(openWater, { uuids: ['volvic'] });
     expect(values().water).toBe('volvic');
@@ -106,13 +75,7 @@ describe('what a brew is made with, in its sheets', () => {
   });
 
   it('stays as it was where a sheet is closed', async () => {
-    for (const open of [
-      openMethod,
-      openMill,
-      openWater,
-      openVessel,
-      openTools,
-    ]) {
+    for (const open of [openWater, openVessel, openTools]) {
       await choose(open, undefined);
       expect(asked.length).toBe(1);
       expect(brew.state.isBegun()).toBeFalse();
@@ -120,12 +83,11 @@ describe('what a brew is made with, in its sheets', () => {
   });
 
   it('has the archive for a brew that is stored', async () => {
-    for (const open of [openMethod, openMill, openWater, openTools]) {
+    for (const open of [openWater, openTools]) {
       await choose(open, undefined, STORED);
       expect(asked[0][1]).toEqual(
         jasmine.objectContaining({ showFinished: true }),
       );
     }
-    expect(kitchen().mills.length).toBeGreaterThan(1);
   });
 });

@@ -7,7 +7,6 @@ import {
 } from '../../../../components/ui/select-on-focus/__tests__/tap-field';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { sentenceText } from '../../../../interfaces/i18n/sentence';
 import {
   brewAt,
   BREWS,
@@ -156,7 +155,10 @@ describe('what the parts of the form are given', () => {
 
     form.get(BrewEntryEditor).chooseBean('brazil');
     expect(cards()[0]).toBe('changed');
-    expect(sentenceText(view.changed().text)).toBe('Bean brazil: 1 new value');
+    expect(view.changed()).toEqual({
+      title: 'Bean changed',
+      more: 'before: kenya · also changed: Grind Setting',
+    });
 
     form.session.start();
     expect(cards()).not.toContain('changed');

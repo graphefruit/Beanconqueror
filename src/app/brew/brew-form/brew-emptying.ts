@@ -14,6 +14,7 @@ import { appText } from '../../../services/i18n/app-language';
 import { UIToast } from '../../../services/uiToast';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewEntryState } from './brew-entry-state';
 import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 
@@ -37,8 +38,9 @@ export class BrewEmptying {
 
   constructor() {
     const { state } = inject(BREW_SESSION);
+    const brew = inject(BrewEntryState);
     effect(() => {
-      if (isUnderWay(state())) {
+      if (isUnderWay(state()) || !brew.undos().emptied) {
         untracked(() => this.toasts.closeToast(BREW_EMPTIED));
       }
     });

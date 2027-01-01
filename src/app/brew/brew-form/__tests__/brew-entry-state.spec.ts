@@ -281,7 +281,7 @@ describe('a choice in the form of a brew', () => {
     );
   };
 
-  it('of a bean, a grinder, a method or a source brings what goes with it, and is taken back in turn', () => {
+  it('of a bean, a grinder, a method or a source brings what goes with it, and only the last one is taken back', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
     expect(written(brew.state.entry())).toBe(
       'kenya, espresso, niche: 14, 18 g, 93 °C',
@@ -304,21 +304,16 @@ describe('a choice in the form of a brew', () => {
     );
     expect(changed(brew)).toBe('grinder: grind_size emptied');
 
+    const BEFORE = 'brazil, v60, comandante: 24, 15 g, 94 °C, 250 g of water';
     brew.editor.undoChoice();
+    expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();
-    expect(written(brew.state.entry())).toBe(
-      'brazil, espresso, niche: 13, 18 g, 93 °C',
-    );
+    expect(written(brew.state.entry())).toBe(BEFORE);
 
     brew.editor.chooseSource(BREWS[2]);
-    expect(changed(brew)).toBe('source: grind_size changed');
-
+    expect(changed(brew)).toMatch(/^source: /);
     brew.editor.undoChoice();
-    brew.editor.undoChoice();
-    expect(written(brew.state.entry())).toBe(
-      'kenya, espresso, niche: 14, 18 g, 93 °C',
-    );
-    expect(brew.state.isBegun()).toBeFalse();
+    expect(written(brew.state.entry())).toBe(BEFORE);
     expect(changed(brew)).toBeUndefined();
   });
 

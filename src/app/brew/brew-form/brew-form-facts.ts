@@ -4,6 +4,7 @@ import moment from 'moment';
 
 import type { Measured } from '../../../brew-session/brew-session';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import type { IMill } from '../../../interfaces/mill/iMill';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
@@ -37,6 +38,8 @@ import {
 } from '../../../stores/brews/grind-step-rules';
 import type { GrindChoice } from '../../../stores/brews/prefill-rules';
 import { AppClock } from '../../../stores/core/app-clock';
+import type { DeepReadonly } from '../../../stores/core/read-only';
+import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
 import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
@@ -151,6 +154,25 @@ export class BrewFormFacts {
         scale: this.brew.writing().grindScale,
       })[0]?.value,
   );
+
+  /** The newest with the same bean and method on this grinder and its burrs, as it is shown. */
+  public lastGrindOn(
+    {
+      config,
+      grind_scale,
+    }: DeepReadonly<Pick<IMill, 'config' | 'grind_scale'>>,
+    mill_burr: string | undefined,
+  ): string {
+    const { index, mills } = this.stored.choice();
+    const { values } = this.brew.entry().draft;
+    const scale = grindScaleOf({ grind_scale });
+    const ground = grindChoice(
+      { ...values, mill: config.uuid, mill_burr },
+      { index, openMill: (uuid) => openOne(mills, uuid) },
+    );
+    const [last] = lastGrinds(index(), ground, { grind: '', scale });
+    return last ? shownGrind(last.value, scale, this.language()) : '';
+  }
 
   /** Every brew with all of that, worked out as it is asked for. */
   public grindHistory(): readonly GroundBrew[] {

@@ -11,6 +11,8 @@ export interface ChangeAsked {
   readonly isOver: boolean;
   /** Their names; '' for none. */
   readonly machines?: { readonly goes?: string; readonly comes?: string };
+  /** What is chosen at them, "P1"; '' for nothing. */
+  readonly programs?: { readonly before: string; readonly now: string };
 }
 
 const TITLES: Readonly<Record<ChosenKind, string>> = {
@@ -32,14 +34,15 @@ export function titleKey(
   return `BREW_CHANGE.${ask}${TITLES[kind]}${isCorrected ? '_RIGHT' : ''}`;
 }
 
-/** What becomes of the machines, and what a shot keeps. */
-export function besidesOf(
-  { isAsked, isOver, machines: { goes, comes } = {} }: ChangeAsked,
+/** What becomes of the machines, before it happens. */
+export function machinesText(
+  { isAsked, machines: { goes, comes } = {} }: ChangeAsked,
   t: AppText,
 ): readonly string[] {
-  return [
-    ...(goes ? [t('BREW_CHANGE.LETS_GO', { machine: goes })] : []),
-    ...(comes ? [t('BREW_CHANGE.CONNECTS', { machine: comes })] : []),
-    ...(isAsked && isOver ? [t('BREW_CHANGE.SHOT_STAYS')] : []),
-  ];
+  return isAsked
+    ? [
+        ...(goes ? [t('BREW_CHANGE.LETS_GO', { machine: goes })] : []),
+        ...(comes ? [t('BREW_CHANGE.CONNECTS', { machine: comes })] : []),
+      ]
+    : [];
 }

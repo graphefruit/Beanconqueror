@@ -131,8 +131,8 @@ export class BrewFormChoices {
     );
   }
 
-  /** For a brew that is still to come. */
-  private machineStanding(): MachineStanding | undefined {
+  /** How its machine stands, for a brew that is still to come. */
+  public readonly machineStanding = (): MachineStanding | undefined => {
     const { stands } = this.shownMachine();
     if (!stands || this.session.state().phase === 'done') {
       return undefined;
@@ -144,7 +144,7 @@ export class BrewFormChoices {
       ? t('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')
       : stands.state;
     return { state: isBusy ? t('BREW_HEAD.CONNECTING') : state, isBusy };
-  }
+  };
 
   /** Some brew was made with this bean, method and grinder, also if nobody noted down how fine. */
   private isUsedTogether(): boolean {

@@ -2,20 +2,21 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
-import type {
-  HeldEntry,
-  HeldRule,
-} from '../../../stores/brews/brew-entry-held';
+import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import type { HeldRule } from '../../../stores/brews/brew-entry-held';
 import { hasStoredShot } from '../../../stores/brews/brew-entry-rules';
 import type { ChangeFacts } from '../../../stores/brews/changed-value-rules';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
-import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { faceOf } from '../machines/machine-faces';
 import type { ChangeAsked } from '../sheets/change-title-rules';
 import { toldChange, type ToldChange } from '../sheets/change-view-rules';
 import { BrewEntryState } from './brew-entry-state';
+import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
+import { machineNameOf } from './machine-name';
+import { shownMachine } from './shown-machine';
 
 /**
  * What another bean, method, grinder or source changes in the form of a brew, in words: the last
@@ -30,6 +31,8 @@ export class BrewFormChange {
   private readonly facts = inject(BrewFormFacts);
   private readonly stored = inject(BrewFormSources);
   private readonly beanNames = inject(BrewBeanNames);
+  private readonly devices = inject(BrewFormDevices);
+  private readonly machine = shownMachine();
 
   /** The shot is over, so what is chosen now only puts right what it was made with. */
   private readonly isOver = computed(
@@ -41,7 +44,7 @@ export class BrewFormChange {
     const change = isUnderWay(now.facts.state)
       ? undefined
       : this.brew.changeFacts(now, this.facts.equipmentSources());
-    return change && this.inWords(change, { isAsked: false });
+    return change && this.inWords(change, false);
   });
 
   /** What a rule would change. Undefined also where it changes nothing, or does not hold now. */
@@ -57,16 +60,16 @@ export class BrewFormChange {
       this.facts.equipmentSources(),
       held,
     );
-    return (
-      change &&
-      this.inWords(change, { isAsked: true, machines: this.machinesOf(held) })
-    );
+    return change && this.inWords(change, true);
   }
 
   private inWords(
     change: ChangeFacts,
-    asked: Omit<ChangeAsked, 'isOver'>,
+    isAsked: boolean,
   ): ToldChange | undefined {
+    const [before, now] = [change.before, change.now].map(
+      ({ facts }) => facts.entry,
+    );
     const { settings, beans, methods, mills, index } = this.stored.choice();
     const beanOf = (uuid: string) => storedOne(beans, uuid);
     return toldChange(
@@ -77,30 +80,52 @@ export class BrewFormChange {
         index,
         methodOf: (uuid) => storedOne(methods, uuid),
         millOf: (uuid) => storedOne(mills, uuid),
-        beanOf,
         titlesOf: (parts) => this.beanNames.partTitles(parts, beanOf),
         words: this.facts.dayWords(),
       },
-      { ...asked, isOver: this.isOver() },
+      {
+        isAsked,
+        isOver: this.isOver(),
+        machines: this.machinesOf(before, now),
+        programs: {
+          before: this.programOf(before),
+          now: this.programOf(now),
+        },
+      },
     );
   }
 
   /** The machine that the brew lets go of, and the one that it connects then. */
-  private machinesOf({ entry }: HeldEntry): ChangeAsked['machines'] {
+  private machinesOf(
+    before: BrewEntry,
+    now: BrewEntry,
+  ): ChangeAsked['machines'] {
     const { methods } = this.stored.choice();
-    const before = this.brew.entry();
     if (hasStoredShot(before)) {
       return {};
     }
-    const machineOf = ({ draft }: typeof entry) =>
-      storedOne(methods, draft.values.method_of_preparation)
-        ?.connectedPreparationDevice;
-    const [old, next] = [before, entry].map(machineOf);
-    const isSame = old?.type === next?.type && old?.url === next?.url;
-    const nameOf = (machine: typeof old) => {
-      const key = machine && MACHINE_TYPE_KEYS[machine.type];
-      return key ? this.facts.words().t(key) : '';
-    };
-    return isSame ? {} : { goes: nameOf(old), comes: nameOf(next) };
+    const [old, next] = [before, now].map(({ draft }) =>
+      storedOne(methods, draft.values.method_of_preparation),
+    );
+    const urlOf = (method: typeof old) =>
+      method?.connectedPreparationDevice?.url;
+    const { t } = this.facts.words();
+    const [goes, comes] = [old, next].map((method) => machineNameOf(method, t));
+    return goes === comes && urlOf(old) === urlOf(next) ? {} : { goes, comes };
+  }
+
+  /** What is chosen at the machine of a brew, "P1". */
+  private programOf({ machine }: BrewEntry): string {
+    const face = faceOf(machine?.type);
+    const { names } = this.brew.told();
+    return (
+      (machine &&
+        face?.program?.(
+          machine.params,
+          { ...this.machine().facts, names },
+          this.devices.words(),
+        )) ??
+      ''
+    );
   }
 }
