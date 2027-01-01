@@ -750,6 +750,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     overflow-wrap: normal;
   }
 
+  // The sentence below the name, quiet as the one of a choice.
+  ion-toggle.bq-form-toggle::part(helper-text) {
+    font-size: var(--bq-type-caption);
+    font-weight: 400;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
   // At large text the switch grows with it, as the rows around it do.
   .bq-large ion-toggle.bq-form-toggle {
     --handle-width: calc(
