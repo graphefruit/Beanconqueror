@@ -454,6 +454,34 @@ describe('BeanMenu', () => {
       expect(opened.subtitle).toEqual(['Gefroren · seit 2026-02-20']);
     });
 
+    it('tell the thawed portions of a bag apart by number and frozen id', async () => {
+      const portion = (uuid: string, at: number, frozenId: string) =>
+        storedBean(uuid, {
+          ...alpha,
+          name: 'Gesha',
+          roastingDate: '2026-02-19T10:00:00.000Z',
+          frozenDate: '2026-02-20T10:00:00.000Z',
+          unfrozenDate: '2026-02-25T10:00:00.000Z',
+          frozenId,
+          frozenGroupId: 'bag',
+          config: { ...alpha.config, uuid, unix_timestamp: at },
+        });
+      const portions = [portion('p1', 1, 'A3F9K2'), portion('p2', 2, 'B8I2D4')];
+      beans.change([alpha, ...portions]);
+      choose(undefined);
+
+      for (const options of [
+        { portion: true },
+        { portion: true, pack: true },
+      ]) {
+        await beanMenu.pick(portions[0], options);
+        expect(opened.title).toBe('Portion 1 · A3F9K2');
+        expect(opened.subtitle).toEqual(['Gesha']);
+        await beanMenu.pick(portions[1], options);
+        expect(opened.title).toBe('Portion 2 · B8I2D4');
+      }
+    });
+
     it('offer the favourite on a portion of a bag, which has no heart', async () => {
       choose(undefined);
       await beanMenu.pick(alpha, { portion: true });

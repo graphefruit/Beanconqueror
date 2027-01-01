@@ -157,8 +157,8 @@ export class BeanMenu {
   /**
    * Shows the sheet of `bean`, named with its roast day; the role of the
    * entry picked. `portion`: opened for a portion of a bag; `pack`: opened
-   * from the row of one of several bags, whose name then leads, as that of
-   * the bean is the same for all of them; `inDetail`: opened in the details, which edit in their head. "Share …" leads to the
+   * from the row of one of several bags. The name of the bag or of a thawed
+   * portion then leads, as that of the bean is the same for all of them; `inDetail`: opened in the details, which edit in their head. "Share …" leads to the
    * ways to share, a level of its own whose "Back" returns to the sheet.
    */
   public async pick(
@@ -202,14 +202,17 @@ export class BeanMenu {
         numberText(count, language, { max: 0 }),
       ),
     );
-    const line = pack
+    const ownTitle =
+      (portion ? this.thawedTitle(shown) : undefined) ??
+      (pack ? this.packTitle(shown) : undefined);
+    const line = ownTitle
       ? { shown: shown.name, said: shown.name }
       : isFrozen(shown)
         ? this.frozenLine(shown, portion)
         : this.roastLine(shown);
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
-      title: pack ? this.packTitle(shown) : shown.name,
+      title: ownTitle ?? shown.name,
       ...(line ? { subtitle: [line.shown], subtitleSaid: line.said } : {}),
       groups,
       tablet: this.tabletLayout.tablet(),
@@ -369,6 +372,23 @@ export class BeanMenu {
     }
   }
 
+  /**
+   * "Portion 1 · A3F9K2" of a thawed portion: name and roast day are those of
+   * the other portions of its bag as well.
+   */
+  private thawedTitle(bean: BeanEntry): string | undefined {
+    const number = isFrozen(bean) ? undefined : this.portionNumber(bean);
+    return number === undefined
+      ? undefined
+      : [this.t('BEAN_CARD_PORTION', { number }), bean.frozenId]
+          .filter((part) => !!part)
+          .join(' · ');
+  }
+
+  private portionNumber(bean: BeanEntry): number | undefined {
+    return portionNumbers(this.beanStore.entries()).get(bean.config.uuid);
+  }
+
   /** "Geröstet 12. Dez.", as the row of the bag is named. */
   private packTitle(bean: BeanEntry): string {
     const day = (at: number) =>
@@ -392,9 +412,7 @@ export class BeanMenu {
     const t = (key: string, params?: object) =>
       this.translate.instant(key, params) as string;
     const uuid = bean.config.uuid;
-    const number = portion
-      ? portionNumbers(this.beanStore.entries()).get(uuid)
-      : undefined;
+    const number = portion ? this.portionNumber(bean) : undefined;
     if (number) {
       const brewed = (this.usageStore.usage().get(uuid) ?? NO_USAGE).grams;
       const line = [
