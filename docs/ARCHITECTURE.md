@@ -640,7 +640,7 @@ nothing on disk and only reads; writes still go through the `ui*Storage`
 services and come back to the store as events. `BeanStore`
 (`src/stores/beans/bean.store.ts`) is the first store; the bean list
 (`src/app/beans/beans.page.ts`), the bean card
-(`src/components/bean-information/`), the bean details
+(`src/app/beans/bean-card/`), the bean details
 (`src/app/beans/beans-detail/`) and the filter sheet
 (`src/app/beans/bean-filter/`) read it. Reading the store leaves the cached
 instances of the `ui*Storage` services as they are; legacy code that sorted

@@ -4,9 +4,9 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <app-virtual-list [items]="beansList" [itemKey]="beanKey" [estimateSize]="210" [clearOfAddButton]="false">
-    <ng-template [appVirtualRow]="beansList" let-bean>
-      <bean-information [disabled]='true' [bean]="bean" />
+  <app-virtual-list [items]="beansList()" [itemKey]="beanKey" [estimateSize]="74" [clearOfAddButton]="false">
+    <ng-template [appVirtualRow]="beansList()" let-bean>
+      <app-bean-card [bean]="bean" [level]="level()" [withActions]="false" [expanded]="open() === bean.config.uuid" (toggled)="toggle(bean)" />
     </ng-template>
   </app-virtual-list>
 </ion-content>

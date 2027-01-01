@@ -57,6 +57,9 @@ $bq-on-action-primary: #ffffff;
   --bq-tile-symbol: #6b5344;
   // The large sign on the picture of an empty list, in brass.
   --bq-tile-brass: var(--bq-palette-caramel-aa);
+  // The same place for what is frozen, in both modes as well: 5.3:1.
+  --bq-tile-ice: #d6e4ec;
+  --bq-tile-ice-symbol: #2f6078;
   // Around a drawing whose own outline is as light as the sand: 2.0:1 (dark
   // 1.9:1), quiet enough to leave it as it was painted.
   --bq-tile-edge: rgba(122, 95, 74, 0.5);
@@ -1021,12 +1024,13 @@ $paper-names:
   '--bq-surface-page', '--bq-surface-card', '--bq-surface-card-open',
   '--bq-surface-fill', '--bq-surface-icon', '--bq-surface-mid',
   '--bq-surface-sheet', '--bq-surface-overlay', '--bq-head', '--bq-head-fill',
-  '--bq-head-track', '--bq-tile', '--bq-tile-gap', '--bq-track',
-  '--bq-chart-track', '--bq-control-surface', '--bq-control-toggle-off',
-  '--bq-segment-ground', '--bq-selected-text', '--bq-toast-text',
-  '--bq-toast-accent', '--bq-focus-ring-gap', '--bq-on-accent-secondary',
-  '--ion-item-sort-background', '--ion-color-graph-background',
-  '--ion-background-color-textarea', '--beanconqueror-icon-glyph-color',
+  '--bq-head-track', '--bq-tile', '--bq-tile-gap', '--bq-tile-ice',
+  '--bq-track', '--bq-chart-track', '--bq-control-surface',
+  '--bq-control-toggle-off', '--bq-segment-ground', '--bq-selected-text',
+  '--bq-toast-text', '--bq-toast-accent', '--bq-focus-ring-gap',
+  '--bq-on-accent-secondary', '--ion-item-sort-background',
+  '--ion-color-graph-background', '--ion-background-color-textarea',
+  '--beanconqueror-icon-glyph-color',
   '--beanconqueror-background-highlight-color', '--il-kachel', '--il-glas',
   '--il-metall-hell', '--il-metall-dunkel', '--il-holz', '--il-wasser',
   '--il-wasser-hell', '--il-akzent';
@@ -1037,9 +1041,10 @@ $ink-names:
   '--bq-head-ice', '--bq-head-line', '--bq-head-divider', '--bq-head-border',
   '--bq-brass', '--bq-ice', '--bq-heart', '--bq-best', '--bq-bar-low',
   '--bq-warn', '--bq-chart-bar', '--bq-graph-pressure', '--bq-graph-flow',
-  '--bq-tile-symbol', '--bq-tile-brass', '--bq-tile-edge', '--bq-rating-empty',
-  '--bq-border-subtle', '--bq-border-strong', '--bq-border-field',
-  '--bq-border-card', '--bq-card-line', '--bq-card-edge', '--bq-list-card-edge',
+  '--bq-tile-symbol', '--bq-tile-brass', '--bq-tile-ice-symbol',
+  '--bq-tile-edge', '--bq-rating-empty', '--bq-border-subtle',
+  '--bq-border-strong', '--bq-border-field', '--bq-border-card',
+  '--bq-card-line', '--bq-card-edge', '--bq-list-card-edge',
   '--bq-overlay-border', '--bq-control-border', '--bq-control-track',
   '--bq-control-error', '--bq-control-toggle-off-border', '--bq-control-handle',
   '--bq-selected-fill', '--bq-toast-surface', '--bq-focus-ring',
