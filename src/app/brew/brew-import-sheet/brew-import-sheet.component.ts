@@ -37,6 +37,10 @@ import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.compo
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import {
+  SheetKey,
+  SheetKeysComponent,
+} from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { HeldKeyDirective } from '../../../directive/held-key.directive';
 import { sentenceOf } from '../../../interfaces/i18n/sentence';
 import {
@@ -87,6 +91,7 @@ interface ListRow {
   imports: [
     SheetEdgeComponent,
     SheetHeadComponent,
+    SheetKeysComponent,
     TranslatePipe,
     GraphDisplayCardComponent,
     IonButton,
@@ -222,6 +227,19 @@ export class BrewImportSheetComponent implements OnInit {
     const shot = this.shot();
     return shot ? shotImportRows(shot, this.brew(), this.format()) : [];
   });
+
+  protected readonly keys = computed((): SheetKey<'take'>[] => [
+    {
+      press: 'take',
+      text: this.translate.instant(
+        this.duplicate() && this.askDuplicates()
+          ? 'SHOT_IMPORT.IMPORT_ANYWAY'
+          : 'SHOT_IMPORT.TAKE_OVER',
+      ) as string,
+      isMain: true,
+      isWaiting: !this.shot(),
+    },
+  ]);
 
   public constructor() {
     addIcons({ chevronBackOutline, downloadOutline });

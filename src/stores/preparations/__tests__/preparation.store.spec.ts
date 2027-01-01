@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Preparation } from '../../../classes/preparation/preparation';
-import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { FakeStoreSource } from '../../core/__tests__/fake-store-source';
@@ -52,9 +51,7 @@ describe('ingestPreparation', () => {
       '',
       'Aeropress',
     ]);
-    expect(() =>
-      fieldsOverview(preparations, new Settings(), 'de'),
-    ).not.toThrow();
+    expect(() => fieldsOverview(preparations, 'de')).not.toThrow();
     expect(JSON.parse(stored[0]).name).toBe(2);
   });
 });

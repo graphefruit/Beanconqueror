@@ -228,3 +228,29 @@ export const galleryPhoto = (
     name: `${name}, photo ${index} of ${count}`,
     exact: true,
   });
+
+const SHEET_KEYS = 'app-sheet-keys';
+
+/**
+ * Scrolls the sheet on top to its end and says whether the line above its keys, which tells that
+ * more lies below them, is still there. It is for the eye alone, so no role finds it.
+ */
+export async function isLinedAtItsEnd(page: Page): Promise<boolean> {
+  return page
+    .locator(SHEET_KEYS)
+    .last()
+    .evaluate(async (keys) => {
+      const content = keys
+        .closest('.ion-page, .bq-page')!
+        .querySelector<
+          HTMLElement & { getScrollElement(): Promise<HTMLElement> }
+        >('ion-content')!;
+      const scroller = await content.getScrollElement();
+      scroller.scrollTop = scroller.scrollHeight;
+      // An observer tells of it a few frames later.
+      for (let frame = 0; frame < 10; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return getComputedStyle(keys, '::before').content !== 'none';
+    });
+}

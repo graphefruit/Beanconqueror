@@ -804,6 +804,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-secondary);
   }
 
+  // The last thing in what scrolls in a sheet, which tells whether more lies below its
+  // foot (`isInSight`). It lies on the edge of it then, where WebKit does not see what
+  // has no height.
+  .bq-sheet-end {
+    display: block;
+    height: 1px;
+  }
+
   // The fixed foot of a sheet: its actions apart from the content by a
   // hairline, on the colour of the sheet (filter sheet, AI import problems).
   .bq-sheet-foot {
@@ -1360,6 +1368,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       // A row that opens a page ends in a quiet chevron (detail="true").
       --detail-icon-color: var(--bq-text-secondary);
       --detail-icon-opacity: 1;
+      // It stays as small at large text, where the words need the width.
+      --detail-icon-font-size: calc(var(--bq-space-1) * 5);
     }
 
     // An icon in a circle at the start of a row, e.g. the kind of a device.
