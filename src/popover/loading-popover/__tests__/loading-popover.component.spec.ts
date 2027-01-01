@@ -1,19 +1,17 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Platform } from '@ionic/angular';
-
 import { provideTranslateService } from '@ngx-translate/core';
 
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { AppEventType } from '../../../enums/appEvent/appEvent';
 import { EventQueueService } from '../../../services/queueService/queue-service.service';
 import { ShareService } from '../../../services/shareService/share-service.service';
+import { hardwareBack } from '../../../test-utils/hardware-back';
 import { LoadingPopoverComponent } from '../loading-popover.component';
 
 describe('LoadingPopoverComponent', () => {
   let fixture: ComponentFixture<LoadingPopoverComponent>;
-  let backs: ((processNextHandler: () => void) => void)[];
   let shareService: jasmine.SpyObj<ShareService>;
 
   function create(inputs: Record<string, unknown>): HTMLElement {
@@ -45,7 +43,6 @@ describe('LoadingPopoverComponent', () => {
   }
 
   beforeEach(() => {
-    backs = [];
     shareService = jasmine.createSpyObj<ShareService>('ShareService', [
       'shareLogs',
     ]);
@@ -55,20 +52,6 @@ describe('LoadingPopoverComponent', () => {
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
-        {
-          provide: Platform,
-          useValue: {
-            backButton: {
-              subscribeWithPriority: (
-                _priority: number,
-                handler: (processNextHandler: () => void) => void,
-              ) => {
-                backs.push(handler);
-                return { unsubscribe: () => backs.splice(0) };
-              },
-            },
-          },
-        },
         { provide: ShareService, useValue: shareService },
       ],
     });
@@ -188,15 +171,12 @@ describe('LoadingPopoverComponent', () => {
   });
 
   it('keeps Android back from what lies behind it', () => {
+    const back = hardwareBack();
     create({ message: 'Saving' });
-    const behind = jasmine.createSpy('behind');
-
-    expect(backs.length).toBe(1);
-    backs[0](behind);
-    expect(behind).not.toHaveBeenCalled();
+    expect(back.press()).toBe('taken');
 
     fixture.destroy();
-    expect(backs.length).toBe(0);
+    expect(back.press()).toBe('passed on');
   });
 
   it('has a bar without a number until it knows one', () => {
