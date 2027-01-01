@@ -75,5 +75,20 @@ describe('Sanremo profile sheets as they are drawn', () => {
         ).toBeLessThanOrEqual(1);
       }
     });
+
+    it(`shows the whole name of each choice at ${width} and 200 %`, async () => {
+      await resize(width, 200);
+      const labels = part
+        .all('ion-radio')
+        .map((radio) =>
+          radio.shadowRoot.querySelector<HTMLElement>('[part="label"]'),
+        );
+
+      expect(labels.length).toBe(14);
+      for (const label of labels) {
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+        expect(getComputedStyle(label).whiteSpace).toBe('normal');
+      }
+    });
   }
 });

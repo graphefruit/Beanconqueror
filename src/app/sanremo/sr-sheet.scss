@@ -67,8 +67,9 @@ ion-radio-group ion-item {
 }
 
 ion-radio::part(label) {
-  margin-block: 0;
+  margin-block: var(--bq-space-2);
   margin-inline-start: var(--bq-space-3);
+  white-space: normal;
 }
 
 // On a narrow screen the main button goes below the other one rather than
