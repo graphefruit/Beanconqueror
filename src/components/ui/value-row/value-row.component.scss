@@ -47,3 +47,88 @@
 .star {
   color: var(--bq-brass);
 }
+
+// In the dark head: each column as wide as its label and its value ask for, the value 28 over
+// its label.
+:host(.head) {
+  container-type: inline-size;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: 0;
+  margin-block-start: var(--bq-space-3);
+
+  .pair {
+    row-gap: 0;
+  }
+
+  .pair + .pair {
+    padding-inline-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+    border-inline-start: 1px solid var(--bq-card-line);
+  }
+
+  .label {
+    grid-row: 2;
+    padding-inline-end: var(--bq-space-1);
+    font-size: var(--bq-type-label);
+  }
+
+  .value {
+    grid-row: 1;
+    font-size: var(--bq-type-head-value);
+    line-height: 1.15;
+  }
+
+  .date {
+    padding-block-start: var(--bq-space-1);
+    font-size: 1.1875rem;
+    line-height: 1.75rem;
+  }
+}
+
+// A phone of 320.
+@container (width < 20em) {
+  :host(.head) {
+    .pair + .pair {
+      padding-inline-start: calc(var(--bq-space-1) * 2.5);
+    }
+
+    .value {
+      font-size: 1.4375rem;
+    }
+
+    .date {
+      font-size: var(--bq-type-body);
+    }
+  }
+}
+
+// At large text one per line, the value behind its label.
+:host(.head.large) {
+  display: block;
+
+  .pair,
+  .pair + .pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 calc(var(--bq-space-1) * 1.75);
+    padding: var(--bq-space-1) 0 0;
+    border: 0;
+  }
+
+  .label {
+    padding: 0;
+  }
+
+  .value {
+    font-size: var(--bq-type-card-value);
+    line-height: 1.1;
+  }
+
+  .date {
+    padding: 0;
+    font-size: var(--bq-type-lead);
+    line-height: 1.35;
+  }
+}
