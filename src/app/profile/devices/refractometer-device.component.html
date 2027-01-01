@@ -27,7 +27,7 @@
       min="1" max="10" step="1" snaps="true"
       #testNumberRange="bqRange" [appSaveOnRelease]="settings().refractometer_test_number"
       (released)="changeConnected({ refractometer_test_number: $event })">
-      <span slot="end" aria-hidden="true">{{ testNumberRange.shown() }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ testNumberRange.shown() }}</span>
     </ion-range>
   </ion-item>
   }

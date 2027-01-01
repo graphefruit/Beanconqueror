@@ -152,7 +152,7 @@ test('a setting higher than the page is jumped to with its name below the head',
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  const name = 'Numeric keyboard for grind size?';
+  const name = 'Numeric keyboard for grind setting?';
   await searchField(page).fill(name);
   await hub(page)
     .getByRole('button', { name: `Open ${name} in the settings` })

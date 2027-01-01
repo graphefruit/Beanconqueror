@@ -270,8 +270,8 @@ function knownScale(
               [appSaveOnRelease]="s.values.commandDelay"
               (released)="changeValues({ command_delay: $event })"
             >
-              <span slot="end" aria-hidden="true"
-                >{{ commandDelayRange.shown() }} ms</span
+              <span slot="end" class="bq-figure" aria-hidden="true"
+                >{{ commandDelayRange.shown() }}<small> ms</small></span
               >
             </ion-range>
           </ion-item>
@@ -304,8 +304,8 @@ function knownScale(
                   [appSaveOnRelease]="s.values.acaiaHeartbeat"
                   (released)="changeValues({ acaia_heartbeat: $event })"
                 >
-                  <span slot="end" aria-hidden="true"
-                    >{{ acaiaHeartbeatRange.shown() }} ms</span
+                  <span slot="end" class="bq-figure" aria-hidden="true"
+                    >{{ acaiaHeartbeatRange.shown() }}<small> ms</small></span
                   >
                 </ion-range>
               </ion-item>

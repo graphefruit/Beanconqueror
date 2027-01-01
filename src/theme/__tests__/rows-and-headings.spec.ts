@@ -2,8 +2,10 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideIonicAngular } from '@ionic/angular';
+import { defineCustomElement as defineRange } from '@ionic/core/components/ion-range.js';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
+import { defineCustomElement as defineToggle } from '@ionic/core/components/ion-toggle.js';
 
 /** A page and a sheet of settings with the styles of the app. */
 @Component({
@@ -145,6 +147,131 @@ describe('a card of rows and the heading above it', () => {
         '1px',
       );
       expect(widths).toEqual(['0 0 1px', '0']);
+    });
+
+    /** A card as wide as on the smallest phone, in a row of 256 at large text. */
+    const card = (rows: string, page = '') =>
+      `<div lang="de" class="bq-page ${page}" style="width: 288px; --bq-section-pad: 12px"><section class="bq-section-card"><ion-list class="bq-rows">${rows}</ion-list></section></div>`;
+    const slider = (label: string, value: string) =>
+      `<ion-item><ion-range class="in-item" label-placement="stacked" label="${label}"><span slot="end" class="bq-figure">${value}</span></ion-range></ion-item>`;
+    const box = (part: Element) => part.getBoundingClientRect();
+
+    afterEach(() => (document.documentElement.style.fontSize = ''));
+
+    it('keeps a slider with a long name and its value within the card of a small phone', async () => {
+      defineRange();
+      const host = await show(
+        card(
+          slider('Sprechgeschwindigkeit', '10') +
+            slider('Heartbeat-Timer, nur Acaia', '1000<small> ms</small>'),
+        ),
+      );
+      const inside = box(host.querySelector('section'));
+      for (const range of host.querySelectorAll('ion-range')) {
+        const value = box(range.querySelector('span'));
+        expect(value.right).toBeCloseTo(inside.right - 12, 0);
+        const words = document.createRange();
+        words.selectNodeContents(
+          range.shadowRoot.querySelector('.label-text-wrapper'),
+        );
+        expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(
+          value.left,
+        );
+      }
+    });
+
+    it('draws the knob of a slider 26 wide at rest, on the track of a bar', async () => {
+      defineRange();
+      const host = await show(card(slider('Tonhöhe', '1')));
+      const { shadowRoot } = host.querySelector('ion-range');
+      const bar = shadowRoot.querySelector('.range-bar');
+      expect(box(shadowRoot.querySelector('.range-knob')).width).toBe(26);
+      expect(getComputedStyle(bar).backgroundColor).toBe('rgb(230, 216, 199)');
+      // Its shadow takes it on to the edges of the words.
+      expect(box(bar).left - 13).toBeCloseTo(
+        box(host.querySelector('section')).left + 12,
+        0,
+      );
+    });
+
+    it('sets a switch beside the first line of its name at large text, in a card only', async () => {
+      defineToggle();
+      document.documentElement.style.fontSize = '200%';
+      const toggle =
+        '<ion-toggle class="in-item" justify="space-between" alignment="start"><span class="field-label">Wasser</span><p class="bq-state">Rezepte</p></ion-toggle>';
+      const host = await show(
+        card(`<ion-item>${toggle}</ion-item>`, 'bq-large') +
+          `<div class="bq-large">${toggle}</div>`,
+      );
+      const [inCard, inForm] = [...host.querySelectorAll('ion-toggle')].map(
+        (each) => ({
+          name: box(each.querySelector('.field-label')),
+          track: each.shadowRoot.querySelector('.toggle-icon'),
+        }),
+      );
+      const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+      expect(
+        Math.abs(middle(box(inCard.track)) - middle(inCard.name)),
+      ).toBeLessThanOrEqual(1);
+      expect(getComputedStyle(inCard.track).position).toBe('absolute');
+      expect(getComputedStyle(inForm.track).position).not.toBe('absolute');
+    });
+
+    it('sets a stepper that can be switched off beside its name in the column of a tablet, below it on a phone', async () => {
+      const row =
+        '<div class="bq-stepper-row"><span class="bq-stepper-label">Timer</span><app-stepper class="can-switch-off" style="height: 44px; min-width: 186px"></app-stepper></div>';
+      const host = await show(
+        `<div style="width: 520px">${row}</div><div style="width: 398px">${row}</div>`,
+      );
+      const below = [...host.querySelectorAll('.bq-stepper-row')].map(
+        (each) =>
+          box(each.querySelector('app-stepper')).top >=
+          box(each.querySelector('.bq-stepper-label')).bottom,
+      );
+      expect(below).toEqual([false, true]);
+    });
+
+    it('gives the row a search led to an area of its own', async () => {
+      const host = await show(
+        card(
+          '<ion-item class="bq-jump-target"></ion-item><ion-item></ion-item>',
+        ),
+      );
+      const grounds = [...host.querySelectorAll('ion-item')].map((row) =>
+        getComputedStyle(row).getPropertyValue('--background').trim(),
+      );
+      expect(grounds[0]).not.toBe('transparent');
+      expect(grounds[1]).toBe('transparent');
+    });
+
+    it('sets the arrow beside the name, and gives the hint the whole row at large text', async () => {
+      const row =
+        '<ion-item button detail="true"><ion-label>Felder<p class="bq-state">Welche Felder eine Brühung erfasst und zeigt</p></ion-label></ion-item>';
+      const middleOff = (host: HTMLElement) => {
+        const item = host.querySelector('ion-item');
+        const words = document.createRange();
+        words.selectNodeContents(item.querySelector('ion-label').firstChild);
+        const name = words.getBoundingClientRect();
+        const arrow = box(item.shadowRoot.querySelector('.item-detail-icon'));
+        return Math.abs(
+          (arrow.top + arrow.bottom) / 2 - (name.top + name.bottom) / 2,
+        );
+      };
+      expect(middleOff(await show(card(row)))).toBeLessThanOrEqual(1);
+
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(card(row, 'bq-large'));
+      expect(middleOff(host)).toBeLessThanOrEqual(1);
+      expect(box(host.querySelector('p')).width).toBeCloseTo(
+        box(host.querySelector('section')).width - 24,
+        0,
+      );
+    });
+
+    it('shows a chosen colour 44 high at every size of the text', async () => {
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(card('<input type="color">'));
+      expect(box(host.querySelector('input')).height).toBe(44);
     });
 
     it('leaves the sign out at large text', async () => {

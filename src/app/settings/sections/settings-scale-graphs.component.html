@@ -71,7 +71,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
       min="0" [max]="300" step="1" snaps="true" dualKnobs="true"
       #filterWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.FILTER" (released)="editor.change({ graph_weight: { FILTER: $event } })">
-      <span slot="end" aria-hidden="true">{{ filterWeightAxisRange.shown().lower | toFixed: 2 }}–{{ filterWeightAxisRange.shown().upper | toFixed: 2 }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ filterWeightAxisRange.shown().lower | toFixed: 2 }}–{{ filterWeightAxisRange.shown().upper | toFixed: 2 }}</span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -79,7 +79,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_FILTER_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()"
       min="0" [max]="20" step="0.1" snaps="true" dualKnobs="true"
       #filterFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.FILTER" (released)="editor.change({ graph_flow: { FILTER: $event } })">
-      <span slot="end" aria-hidden="true">{{ filterFlowAxisRange.shown().lower | toFixed: 2 }}–{{ filterFlowAxisRange.shown().upper | toFixed: 2 }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ filterFlowAxisRange.shown().lower | toFixed: 2 }}–{{ filterFlowAxisRange.shown().upper | toFixed: 2 }}</span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -87,7 +87,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_WEIGHT' | translate" rangeUnit="g" [disabled]="scrolling()"
       min="0" [max]="70" step="1" snaps="true" dualKnobs="true"
       #espressoWeightAxisRange="bqRange" [appSaveOnRelease]="settings().graph_weight.ESPRESSO" (released)="editor.change({ graph_weight: { ESPRESSO: $event } })">
-      <span slot="end" aria-hidden="true">{{ espressoWeightAxisRange.shown().lower | toFixed: 2 }}–{{ espressoWeightAxisRange.shown().upper | toFixed: 2 }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ espressoWeightAxisRange.shown().lower | toFixed: 2 }}–{{ espressoWeightAxisRange.shown().upper | toFixed: 2 }}</span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -95,7 +95,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW' | translate" rangeUnit="g/s" [disabled]="scrolling()"
       min="0" [max]="10" step="0.1" snaps="true" dualKnobs="true"
       #espressoFlowAxisRange="bqRange" [appSaveOnRelease]="settings().graph_flow.ESPRESSO" (released)="editor.change({ graph_flow: { ESPRESSO: $event } })">
-      <span slot="end" aria-hidden="true">{{ espressoFlowAxisRange.shown().lower | toFixed: 2 }}–{{ espressoFlowAxisRange.shown().upper | toFixed: 2 }}</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ espressoFlowAxisRange.shown().lower | toFixed: 2 }}–{{ espressoFlowAxisRange.shown().upper | toFixed: 2 }}</span>
     </ion-range>
   </ion-item>
 </ion-list>
@@ -114,7 +114,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
       min="20" [max]="40" step="1" snaps="true"
       #filterTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.NORMAL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { NORMAL_SCREEN: $event } } })">
-      <span slot="end" aria-hidden="true">{{ filterTimeAxisRange.shown() }} s</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ filterTimeAxisRange.shown() }}<small> s</small></span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -122,7 +122,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_FILTER_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
       min="30" [max]="60" step="1" snaps="true"
       #filterTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.FILTER.FULL_SCREEN" (released)="editor.change({ graph_time: { FILTER: { FULL_SCREEN: $event } } })">
-      <span slot="end" aria-hidden="true">{{ filterTimeAxisFullScreenRange.shown() }} s</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ filterTimeAxisFullScreenRange.shown() }}<small> s</small></span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -130,7 +130,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_NORMAL_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
       min="20" [max]="40" step="1" snaps="true"
       #espressoTimeAxisRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.NORMAL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { NORMAL_SCREEN: $event } } })">
-      <span slot="end" aria-hidden="true">{{ espressoTimeAxisRange.shown() }} s</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ espressoTimeAxisRange.shown() }}<small> s</small></span>
     </ion-range>
   </ion-item>
   <ion-item>
@@ -138,7 +138,7 @@
       [rangeLabel]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_ESPRESSO_AXIS_FULL_SCREEN_SCREEN' | translate" rangeUnit="s" [disabled]="scrolling()"
       min="30" [max]="60" step="1" snaps="true"
       #espressoTimeAxisFullScreenRange="bqRange" [appSaveOnRelease]="settings().graph_time.ESPRESSO.FULL_SCREEN" (released)="editor.change({ graph_time: { ESPRESSO: { FULL_SCREEN: $event } } })">
-      <span slot="end" aria-hidden="true">{{ espressoTimeAxisFullScreenRange.shown() }} s</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ espressoTimeAxisFullScreenRange.shown() }}<small> s</small></span>
     </ion-range>
   </ion-item>
 </ion-list>

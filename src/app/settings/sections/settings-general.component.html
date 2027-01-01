@@ -123,7 +123,7 @@
       [rangeLabel]="'PAGE_SETTINGS_IMAGE_QUALITY' | translate" rangeUnit="%" [disabled]="scrolling()"
       min="50" max="100" step="1" snaps="true"
       #imageQualityRange="bqRange" [appSaveOnRelease]="settings().image_quality" (released)="editor.change({ image_quality: $event })">
-      <span slot="end" aria-hidden="true">{{ imageQualityRange.shown() }}%</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">{{ imageQualityRange.shown() }}<small>%</small></span>
     </ion-range>
       <p class="bq-state">{{ "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP" | translate }}</p>
     </div>
