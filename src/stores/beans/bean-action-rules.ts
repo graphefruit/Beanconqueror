@@ -213,7 +213,7 @@ export function beanMenu(
   const frozen = isFrozen(bean);
   const freezing = context.freezeEnabled;
   const rows: [BeanActionEntry, boolean][] = [
-    [entry(A.DETAIL, 'DETAIL', 'list-outline'), context.inDetail !== true],
+    [entry(A.DETAIL, 'DETAIL_ALL', 'list-outline'), context.inDetail !== true],
     [EDIT, context.inDetail !== true],
     [BREW, brewable(bean)],
     [REBUY, true],

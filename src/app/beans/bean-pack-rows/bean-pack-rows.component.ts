@@ -28,6 +28,8 @@ export interface PackRow {
   readonly share?: number;
   /** What differs from the others, its brews and last use. */
   readonly description: string;
+  /** That line where it is said other than it is shown. */
+  readonly descriptionSaid?: string;
   /** The name of the row as it is said. */
   readonly said: string;
   /** The key at its end and its whole name. */
@@ -66,6 +68,11 @@ export interface PackRow {
       border-block-start: 1px solid var(--bq-card-line);
     }
 
+    /* Right below a line of the card that needs no second one. */
+    li:first-child {
+      border-block-start-width: var(--bean-rows-edge, 1px);
+    }
+
     .open {
       flex: 1;
       min-width: 0;
@@ -94,6 +101,7 @@ export interface PackRow {
 
     .name {
       font-weight: 600;
+      line-height: 1.4;
     }
 
     .name ion-icon {
@@ -165,9 +173,16 @@ export interface PackRow {
             @if (row.description) {
               <span
                 class="description"
-                [id]="'portion-' + row.uuid + '-more'"
+                [id]="
+                  row.descriptionSaid ? null : 'portion-' + row.uuid + '-more'
+                "
                 >{{ row.description }}</span
               >
+              @if (row.descriptionSaid) {
+                <span hidden [id]="'portion-' + row.uuid + '-more'">{{
+                  row.descriptionSaid
+                }}</span>
+              }
             }
           </button>
           <button

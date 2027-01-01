@@ -395,7 +395,7 @@ test('the photos in the bean details open the gallery at the photo tapped', asyn
     'water-presets/empirical-water-glacial',
   ].map((_name) => `${baseURL}/assets/img/${_name}.png`);
   await startWithBeanPhotos(page, photos);
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
 
   const group = page.getByRole('region', { name: 'Photos', exact: true });
   const second = group.getByRole('button', {

@@ -1289,6 +1289,15 @@ describe('BeansPage', () => {
       expect(row.packs.total.packs).toBe(3);
     });
 
+    it('opens the sheet of one named as its row', async () => {
+      await page().more(bags[0], false, true);
+
+      expect(menu.pick.calls.mostRecent().args).toEqual([
+        bags[0],
+        { portion: false, pack: true },
+      ]);
+    });
+
     it('opens the sheet of all and carries out what was picked', async () => {
       menu.pickPacks.and.resolveTo('SEPARATE');
 

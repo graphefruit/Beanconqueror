@@ -3567,6 +3567,7 @@
     "BEAN_PACK_FULL": "full",
     "BEAN_PACK_OPENED_REST_SCREEN_READER": "opened, remaining {{restGrams}} of {{bagGrams}} grams",
     "BEAN_PACK_FULL_REST_SCREEN_READER": "full, {{restGrams}} of {{bagGrams}} grams",
+    "BEAN_PACK_ROW_GRAMS_SCREEN_READER": "{{bagGrams}} grams",
     "BEAN_PACK_ROASTED": "Roasted {{date}}",
     "BEAN_PACK_BOUGHT": "Bought {{date}}",
     "BEAN_PACK_BREWS_ONE": "{{count}} brew",

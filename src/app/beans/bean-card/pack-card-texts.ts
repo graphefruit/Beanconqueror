@@ -21,7 +21,11 @@ import {
 import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { figureText, ValueText } from '../../../stores/core/value-text';
+import {
+  asShown,
+  figureText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { PackRow } from '../bean-pack-rows/bean-pack-rows.component';
 
@@ -151,17 +155,26 @@ export function packAction(
       };
 }
 
-/** "178 g von 250 g", "250 g" of a full bag and of an archived one. */
-function packRest(bean: BeanEntry, context: PackTextContext): string {
+/** "178 g von 250 g", "250 g" of a full bag and of an archived one; the grams said in words. */
+function packRest(bean: BeanEntry, context: PackTextContext): ValueText {
   const { t, language, usageOf } = context;
   const rest = packGrams(bean, usageOf);
   if (rest === undefined) {
-    return t('BEAN_CARD_NO_WEIGHT');
+    return asShown(t('BEAN_CARD_NO_WEIGHT'));
   }
   const number = (grams: number) => numberText(grams, language, { max: 1 });
-  return bean.finished || rest >= bean.weight
-    ? figureText(number(bean.weight), 'g').shown
-    : t('VALUE_REST', { rest: number(rest), weight: number(bean.weight) });
+  const weight = number(bean.weight);
+  if (bean.finished || rest >= bean.weight) {
+    return {
+      shown: figureText(weight, 'g').shown,
+      spoken: t('BEAN_PACK_ROW_GRAMS_SCREEN_READER', { bagGrams: weight }),
+    };
+  }
+  const params = { rest: number(rest), weight };
+  return {
+    shown: t('VALUE_REST', params),
+    spoken: t('VALUE_REST_SAID', params),
+  };
 }
 
 /** "14 Tage alt"; none of an empty or archived bag. */
@@ -185,28 +198,34 @@ function packAge(
 function packBrews(
   bean: BeanEntry,
   { t, language, usageOf, day }: PackTextContext,
-): string[] {
+): ValueText[] {
   const { brews, lastBrewAt } = usageOf(bean.config.uuid);
   if (brews <= 0) {
     return [];
   }
   const count = numberText(brews, language, { max: 0 });
+  const last = lastBrewAt === undefined ? undefined : day(lastBrewAt);
   return [
-    t(countKey('BEAN_PACK_BREWS', brews, language).key, { count }),
-    ...(lastBrewAt === undefined
-      ? []
-      : [t('BEAN_PACK_LAST_BREW', { date: day(lastBrewAt).shown })]),
+    asShown(t(countKey('BEAN_PACK_BREWS', brews, language).key, { count })),
+    ...(last
+      ? [
+          {
+            shown: t('BEAN_PACK_LAST_BREW', { date: last.shown }),
+            spoken: t('BEAN_PACK_LAST_BREW', { date: last.spoken }),
+          },
+        ]
+      : []),
   ];
 }
 
 /**
  * The bags of a card in their order, each by its roast date: its age, its time
  * in the freezer, what is left of it over a bar, its brews, and the values
- * (`differing`) it holds other than the others. Red is only "Brühen" of the first.
+ * that are its own (`ownValues`). Red is only "Brühen" of the first.
  */
 export function packRows(
   beans: readonly BeanEntry[],
-  differing: (bean: BeanEntry) => readonly string[],
+  ownValues: (bean: BeanEntry) => readonly ValueText[],
   context: PackTextContext,
 ): PackRow[] {
   const { t, usageOf } = context;
@@ -216,10 +235,15 @@ export function packRows(
     const rest = packRest(bean, context);
     const word = packWord(bean, context);
     const brews = packBrews(bean, context);
-    const own = differing(bean);
+    const own = ownValues(bean);
     const isThawed = !!bean.frozenDate && !!bean.unfrozenDate;
     // Without brews there is no further line, so they join the rest.
-    const line = [rest, word, ...(brews.length ? [] : own)].filter(Boolean);
+    const line = [
+      rest,
+      ...(word ? [asShown(word)] : []),
+      ...(brews.length ? [] : own),
+    ];
+    const more = brews.length ? [...brews, ...own] : [];
     const { share } = beanRemaining(bean, usageOf(bean.config.uuid));
     const action = packAction(bean, usageOf);
     return {
@@ -233,10 +257,14 @@ export function packRows(
               ...(bean.frozenId ? [{ text: bean.frozenId }] : []),
             ]
           : []),
-        ...line.map((text) => ({ text })),
+        ...line.map(({ shown }) => ({
+          text: shown,
+          ...(shown === word ? { whole: true } : {}),
+        })),
       ],
       share: bean.finished || !share ? undefined : share,
-      description: brews.length ? [...brews, ...own].join(' · ') : '',
+      description: more.map(({ shown }) => shown).join(' · '),
+      descriptionSaid: more.map(({ spoken }) => spoken).join(', '),
       said: spokenName([
         name.spoken,
         age,
@@ -244,7 +272,7 @@ export function packRows(
         isThawed && bean.frozenId
           ? `${t('BEAN_DATA_FROZEN_ID')} ${bean.frozenId}`
           : '',
-        ...line,
+        ...line.map(({ spoken }) => spoken),
       ]),
       action: t(action.label),
       actionSaid: t(action.said, { packName: name.spoken }),

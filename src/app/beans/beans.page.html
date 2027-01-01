@@ -62,7 +62,7 @@
         (toggled)="toggle(row)"
         (action)="act(row.bean, $event)"
         (more)="row.packs ? morePacks(row.bean) : more(row.bean, row.portions.length > 1)"
-        (portion)="more($event, !row.packs || !!$event.frozenGroupId)"
+        (portion)="more($event, !row.packs || !!$event.frozenGroupId, !!row.packs)"
         (portionAction)="act($event.portion, $event.role)"
         (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
       />

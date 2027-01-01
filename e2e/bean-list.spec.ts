@@ -476,7 +476,7 @@ test('an opened card ends with all details, buying again, Brew, Edit and "…"; 
   // keeps the favourite, "Share …" the ways to share.
   await expect(dialog).toHaveAccessibleDescription(/^Roasted on \d/);
   expect(await sheetEntryNames(page)).toEqual([
-    'Details',
+    'All details',
     'Edit',
     'Brew',
     'Repeat last brew',

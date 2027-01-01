@@ -158,7 +158,9 @@ test.describe('when UPDATE_16 fails at the first start', () => {
     const card = beanCards(page).first();
     await card.getByRole('button').first().click();
     await card.getByRole('button', { name: /^More actions for / }).click();
-    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: 'All details', exact: true })
+      .click();
     await expect(detailName(page)).toBeVisible();
     await detailBarButton(page, 'Back').click();
     await dialogsClosed(page);

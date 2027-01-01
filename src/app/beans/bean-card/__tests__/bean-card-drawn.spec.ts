@@ -10,6 +10,7 @@ import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanParameter } from '../../../../interfaces/parameter/iBeanParameter';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { LongPressTime } from '../../../../services/long-press-time';
+import { PackCards } from '../../../../stores/beans/bean-list-rules';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -68,6 +69,7 @@ function stored(
     <app-bean-card
       [bean]="bean()"
       [portions]="portions()"
+      [packs]="packs()"
       [level]="level()"
       [expanded]="expanded()"
       (toggled)="told.push('toggled')"
@@ -84,6 +86,7 @@ class HostComponent {
   public readonly width = signal(390);
   public readonly bean = signal<IBean>(stored());
   public readonly portions = signal<IBean[]>([]);
+  public readonly packs = signal<PackCards<DeepReadonly<IBean>>>(undefined);
   public readonly level = signal<CardLevel>('standard');
   public readonly expanded = signal(false);
   public readonly told: string[] = [];
@@ -136,10 +139,19 @@ describe('BeanCardComponent as it is drawn', () => {
       level?: CardLevel;
       expanded?: boolean;
       portions?: IBean[];
+      packs?: IBean[];
     } = {},
   ): Promise<void> {
     part.host.bean.set(bean);
     part.host.portions.set(changes.portions ?? []);
+    const { packs } = changes;
+    part.host.packs.set(
+      packs && {
+        group: 'group',
+        beans: packs,
+        total: { packs: packs.length, portions: 0 },
+      },
+    );
     part.host.level.set(changes.level ?? 'standard');
     part.host.expanded.set(changes.expanded ?? false);
     await part.drawn();
@@ -829,6 +841,50 @@ describe('BeanCardComponent as it is drawn', () => {
       expect(document.activeElement.getAttribute('aria-label')).toMatch(
         /^Portion 6, /,
       );
+    });
+  });
+
+  describe('several bags of one coffee', () => {
+    const packs = [
+      stored({ roastingDate: daysAgo(14) }),
+      stored({ config: { uuid: 'b' } as never, roastingDate: daysAgo(3) }),
+    ];
+
+    it('begin right below the one line of the opened card', async () => {
+      await show(packs[0], { packs, level: 'detailed', expanded: true });
+
+      // Nothing else is opened above the rows.
+      expect(part.all('.extra .bq-card-value').length).toBe(0);
+      expect(part.place('app-bean-pack-rows li').top).toBeCloseTo(
+        part.place('app-list-row .rule').bottom,
+        0,
+      );
+      expect(
+        getComputedStyle(part.find('app-bean-pack-rows li')).borderTopWidth,
+      ).toBe('0px');
+    });
+
+    it('have a line of their own below values they share', async () => {
+      await show(packs[0], { packs, expanded: true });
+      expect(part.all('.extra .bq-card-value').length).toBeGreaterThan(0);
+      expect(
+        getComputedStyle(part.find('app-bean-pack-rows li')).borderTopWidth,
+      ).toBe('1px');
+    });
+
+    it('never hyphenate the word for how far they are used', async () => {
+      await show(packs[0], { packs, expanded: true });
+      const words = part
+        .all('app-bean-card-line .whole, app-bean-rest .state')
+        .map((word) => [
+          plain(word.textContent),
+          getComputedStyle(word).hyphens,
+        ]);
+      expect(words).toEqual([
+        ['angebrochen', 'manual'],
+        ['angebrochen', 'manual'],
+        ['voll', 'manual'],
+      ]);
     });
   });
 

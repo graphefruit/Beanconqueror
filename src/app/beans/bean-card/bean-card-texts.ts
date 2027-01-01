@@ -154,7 +154,10 @@ function missingLine(input: BeanRestInput): BeanRestLine {
     strong: '',
     quiet: missing,
     ...(note ? { note } : {}),
-    spoken: missing,
+    // Of one of several bags only its state, as what was not recorded is not said.
+    spoken: input.pack
+      ? restNote(false, { ...input, compact: false })
+      : missing,
   };
 }
 

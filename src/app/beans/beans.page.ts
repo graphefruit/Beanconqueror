@@ -628,13 +628,20 @@ export class BeansPage {
       ?.packs?.beans.find((bean) => bean.config.uuid !== uuid)?.config.uuid;
   }
 
-  /** "…" of a card, a long press on it, or a `portion` of a bag: its sheet. */
-  public async more(bean: BeanEntry, portion = false): Promise<void> {
+  /** "…" of a card, a long press on it, a `portion` of a bag or the row of one of several bags (`pack`): its sheet. */
+  public async more(
+    bean: BeanEntry,
+    portion = false,
+    pack = false,
+  ): Promise<void> {
     this.menuFor.set(bean.config.uuid);
     let role: BeanRole | undefined;
     try {
       // The choice "Share …" is a level of the sheet: "…" stays expanded.
-      role = await this.menu.pick(bean, { portion });
+      role = await this.menu.pick(bean, {
+        portion,
+        ...(pack ? { pack } : {}),
+      });
     } finally {
       this.menuFor.set(null);
     }

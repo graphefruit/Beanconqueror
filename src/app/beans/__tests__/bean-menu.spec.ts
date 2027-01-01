@@ -1270,6 +1270,29 @@ describe('BeanMenu', () => {
         expect(roles()).not.toContain('TAKE_OUT');
       });
 
+      it('name the sheet of one bag as its row, the bean below it', async () => {
+        TestBed.inject(TranslateService).setTranslation(
+          'en',
+          {
+            BEAN_PACK_ROASTED: 'Geröstet {{date}}',
+            BEAN_CARD_NO_ROAST_DATE: 'ohne Röstdatum',
+            PREPARATION_LIST_DATE: 'D.M.',
+            PREPARATION_LIST_DATE_YEAR: 'D.M.YYYY',
+          },
+          true,
+        );
+        const dated = { ...bags[0], roastingDate: '2026-02-19T10:00:00.000Z' };
+        beans.change([dated, { ...bags[1], roastingDate: '' }, bags[2]]);
+
+        await beanMenu.pick(dated, { pack: true });
+        expect(opened.title).toMatch(/^Geröstet 19\.2\./);
+        expect(opened.subtitle).toEqual(['Kiambu']);
+        expect(opened.subtitleSaid).toBe('Kiambu');
+
+        await beanMenu.pick(bags[1], { pack: true });
+        expect(opened.title).toBe('ohne Röstdatum');
+      });
+
       it('offer buying again and separating for the card of all', async () => {
         choose('SEPARATE');
 

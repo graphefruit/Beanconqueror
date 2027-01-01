@@ -163,6 +163,13 @@ app-bean-value-groups {
   margin-block-start: var(--bq-space-1);
 }
 
+// Right below the line of the card: they begin there, without a second one.
+app-bean-pack-rows.bag:first-child {
+  --bean-rows-edge: 0;
+
+  margin-block-start: calc(var(--bq-space-1) * -3.5);
+}
+
 .after-rows {
   display: block;
   padding-block-start: var(--bq-space-3);

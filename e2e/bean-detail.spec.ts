@@ -42,7 +42,7 @@ test('the details of a blend show its values in groups and each variety with its
 
   // Details are the first entry of the sheet "More actions".
   await findBean(page, BEANS.blend);
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
   await expect(detailTitle(page)).toHaveText('Bean');
   await expect(detailName(page)).toHaveText(BEANS.blend);
 
@@ -66,7 +66,7 @@ test('a bean edited from its details is shown with the new values', async ({
 }) => {
   await startWithBeans(page);
   await searchBeans(page, 'Gamma');
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
   await expect(detailName(page)).toHaveText(BEANS.blend);
 
   await detailBarButton(page, 'Edit').click();
@@ -91,12 +91,12 @@ test('the sheet of the details offers what the card offers, without details and 
 }) => {
   await startWithBeans(page);
   await searchBeans(page, 'Gamma');
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
 
   await detailBarButton(page, 'More').click();
   await expect(page.getByRole('menuitem', { name: 'Brew' })).toBeVisible();
   await expect(
-    page.getByRole('menuitem', { name: 'Details', exact: true }),
+    page.getByRole('menuitem', { name: 'All details', exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole('menuitem', { name: 'Edit', exact: true }),
@@ -113,7 +113,7 @@ test('the bar gives its title the room between Back and Edit on the smallest pho
   await page.setViewportSize({ width: 320, height: 568 });
   await startWithBeans(page);
   await searchBeans(page, 'Gamma');
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
   await expect(detailName(page)).toHaveText(BEANS.blend);
 
   const back = (await detailBarButton(page, 'Back').boundingBox())!;
@@ -128,7 +128,7 @@ test('the main action of the details is a pill of 48 in 600', async ({
 }) => {
   await startWithBeans(page);
   await searchBeans(page, 'Gamma');
-  await beanAction(page, BEANS.blend, 'Details');
+  await beanAction(page, BEANS.blend, 'All details');
   await expect(detailName(page)).toHaveText(BEANS.blend);
 
   const main = detailMainButton(page);
@@ -143,7 +143,7 @@ test('the details lead on to the brews, and a frozen bean is brewed with or thaw
 }) => {
   await startWithBeans(page);
   await findBean(page, BEANS.alpha);
-  await beanAction(page, BEANS.alpha, 'Details');
+  await beanAction(page, BEANS.alpha, 'All details');
   await expect(detailName(page)).toHaveText(BEANS.alpha);
   const foot = details(page).getByRole('contentinfo').getByRole('button');
   await expect(foot).toHaveCount(2);
@@ -166,7 +166,7 @@ test('the details lead on to the brews, and a frozen bean is brewed with or thaw
   await dialogsClosed(page);
 
   await searchBeans(page, BEANS.frozen);
-  await beanAction(page, BEANS.frozen, 'Details');
+  await beanAction(page, BEANS.frozen, 'All details');
   await expect(foot.first()).toHaveAccessibleName('Brew');
   await expect(foot.last()).toHaveAccessibleName('Thaw');
   await expect(detailHead(page)).toContainText('frozen since');
@@ -188,7 +188,7 @@ test.describe('on the smallest phone at 200 % text', () => {
     await page.goto('/');
     await openBeansTab(page);
     await searchBeans(page, 'Yirgacheffe');
-    await beanAction(page, name, 'Details');
+    await beanAction(page, name, 'All details');
     await expect(detailName(page)).toHaveText(name);
 
     await expectNoClippedText(details(page));

@@ -763,8 +763,6 @@ export class BeanCardComponent {
       this.onCard().note === true &&
       this.level() === 'detailed' &&
       portionsNote(this.portions()) === undefined;
-    const named = (label: string, text: string) =>
-      text ? `${this.t(label)}: ${text}` : '';
     const joined = (texts: readonly string[], by: string) =>
       texts.filter((text) => !!text).join(by);
     return portionLines(
@@ -788,14 +786,22 @@ export class BeanCardComponent {
         ],
         description: joined(
           [
-            ...differing.map((key) => this.portionValue(portion, key)),
+            ...differing.map((key) => this.portionValue(portion, key)?.shown),
             shared.container === undefined && own.container
-              ? named('BEAN_DATA_FROZEN_STORAGE_TYPE', this.t(own.container))
+              ? this.labelled(
+                  'BEAN_DATA_FROZEN_STORAGE_TYPE',
+                  asShown(this.t(own.container)),
+                ).shown
               : '',
             shared.note === undefined
-              ? named('BEAN_DATA_FROZEN_NOTE', own.note)
+              ? this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(own.note))?.shown
               : '',
-            notes ? named('NOTES', String(portion.note ?? '').trim()) : '',
+            notes
+              ? this.labelled(
+                  'NOTES',
+                  asShown(String(portion.note ?? '').trim()),
+                )?.shown
+              : '',
             ...this.portionBrews(usage.get(portion.config.uuid) ?? NO_USAGE),
           ],
           ' · ',
@@ -810,7 +816,10 @@ export class BeanCardComponent {
     });
   });
 
-  /** The bags of one coffee, each with what it holds other than the others; its cost is not among it. */
+  /**
+   * The bags of one coffee, each with what it holds other than the others, but not its cost,
+   * and with container and note of the freezer, which stay its own.
+   */
   protected readonly packRows = computed((): PackRow[] => {
     const beans = this.packs()?.beans ?? [];
     const keys = portionDifferingKeys(
@@ -825,19 +834,52 @@ export class BeanCardComponent {
       this.onCard().note === true &&
       this.level() === 'detailed' &&
       packsNote(beans) === undefined;
-    const differing = (bean: BeanEntry) =>
+    const ownValues = (bean: BeanEntry) =>
       [
         isPartlyDecaf && bean.decaffeinated
-          ? this.t('BEAN_DATA_DECAFFEINATED')
-          : '',
+          ? asShown(this.t('BEAN_DATA_DECAFFEINATED'))
+          : undefined,
         ...keys
           // Without a roast date the row is named by the day it was bought.
           .filter((key) => key !== 'buyDate' || !!bean.roastingDate)
           .map((key) => this.portionValue(bean, key)),
-        notes && bean.note ? `${this.t('NOTES')}: ${bean.note}` : '',
-      ].filter((text) => text !== '');
-    return packRows(beans, differing, this.packTexts());
+        ...this.freezerValues(bean),
+        notes ? this.labelled('NOTES', asShown(bean.note?.trim())) : undefined,
+      ].filter((value) => value !== undefined);
+    return packRows(beans, ownValues, this.packTexts());
   });
+
+  /** Container and note of the freezer of a bag, and the day a portion was thawed. */
+  private freezerValues(bean: BeanEntry): (ValueText | undefined)[] {
+    const { container, note } = freezerLines(bean);
+    const isThawedPortion = !!bean.frozenGroupId && !!bean.unfrozenDate;
+    return [
+      isThawedPortion && !this.compact()
+        ? this.labelled(
+            'BEAN_DATA_UNFROZEN_DATE',
+            this.day(moment(bean.unfrozenDate).unix()),
+          )
+        : undefined,
+      this.labelled(
+        'BEAN_DATA_FROZEN_STORAGE_TYPE',
+        container ? asShown(this.t(container)) : undefined,
+      ),
+      this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(note)),
+    ];
+  }
+
+  /** "Behälter: Rohr": a value with its name; undefined without one. */
+  private labelled(
+    label: string,
+    value: ValueText | undefined,
+  ): ValueText | undefined {
+    return value?.shown
+      ? {
+          shown: `${this.t(label)}: ${value.shown}`,
+          spoken: `${this.t(label)}: ${value.spoken}`,
+        }
+      : undefined;
+  }
 
   /** "60 g", or that its weight is missing where another of the portions has one. */
   private portionWeight(
@@ -900,20 +942,26 @@ export class BeanCardComponent {
     ];
   }
 
-  /** "Open date: 3 Dec": a value of one portion with its name; '' without one. */
-  private portionValue(portion: BeanEntry, key: BeanCardKey): string {
+  /** "Open date: 3 Dec": a value of one portion with its name; undefined without one. */
+  private portionValue(
+    portion: BeanEntry,
+    key: BeanCardKey,
+  ): ValueText | undefined {
     // The age of the card would be that of the bag; a portion names its day.
     if (key === 'roastingDate') {
       return portion.roastingDate
-        ? `${this.t('BEAN_DATA_ROASTING_DATE')}: ${this.day(moment(portion.roastingDate).unix()).shown}`
-        : '';
+        ? this.labelled(
+            'BEAN_DATA_ROASTING_DATE',
+            this.day(moment(portion.roastingDate).unix()),
+          )
+        : undefined;
     }
     // Of the cost only what it is: the price of a kilogram stands on the card.
     const cost = key === 'cost' ? beanCardValue(portion, key) : undefined;
-    const shown = cost
-      ? this.value(cost).shown
-      : this.cell(portion, key, []).shown;
-    return shown ? `${this.t(beanCardLabel(key))}: ${shown}` : '';
+    return this.labelled(
+      beanCardLabel(key),
+      cost ? this.value(cost) : this.cell(portion, key, []),
+    );
   }
 
   /**
@@ -926,7 +974,7 @@ export class BeanCardComponent {
       ...this.line().map((part) => part.text),
       this.packLine()?.spoken,
       // A missing weight is only shown, as what else was not recorded is not said.
-      this.rest()?.strong ? this.rest().spoken : undefined,
+      this.rest()?.strong || this.packs() ? this.rest()?.spoken : undefined,
       this.age()?.spoken,
       this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       // Also under its head: a card reached on its own still says it.

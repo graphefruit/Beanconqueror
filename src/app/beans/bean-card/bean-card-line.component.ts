@@ -9,6 +9,8 @@ import {
 export interface BeanLinePart {
   readonly text: string;
   readonly sign?: CardSignKind;
+  /** A short word that is never hyphenated: "angebrochen". */
+  readonly whole?: boolean;
 }
 
 /**
@@ -33,9 +35,13 @@ export interface BeanLinePart {
     .signed {
       white-space: nowrap;
     }
+
+    .whole {
+      hyphens: manual;
+    }
   `,
   template: `<!-- prettier-ignore -->
-    @for (part of parts(); track $index; let last = $last) {<span [class.signed]="!!part.sign">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {&#160;·}</span>{{ last ? '' : ' ' }}}`,
+    @for (part of parts(); track $index; let last = $last) {<span [class.signed]="!!part.sign" [class.whole]="part.whole">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {&#160;·}</span>{{ last ? '' : ' ' }}}`,
 })
 export class BeanCardLineComponent {
   public readonly parts = input.required<readonly BeanLinePart[]>();

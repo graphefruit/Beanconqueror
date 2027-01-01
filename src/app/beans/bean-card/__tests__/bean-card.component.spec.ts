@@ -1062,13 +1062,61 @@ describe('BeanCardComponent', () => {
           button.getAttribute('aria-label').replace(/\u00a0/g, ' '),
         ),
       ).toEqual([
-        'Geröstet 10. Februar, 19 Tage alt, 178 g von 250 g, angebrochen',
+        'Geröstet 10. Februar, 19 Tage alt, 178 von 250 Gramm, angebrochen',
         'Brühen, Geröstet 10. Februar',
       ]);
       // Its own "All details" comes with the page of the bags.
       expect(element().querySelector('.details')).toBeNull();
       expect(cells('open').some((cell) => cell.startsWith(de.LAST_USE))).toBe(
         false,
+      );
+    });
+
+    it('says grams and days of a row in words', async () => {
+      await showPacks([opened, full], { expanded: true });
+
+      const [first, second] = element().querySelectorAll(
+        'app-bean-pack-rows .open',
+      );
+      const described = element().querySelector(
+        `[id="${first.getAttribute('aria-describedby')}"]`,
+      );
+      expect(clean(described)).toBe('4 Brühungen, zuletzt 28. Februar');
+      expect(second.getAttribute('aria-label').replace(/\u00a0/g, ' ')).toBe(
+        'Geröstet 24. Februar, 5 Tage alt, 250 Gramm, voll',
+      );
+    });
+
+    it('says how far the first is used also without its weight, which stays unsaid', async () => {
+      const unweighed = bag('kiambu', { weight: null });
+      for (const level of ['compact', 'standard']) {
+        await showPacks([unweighed, full], { level });
+        expect(said())
+          .withContext(level)
+          .toContain(', 2 Packungen, angebrochen, 19 Tage alt');
+      }
+    });
+
+    it('keeps container and note of the freezer in the row of a thawed bag, of a portion also its day', async () => {
+      const kept = {
+        frozenDate: roasted(9),
+        unfrozenDate: roasted(2),
+        frozenStorageType: 'TUBE' as never,
+        frozenNote: 'Ganz unten',
+      };
+      const thawed = bag('kiambu', { ...kept, frozenGroupId: 'split' });
+      await showPacks([thawed, bag('full', kept)], { expanded: true });
+
+      expect(all('app-bean-pack-rows .description')).toEqual([
+        '4 Brühungen · zuletzt 28. Feb. · Auftaudatum: 27. Feb. · Behälter für das Einfrieren: Rohr · Notizen zum Einfrieren: Ganz unten',
+      ]);
+      expect(all('app-bean-pack-rows app-bean-card-line')[1]).toBe(
+        'Aufgetaut · 250 g · voll · Behälter für das Einfrieren: Rohr · Notizen zum Einfrieren: Ganz unten',
+      );
+
+      await showPacks([thawed, full], { expanded: true, level: 'compact' });
+      expect(all('app-bean-pack-rows .description')[0]).not.toContain(
+        'Auftaudatum',
       );
     });
 

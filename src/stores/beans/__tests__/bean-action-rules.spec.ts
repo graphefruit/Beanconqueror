@@ -49,7 +49,11 @@ describe('bean action rules', () => {
     it('groups the actions of a bean in stock as the sheet shows them', () => {
       expect(beanMenu(bean(), EVERYTHING)).toEqual([
         [
-          { role: A.DETAIL, translationKey: 'DETAIL', icon: 'list-outline' },
+          {
+            role: A.DETAIL,
+            translationKey: 'DETAIL_ALL',
+            icon: 'list-outline',
+          },
           { role: A.EDIT, translationKey: 'EDIT', icon: 'create-outline' },
         ],
         [

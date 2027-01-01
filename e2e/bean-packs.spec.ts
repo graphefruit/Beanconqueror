@@ -145,4 +145,5 @@ test('the bags are separated from the sheet of the card and put back', async ({
   await toastButton(page, message, 'Undo').click();
   await expect.poll(() => grouped(page)).toBe(3);
   await expect(beanCard(page, COFFEE)).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Beans' })).toBeFocused();
 });

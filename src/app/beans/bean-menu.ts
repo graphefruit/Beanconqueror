@@ -21,6 +21,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
@@ -38,7 +39,7 @@ import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
 import { IBean } from '../../interfaces/bean/iBean';
 import { BeanMapper } from '../../mapper/bean/beanMapper';
-import { appLanguage } from '../../services/i18n/app-language';
+import { appLanguage, appText } from '../../services/i18n/app-language';
 import { ServerCommunicationService } from '../../services/serverCommunication/server-communication.service';
 import { ShareService } from '../../services/shareService/share-service.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -67,10 +68,15 @@ import {
   PacksDone,
 } from '../../stores/beans/pack-group-commands';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { AppClock } from '../../stores/core/app-clock';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { settingsDay } from '../../stores/core/value-text';
+import {
+  dateFormatsOf,
+  dayText,
+  settingsDay,
+} from '../../stores/core/value-text';
 import { DeleteCommands } from '../../stores/delete-commands';
 import { deleteAgreed, DeleteChoice } from '../../stores/delete-flow';
 import { deleteBeanSheet } from '../../stores/delete-rules';
@@ -78,6 +84,7 @@ import { portionNumbers } from '../../stores/roasts/roast-rules';
 import { ChangeBackup } from '../../stores/settings/change-backup';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanArchiveFlow } from './bean-archive/bean-archive-flow';
+import { packName } from './bean-card/pack-card-texts';
 import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
 import { BeanThawFlow } from './bean-freeze/bean-thaw-flow';
 
@@ -122,6 +129,8 @@ export class BeanMenu {
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly translate = inject(TranslateService);
   private readonly language = appLanguage();
+  private readonly today = inject(AppClock).today;
+  private readonly t = appText();
 
   public constructor() {
     // The icons of the sheet (bean-action-rules).
@@ -147,13 +156,14 @@ export class BeanMenu {
 
   /**
    * Shows the sheet of `bean`, named with its roast day; the role of the
-   * entry picked. `portion`: opened for a portion of a bag; `inDetail`:
-   * opened in the details, which edit in their head. "Share …" leads to the
+   * entry picked. `portion`: opened for a portion of a bag; `pack`: opened
+   * from the row of one of several bags, whose name then leads, as that of
+   * the bean is the same for all of them; `inDetail`: opened in the details, which edit in their head. "Share …" leads to the
    * ways to share, a level of its own whose "Back" returns to the sheet.
    */
   public async pick(
     bean: BeanEntry,
-    options: { portion?: boolean; inDetail?: boolean } = {},
+    options: { portion?: boolean; pack?: boolean; inDetail?: boolean } = {},
   ): Promise<BeanRole | undefined> {
     for (;;) {
       const role = await this.pickEntry(bean, options);
@@ -169,7 +179,7 @@ export class BeanMenu {
 
   private async pickEntry(
     bean: BeanEntry,
-    { portion = false, inDetail = false },
+    { portion = false, pack = false, inDetail = false },
   ): Promise<BeanRole | undefined> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
@@ -192,12 +202,14 @@ export class BeanMenu {
         numberText(count, language, { max: 0 }),
       ),
     );
-    const line = isFrozen(shown)
-      ? this.frozenLine(shown, portion)
-      : this.roastLine(shown);
+    const line = pack
+      ? { shown: shown.name, said: shown.name }
+      : isFrozen(shown)
+        ? this.frozenLine(shown, portion)
+        : this.roastLine(shown);
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
-      title: shown.name,
+      title: pack ? this.packTitle(shown) : shown.name,
       ...(line ? { subtitle: [line.shown], subtitleSaid: line.said } : {}),
       groups,
       tablet: this.tabletLayout.tablet(),
@@ -355,6 +367,13 @@ export class BeanMenu {
       this.uiToast.announceUndone();
       undone();
     }
+  }
+
+  /** "Geröstet 12. Dez.", as the row of the bag is named. */
+  private packTitle(bean: BeanEntry): string {
+    const day = (at: number) =>
+      dayText(at, dateFormatsOf(this.t), moment(this.today()));
+    return packName(bean, { t: this.t, day }).shown;
   }
 
   private roastLine(bean: BeanEntry): SheetLine | undefined {
