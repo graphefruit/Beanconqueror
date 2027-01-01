@@ -50,6 +50,23 @@ describe('bean-split-rules', () => {
       expect(rest.weight).toBe(216.7);
     });
 
+    it('takes no more than a weight finer than one digit holds', () => {
+      const { rest, bags } = splitBean(
+        { weight: 18.25, cost: 5, greenWeight: 21 },
+        [9, 9.3],
+      );
+      expect(bags.map((bag) => bag.weight)).toEqual([9, 9.25]);
+      expect(rest).toEqual({ weight: 0, cost: 0, greenWeight: 0 });
+    });
+
+    it('leaves the rest the hundredths it has', () => {
+      const { rest } = splitBean(
+        { weight: 250.25, cost: 0, greenWeight: 0 },
+        [18.5, 100],
+      );
+      expect(rest.weight).toBe(131.75);
+    });
+
     it('counts a bean of weight 0 or without a cost as costing nothing', () => {
       expect(
         splitBean({ weight: 0, cost: 12, greenWeight: 0 }, [10]).bags[0].cost,

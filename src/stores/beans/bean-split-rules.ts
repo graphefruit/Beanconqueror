@@ -26,18 +26,22 @@ export function splitBean(
   bean: BeanAmount,
   grams: readonly number[],
 ): { rest: BeanAmount; bags: BeanAmount[] } {
-  const bags = grams.map((gram) => {
-    const weight = rounded(gram, 1);
-    return {
-      weight,
-      cost: rounded((bean.cost * weight) / bean.weight, 2),
-      greenWeight: rounded((bean.greenWeight * weight) / bean.weight, 2),
-    };
-  });
+  const weights = grams.map((gram) => +Number(gram).toFixed(1));
+  const left = () => bean.weight - weights.reduce((a, b) => a + b, 0);
+  // What is left is counted to one digit, which may round a finer weight up:
+  // the last bag takes only what there is.
+  if (left() < 0 && left() > -0.1) {
+    weights[weights.length - 1] += left();
+  }
+  const bags = weights.map((weight) => ({
+    weight: rounded(weight, 2),
+    cost: rounded((bean.cost * weight) / bean.weight, 2),
+    greenWeight: rounded((bean.greenWeight * weight) / bean.weight, 2),
+  }));
   const sum = (key: keyof BeanAmount) =>
     bags.reduce((total, bag) => total + bag[key], 0);
   const rest: BeanAmount = {
-    weight: rounded(bean.weight - grams.reduce((a, b) => a + b, 0), 1),
+    weight: rounded(left(), 2),
     cost: rounded(bean.cost - sum('cost'), 2),
     greenWeight: rounded(bean.greenWeight - sum('greenWeight'), 2),
   };
