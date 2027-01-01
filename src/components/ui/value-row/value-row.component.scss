@@ -116,8 +116,10 @@
       font-size: 1.4375rem;
     }
 
+    // As high as the numbers beside it, so no label moves down.
     .date {
       font-size: var(--bq-type-body);
+      line-height: calc(1.15 * 1.4375rem - var(--bq-space-1));
     }
   }
 }

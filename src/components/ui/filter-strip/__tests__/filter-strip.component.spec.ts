@@ -96,6 +96,19 @@ describe('FilterStripComponent', () => {
     expect(chosen).toEqual(['espresso', 'pot', '']);
   });
 
+  it('keeps each chip where it is when another one is chosen', async () => {
+    const places = () =>
+      chips().map(
+        (chip) =>
+          [chip.offsetLeft, chip.getBoundingClientRect().width] as const,
+      );
+    const before = places();
+    fixture.componentRef.setInput('value', 'pour');
+    await settle();
+    expect(places()).toEqual(before);
+    expect(getComputedStyle(chips()[1]).fontWeight).toBe('600');
+  });
+
   it('scrolls the chosen chip into the line', async () => {
     const box = (part: Element) => part.getBoundingClientRect();
     expect(box(chips()[4]).right).toBeGreaterThan(box(line()).right);

@@ -94,7 +94,7 @@ describe('FoldSectionComponent', () => {
     <app-fold-section
       heading="SSP High Uniformity"
       said="SSP High Uniformity, 7 beans, installed"
-      [count]="7"
+      [count]="count()"
       [form]="form()"
       [headingLevel]="level()"
       [note]="note()"
@@ -118,6 +118,7 @@ describe('FoldSectionComponent', () => {
   `,
 })
 class PartHostComponent {
+  public readonly count = signal(7);
   public readonly form = signal<'sheet' | 'card' | 'row'>('card');
   public readonly level = signal<2 | 3 | 4>(2);
   public readonly note = signal('');
@@ -264,5 +265,17 @@ describe('FoldSectionComponent on a page', () => {
     await fixture.whenStable();
     expect(dot()).toBe('none');
     expect(key().innerText).toContain('archived');
+    // Smaller than the count, or it would read "7 archived".
+    expect(getComputedStyle(page().querySelector('.note')).fontSize).toBe(
+      '13px',
+    );
+  });
+
+  it('leaves a count of none out of what it shows', async () => {
+    const host = await show();
+    expect(key().innerText).toContain('· 7');
+    host.count.set(0);
+    await fixture.whenStable();
+    expect(page().querySelector('.count')).toBeNull();
   });
 });

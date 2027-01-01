@@ -274,6 +274,18 @@ describe('ValueRowComponent in the dark head', () => {
     });
   }
 
+  it('puts the labels right below the numbers at 320, also beside a date', async () => {
+    const host = await show(320, [
+      { label: 'Brühungen', value: '187' },
+      { label: 'Zuletzt', value: 'Heute', date: true },
+    ]);
+    const [number] = boxes(host, '.value');
+    const [label] = boxes(host, '.label');
+
+    expect(label.top - number.top).toBeCloseTo(1.15 * 23, 0);
+    host.remove();
+  });
+
   /** The right edge of each text, and where the room for it ends. */
   const textEdges = (host: HTMLElement) => {
     const [row] = boxes(host, 'app-value-row');

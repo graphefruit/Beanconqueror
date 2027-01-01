@@ -1,4 +1,6 @@
+@use '../../../theme/hyphens';
 @use '../../../theme/paper-card';
+@use '../../../theme/state-dot';
 
 :host {
   display: block;
@@ -51,6 +53,7 @@ ion-icon {
 
 .text {
   flex: 1;
+  @include hyphens.long-words;
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -80,20 +83,11 @@ ion-icon {
   font-size: var(--bq-type-label);
   font-weight: 500;
 
-  &::before {
-    content: '';
-    flex: none;
-    width: 0.7em;
-    height: 0.7em;
-    border-radius: var(--bq-radius-pill);
-    background: currentColor;
-  }
+  @include state-dot.before;
 }
 
 .note.quiet {
   color: var(--bq-text-secondary);
-  font-size: inherit;
-  font-weight: 400;
 
   &::before {
     content: none;

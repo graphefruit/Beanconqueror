@@ -49,7 +49,10 @@ let nextId = 0;
         }
         <span class="visually-hidden">{{ said() }}</span>
         <span class="text" aria-hidden="true"
-          >{{ heading() }} <span class="count">· {{ count() }}</span>
+          >{{ heading() }}
+          @if (count() > 0) {
+            &ngsp;<span class="count">· {{ count() }}</span>
+          }
           @if (note()) {
             &ngsp;<span class="note" [class.quiet]="quietNote()">{{
               note()
@@ -83,6 +86,7 @@ let nextId = 0;
 })
 export class FoldSectionComponent {
   public readonly heading = input.required<string>();
+  /** Shown from one on; `said` names it at 0, too. */
   public readonly count = input.required<number>();
   /** Heading, count and `note` in words: "Frozen, 3 beans". */
   public readonly said = input.required<string>();
