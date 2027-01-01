@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { IonIcon } from '@ionic/angular';
+import { IonIcon, IonItem, IonList } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { informationCircleOutline } from 'ionicons/icons';
 
@@ -34,8 +34,18 @@ class PictureComponent {
 /** The parts of a form, as a page of the app draws them. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CellComponent, CellGridComponent, IonIcon, PhotoAddComponent],
+  imports: [
+    CellComponent,
+    CellGridComponent,
+    IonIcon,
+    IonItem,
+    IonList,
+    PhotoAddComponent,
+  ],
   encapsulation: ViewEncapsulation.None,
+  // As the app colours a sign that says nothing of its own.
+  styles:
+    'ion-icon { color: rgb(1, 2, 3); } ion-item { display: block; min-height: 48px; }',
   styleUrls: [
     '../bq-tokens.scss',
     '../_bq-blocks.scss',
@@ -60,6 +70,7 @@ class PictureComponent {
             kind="text"
             [value]="name()"
             [error]="error()"
+            [wide]="wide()"
           />
         </div>
         <app-cell-grid>
@@ -86,6 +97,17 @@ class PictureComponent {
           <app-cell label="Schritt" value="1" />
         </app-cell-grid>
       </section>
+      <section class="bq-form-section" id="third">
+        <h2 class="bq-form-section-head">Beim Brühen</h2>
+        <ion-list class="bq-rows" inset>
+          <ion-item>Drehzahl einstellbar</ion-item>
+          <ion-item>Mahl-Timer</ion-item>
+        </ion-list>
+      </section>
+      <section class="bq-form-section" id="fourth">
+        <h2 class="visually-hidden">Felder</h2>
+        <ion-list class="bq-rows" inset><ion-item>Felder</ion-item></ion-list>
+      </section>
     </div>
   </div>`,
 })
@@ -95,6 +117,7 @@ class HostComponent {
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly name = signal('Kiambu AA');
   public readonly error = signal('');
+  public readonly wide = signal(false);
   public readonly title = signal('Mahlgrad-Skala');
   public readonly action = signal('');
   public readonly owner = signal(photosOf(0));
@@ -223,8 +246,8 @@ describe('the parts of a form', () => {
   });
 
   it('go by the width of the column they stand in, not by that of the window', async () => {
-    // A name has no room beside the key there.
-    await page.resize(320, 130);
+    // A word has no room beside the key there.
+    await page.resize(230);
 
     expect(page.place(TILE).to).toBe(page.place(FIELD).to);
     expect(page.place(FIELD).top - page.place(TILE).bottom).toBe(12);
@@ -234,6 +257,78 @@ describe('the parts of a form', () => {
     expect(size(TILE).width).toBe(76);
   });
 
+  for (const [width, textSize] of [
+    [320, 115],
+    [360, 130],
+    [360, 190],
+  ]) {
+    it(`keep the photo key beside the name until the text is large: ${width} at ${textSize} %`, async () => {
+      await page.resize(width, textSize);
+
+      expect(page.place(TILE).top).toBe(page.place(FIELD).top);
+      expect(size(TILE).width).toBeLessThan(90);
+      expect(page.find(TILE).scrollWidth).toBeLessThanOrEqual(
+        page.find(TILE).clientWidth,
+      );
+      expect(page.place(FIELD).to).toBe(page.place('#next').to);
+
+      page.host.owner.set(photosOf(1));
+      await page.drawn();
+      const [photo, key] = page
+        .all('photo-add button')
+        .map((one) => page.place(one));
+      expect(key.top).toBe(photo.top);
+      expect(key.from - photo.to).toBe(8);
+      expect(key.to - key.from).toBeLessThan(90);
+    });
+  }
+
+  it('stand the photo key also beside a name that else takes a row of its own', async () => {
+    page.host.wide.set(true);
+    await page.drawn();
+
+    expect(page.place(TILE).top).toBe(page.place(FIELD).top);
+    expect([page.place(FIELD).from, page.place(FIELD).to]).toEqual([120, 358]);
+  });
+
+  it('draw the sign of the photo key in the colour of its word', () => {
+    expect(getComputedStyle(page.find(`${TILE} ion-icon`)).color).toBe(
+      getComputedStyle(page.find(`${TILE} span`)).color,
+    );
+  });
+
+  it('have rows from edge to edge of the card, a line between them and the heading', () => {
+    const card = page.place('#third');
+    const rows = page.place('#third ion-list');
+    const look = getComputedStyle(page.find('#third ion-list'));
+
+    expect([rows.from, rows.to]).toEqual([card.from, card.to]);
+    expect(rows.top - page.place('#third h2').bottom).toBeCloseTo(12, 1);
+    expect(rows.bottom).toBe(card.bottom);
+    expect(look.borderTopWidth).toBe('1px');
+    expect(look.borderInlineStartWidth).toBe('0px');
+    expect(look.boxShadow).toBe('none');
+    // The edge of the card in the dark shows through.
+    const row = getComputedStyle(page.find('#third ion-item'));
+    expect(row.getPropertyValue('--background')).toBe('transparent');
+    expect(row.getPropertyValue('--padding-start')).toBe('16px');
+    expect(
+      page
+        .all('#third ion-item')
+        .map((one) => getComputedStyle(one).getPropertyValue('--border-width')),
+    ).toEqual(['0 0 1px', '0']);
+  });
+
+  it('begin with the first row where only a screen reader reads the heading', () => {
+    const card = page.place('#fourth');
+    const rows = page.place('#fourth ion-list');
+
+    expect([rows.top, rows.bottom]).toEqual([card.top, card.bottom]);
+    expect(getComputedStyle(page.find('#fourth ion-list')).borderTopWidth).toBe(
+      '0px',
+    );
+  });
+
   it('move the key of a head below a heading that it would break', async () => {
     page.host.large.set(true);
     page.host.title.set('Zubehör');
@@ -241,9 +336,11 @@ describe('the parts of a form', () => {
     await page.resize(320, 200);
 
     expect(size('#second h2').height).toBe(36);
-    expect(page.place('#second button').bottom).toBeGreaterThan(
-      page.place('#second h2').bottom,
-    );
+    // To the start of the line, its target and its ring clear of the heading.
+    const key = page.place('#second button');
+    const heading = page.place('#second h2');
+    expect(key.top).toBeGreaterThanOrEqual(heading.bottom);
+    expect(key.from).toBe(heading.from);
 
     // A short sign stays beside one that wraps by itself.
     page.host.title.set('Mahlgrad-Skala');
@@ -268,7 +365,7 @@ describe('the parts of a form', () => {
 
         const card = page.place('#first');
         for (const part of page.all(
-          'h2, button, app-cell, .label, .value, .add span',
+          'h2:not(.visually-hidden), button, app-cell, .label, .value, .add span',
         )) {
           const { from, to } = page.place(part);
           expect(from)

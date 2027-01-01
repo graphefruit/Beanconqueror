@@ -877,13 +877,59 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-primary);
   }
 
+  // Rows in a section reach from edge to edge of its card, as do the lines between
+  // them and above the first. They lie on the card, whose edge in the dark is inside it.
+  .bq-form-section > .bq-rows {
+    margin: 0 calc(-1 * var(--bq-section-pad));
+    border: 0;
+    border-block-start: 1px solid var(--bq-card-line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    ion-item {
+      --background: transparent;
+      --padding-start: var(--bq-section-pad);
+      --inner-padding-end: var(--bq-section-pad);
+      --border-color: var(--bq-card-line);
+      --border-width: 0 0 1px;
+      --inner-border-width: 0;
+    }
+
+    > ion-item:last-child,
+    > :last-child > ion-item:last-child {
+      --border-width: 0;
+    }
+
+    // A section without a heading that is seen begins with its first row.
+    &:is(:first-child, .visually-hidden:first-child + *) {
+      margin-block-start: calc(-1 * var(--bq-section-before));
+      border-block-start: 0;
+    }
+
+    &:last-child {
+      margin-block-end: calc(-1 * var(--bq-section-after));
+      border-end-start-radius: var(--bq-radius-tile);
+      border-end-end-radius: var(--bq-radius-tile);
+    }
+  }
+
   // 20/700 with a sign of 22 in brass: the heading itself, or a row with the
-  // heading and a key at its end, which moves down where both do not fit.
+  // heading and a key at its end, which moves to the start of the next line where
+  // both do not fit.
   .bq-form-section-head {
+    // How far the target of the key reaches beyond its line, above and below.
+    --key-reach: calc(
+      (
+          var(--bq-touch-target) - var(--bq-type-section) *
+            var(--bq-leading-display)
+        ) /
+        2
+    );
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--bq-space-2);
+    gap: var(--key-reach) var(--bq-space-2);
     margin: 0;
     font-size: var(--bq-type-section);
     font-weight: 700;
@@ -919,14 +965,8 @@ $bq-page: ':where(.bq-page):is(html *)';
       place-items: center;
       min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
-      margin-block: calc(
-        (
-            var(--bq-type-section) *
-              var(--bq-leading-display) - var(--bq-touch-target)
-          ) /
-          2
-      );
-      margin-inline: auto calc(var(--bq-space-1) * -2.5);
+      margin-block: calc(-1 * var(--key-reach));
+      margin-inline-end: calc(var(--bq-space-1) * -2.5);
       padding: 0 calc(var(--bq-space-1) * 2.5);
       border: 0;
       border-radius: var(--bq-radius-pill);
@@ -957,26 +997,25 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // The photos of an entry with the first field of its form (`photo-add`, then the
   // field). Without a photo the key to add one stands beside the field, as high as
-  // it; where the field would get too narrow for words, both take a row, and so they
-  // do at large text. Photos are a row above the field.
+  // it; at large text each takes a row, and so they do in a column with no room for a
+  // word beside the key. Photos are a row above the field.
   .bq-photo-lead {
     --photo: calc(var(--bq-space-1) * 19);
-    // A share of the width it is used in: of less than 15.5rem there is none left.
-    --key-width: clamp(var(--photo), (15.5rem - 100%) * 999, 100%);
     display: flex;
     flex-wrap: wrap;
     gap: var(--bq-field-gap);
 
-    > * {
-      flex: 1 1 0;
-      min-width: min(100%, 8rem);
+    // Nearly all the room of a line is its own, also where it is said to be wide.
+    > :is(:not(photo-add), .bq-pick.wide) {
+      flex: 9999 1 5.5rem;
+      min-width: 0;
     }
 
     > photo-add {
-      flex: none;
+      flex: 1 0 auto;
       display: grid;
-      width: var(--key-width);
-      min-width: 0;
+      width: min-content;
+      min-width: var(--photo);
       padding: 0;
 
       &:has(.thumb) {
@@ -989,22 +1028,21 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     photo-add .add {
-      flex-flow: row wrap;
-      align-content: center;
-      gap: calc(var(--bq-space-1) / 2) var(--bq-space-2);
-      width: var(--key-width);
+      flex: 1 0 auto;
+      gap: calc(var(--bq-space-1) / 2);
       min-height: var(--bq-field-height);
+      padding-inline: var(--bq-space-1);
       border: var(--bq-field-border-width) dashed var(--bq-border-field);
       line-height: var(--bq-leading-subhead);
 
-      // Above the word, and beside it where the key has the width.
       ion-icon {
+        color: inherit;
         font-size: 1.5rem;
-        margin-inline: clamp(0%, (7rem - 100%) * 999, (100% - 1.5rem) / 2);
       }
     }
 
     photo-add .thumb ~ .add {
+      flex: none;
       min-height: var(--photo);
     }
 
@@ -1015,9 +1053,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   .bq-large .bq-photo-lead {
-    --key-width: 100%;
+    > photo-add {
+      width: 100%;
+    }
 
     photo-add .add {
+      flex: 1 0 100%;
+      flex-direction: row;
+      gap: var(--bq-space-2);
       min-height: var(--bq-field-height);
       padding-block: var(--bq-space-2);
     }
