@@ -1,3 +1,5 @@
+@use '../../../theme/hyphens';
+
 // The sheet "More actions": the head with the name and "✕", then
 // rows of at least 52 with an outline icon of 24 and the word 17/400, which
 // wraps and is never cut. Groups are 8 apart with an indented hairline; the
@@ -55,6 +57,9 @@
 
 .part {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  @include hyphens.long-words;
 }
 
 .status {
