@@ -8,6 +8,10 @@
     box-sizing: border-box;
   }
 
+  ion-button {
+    text-transform: none;
+  }
+
   .visually-hidden {
     position: absolute;
     width: 1px;

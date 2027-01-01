@@ -4,6 +4,21 @@
   display: block;
 }
 
+// A card as high as the highest of what may stand in it, so the switches below stay put.
+.places,
+.places > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.places > * {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
 // The whole row is the switch.
 .entry.switch {
   min-height: 0;

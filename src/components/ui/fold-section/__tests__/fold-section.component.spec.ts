@@ -92,7 +92,7 @@ describe('FoldSectionComponent', () => {
   template: `
     <p class="before">Before</p>
     <app-fold-section
-      heading="SSP High Uniformity"
+      [heading]="heading()"
       said="SSP High Uniformity, 7 beans, installed"
       [count]="count()"
       [form]="form()"
@@ -118,6 +118,7 @@ describe('FoldSectionComponent', () => {
   `,
 })
 class PartHostComponent {
+  public readonly heading = signal('SSP High Uniformity');
   public readonly count = signal(7);
   public readonly form = signal<'sheet' | 'card' | 'row'>('card');
   public readonly level = signal<2 | 3 | 4>(2);
@@ -215,10 +216,32 @@ describe('FoldSectionComponent on a page', () => {
     const note = page().querySelector('.note');
     expect(note.textContent.trim()).toBe('installed');
     expect(getComputedStyle(note, '::before').borderRadius).not.toBe('0px');
+    // The dot stands 12 after the count, where both have room in one line.
+    page().style.width = '390px';
+    expect(box('.note').left - box('.count').right).toBeCloseTo(12, 0);
     expect(accessibleName(key())).toBe(
       'SSP High Uniformity, 7 beans, installed',
     );
   });
+
+  for (const quiet of [false, true]) {
+    it(`begins a ${quiet ? 'quiet ' : ''}word that finds no room in the line below the first words`, async () => {
+      const host = await show();
+      host.heading.set('SSP High Uniformity, Red Speed, first edition');
+      host.note.set('installed');
+      host.quietNote.set(quiet);
+      await fixture.whenStable();
+      page().style.width = '240px';
+      const note = () => box('.note');
+      // As wide as it takes for the word to stand alone in its line.
+      for (let width = 240; note().top < box('.count').bottom; width -= 4) {
+        expect(width).toBeGreaterThan(120);
+        page().style.width = `${width}px`;
+      }
+
+      expect(note().left).toBeCloseTo(box('.text').left, 0);
+    });
+  }
 
   it('stays within a narrow screen at text of 200 %', async () => {
     document.documentElement.style.fontSize = '200%';

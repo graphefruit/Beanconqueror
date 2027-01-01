@@ -26,7 +26,7 @@ describe('readMove2', () => {
       next: (now) =>
         told.push(
           now.state === 'connected'
-            ? `${now.values.pressure} bar, ${now.values.temperature}`
+            ? `connected, ${now.temperature}`
             : now.state,
         ),
       complete: () => told.push('end'),
@@ -48,35 +48,33 @@ describe('readMove2', () => {
     move2.remove();
   });
 
-  it('counts as connected with the first pressure, 0 bar included, and goes on reading', async () => {
+  it('counts as connected with the link itself, and tells of a temperature once one comes', async () => {
     listen();
     await advance(500);
-    expect(told).toEqual(['connecting', 'linked']);
+    expect(told).toEqual(['connecting', 'connected, undefined']);
 
     move2.reportPressure(0);
     await advance(1000);
     move2.reportTemperature(93);
     move2.reportPressure(2.4);
     await advance(500);
-    expect(told.slice(2)).toEqual(['0 bar, undefined', '2.4 bar, 93']);
+    expect(told.slice(2)).toEqual(['connected, 93']);
 
     reading.unsubscribe();
     expect(move2.links).toEqual(['connect', 'disconnect']);
     expect(move2.writes).toBe(0);
   });
 
-  it('ends silent where no pressure comes within five seconds', async () => {
+  it('stays connected however long it reports nothing', async () => {
     listen();
-    await advance(5500);
-    expect(told).toEqual(['connecting', 'linked', 'silent', 'end']);
-    expect(move2.links).toEqual(['connect', 'disconnect']);
+    await advance(60_000);
+    expect(told).toEqual(['connecting', 'connected, undefined']);
+    expect(move2.links).toEqual(['connect']);
   });
 
   it('ends with the loss of the connection and does not connect again', async () => {
     listen();
     await advance(500);
-    move2.reportPressure(1);
-    await advance(250);
     move2.ble.goOutOfReach();
     await advance();
     move2.ble.inReach = true;
@@ -119,10 +117,10 @@ describe('readMove2', () => {
     await advance(500);
     listen();
     await advance();
-    expect(told).toEqual(['connecting', 'linked']);
-    move2.reportPressure(9);
+    expect(told).toEqual(['connecting', 'connected, undefined']);
+    move2.reportTemperature(92);
     await advance(250);
-    expect(told.at(-1)).toBe('9 bar, undefined');
+    expect(told.at(-1)).toBe('connected, 92');
 
     move2.links.length = 0;
     move2.ble.goOutOfReach();

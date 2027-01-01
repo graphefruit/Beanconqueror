@@ -34,6 +34,7 @@ import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { canMerge, isArchived } from '../../stores/core/archive-rules';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
+import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { DeleteChoice } from '../../stores/delete-flow';
 import { EquipmentRef } from '../../stores/equipment-action-runner';
@@ -274,16 +275,16 @@ export class MillMenu {
     target: string,
     back?: string,
   ): Promise<boolean> {
-    const text = countKey(
-      back ? 'MILL_SPLIT_TEXT_BACK' : 'MILL_SPLIT_TEXT_NEW',
-      brews,
-      this.translate.getCurrentLang() ?? 'en',
-    );
+    const prefix = back ? 'MILL_SPLIT_TEXT_BACK' : 'MILL_SPLIT_TEXT_NEW';
+    const key =
+      brews === 0
+        ? `${prefix}_NO_BREWS`
+        : pluralKey(prefix, brews, this.translate.getCurrentLang() ?? 'en');
     const answer = await QuestionSheetComponent.ask(
       this.modalController,
       {
         title: this.t('MILL_SPLIT'),
-        text: this.t(text.key, {
+        text: this.t(key, {
           count: brews,
           burr,
           name: back ?? burr,

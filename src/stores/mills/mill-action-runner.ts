@@ -140,11 +140,13 @@ export class MillActionRunner extends EquipmentActionRunner {
       await this.alert.showMessage('ERROR_OCCURED', 'CARE', undefined, true);
       return false;
     }
+    const done = split.installed
+      ? 'MILL_SPLIT_DONE_INSTALLED'
+      : 'MILL_SPLIT_DONE';
     void this.toast.showInfoToast(
-      this.translate.instant(
-        split.installed ? 'MILL_SPLIT_DONE_INSTALLED' : 'MILL_SPLIT_DONE',
-        { ...split },
-      ) as string,
+      this.translate.instant(split.withoutBrews ? `${done}_NO_BREWS` : done, {
+        ...split,
+      }) as string,
       false,
     );
     return true;
