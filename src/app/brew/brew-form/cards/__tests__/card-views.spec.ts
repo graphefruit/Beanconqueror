@@ -21,7 +21,6 @@ describe('the way to the units of the amounts and their calculator', () => {
     return cardViews(FIELDS, {
       done,
       stored: false,
-      severalBeans: false,
       grindInWords: false,
       firstRecipe: false,
       leadsToAmount: false,

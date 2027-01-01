@@ -71,7 +71,7 @@ describe('what a choice has changed in the form of a brew', () => {
   ) => {
     const open = () => void choose(form.get(BrewEntryEditor));
     load.and.resolveTo({ open });
-    form.find(`.choice.${sheet}`).click();
+    form.find(`app-brew-choice button.${sheet}`).click();
     // The sheet of the change comes by itself afterwards.
     load.and.callThrough();
     await settled();
@@ -87,7 +87,8 @@ describe('what a choice has changed in the form of a brew', () => {
     part.innerText.replace(/\s+/g, ' ').trim();
   const values = () => form.brew.entry().draft.values;
   const marked = () => {
-    const { dose, target } = form.get(BrewFormView).recipe();
+    const { target } = form.get(BrewFormView).recipe();
+    const dose = form.get(BrewFormView).choices().beans[0].amounts.at(-1);
     return [dose, target].map((value) => value?.fresh ?? false);
   };
 
@@ -135,7 +136,9 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(values().bean).toBe('brazil');
     expect(sheets.open).toEqual([]);
     expect(form.brew.isUntold()).toBeFalse();
-    expect(document.activeElement).toBe(form.find('.choice.bean'));
+    expect(document.activeElement).toBe(
+      form.find('app-brew-choice button.bean'),
+    );
     expect(text(line())).toBe('Bean → brazil: changed');
 
     tap(form.find('app-note-line'), 'Undo');
@@ -155,7 +158,9 @@ describe('what a choice has changed in the form of a brew', () => {
     );
     expect(form.all('app-note-line')).toEqual([]);
     expect([said, form.messages.texts]).toEqual([['Change undone.'], []]);
-    expect(document.activeElement).toBe(form.find('.choice.method'));
+    expect(document.activeElement).toBe(
+      form.find('app-brew-choice button.method'),
+    );
 
     await chooses((editor) => editor.chooseBean('brazil'), 'bean');
     sheets.top.tap('Close');
@@ -172,7 +177,9 @@ describe('what a choice has changed in the form of a brew', () => {
       'Change undone. Dose 16,5 g stays. Grind Setting 9 is removed.',
     ]);
     expect(form.messages.above).toEqual([formFoot(form.element)]);
-    expect(document.activeElement).toBe(form.find('.choice.bean'));
+    expect(document.activeElement).toBe(
+      form.find('app-brew-choice button.bean'),
+    );
   });
 
   it('has the other value of what was entered, to be taken with one tap', async () => {

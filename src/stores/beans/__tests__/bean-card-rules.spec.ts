@@ -12,11 +12,10 @@ import {
   beanLevelKeys,
   beanLevelLabels,
   beanLine,
-  beanOrigin,
   beanPickRow,
   beanRemaining,
-  beanSubline,
-  DECAF_SHORT_KEY,
+  freezerLines,
+  perKgBasis,
   portionDifferingKeys,
   portionLines,
   portionsCost,
@@ -25,6 +24,7 @@ import {
   portionsUsage,
   RemainingLevel,
   SELF_ROASTED_KEY,
+  sharedFreezerLines,
   signOf,
   THAWED_KEY,
   withStates,
@@ -205,294 +205,186 @@ describe('bean-card-rules', () => {
     });
   });
 
-  describe('beanSubline', () => {
-    const ALL = new Set<BeanCardKey>(['roaster', 'country', 'roast']);
-    const bean = (changes: Record<string, unknown> = {}) => ({
-      roaster: 'The Barn',
-      bean_information: [{ country: 'Kenia' }],
-      bean_roast_information: { bean_uuid: '' },
-      frozenDate: '',
-      unfrozenDate: '',
-      frozenId: '',
-      decaffeinated: false,
-      roast: 'CITY_ROAST' as Bean['roast'],
-      roast_custom: '',
-      ...changes,
-    });
-    const THAWED = {
-      frozenDate: '2026-11-01T10:00:00.000Z',
-      unfrozenDate: '2026-12-01T10:00:00.000Z',
-    };
-
-    it('names roaster, roast type and country', () => {
-      expect(beanSubline(bean(), ALL, true)).toEqual({
-        facts: [],
-        others: [
-          { text: 'The Barn' },
-          { text: 'City roast' },
-          { text: 'Kenia' },
-        ],
-      });
-    });
-
-    it('leaves the roast type to its cell', () => {
-      expect(beanSubline(bean(), ALL, false).others).toEqual([
-        { text: 'The Barn' },
-        { text: 'Kenia' },
-      ]);
-    });
-
-    it('names a self roasted bean instead of its roaster', () => {
-      expect(
-        beanSubline(
-          bean({ bean_roast_information: { bean_uuid: 'green-1' } }),
-          new Set(['roaster']),
-          true,
-        ).others,
-      ).toEqual([{ key: SELF_ROASTED_KEY }]);
-    });
-
-    it('names every country of a blend once, in their order', () => {
-      expect(
-        beanSubline(
-          bean({
-            roaster: '',
-            bean_information: [
-              { country: 'Brasilien' },
-              { country: ' ' },
-              { country: 'Kenia' },
-              { country: 'Brasilien' },
-              {},
-            ],
-          }),
-          new Set(['roaster', 'country']),
-          true,
-        ).others,
-      ).toEqual([{ text: 'Brasilien, Kenia' }]);
-    });
-
-    it('is empty for a bean without its values, also of stored beans without varieties', () => {
-      expect(
-        beanSubline(
-          bean({
-            roaster: '',
-            bean_information: undefined,
-            roast: '',
-          }),
-          ALL,
-          true,
-        ),
-      ).toEqual({ facts: [], others: [] });
-    });
-
-    it('puts thawed and decaffeinated first, decaffeinated with a short form', () => {
-      expect(
-        beanSubline(bean({ decaffeinated: true, ...THAWED }), new Set(), true)
-          .facts,
-      ).toEqual([
-        { key: THAWED_KEY },
-        { key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY },
-      ]);
-    });
-
-    it('keeps the frozen id of a thawed bean after "thawed"', () => {
-      expect(
-        beanSubline(bean({ ...THAWED, frozenId: 'KO1' }), new Set(), true)
-          .facts,
-      ).toEqual([{ key: THAWED_KEY }, { text: 'KO1' }]);
-    });
-
-    it('says a frozen bean is frozen, with its frozen id and its roast type only', () => {
-      const frozen = { frozenDate: '2026-12-01T10:00:00.000Z' };
-      expect(
-        beanSubline(
-          bean({ ...frozen, frozenId: 'KO1', decaffeinated: true }),
-          ALL,
-          true,
-        ),
-      ).toEqual({
-        facts: [{ key: 'FROZEN_BEANS' }, { text: 'KO1' }],
-        others: [{ text: 'City roast' }],
-      });
-      expect(beanSubline(bean(frozen), new Set(), true)).toEqual({
-        facts: [{ key: 'FROZEN_BEANS' }],
-        others: [],
-      });
-    });
-
-    it('names only what the card shows', () => {
-      expect(beanSubline(bean(), new Set(['country']), true).others).toEqual([
-        { text: 'Kenia' },
-      ]);
-      expect(beanSubline(bean(), new Set(['roaster']), true).others).toEqual([
-        { text: 'The Barn' },
-      ]);
-    });
-  });
-
   describe('beanLine', () => {
-    const ALL = new Set<BeanCardKey>(['roaster', 'country', 'roast']);
+    const ALL = new Set<BeanCardKey>(['roaster', 'bean_roasting_type']);
+    const NONE = new Set<BeanCardKey>();
     const bean = (changes: Record<string, unknown> = {}) => ({
       roaster: 'The Barn',
-      bean_information: [{ country: 'Kenia' }],
       bean_roast_information: { bean_uuid: '' },
       frozenDate: '',
       unfrozenDate: '',
       frozenId: '',
       decaffeinated: false,
-      roast: 'CITY_ROAST' as Bean['roast'],
-      roast_custom: '',
+      bean_roasting_type: 'FILTER' as unknown as Bean['bean_roasting_type'],
       ...changes,
     });
+    const FILTER = { key: 'BEAN_ROASTING_TYPE_FILTER' };
+    const FROZEN = { frozenDate: '2026-11-01T10:00:00.000Z', frozenId: 'K1' };
+    const THAWED = { ...FROZEN, unfrozenDate: '2026-12-01T10:00:00.000Z' };
 
-    it('lets the roaster yield, only with something after it', () => {
-      expect(beanLine(bean(), ALL)).toEqual([
-        { text: 'The Barn', yields: true },
-        { text: 'City roast' },
-        { text: 'Kenia' },
-      ]);
-      expect(beanLine(bean(), new Set(['roaster']))).toEqual([
-        { text: 'The Barn' },
-      ]);
-    });
-
-    it('lets nothing yield for a bean without a roaster', () => {
-      expect(beanLine(bean({ roaster: '' }), ALL)).toEqual([
-        { text: 'City roast' },
-        { text: 'Kenia' },
-      ]);
-    });
-
-    it('puts the age after the facts in compact', () => {
-      expect(
-        beanLine(bean({ decaffeinated: true }), new Set(), {
-          age: '26 Tage alt',
-        }),
-      ).toEqual([
-        { key: 'BEAN_DATA_DECAFFEINATED', short: DECAF_SHORT_KEY },
-        { text: '26 Tage alt' },
-      ]);
-    });
-
-    it('names a frozen bag in compact frozen and since when, without its id or age', () => {
-      const frozen = bean({
-        frozenDate: '2026-10-09T10:00:00.000Z',
-        frozenId: 'KO1',
+    it('names roaster and roast category, as far as the card shows them', () => {
+      expect(beanLine(bean(), ALL)).toEqual({
+        state: [],
+        others: [{ text: 'The Barn' }, FILTER],
       });
+      expect(beanLine(bean(), new Set(['bean_roasting_type']))).toEqual({
+        state: [],
+        others: [FILTER],
+      });
+      expect(beanLine(bean(), NONE)).toEqual({ state: [], others: [] });
+    });
+
+    it('names a self roasted bean instead of its roaster, and decaffeinated whatever is chosen', () => {
       expect(
         beanLine(
-          frozen,
-          new Set(),
-          { age: '7 Tage alt', since: 'seit 9. Okt.' },
-          true,
-        ),
-      ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'seit 9. Okt.' }]);
+          bean({
+            bean_roast_information: { bean_uuid: 'green-1' },
+            decaffeinated: true,
+          }),
+          ALL,
+        ).others,
+      ).toEqual([
+        { key: 'BEAN_DATA_DECAFFEINATED' },
+        { key: SELF_ROASTED_KEY },
+        FILTER,
+      ]);
+      expect(beanLine(bean({ decaffeinated: true }), NONE).others).toEqual([
+        { key: 'BEAN_DATA_DECAFFEINATED' },
+      ]);
     });
 
-    it('names a bean frozen on its own in compact frozen with its id, without its age', () => {
-      const frozen = bean({
-        frozenDate: '2026-10-09T10:00:00.000Z',
-        frozenId: 'KO1',
+    it('puts frozen and thawed with the frozen id first and keeps the roaster behind them', () => {
+      expect(beanLine(bean(FROZEN), ALL)).toEqual({
+        state: [{ key: 'FROZEN_BEANS' }, { text: 'K1' }],
+        others: [{ text: 'The Barn' }, FILTER],
       });
-      const compact = { age: '7 Tage alt', since: 'seit 9. Okt.' };
-      expect(beanLine(frozen, new Set(), compact)).toEqual([
-        { key: 'FROZEN_BEANS' },
-        { text: 'KO1' },
+      expect(beanLine(bean(THAWED), NONE).state).toEqual([
+        { key: THAWED_KEY },
+        { text: 'K1' },
       ]);
       // An old bean frozen without an id says only that it is frozen.
-      expect(
-        beanLine(
-          bean({ frozenDate: '2024-03-02T10:00:00.000Z' }),
-          new Set(),
-          compact,
-        ),
-      ).toEqual([{ key: 'FROZEN_BEANS' }]);
+      expect(beanLine(bean({ ...FROZEN, frozenId: '' }), NONE).state).toEqual([
+        { key: 'FROZEN_BEANS' },
+      ]);
     });
 
     it('names no id of one portion on the card of a bag of several', () => {
-      const thawed = bean({
-        frozenDate: '2026-10-09T10:00:00.000Z',
-        unfrozenDate: '2026-12-01T10:00:00.000Z',
-        frozenId: 'ZP1',
-      });
-      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' }, true)).toEqual(
-        [{ key: 'BEAN_CARD_THAWED' }, { text: '40 Tage alt' }],
-      );
-      const frozen = bean({
-        frozenDate: '2026-10-09T10:00:00.000Z',
-        frozenId: 'ZP1',
-      });
-      expect(beanLine(frozen, new Set(['roast']), undefined, true)).toEqual([
+      expect(beanLine(bean(FROZEN), NONE, true).state).toEqual([
         { key: 'FROZEN_BEANS' },
-        { text: 'City roast' },
       ]);
-      // A single portion keeps its id.
-      expect(beanLine(thawed, new Set(), { age: '40 Tage alt' })).toEqual([
-        { key: 'BEAN_CARD_THAWED' },
-        { text: 'ZP1' },
-        { text: '40 Tage alt' },
+      expect(beanLine(bean(THAWED), NONE, true).state).toEqual([
+        { key: THAWED_KEY },
       ]);
+    });
+
+    it('is empty for a stored bean without its values', () => {
+      expect(
+        beanLine(
+          bean({
+            roaster: null,
+            bean_roasting_type: undefined,
+            bean_roast_information: undefined,
+            frozenDate: null,
+            unfrozenDate: undefined,
+            frozenId: null,
+          }),
+          ALL,
+        ),
+      ).toEqual({ state: [], others: [] });
+      expect(
+        beanLine(bean({ roaster: '', bean_roasting_type: 'UNKNOWN' }), ALL)
+          .others,
+      ).toEqual([]);
     });
   });
 
-  describe('beanOrigin', () => {
-    const ORIGIN: readonly BeanCardKey[] = [
-      'country',
-      'region',
-      'variety',
-      'processing',
-    ];
+  describe('the country', () => {
+    const country = (...origins: Partial<IBeanInformation>[]) => {
+      const bean = new Bean();
+      bean.bean_information = origins.map(origin);
+      return beanCardValue(bean, 'country');
+    };
 
-    it('names country, region, variety and processing of one origin in one line, as far as recorded', () => {
-      const bean = {
-        bean_information: [
-          origin({
-            country: 'Kenia',
-            region: 'Kiambu',
-            variety: 'SL28, SL34',
-            processing: 'Gewaschen',
-          }),
-        ],
-      };
-      expect(beanOrigin(bean, ORIGIN)).toBe(
-        'Kenia · Kiambu · SL28, SL34 · Gewaschen',
-      );
-      expect(beanOrigin(bean, ['country', 'processing'])).toBe(
-        'Kenia · Gewaschen',
-      );
+    it('is named once for each origin', () => {
+      expect(country({ country: 'Kenia' })).toEqual({ text: 'Kenia' });
       expect(
-        beanOrigin(
-          { bean_information: [origin({ country: 'Kenia' })] },
-          ORIGIN,
+        country(
+          { country: 'Brasilien' },
+          { country: ' ' },
+          { country: 'Kenia' },
+          { country: 'Brasilien' },
         ),
-      ).toBe('Kenia');
+      ).toEqual({ text: 'Brasilien, Kenia' });
+      expect(country({ country: '', region: 'Kiambu' })).toBeUndefined();
     });
 
-    it('names each sort of a blend with its share', () => {
-      const bean = {
-        bean_information: [
-          origin({ country: 'Brasilien', region: 'Cerrado', percentage: 60 }),
-          origin({ country: 'Indien', percentage: '40' as unknown as number }),
-        ],
-      };
-      expect(beanOrigin(bean, ORIGIN)).toBe('60 % Brasilien, 40 % Indien');
-      // Without shares, the countries.
+    it('has the shares of a blend, as far as they are recorded', () => {
       expect(
-        beanOrigin(
-          {
-            bean_information: [
-              origin({ country: 'Brasilien' }),
-              origin({ country: 'Indien' }),
-            ],
-          },
-          ORIGIN,
+        country(
+          { country: 'Brasilien', percentage: 60 },
+          { country: 'Indien', percentage: 40 },
         ),
-      ).toBe('Brasilien, Indien');
+      ).toEqual({ text: '60 % Brasilien, 40 % Indien' });
+      // A single origin needs none.
+      expect(country({ country: 'Kenia', percentage: 100 })).toEqual({
+        text: 'Kenia',
+      });
+    });
+  });
+
+  describe('container and note of the freezer', () => {
+    const kept = (frozenStorageType: unknown, frozenNote: unknown) =>
+      ({ frozenStorageType, frozenNote }) as Pick<
+        Bean,
+        'frozenStorageType' | 'frozenNote'
+      >;
+
+    it('are empty where nothing is recorded', () => {
+      expect(freezerLines(kept('TUBE', ' Unten '))).toEqual({
+        container: 'BEAN_FREEZING_STORAGE_TYPE_TUBE',
+        note: 'Unten',
+      });
+      for (const none of [kept('UNKNOWN', ''), kept(undefined, null)]) {
+        expect(freezerLines(none)).toEqual({ container: '', note: '' });
+      }
     });
 
-    it('is empty without a recorded value, also for stored beans without origins', () => {
-      expect(beanOrigin({ bean_information: [origin()] }, ORIGIN)).toBe('');
-      expect(beanOrigin({}, ORIGIN)).toBe('');
+    it('are shared only where all portions have the same, none of them as well', () => {
+      expect(
+        sharedFreezerLines([kept('TUBE', 'Unten'), kept('TUBE', '')]),
+      ).toEqual({
+        container: 'BEAN_FREEZING_STORAGE_TYPE_TUBE',
+        note: undefined,
+      });
+      expect(
+        sharedFreezerLines([kept('UNKNOWN', ''), kept(undefined, '')]),
+      ).toEqual({ container: '', note: '' });
+    });
+  });
+
+  describe('perKgBasis', () => {
+    const bag = (weight: unknown, cost: unknown) =>
+      ({ weight, cost }) as Pick<Bean, 'weight' | 'cost'>;
+
+    it('sums cost and weight of a bag', () => {
+      expect(perKgBasis([bag(250, 16.9)])).toEqual({ cost: 16.9, weight: 250 });
+      expect(perKgBasis([bag(60, 4), bag('60', '4,5')])).toEqual({
+        cost: 8.5,
+        weight: 120,
+      });
+    });
+
+    it('has none for a kilogram, without a weight or cost, or where a portion lacks one', () => {
+      for (const none of [
+        [bag(1000, 16.9)],
+        [bag(0, 16.9)],
+        [bag(250, 0)],
+        [bag(null, undefined)],
+        [bag(60, 4), bag(60, 0)],
+        [bag(500, 8), bag(500, 8)],
+      ]) {
+        expect(perKgBasis(none)).toBeUndefined();
+      }
     });
   });
 
@@ -698,7 +590,7 @@ describe('bean-card-rules', () => {
       ]);
     });
 
-    it('names neither roaster nor country of a frozen bag', () => {
+    it('names roaster and country of a frozen bag as well', () => {
       const bean = filled();
       bean.frozenDate = '2026-12-01T10:00:00.000Z';
       const settings = {
@@ -706,6 +598,8 @@ describe('bean-card-rules', () => {
         bean_manage_parameters: chosen([]),
       };
       expect(beanLevelKeys(settings, bean, 'detailed').short).toEqual([
+        'roaster',
+        'country',
         'weight',
         'roastingDate',
       ]);
@@ -744,9 +638,6 @@ describe('bean-card-rules', () => {
       const bean = new Bean();
       bean.roast = 'VIENNA_ROAST' as Bean['roast'];
       expect(beanCardValue(bean, 'roast')).toEqual({ text: 'VIENNA_ROAST' });
-      expect(
-        beanSubline(bean, new Set<BeanCardKey>(['roast']), true).others,
-      ).toEqual([{ text: 'VIENNA_ROAST' }]);
     });
 
     it('gives nothing for an unknown or empty value', () => {
@@ -818,7 +709,9 @@ describe('portionLines', () => {
   });
 
   it('gives no grams to a portion without a weight', () => {
-    expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
+    expect(portionLines([portion('A', 1, 0)])[0].grams).toBeUndefined();
+    const [empty] = portionLines([portion('A', 1, 60)], new Map(), () => 60);
+    expect(empty.grams).toBe(0);
   });
 
   it('gives each portion what its brews left of it', () => {

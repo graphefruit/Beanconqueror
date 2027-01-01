@@ -106,7 +106,7 @@ test('freezing a bag in portions creates frozen beans and reduces the bag', asyn
   await toastButton(page, '4 portions frozen: ', 'Show').click();
   await expect(
     page.getByRole('button', {
-      name: new RegExp(`^${BEANS.alpha} ?, Frozen, since .+, 4 portions, `),
+      name: new RegExp(`^${BEANS.alpha} ?, Frozen, since .+ in 4 portions`),
     }),
   ).toBeFocused();
 
@@ -384,7 +384,7 @@ test('an old bean frozen without a weight thaws at once, with undo', async ({
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
 });
 
-test('a frozen portion is brewed from its row and stays frozen', async ({
+test('a frozen portion is thawed from its row and brewed from its sheet, frozen as it is', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -394,14 +394,16 @@ test('a frozen portion is brewed from its row and stays frozen', async ({
   await expect(head).toHaveAttribute('aria-expanded', 'true');
   const card = beanCard(page, BEANS.portion).first();
 
-  // The row first, then its button, which names the portion it brews with.
-  await card.getByRole('button', { name: /^Portion 2, / }).focus();
+  // The row first, then its button, which names the portion it thaws.
+  const row = card.getByRole('button', { name: /^Portion 2, / });
+  await row.focus();
   await page.keyboard.press('Tab');
-  const brew = card.getByRole('button', { name: 'Brew, Portion 2, ZP2' });
-  await expect(brew).toBeFocused();
-  const target = (await brew.boundingBox())!;
-  expect(target.height).toBeGreaterThanOrEqual(40);
-  await page.keyboard.press('Enter');
+  const thaw = card.getByRole('button', { name: 'Thaw, Portion 2, ZP2' });
+  await expect(thaw).toBeFocused();
+  const target = (await thaw.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  await row.click();
+  await page.getByRole('menuitem', { name: 'Brew', exact: true }).click();
   await expectBrewFormOpen(page);
   await saveBrew(page);
 
@@ -439,7 +441,9 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   const head = beanCardHead(page, BEANS.portion).first();
   await expect(head).toHaveAccessibleName(
     // The card stands for both portions: it names neither id.
-    new RegExp(`^${BEANS.portion} ?, Thawed, (?!.*ZP).*2 portions, 160 grams`),
+    new RegExp(
+      `^${BEANS.portion} ?, Thawed, (?!.*ZP).*160 grams in 2 portions`,
+    ),
   );
   await head.click();
   const card = beanCard(page, BEANS.portion).first();
@@ -448,8 +452,10 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   await expect(
     card.getByRole('button', { name: /^Brew, Portion \d, ZP\d$/ }),
   ).toHaveCount(2);
-  // Number and unit are joined by a non-breaking space.
   await expect(
     card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
-  ).toHaveText([/^Portion 1\s·\s80\sg/, /^Portion 2\s·\s80\sg/]);
+  ).toHaveText([
+    /^\s*Portion 1\s*ZP\d\s*Thawed\s· 80\sg/,
+    /^\s*Portion 2\s*ZP\d\s*Thawed\s· 80\sg/,
+  ]);
 });

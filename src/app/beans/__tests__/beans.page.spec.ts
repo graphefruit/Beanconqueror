@@ -256,15 +256,41 @@ describe('BeansPage', () => {
     }
   });
 
-  it('leaves out the states the settings hide, also from a search', () => {
-    settings.update((value) => ({
-      ...value,
-      freeze_coffee_beans: false,
-      show_archived_beans: false,
-    }));
+  it('leaves out the archive where the settings hide it, also from a search', () => {
+    settings.update((value) => ({ ...value, show_archived_beans: false }));
     page().search('a');
 
-    expect(keys()).toEqual(['Alpha', 'Beta']);
+    expect(keys()).toEqual([
+      'Alpha',
+      'Beta',
+      'group-bag-frozen',
+      'Gamma Frozen',
+    ]);
+  });
+
+  it('still finds and offers frozen beans with freezing switched off, as long as there are some', async () => {
+    settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
+    page().search('gamma');
+    expect(keys()).toEqual(['Gamma Frozen']);
+
+    page().search('');
+    let choice: FilterState['show'] = ['frozen'];
+    const opened = sheet((state) => ({ ...state, show: choice }));
+    await page().openFilter();
+    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
+
+    // An archived one is found in the archive, and is none to offer "Frozen" for.
+    entries.set(
+      BEANS.filter((bean) => !bean.frozenDate).concat(
+        storedBean('Old Frozen', { frozenDate: FROZEN, finished: true }),
+      ),
+    );
+    choice = ['open'];
+    await page().openFilter();
+    expect(opened().model.show.options.map(({ value }) => value)).toEqual([
+      'open',
+      'archive',
+    ]);
   });
 
   it('offers the states under "Show" and favourites under "Filter", with their counts, and the properties', async () => {
@@ -314,6 +340,7 @@ describe('BeansPage', () => {
       freeze_coffee_beans: false,
       show_archived_beans: false,
     }));
+    entries.set(BEANS.filter((bean) => !bean.frozenDate));
     const opened = sheet(() => undefined);
 
     await page().openFilter();
@@ -322,11 +349,11 @@ describe('BeansPage', () => {
   });
 
   it('shows the stock again once the settings hide the only state chosen', async () => {
-    sheet((state) => ({ ...state, show: ['frozen'] }));
+    sheet((state) => ({ ...state, show: ['archive'] }));
     await page().openFilter();
-    expect(keys()).toEqual(['group-bag-frozen', 'Gamma Frozen']);
+    expect(keys()).toEqual(['Delta Archive']);
 
-    settings.update((value) => ({ ...value, freeze_coffee_beans: false }));
+    settings.update((value) => ({ ...value, show_archived_beans: false }));
 
     expect(keys()).toEqual(['Alpha', 'Beta']);
     expect(page().chips()).toEqual([]);

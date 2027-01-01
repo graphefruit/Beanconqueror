@@ -17,7 +17,6 @@ import {
   NUMBER,
   TURNS,
 } from './example-grinds';
-import { COMANDANTE } from './example-strip';
 
 /** What a phone of 390 leaves between its edges. */
 const PHONE = 358;
@@ -41,7 +40,6 @@ function onBurrs(text: string, ...last: string[]): GrindView {
     ...NUMBER,
     size: { ...NUMBER.size, text, number: Number(text.replace(',', '.')) },
     widest: '14,5',
-    mill: { ...NUMBER.mill, detail: 'SSP Red' },
     last: last.map((one) => ({ text: one, said: one, stored: one })),
   };
 }
@@ -59,18 +57,13 @@ function onBurrs(text: string, ...last: string[]): GrindView {
     [style.width.px]="width()"
     [dir]="dir()"
   >
-    <app-grind-row
-      [grind]="grind()"
-      [locked]="locked()"
-      (told)="told.push($event)"
-    />
+    <app-grind-row [grind]="grind()" (told)="told.push($event)" />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(PHONE);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly grind = signal<GrindView>(NUMBER);
-  public readonly locked = signal(false);
   public readonly told: Told[] = [];
 }
 
@@ -121,7 +114,7 @@ describe('GrindRowComponent', () => {
     await laidOut();
   }
 
-  it('is read as number, earlier ones, grinder, finer and coarser', () => {
+  it('is read as number, earlier ones, finer and coarser', () => {
     const parts = page
       .all('input, button')
       .map((part) =>
@@ -134,7 +127,6 @@ describe('GrindRowComponent', () => {
       'zuletzt , Mahlgrade mit dieser Bohne ansehen',
       'Mahlgrad 14 übernehmen',
       'Mahlgrad 16 übernehmen',
-      'Mühle: Niche Zero',
       'Feiner, auf 14',
       'Gröber, auf 15',
     ]);
@@ -142,22 +134,15 @@ describe('GrindRowComponent', () => {
     expect(group.ariaLabel).toBe('Mahlgrad');
   });
 
-  it('leads with a number of 48, its name and that of the grinder on one line below', () => {
+  it('leads with a number of 48, its name on one line with those of its keys below', () => {
     expect(getComputedStyle(field()).fontSize).toBe('48px');
-    const [name, grinder, word] = [
-      '.name label',
-      'app-chosen-name',
-      '.word:not(button)',
-    ].map((part) => page.place(part));
+    const [name, word] = ['.name label', '.word:not(button)'].map((part) =>
+      page.place(part),
+    );
 
     expect(page.place('.typed').from).toBeCloseTo(-SET_OUT * 48, 0);
     expect(Math.abs(name.bottom - word.bottom)).toBeLessThan(2);
-    expect(Math.abs(name.bottom - grinder.bottom)).toBeLessThan(3);
     expect(name.top).toBeGreaterThanOrEqual(page.place('.typed').bottom);
-    expect(grinder.from - page.place('.typed').to).toBeCloseTo(
-      12 + SET_OUT * 48,
-      0,
-    );
     expect(page.place('app-step-buttons').to).toBe(PHONE);
   });
 
@@ -203,97 +188,6 @@ describe('GrindRowComponent', () => {
     ]);
   });
 
-  describe('its grinder', () => {
-    const grinder = () => page.place('app-chosen-name');
-    const number = () => page.place('.typed');
-
-    it('stands below the number with its burrs where it finds no room beside it', async () => {
-      expect(grinder().from).toBeGreaterThan(number().to);
-      expect(grinder().top).toBeLessThan(number().bottom + 5);
-
-      await show(CLICKS);
-      expect(accessibleName(key('Mühle'))).toBe(
-        'Mühle: Comandante C40 , Red Clix',
-      );
-      expect(grinder().from).toBe(0);
-      expect(grinder().top).toBeGreaterThanOrEqual(number().bottom);
-      // On one line, and the unit has moved behind the number.
-      expect(grinder().bottom - grinder().top).toBeLessThan(22);
-      const unit = page.place('.name label');
-      expect(unit.from - number().to).toBeCloseTo(4 + SET_OUT * 48, 0);
-      expect(unit.bottom).toBeLessThan(grinder().top + 2);
-    });
-
-    it('stays where it is with every step, as do the earlier ones beside the number', async () => {
-      for (const [language, width] of [
-        ['en', PHONE],
-        ['de', PHONE],
-        ['de', 328],
-      ] as const) {
-        await page.speak(language);
-        await resize(width);
-        const places: number[][] = [];
-        for (const text of ['14,5', '14', '13,5']) {
-          await show(onBurrs(text, '15', '16'));
-          const { from, top } = grinder();
-          places.push([from, top, page.place('.word .text').from]);
-        }
-        const context = `${language}, ${width}`;
-        expect(places[1]).withContext(context).toEqual(places[0]);
-        expect(places[2]).withContext(context).toEqual(places[0]);
-      }
-    });
-
-    it('comes back beside it with a shorter name or on a wider screen', async () => {
-      await show(CLICKS);
-      expect(grinder().from).toBe(0);
-
-      await resize(552);
-      expect(grinder().from).toBeGreaterThan(number().to);
-
-      await resize(PHONE);
-      expect(grinder().from).toBe(0);
-
-      await show({ ...CLICKS, mill: { ...COMANDANTE, detail: undefined } });
-      expect(grinder().from).toBeGreaterThan(number().to);
-    });
-
-    it('opens its chooser, but not in the shot, and says why', async () => {
-      key('Mühle').click();
-      expect(page.host.told).toEqual([{ do: 'open', sheet: 'mill' }]);
-      expect(key('Mühle').getAttribute('aria-haspopup')).toBe('dialog');
-      expect(key('Mühle').getAttribute('aria-describedby')).toBeNull();
-
-      page.host.locked.set(true);
-      await page.drawn();
-      const locked = key('Mühle');
-      locked.click();
-      expect(page.host.told.length).toBe(1);
-      expect(locked.ariaDisabled).toBe('true');
-      expect(locked.getAttribute('aria-haspopup')).toBeNull();
-      const why = document.getElementById(
-        locked.getAttribute('aria-describedby'),
-      );
-      expect(why.textContent.trim()).toBe('während der Brühung gesperrt');
-    });
-
-    it('is underlined where the last choice has brought it along', async () => {
-      await show({ ...NUMBER, mill: { ...NUMBER.mill, fresh: true } });
-      const line = getComputedStyle(page.find('app-chosen-name'), '::after');
-      expect(line.height).toBe('2px');
-      const note = document.getElementById(
-        key('Mühle').getAttribute('aria-describedby'),
-      );
-      expect(note.textContent.trim()).toBe('neu nach dem Wechsel');
-    });
-
-    it('is missing where the brew has no field for one', async () => {
-      await show({ ...NUMBER, mill: undefined });
-      expect(key('Mühle')).toBeUndefined();
-      expect(height()).toBeCloseTo(65.5, 0);
-    });
-  });
-
   describe('without a number', () => {
     it('asks for it with a box, beside it three that were used last, and no steps', async () => {
       await show(NONE);
@@ -306,12 +200,6 @@ describe('GrindRowComponent', () => {
         'Mahlgrad 16 übernehmen',
       ]);
       expect(page.all('app-step-buttons')).toEqual([]);
-    });
-
-    it('has its grinder in the middle of the box where nobody has used it before', async () => {
-      await show({ ...NONE, last: [] });
-      expect(page.all('app-earlier-grinds')).toEqual([]);
-      expect(middle('app-chosen-name')).toBeCloseTo(middle('.box'), 0);
     });
 
     it('keeps the field, and what is typed there, as it becomes the number', async () => {
@@ -420,13 +308,6 @@ describe('GrindRowComponent', () => {
       expect(nameOf(document.activeElement)).toBe('Feiner, auf 14');
     });
 
-    it('on the grinder where there is no step', async () => {
-      await show(NONE);
-      key('Mahlgrad 16').focus();
-      await show({ ...NONE, size: TURNS.size, last: [] });
-      expect(nameOf(document.activeElement)).toBe('Mühle: Niche Zero');
-    });
-
     it('and takes none that was somewhere else', async () => {
       await show(NONE);
       await show(NUMBER);
@@ -467,13 +348,12 @@ describe('GrindRowComponent', () => {
     const longest: GrindView = {
       ...CLICKS,
       size: { ...CLICKS.size, text: '112,5', number: 112.5 },
-      mill: { ...COMANDANTE, name: 'Mahlkönig EK43 S', detail: 'Turkish' },
     };
     /** With burrs that find no room beside the number, whose name does then. */
     const besideNumber: Record<string, GrindView> = {
-      ofOther: { ...OF_OTHER, mill: longest.mill },
-      ofNone: { ...NONE, mill: longest.mill },
-      foreign: { ...FOREIGN, mill: longest.mill },
+      ofOther: OF_OTHER,
+      ofNone: NONE,
+      foreign: FOREIGN,
     };
     const SIZES = [
       [PHONE, 100],
@@ -525,42 +405,6 @@ describe('GrindRowComponent', () => {
         const seen = page.all('.earlier').filter(isSeen).map(nameOf);
         expect(seen.length).withContext(grind.size.text).toBe(2);
       }
-    });
-
-    it('has two of them also with burrs on a line below, where the name of the number gives way', async () => {
-      const seen = () => page.all('.earlier').filter(isSeen).map(nameOf);
-      for (const [language, width] of [
-        ['en', PHONE],
-        ['de', 328],
-        ['de', 296],
-      ] as const) {
-        await page.speak(language);
-        await resize(width);
-        for (const [text, ...last] of [
-          ['14,5', '14', '16'],
-          ['14', '14,5', '16'],
-        ]) {
-          await show(onBurrs(text, ...last));
-          const context = `${language}, ${width}: ${text}`;
-          expect(page.all('.below').length).withContext(context).toBe(1);
-          // Beside the keys of a phone of 320 a longer one takes the room of the second.
-          const count = width === 296 && text === '14' ? 1 : 2;
-          expect(seen().length).withContext(context).toBe(count);
-          expect(isSeen(page.find('.name')))
-            .withContext(context)
-            .toBeFalse();
-          expect(field().ariaLabel).toContain(
-            language === 'de' ? 'Mahl' : 'Gr',
-          );
-        }
-      }
-
-      // It stays where nothing else needs the room, and so does a unit.
-      await show({ ...onBurrs('14,5'), last: [] });
-      expect(isSeen(page.find('.name'))).toBeTrue();
-      await show(CLICKS);
-      expect(page.all('.below').length).toBe(1);
-      expect(isSeen(page.find('.name'))).toBeTrue();
     });
 
     it('is touched down to the lower edge of what was used before, not on the grinder there', async () => {
@@ -645,30 +489,6 @@ describe('GrindRowComponent', () => {
         }
       }
     });
-
-    it('goes below a number that gets longer while it is typed', async () => {
-      await show({ ...NUMBER, mill: { ...COMANDANTE, detail: undefined } });
-      const grinder = () => page.place('app-chosen-name').from;
-      expect(grinder()).toBeGreaterThan(0);
-
-      tapField(field(), 0);
-      typeKeys('123456');
-      await page.drawn();
-      expect(grinder()).toBe(0);
-    });
-  });
-
-  it('is one below the other at large text: grinder, number with its steps, earlier ones', async () => {
-    await resize(296, 200);
-    const [grinder, number, earlier] = [
-      'app-chosen-name',
-      '.typed',
-      'app-earlier-grinds',
-    ].map((part) => page.place(part));
-    expect(number.top).toBeGreaterThanOrEqual(grinder.bottom);
-    expect(earlier.top).toBeGreaterThan(number.bottom);
-    expect(page.place('.ring').top).toBeGreaterThan(grinder.bottom);
-    expect(page.place('app-step-buttons').to).toBe(296);
   });
 
   it('turns round from right to left, its number is read as ever', async () => {
@@ -676,9 +496,6 @@ describe('GrindRowComponent', () => {
     await page.drawn();
     expect(page.place('.typed').from).toBe(0);
     expect(page.place('app-step-buttons').to).toBe(PHONE);
-    expect(page.place('app-chosen-name').from).toBeGreaterThan(
-      page.place('.typed').to,
-    );
     expect(getComputedStyle(page.find('.number')).direction).toBe('ltr');
   });
 });

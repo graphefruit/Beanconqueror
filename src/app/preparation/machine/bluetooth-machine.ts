@@ -17,16 +17,10 @@ import {
   TEMPERATURE_MS,
 } from '../../../services/move2-reading';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { NearbyState } from '../../equipment/nearby-devices.component';
 
 type Method = DeepReadonly<IPreparation>;
 type Connection = DeepReadonly<IConnectedPreparationDevice>;
-
-/**
- * How it stands with the machine: `silent` is connected without a value,
- * `lost` was connected and is not any more.
- */
-export type BluetoothMachineState =
-  'none' | 'connecting' | 'connected' | 'silent' | 'failed' | 'lost';
 
 /**
  * The connection of the wizard to a machine over Bluetooth. It only reads. The
@@ -38,7 +32,7 @@ export class BluetoothMachine {
   private readonly link = inject(MachineLink);
 
   private readonly chosen = signal<FoundMachine | undefined>(undefined);
-  private readonly now = signal<BluetoothMachineState>('none');
+  private readonly now = signal<NearbyState>('none');
   private readonly reported = signal<BluetoothValues | undefined>(undefined);
   public readonly machine = this.chosen.asReadonly();
   public readonly state = this.now.asReadonly();

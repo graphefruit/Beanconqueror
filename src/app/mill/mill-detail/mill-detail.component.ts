@@ -56,7 +56,10 @@ import {
   millLead,
 } from '../../../stores/mills/mill-card-rules';
 import { detailBurrs } from '../../../stores/mills/mill-detail-rules';
-import { scaleSummary } from '../../../stores/mills/mill-form-rules';
+import {
+  scaleSummary,
+  speedSummary,
+} from '../../../stores/mills/mill-form-rules';
 import { MillStore, toLegacyMill } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillFormFocus } from '../mill-form/mill-form.component';
@@ -464,15 +467,7 @@ export class MillDetailComponent {
     const mill = this.mill();
     const short = scaleSummary(grindScaleOf(mill), this.language());
     const scale = this.t(short.key, short.params);
-    const range =
-      mill.has_adjustable_speed && mill.speed_range
-        ? mill.speed_range
-        : undefined;
-    const speed = range
-      ? this.speedRange(range, 'MILL_DETAIL_SPEED_RANGE')
-      : this.t(
-          mill.has_adjustable_speed ? 'MILL_DETAIL_ON' : 'MILL_DETAIL_OFF',
-        );
+    const speed = speedSummary(mill, this.language());
     const timer = this.t(mill.has_timer ? 'MILL_DETAIL_ON' : 'MILL_DETAIL_OFF');
     const row = (
       focus: MillFormFocus,
@@ -490,8 +485,8 @@ export class MillDetailComponent {
       row(
         'speed',
         'MILL_SPEED',
-        speed,
-        range ? this.speedRange(range, 'MILL_DETAIL_SPEED_RANGE_SAY') : speed,
+        this.t(speed.key, speed.params),
+        this.t(speed.said, speed.params),
       ),
       row('timer', 'MILL_TIMER', timer),
     ];
@@ -503,16 +498,6 @@ export class MillDetailComponent {
 
   protected async showPhotos(): Promise<void> {
     await this.uiImage.viewPhotos(toLegacyMill(this.mill()));
-  }
-
-  private speedRange(
-    range: { readonly min: number; readonly max: number },
-    key: string,
-  ): string {
-    return this.t(key, {
-      min: this.number(range.min),
-      max: this.number(range.max),
-    });
   }
 
   private number(value: number): string {

@@ -24,6 +24,7 @@ import {
   MillFormComponent,
   MillFormFocus,
 } from '../mill-form/mill-form.component';
+import { MILLS_PATH } from '../mill-link';
 import { MillMenu } from '../mill-menu';
 import { MillDetailComponent } from './mill-detail.component';
 
@@ -80,7 +81,7 @@ export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
   public readonly uuid = input<string | undefined>(undefined);
 
   protected readonly entries = inject(MillStore).entries;
-  protected readonly listRoute = '/home/profile/mills';
+  protected readonly listRoute = MILLS_PATH;
   protected override readonly tracking = MILL_TRACKING;
   protected readonly mill = this.entry;
 

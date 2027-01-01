@@ -40,6 +40,8 @@ export interface BeanStock {
   readonly isLow: boolean;
   /** "12 days old"; none without a roasting date. */
   readonly age?: string;
+  /** The same beside a rest, "12 days". */
+  readonly ageShort?: string;
   /** Below a dose that is larger: "only 9.4 g left in the bag". */
   readonly tooMuch?: string;
 }
@@ -73,7 +75,8 @@ export function brewBeanLines(
   sources: BeanLineSources,
 ): BeanLine[] {
   const { beanOf, usageOf, titlesOf, isToCome } = sources;
-  const parts = beanPartsOfBrew(brew, { has: (uuid) => !!beanOf(uuid) });
+  // Each that is gone has a line of its own, in whose place its grams stand.
+  const parts = beanPartsOfBrew(brew);
   const titles = titlesOf(parts);
   return parts.map((part, index) => {
     const bean = beanOf(part.bean);
@@ -102,13 +105,13 @@ export function beanStock(
   const left = beanRemaining(bean, { grams: usage?.grams ?? 0 });
   const age = ageText(bean, usage?.lastBrewAt, words);
   if (left.level === undefined) {
-    return { isLow: false, ...(age && { age }) };
+    return { isLow: false, ...age };
   }
   const isTooMuch = takes > left.grams;
   return {
     rest: restText(left.grams, isTooMuch, words),
     isLow: left.low,
-    ...(age && { age }),
+    ...age,
     ...(isTooMuch && { tooMuch: tooMuchText(left.grams, words) }),
   };
 }
@@ -143,13 +146,16 @@ function ageText(
   bean: StockBean,
   lastBrewAt: number | undefined,
   { at, t, language }: StockWords,
-): string | undefined {
+): Pick<BeanStock, 'age' | 'ageShort'> {
   // An archived bean is as old as at its last brew, but no older than at this one.
   const until = Math.min(lastBrewAt ?? Infinity, at / 1000);
   const days = shownAgeInDays(bean, at, until);
   if (days === undefined) {
-    return undefined;
+    return {};
   }
-  const { key, params } = countKey('BEAN_AGE.DAYS_OLD', days, language);
-  return t(key, params);
+  const textOf = (age: 'DAYS_OLD' | 'DAYS') => {
+    const { key, params } = countKey(`BEAN_AGE.${age}`, days, language);
+    return t(key, params);
+  };
+  return { age: textOf('DAYS_OLD'), ageShort: textOf('DAYS') };
 }

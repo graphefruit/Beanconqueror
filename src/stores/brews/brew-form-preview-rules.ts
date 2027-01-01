@@ -19,8 +19,10 @@ export interface PreviewFacts extends Pick<CardFacts, 'hasValue'> {
 /** On the head each field has its place, whatever order somebody has chosen. */
 const ROWS_OF_HEAD: readonly (readonly BrewFieldKey[])[] = [
   ['bean_type'],
-  ['method_of_preparation', 'mill'],
-  ['grind_size', 'grind_weight', 'target_weight', 'brew_quantity'],
+  ['bean_weight_in', 'grind_weight'],
+  ['method_of_preparation'],
+  ['mill'],
+  ['grind_size', 'target_weight', 'brew_quantity'],
   ['brew_ratio', 'brew_temperature'],
 ];
 
@@ -32,7 +34,6 @@ export function formPreview(
   const facts: CardFacts = {
     done: false,
     stored: false,
-    severalBeans: false,
     grindInWords: false,
     firstRecipe: false,
     // What an espresso is to weigh, its machine or an earlier brew says, not its fields.
@@ -43,7 +44,10 @@ export function formPreview(
     ),
     hasValue,
   };
-  const onHead = fieldsAt('plate', shown, facts);
+  const onHead = [
+    ...fieldsAt('beans', shown, facts),
+    ...fieldsAt('plate', shown, facts),
+  ];
   return {
     head: ROWS_OF_HEAD.map((row) =>
       row.filter((key) => onHead.includes(key)),
