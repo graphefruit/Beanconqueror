@@ -388,9 +388,15 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.url).toBe(
         'http://192.168.1.50/off',
       );
-      expect(harness.element.textContent).toContain(
+      const warning = harness.element.querySelector('app-note-line.warn.quiet');
+      expect(warning?.textContent.trim()).toBe(
         harness.t('BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING'),
       );
+      expect(
+        warning?.querySelector('ion-icon')?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      // A line of the card like the others, not a block of colour.
+      expect(warning?.closest('ion-item').getAttribute('color')).toBeNull();
     });
 
     it('saves a typed address once, when the field is left, not per key', async () => {
