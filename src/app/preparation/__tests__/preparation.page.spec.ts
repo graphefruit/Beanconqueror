@@ -80,6 +80,7 @@ let asked = 0;
 })
 class FormStub {
   public readonly preparation = input<DeepReadonly<IPreparation>>();
+  public readonly copyOf = input<DeepReadonly<IPreparation>>();
   public readonly closed = output<boolean>();
 
   public confirmLeave(): Promise<boolean> {
@@ -1149,6 +1150,40 @@ describe('PreparationPage', () => {
           await new Promise((resolve) => requestAnimationFrame(resolve));
         }
         expect(onEdit()).toBeTrue();
+      });
+
+      it('is copied there, too, marked in the list, and the copy shown once it is added', async () => {
+        await render();
+        await page().act(entries()[1], 'REPEAT');
+        await settle();
+
+        expect(menu.run.calls.count()).toBe(0);
+        expect(form()?.copyOf()?.name).toBe('V60');
+        expect(form()?.preparation()).toBeUndefined();
+        expect(page().paneKey()).toBe('V60');
+
+        entries.update((all) => [...all, preparation('Copy of V60')]);
+        form()?.closed.emit(true);
+        await settle();
+        expect(form()).toBeUndefined();
+        expect(page().paneKey()).toBe('Copy of V60');
+
+        // Edited after that, it is no copy.
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+        expect(form()?.copyOf()).toBeUndefined();
+        expect(form()?.preparation()?.name).toBe('V60');
+      });
+
+      it('shows the method again once its copy was given up', async () => {
+        await render();
+        await page().act(entries()[1], 'REPEAT');
+        await settle();
+
+        form()?.closed.emit(false);
+        await settle();
+
+        expect(page().paneKey()).toBe('V60');
       });
 
       it('stays open, and alone, when the tablet is turned', async () => {

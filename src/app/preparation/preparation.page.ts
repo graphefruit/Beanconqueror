@@ -40,7 +40,6 @@ import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state
 import {
   FilterSheetComponent,
   FilterSheetModel,
-  FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
@@ -109,6 +108,7 @@ import {
   PREPARATION_FORM_TITLE,
   PreparationFormComponent,
 } from './preparation-edit/preparation-form.component';
+import { fromFilterState, toFilterState } from './preparation-filter-state';
 import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
@@ -194,10 +194,14 @@ export class PreparationPage {
   public readonly paneTitle = PREPARATION_PANE_TITLE;
   public readonly formTitle = PREPARATION_FORM_TITLE;
   /**
-   * The method edited in the column, as it was when its form opened: a copy the store
-   * hands later would reset the form.
+   * The method edited or copied in the column, as it was when its form opened: a copy the
+   * store hands later would reset the form.
    */
   public readonly editing = signal<PreparationEntry | undefined>(undefined);
+  /** The form adds a copy of it: the uuids of the methods there were before. */
+  public readonly copiedAmong = signal<ReadonlySet<string> | undefined>(
+    undefined,
+  );
   private readonly form = viewChild(PreparationFormComponent);
   /** The form stays, and alone, when the tablet is turned. */
   public readonly layout = computed((): SplitShown =>
@@ -534,9 +538,17 @@ export class PreparationPage {
     return left;
   }
 
-  /** The form in the column is done: back to the detail, with the focus on its Edit. */
-  public formClosed(): void {
-    this.chosen.set(this.paneKey());
+  /**
+   * The form in the column is done: back to the detail, of a copy once it is added, with
+   * the focus on its Edit.
+   */
+  public formClosed(saved: boolean): void {
+    const before = this.copiedAmong();
+    const added =
+      saved && before
+        ? this.entries().find((entry) => !before.has(entry.config.uuid))
+        : undefined;
+    this.chosen.set(added?.config.uuid ?? this.paneKey());
     this.editing.set(undefined);
     focusAfterRender(
       this.injector,
@@ -556,8 +568,17 @@ export class PreparationPage {
       await this.openMachine(preparation);
       return;
     }
-    if (role === (PREPARATION_ACTION.EDIT as string) && this.split()) {
+    const copies = role === (PREPARATION_ACTION.REPEAT as string);
+    if (
+      (copies || role === (PREPARATION_ACTION.EDIT as string)) &&
+      this.split()
+    ) {
       if (await this.choose(preparation)) {
+        this.copiedAmong.set(
+          copies
+            ? new Set(this.entries().map((entry) => entry.config.uuid))
+            : undefined,
+        );
         this.editing.set({ ...preparation });
       }
       return;
@@ -669,26 +690,6 @@ export class PreparationPage {
       this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
-}
-
-function toFilterState(state: PreparationListState): FilterState {
-  return {
-    sort: state.sort,
-    reversed: state.reversed,
-    only: state.show === 'archive' ? ['archive'] : [],
-    picked: state.styles,
-  };
-}
-
-/** The sheet sets only the values the list offered it. */
-function fromFilterState(state: FilterState): PreparationListState {
-  return {
-    ...DEFAULT_LIST_STATE,
-    sort: state.sort as ListSort,
-    reversed: state.reversed,
-    show: state.only.includes('archive') ? 'archive' : 'active',
-    styles: state.picked as PREPARATION_STYLE_TYPE[],
-  };
 }
 
 export default PreparationPage;

@@ -388,6 +388,45 @@ test('methods: edited in the right column, asks before changes are lost', async 
   await expect(edit('Ibrik')).toBeFocused();
 });
 
+test('methods: copied in the right column, where the copy shows once it is saved', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithPreparations(page);
+  const card = (name: string) => preparationCardHead(page, name);
+  const detail = (name: string) => page.getByRole('region', { name });
+  const copy = `Copy of ${PREPARATIONS.v60}`;
+  await card(PREPARATIONS.v60).click();
+  const duplicate = async () => {
+    await detail(PREPARATIONS.v60)
+      .getByRole('button', { name: `More actions for ${PREPARATIONS.v60}` })
+      .click();
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  };
+  await duplicate();
+
+  const form = page.getByRole('region', { name: 'Edit preparation' });
+  const name = form.getByRole('textbox', { name: 'Name' });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue(copy);
+  await expect(card(PREPARATIONS.v60)).toHaveAttribute('aria-current', 'true');
+  await name.fill('Dropped');
+  await card(PREPARATIONS.jebena).click();
+  await answerDiscardQuestion(page, 'Discard');
+  await expect(detail(PREPARATIONS.jebena)).toBeVisible();
+
+  await card(PREPARATIONS.v60).click();
+  await duplicate();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(card(copy)).toHaveAttribute('aria-current', 'true');
+  await expect(
+    detail(copy).getByRole('button', { name: 'Edit preparation' }),
+  ).toBeFocused();
+});
+
 test('the keys of a warning stand beside each other from the edge of its text', async ({
   page,
 }) => {

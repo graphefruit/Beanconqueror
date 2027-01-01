@@ -81,7 +81,12 @@
     @if (editing(); as edited) {
       <!-- Another method, or the same one again after its input was given up, gets a form of its own. -->
       @for (preparation of [edited]; track preparation) {
-        <app-preparation-form class="ion-page" [preparation]="preparation" (closed)="formClosed()" />
+        <app-preparation-form
+          class="ion-page"
+          [preparation]="copiedAmong() ? undefined : preparation"
+          [copyOf]="copiedAmong() ? preparation : undefined"
+          (closed)="formClosed($event)"
+        />
       }
     } @else if (split()) {
       @if (connecting(); as preparation) {
@@ -95,6 +100,7 @@
         <app-preparation-detail-pane
           [preparation]="preparation"
           (edit)="act(preparation, 'EDIT')"
+          (duplicate)="act(preparation, 'REPEAT')"
           (machine)="openMachine(preparation)"
           (gone)="chosen.set(null)"
         />
