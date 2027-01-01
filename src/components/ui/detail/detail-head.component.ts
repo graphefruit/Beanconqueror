@@ -1,11 +1,13 @@
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   input,
+  Signal,
   signal,
   untracked,
   viewChild,
@@ -25,12 +27,17 @@ import { largeTextOfApp } from '../cell-grid/large-text';
  * heart, trophy); what follows the head (`[bqBelow]`, the rest of a bag)
  * spans the card. The name is never cut: it wraps between words, and where
  * one word does not fit beside the picture, or at 200 % text, the picture
- * goes and the marks move below.
+ * goes and the marks move below. With `dark` it is no card: it goes on with the
+ * dark head above it, its picture 96 and its words in the middle beside it.
  */
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bare]': 'bare()', '[class.bq-large]': 'large()' },
+  host: {
+    '[class.bare]': 'bare()',
+    '[class.bq-large]': 'large()',
+    '[class.bq-on-head]': 'dark()',
+  },
   styles: `
     /* A card: 12 round, 14 above and below, its words above those of the
        groups (app-detail-group). */
@@ -43,6 +50,42 @@ import { largeTextOfApp } from '../cell-grid/large-text';
       box-shadow:
         var(--bq-shadow-card),
         inset 0 0 0 1px var(--bq-border-card);
+    }
+
+    :host(.bq-on-head) {
+      position: relative;
+      isolation: isolate;
+      padding: calc(var(--bq-space-1) / 2) var(--bq-gutter)
+        calc(var(--bq-space-3) + 2px);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+
+      .head {
+        column-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+      }
+
+      /* The name and the line below it share the height of the picture around their middle. */
+      .name {
+        align-self: end;
+      }
+    }
+
+    /* From edge to edge and on above the screen, as the band of a list (app-list-head). */
+    :host(.bq-on-head)::before,
+    :host(.bq-on-head)::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-image: conic-gradient(var(--bq-head) 0 0) fill 0 / 0 / 100vh 100vw
+        0;
+    }
+
+    :host(.bq-on-head)::after {
+      inset-block-start: auto;
+      height: 2px;
+      border-image: conic-gradient(var(--bq-head-line) 0 0) fill 0 / 0 / 0 100vw;
     }
 
     .head {
@@ -192,6 +235,11 @@ export class DetailHeadComponent {
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 
+  /** Goes on with the dark head of the page, in its content. */
+  public readonly dark = input(false, { transform: booleanAttribute });
+  /** Whether it has rolled away under the bar. */
+  public readonly rolled: Signal<boolean>;
+
   private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
   private readonly textScale = appTextScale();
   private readonly windowSize = windowSizes();
@@ -210,7 +258,7 @@ export class DetailHeadComponent {
 
   public constructor() {
     // The bar says the name once it has rolled away.
-    rollsAwayUnderBar(this);
+    this.rolled = rollsAwayUnderBar(this).rolled;
     afterRenderEffect(() => {
       this.words();
       this.textScale();

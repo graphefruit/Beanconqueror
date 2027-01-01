@@ -173,4 +173,30 @@ describe('detail building blocks', () => {
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(heading.textContent).toBe('Recipe');
   });
+
+  it('goes on with the dark head of the page, and tells once it has rolled away', async () => {
+    const fixture = TestBed.createComponent(DetailHeadComponent);
+    fixture.componentRef.setInput('name', 'Move 2');
+    fixture.componentRef.setInput('dark', true);
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).classList).toContain(
+      'bq-on-head',
+    );
+    expect(fixture.componentInstance.rolled()).toBeDefined();
+  });
+
+  it('puts a sign before the heading of a group, which still is its name', async () => {
+    const fixture = TestBed.createComponent(DetailGroupComponent);
+    fixture.componentRef.setInput('heading', 'Nearby');
+    fixture.componentRef.setInput('icon', 'bluetooth-outline');
+    fixture.componentRef.setInput('rows', true);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('h3').textContent).toBe('Nearby');
+    expect(
+      element.querySelector('h3 ion-icon').getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
 });
