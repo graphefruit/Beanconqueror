@@ -104,9 +104,8 @@ describe('ListRowComponent with its picture at the edge', () => {
     sign()
       .getAnimations()
       .forEach((turning) => turning.finish());
-    expect(getComputedStyle(sign()).transform).toBe(
-      'matrix(-1, 0, 0, 1, 0, 0)',
-    );
+    // It turns its drawing itself there; turned once more it would point away again.
+    expect(getComputedStyle(sign()).transform).toBe('none');
   });
 
   it('leaves the name the room up to the arrow, which stands 6 off the edge, in lines of 1.3', () => {

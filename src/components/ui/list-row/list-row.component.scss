@@ -112,10 +112,6 @@
   transform: rotate(180deg);
 }
 
-.forward:dir(rtl) {
-  transform: scaleX(-1);
-}
-
 .lead {
   flex: none;
 

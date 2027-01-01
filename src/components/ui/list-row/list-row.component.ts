@@ -174,7 +174,6 @@ export interface SublineGroup {
         @if (checked() === undefined && !objectCard()) {
           <ion-icon
             class="chevron"
-            [class.forward]="current() !== undefined"
             [name]="
               current() === undefined
                 ? 'chevron-down-outline'
