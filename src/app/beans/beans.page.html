@@ -1,4 +1,4 @@
-<app-split-view [show]="layout()" [labelledBy]="forming() ? 'bean-form-title' : 'bean-pane-title'">
+<app-split-view [show]="layout()" [labelledBy]="paneTitle()">
   <div bqList class="column">
     <ion-header>
       <app-header>
@@ -80,8 +80,6 @@
               (acted)="act(bean, $event)"
               (moreAsked)="more(bean)"
             />
-          } @empty {
-            <h2 id="bean-pane-title" class="visually-hidden">{{ 'BEAN_DETAIL_TITLE' | translate }}</h2>
           }
         }
       }

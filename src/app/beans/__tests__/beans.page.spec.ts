@@ -23,6 +23,7 @@ import {
   FilterSheetModel,
   FilterState,
 } from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { VirtualListComponent } from '../../../components/virtual-list/virtual-list.component';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
@@ -1263,6 +1264,57 @@ describe('BeansPage', () => {
       expect(page().currentKey()).toBe('New');
     });
 
+    it('shows the new bean also where its form opened over the list, before the tablet was unfolded', async () => {
+      split.set(false);
+      await fixture.whenStable();
+      helper.openBeanForm.and.callFake(() => {
+        split.set(true);
+        entries.update((all) => [...all, storedBean('New')]);
+        return Promise.resolve(undefined);
+      });
+
+      await page().add();
+      await shows(() => detailName() === 'New');
+
+      expect(page().currentKey()).toBe('New');
+    });
+
+    it('focuses the card of the new bean in a long list once its form, turned upright, is saved', async () => {
+      entries.update((all) => [
+        ...all,
+        ...Array.from({ length: 60 }, (_, at) =>
+          storedBean(`Extra ${String(at).padStart(2, '0')}`),
+        ),
+      ]);
+      await page().add();
+      await fixture.whenStable();
+      split.set(false);
+      await fixture.whenStable();
+      const scroll = spyOn(
+        fixture.debugElement.query(By.directive(VirtualListComponent))
+          .componentInstance as VirtualListComponent<unknown>,
+        'scrollToKey',
+      ).and.callThrough();
+
+      entries.update((all) => [...all, storedBean('New')]);
+      form().closed.emit(true);
+      await fixture.whenStable();
+
+      expect(scroll).toHaveBeenCalledOnceWith('New');
+    });
+
+    it('marks the card of the bean in the form, and none once that bean is archived', async () => {
+      await page().act(row('Alpha').bean, BEAN_ACTION.EDIT);
+      await fixture.whenStable();
+      expect(page().currentKey()).toBe('Alpha');
+
+      change('Alpha', { finished: true });
+      await fixture.whenStable();
+
+      expect(form().bean().name).toBe('Alpha');
+      expect(page().currentKey()).toBeUndefined();
+    });
+
     it('goes back to the bean before when nothing was added', async () => {
       await page().tap(row('Beta'));
       await page().add();
@@ -1351,7 +1403,10 @@ describe('BeansPage', () => {
       entries.update((all) => all.filter(({ name }) => name !== 'Beta'));
       await fixture.whenStable();
       // The last one in stock: nothing beside the empty list.
-      expect(detailName()).toBe('BEAN_DETAIL_TITLE');
+      expect(detailName()).toBeUndefined();
+      expect(
+        root.querySelector('.bq-split-detail')?.hasAttribute('aria-labelledby'),
+      ).toBeFalse();
       expect(page().empty()).toBeDefined();
     });
 

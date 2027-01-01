@@ -210,6 +210,7 @@ interface ShownGroup {
   templateUrl: './beans-detail.component.html',
   styleUrls: ['./beans-detail.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.in-pane]': 'inPane()' },
   imports: [
     TranslatePipe,
     PhotoViewComponent,

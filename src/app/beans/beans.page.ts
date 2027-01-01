@@ -385,10 +385,19 @@ export class BeansPage {
     return bean ? [bean] : [];
   });
   /** The card marked in the list: the one of the bean shown or edited beside it. */
-  public readonly currentKey = computed(() =>
-    this.forms().some((form) => !form.bean)
-      ? undefined
-      : this.rowOf(this.chosen())?.key,
+  public readonly currentKey = computed(() => {
+    const [form] = this.forms();
+    // Archived by a brew from its card, the bean in the form is no longer the chosen one.
+    const uuid = form ? form.bean?.config.uuid : this.chosen();
+    return this.rowOf(uuid)?.key;
+  });
+  /** The heading that names the right column, which is no region without a bean or a form. */
+  public readonly paneTitle = computed(() =>
+    this.forming()
+      ? 'bean-form-title'
+      : this.beside().length > 0
+        ? 'bean-pane-title'
+        : undefined,
   );
   /** Counted over all stored beans, so thawed portions keep their place. */
   public readonly portionNumbers = computed(() =>
@@ -639,9 +648,14 @@ export class BeansPage {
       await this.openForm({ aiImport, before: this.storedUuids() });
       return;
     }
-    await this.handOver(
-      await this.uiBeanHelper.openBeanForm({ quickStart: true, aiImport }),
-    );
+    const before = this.storedUuids();
+    const role = await this.uiBeanHelper.openBeanForm({
+      quickStart: true,
+      aiImport,
+    });
+    // The tablet may have been turned or unfolded meanwhile.
+    this.showAdded(before);
+    await this.handOver(role);
   }
 
   /** From a new bean to the scan or the import from photos. */
@@ -701,7 +715,12 @@ export class BeansPage {
       this.showAdded(form.before);
     }
     if (!this.split()) {
-      this.focusCard(this.currentKey());
+      const key = this.currentKey();
+      if (key !== undefined) {
+        // The list draws only the cards near the screen.
+        this.list()?.scrollToKey(key);
+        this.focusCard(key);
+      }
       return;
     }
     focusAfterRender(this.injector, () => {

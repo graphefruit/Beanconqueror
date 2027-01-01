@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { doubleTextSize } from './support/axe';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
 import {
@@ -18,6 +19,7 @@ import { detailBarButton, details, detailTitle } from './support/details';
 import { answerDiscardQuestion, discardQuestion } from './support/discard';
 import { measureLayout } from './support/layout';
 import { mainNavItem } from './support/navigation';
+import { scrollToEnd } from './support/virtual-list';
 
 /**
  * The beans on a tablet: list and bean side by side when it lies across, a card chooses what the
@@ -50,21 +52,12 @@ test.describe('across', () => {
       'aria-current',
       'true',
     );
-    await head.scrollIntoViewIfNeeded();
-    const scrolled = () =>
-      beanList(page).evaluate(
-        (list) =>
-          list.closest('ion-content')!.getBoundingClientRect().top -
-          list.getBoundingClientRect().top,
-      );
-    const before = await scrolled();
     await head.click();
 
     const bean = pane(page, BEANS.blend);
     await expect(bean).toBeVisible();
     await expect(head).toHaveAttribute('aria-current', 'true');
     await expect(head).toHaveAttribute('aria-expanded', 'false');
-    expect(await scrolled()).toBeCloseTo(before, 0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Below the title of the list: the bar, the name and the groups a level each.
@@ -86,6 +79,47 @@ test.describe('across', () => {
     await expect(head).toHaveAttribute('aria-expanded', 'true');
     await head.click();
     await expect(head).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('on a narrow column the cards keep the margin of the page once, and the keys at the foot stay within them at large text', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 951, height: 669 });
+    const shown = pane(page, BEANS.alpha);
+    /** The room at each side of `part` in the right column. */
+    const room = async (part: Locator, name = BEANS.alpha) => {
+      const column = (await pane(page, name).boundingBox())!;
+      const { x, width } = (await part.boundingBox())!;
+      return [x - column.x, column.x + column.width - x - width];
+    };
+    const roast = shown.getByRole('region', { name: 'Roast', exact: true });
+    expect(await room(roast)).toEqual([24, 24]);
+
+    await doubleTextSize(page);
+    for (const name of ['Buy again', 'Brew']) {
+      const key = shown.getByRole('button', { name, exact: true });
+      for (const side of await room(key)) {
+        expect(side).toBeGreaterThanOrEqual(24);
+      }
+    }
+  });
+
+  test('the headings of the form stand below its title, and that below the one of the list', async ({
+    page,
+  }) => {
+    await pane(page, BEANS.alpha)
+      .getByRole('button', { name: 'Edit bean' })
+      .click();
+    const form = pane(page, 'Edit bean');
+    await expect(
+      form.getByRole('heading', { name: 'Edit bean' }),
+    ).toHaveAttribute('aria-level', '2');
+    // Playwright takes the level of an h2 from its tag, a browser from aria-level.
+    for (const name of ['Roast', 'Origin', 'Tasting']) {
+      await expect(
+        form.getByRole('heading', { name, exact: true }),
+      ).toHaveAttribute('aria-level', '3');
+    }
   });
 
   test('the cards of the column are as wide as in any pane, in the middle of it, and nothing scrolls sideways', async ({
@@ -245,6 +279,64 @@ test.describe('across', () => {
     await expect(beanList(page)).toBeVisible();
     await expect(name).toHaveValue('Alpha Neu');
   });
+});
+
+test.describe('with a long list', () => {
+  test('across, the list keeps its place when a card is chosen', async ({
+    page,
+  }) => {
+    test.skip(!isAcross(page), 'Upright, the list is as on a phone');
+    await startWithBeans(page, { extraBeans: 40 });
+    await expect(pane(page, BEANS.alpha)).toBeVisible();
+    await scrollToEnd(beanList(page));
+    const scrolled = () =>
+      beanList(page).evaluate(
+        (list) =>
+          list.closest('ion-content')!.getBoundingClientRect().top -
+          list.getBoundingClientRect().top,
+      );
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(1000);
+
+    await beanCardHead(page, BEANS.blend).click();
+
+    await expect(pane(page, BEANS.blend)).toBeVisible();
+    expect(await scrolled()).toBeCloseTo(before, 0);
+  });
+
+  test('a new bean saved after the tablet was turned upright has the focus on its card', async ({
+    page,
+  }) => {
+    test.skip(!isAcross(page), 'Begun across');
+    const across = page.viewportSize()!;
+    await startWithBeans(page, { extraBeans: 40 });
+    await page.getByRole('button', { name: 'Add bean' }).click();
+    await beanField(page, /^Name/).fill('Omega Neu');
+    await page.setViewportSize({ width: across.height, height: across.width });
+    await expect(beanList(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect(beanCardHead(page, 'Omega Neu')).toBeFocused();
+    await expect(beanCardHead(page, 'Omega Neu')).toBeInViewport();
+  });
+});
+
+test('a new bean begun on a folded device is shown beside the list after unfolding', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await page.setViewportSize({ width: 669, height: 951 });
+  await page.getByRole('button', { name: 'Add bean' }).click();
+  await beanField(page, /^Name/).fill('Omega Neu');
+  await page.setViewportSize({ width: 951, height: 669 });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  await expect(pane(page, 'Omega Neu')).toBeVisible();
+  await expect(beanCardHead(page, 'Omega Neu')).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
 });
 
 test('from a brew the bean still opens over everything', async ({ page }) => {
