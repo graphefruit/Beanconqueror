@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Platform } from '@ionic/angular';
 
-import { Subscription } from 'rxjs';
+import { Subscription, timer } from 'rxjs';
 
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
@@ -14,6 +14,7 @@ import {
 import {
   BluetoothValues,
   MachineReading,
+  TEMPERATURE_MS,
 } from '../../../services/move2-reading';
 import { DeepReadonly } from '../../../stores/core/read-only';
 
@@ -43,6 +44,10 @@ export class BluetoothMachine {
   public readonly state = this.now.asReadonly();
   /** What it reports now; undefined while it is not connected. */
   public readonly values = this.reported.asReadonly();
+
+  /** It reports, but no temperature yet, which comes apart; stays so once it has come. */
+  private readonly late = signal(false);
+  public readonly isTemperatureLate = this.late.asReadonly();
 
   private reading?: Subscription;
   /** Connects to the chosen machine once more. */
@@ -84,6 +89,7 @@ export class BluetoothMachine {
     this.again = () => {
       this.rest();
       this.reported.set(undefined);
+      this.late.set(false);
       this.now.set('connecting');
       this.isInterrupted = this.away.size > 0;
       if (this.isInterrupted) {
@@ -129,6 +135,13 @@ export class BluetoothMachine {
       case 'linked':
         return;
       case 'connected':
+        if (this.now() !== 'connected') {
+          this.reading?.add(
+            timer(TEMPERATURE_MS).subscribe(() =>
+              this.late.set(this.reported()?.temperature === undefined),
+            ),
+          );
+        }
         this.wasThere = true;
         this.reported.set(told.values);
         this.now.set('connected');

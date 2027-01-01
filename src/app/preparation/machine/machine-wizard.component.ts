@@ -32,10 +32,6 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import {
-  readSanremoInfo,
-  SanremoInfo,
-} from '../../../classes/preparationDevice/sanremo/sanremo-discovery';
 import { WIFI_FINDERS } from '../../../classes/preparationDevice/wifi-finders';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
@@ -48,7 +44,6 @@ import { SaveLineComponent } from '../../../components/ui/save-line/save-line.co
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
-import { Sentence } from '../../../interfaces/i18n/sentence';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
@@ -61,11 +56,9 @@ import {
 import {
   BLUETOOTH_CONNECT_MS,
   BluetoothValues,
-  TEMPERATURE_MS,
 } from '../../../services/move2-reading';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
-import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   chosenMachineSettings,
@@ -99,17 +92,16 @@ import {
   ReportRow,
 } from './machine-done.component';
 import { MachineNearbyComponent } from './machine-nearby.component';
+import { figureOf, NO_VALUE } from './machine-texts';
 import { MachineWifiSearchComponent } from './machine-wifi-search.component';
 import { MachineWrites } from './machine-writes';
+import { SanremoAnswer } from './sanremo/sanremo-answer';
 
 const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
   import: 'PREPARATION_MACHINE_LINK_WIFI_IMPORT',
 } as const;
-
-/** No value, or none yet. */
-const NO_VALUE = '–';
 
 /** What the method will store of its machine, and what is known of that by now. */
 interface ChosenLink {
@@ -160,13 +152,14 @@ interface WifiReport {
     IonFooter,
     IonIcon,
   ],
-  providers: [BluetoothMachine],
+  providers: [BluetoothMachine, SanremoAnswer],
   styleUrl: './machine-wizard.component.scss',
   templateUrl: './machine-wizard.component.html',
 })
 export class MachineWizardComponent {
   private readonly link = inject(MachineLink);
   protected readonly radio = inject(BluetoothMachine);
+  private readonly sanremoAnswer = inject(SanremoAnswer);
   private readonly writes = inject(MachineWrites);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settingsCommands = inject(SettingsCommands);
@@ -247,9 +240,7 @@ export class MachineWizardComponent {
   protected readonly sanremo = computed(
     () => this.machine() === PreparationDeviceType.SANREMO_YOU,
   );
-  protected readonly sanremoInfo = signal<SanremoInfo | undefined>(undefined);
-  /** The address that is asked now. */
-  private readonly asking = signal<string | undefined>(undefined);
+  protected readonly sanremoInfo = this.sanremoAnswer.info;
   protected readonly firmware = signal<SanremoFirmware>('standard');
   protected readonly firmwareQuestion = computed<FirmwareQuestion | undefined>(
     () => {
@@ -259,8 +250,8 @@ export class MachineWizardComponent {
       const info = this.sanremoInfo();
       return {
         choice: this.firmware(),
-        isDetected: info && info.youmod,
-        isAsking: this.asking() !== undefined,
+        isDetected: info?.youmod,
+        isAsking: this.sanremoAnswer.isAsking(),
         standardLine: [
           this.text('SANREMO_MACHINE_FIRMWARE_STANDARD_HINT'),
           this.board(),
@@ -301,8 +292,6 @@ export class MachineWizardComponent {
 
   private readonly link$ = signal<ChosenLink>({});
   private readonly wifiReport = signal<WifiReport>({});
-  /** The temperature did not come right after the pressure; stays so once it has come. */
-  private readonly isTemperatureLate = signal(false);
   /** The machine pressed in the search, as the phone names it. */
   protected readonly deviceName = computed(() => {
     const device = this.radio.machine();
@@ -345,7 +334,7 @@ export class MachineWizardComponent {
         return [
           {
             key: 'PREPARATION_MACHINE_PROFILES',
-            value: this.figure(profiles, ''),
+            value: figureOf(profiles, '', this.language()),
             hint: 'MACHINE_CONNECT.ON_MACHINE',
           },
         ];
@@ -418,22 +407,6 @@ export class MachineWizardComponent {
       this.step();
       this.focusTitle();
     });
-    const waitsForTemperature = computed(
-      () =>
-        this.radio.state() === 'connected' &&
-        this.radio.values()?.temperature === undefined,
-    );
-    effect((onCleanup) => {
-      if (this.radio.state() !== 'connected') {
-        this.isTemperatureLate.set(false);
-      } else if (waitsForTemperature()) {
-        const late = setTimeout(
-          () => this.isTemperatureLate.set(true),
-          TEMPERATURE_MS,
-        );
-        onCleanup(() => clearTimeout(late));
-      }
-    });
     // The machine pressed in the search is there: the last step.
     effect(() => {
       if (this.radio.state() === 'connected' && this.step() === 'connect') {
@@ -503,7 +476,7 @@ export class MachineWizardComponent {
   /** The address answered, or the user takes it anyway. */
   protected taken({ url, answered, name }: TakenAddress): void {
     this.link$.set({ url, isUnanswered: !answered, name });
-    this.sanremoInfo.set(undefined);
+    this.sanremoAnswer.forget();
     this.firmware.set('standard');
     this.wifiReport.set({});
     this.next();
@@ -544,22 +517,9 @@ export class MachineWizardComponent {
 
   /** Asks the machine for its name, board and YOUmod; the first answer proposes the firmware. */
   protected async readSanremo(propose = false): Promise<void> {
-    const url = this.link$().url;
-    if (!url || this.asking() === url) {
-      return;
-    }
-    this.asking.set(url);
-    const info = await readSanremoInfo(url);
-    // Another machine has been taken and asked meanwhile.
-    if (this.asking() !== url) {
-      return;
-    }
-    this.asking.set(undefined);
-    if (!this.sanremo() || this.link$().url !== url) {
-      return;
-    }
-    this.sanremoInfo.set(info);
-    if (propose) {
+    const { url } = this.link$();
+    const info = url && (await this.sanremoAnswer.ask(url));
+    if (info && propose) {
       this.firmware.set(suggestedFirmware(info.youmod));
     }
   }
@@ -613,11 +573,11 @@ export class MachineWizardComponent {
     return [
       {
         key: 'MACHINE_CONNECT.PRESSURE',
-        value: this.figure(values?.pressure, 'bar', 1),
+        value: figureOf(values?.pressure, 'bar', this.language(), 1),
       },
       {
         key: 'MACHINE_CONNECT.TEMPERATURE',
-        value: this.figure(values?.temperature, '°C'),
+        value: figureOf(values?.temperature, '°C', this.language()),
         hint: this.temperatureHint(values),
       },
     ];
@@ -625,7 +585,7 @@ export class MachineWizardComponent {
 
   /** The line, once shown, keeps its room, so nothing moves as the temperature comes. */
   private temperatureHint(values?: BluetoothValues): string | undefined {
-    const isLate = !this.bluetooth() || this.isTemperatureLate();
+    const isLate = !this.bluetooth() || this.radio.isTemperatureLate();
     if (!values || !isLate) {
       return undefined;
     }
@@ -633,24 +593,6 @@ export class MachineWizardComponent {
       return 'MACHINE_CONNECT.NOT_YET';
     }
     return this.bluetooth() ? '' : undefined;
-  }
-
-  private figure(
-    value: number | undefined,
-    unit: string,
-    decimals = 0,
-  ): Sentence {
-    return value === undefined
-      ? NO_VALUE
-      : [
-          {
-            number: numberText(value, this.language(), {
-              min: decimals,
-              max: decimals,
-            }),
-            unit,
-          },
-        ];
   }
 
   protected focusTitle(): void {
