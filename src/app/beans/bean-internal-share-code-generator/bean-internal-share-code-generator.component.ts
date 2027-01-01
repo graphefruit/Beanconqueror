@@ -11,32 +11,35 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
-  IonButton,
-  IonCard,
-  IonCol,
   IonContent,
-  IonFooter,
-  IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
-  IonRow,
-  IonSelect,
-  IonSelectOption,
+  IonList,
   ModalController,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmark, clipboardOutline, download } from 'ionicons/icons';
+import {
+  checkmarkOutline,
+  chevronDownOutline,
+  copyOutline,
+  downloadOutline,
+} from 'ionicons/icons';
 
 import { Device } from '@capacitor/device';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import {
+  ChoiceSheetComponent,
+  openChosen,
+  type ChoiceOption,
+} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
-import { SelectLabelDirective } from '../../../directive/select-label.directive';
 import { BEAN_CODE_ACTION } from '../../../enums/beans/beanCodeAction';
 import { environment } from '../../../environments/environment';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -46,6 +49,7 @@ import { appText } from '../../../services/i18n/app-language';
 import { nfcTagLink } from '../../../services/nfcService/nfc-tag-link';
 import { NFC_PORT, NfcState } from '../../../services/ports/nfc-port';
 import { ShareService } from '../../../services/shareService/share-service.service';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
@@ -57,32 +61,38 @@ import {
 } from '../../../stores/beans/bean-scan-rules';
 import { DeepReadonly } from '../../../stores/core/read-only';
 
+const actionLabel = (action: BEAN_CODE_ACTION) => `BEAN_CODE_ACTION.${action}`;
+
+const ACTIONS: readonly ChoiceOption<BEAN_CODE_ACTION>[] = Object.values(
+  BEAN_CODE_ACTION,
+).map((value) => ({ value, label: actionLabel(value) }));
+
+/**
+ * The sheet "QR code and NFC" of a bean: what its code does when it is scanned,
+ * the code itself, and the ways to take it along: as an image, on an NFC tag
+ * where the device writes tags, or as a link.
+ */
 @Component({
-  selector: 'app-bean-internal-share-code-generator.',
+  selector: 'app-bean-internal-share-code-generator',
   templateUrl: './bean-internal-share-code-generator.component.html',
   styleUrls: ['./bean-internal-share-code-generator.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
-    FormsModule,
     TranslatePipe,
-    IonHeader,
     IonContent,
-    IonCard,
-    IonItem,
-    IonSelect,
-    SelectLabelDirective,
-    IonSelectOption,
-    IonLabel,
-    IonButton,
     IonIcon,
-    IonFooter,
-    IonRow,
-    IonCol,
+    IonItem,
+    IonLabel,
+    IonList,
+    SheetEdgeComponent,
+    SheetHeadComponent,
   ],
 })
 export class BeanInternalShareCodeGeneratorComponent {
   private readonly modalController = inject(ModalController);
   private readonly shareService = inject(ShareService);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
@@ -102,12 +112,14 @@ export class BeanInternalShareCodeGeneratorComponent {
   public readonly action = signal<BEAN_CODE_ACTION>(
     BEAN_CODE_ACTION.START_BREW,
   );
+  protected readonly actionKey = computed(() => actionLabel(this.action()));
   /** Empty until the bean's code is known. */
   public readonly code = signal('');
+  protected readonly linkOfBean = computed(
+    () => `${environment.INTERNAL_CALLER}int/bean/${this.code()}/`,
+  );
   public readonly qrData = computed(() =>
-    this.code()
-      ? `${environment.INTERNAL_CALLER}int/bean/${this.code()}/${this.action()}`
-      : '',
+    this.code() ? this.linkOfBean() + this.action() : '',
   );
   public readonly imageSrc = signal('');
   /** "Write NFC tag" shows only where the device reads tags. */
@@ -124,7 +136,12 @@ export class BeanInternalShareCodeGeneratorComponent {
   private write: AbortController | undefined;
 
   constructor() {
-    addIcons({ download, clipboardOutline, checkmark });
+    addIcons({
+      checkmarkOutline,
+      chevronDownOutline,
+      copyOutline,
+      downloadOutline,
+    });
     inject(DestroyRef).onDestroy(() => this.write?.abort());
     void this.nfc.state().then((state) => this.nfcState.set(state));
     effect(() => {
@@ -150,14 +167,29 @@ export class BeanInternalShareCodeGeneratorComponent {
     }
   }
 
-  public async ionViewDidEnter(): Promise<void> {
+  /** Before the sheet comes up, which is as high as what it shows. */
+  public async ionViewWillEnter(): Promise<void> {
     const uuid = this.bean().config.uuid;
-    const code = await this.uiAlert.withLoadingSpinner(() =>
-      this.beanCommands.shareCode(uuid),
-    );
+    const code = await this.beanCommands.shareCode(uuid);
     if (code) {
       this.uiLog.log('Generate QR Code - ' + code);
       this.code.set(code);
+    }
+  }
+
+  protected async chooseAction(): Promise<void> {
+    const chosen = await openChosen<BEAN_CODE_ACTION>(
+      this.modalController,
+      this.tabletLayout.tablet(),
+      ChoiceSheetComponent,
+      {
+        title: this.text('BEAN_CODE_ACTION.TITLE'),
+        options: ACTIONS,
+        value: this.action(),
+      },
+    );
+    if (chosen !== undefined) {
+      this.action.set(chosen);
     }
   }
 
@@ -234,6 +266,4 @@ export class BeanInternalShareCodeGeneratorComponent {
       BeanInternalShareCodeGeneratorComponent.COMPONENT_ID,
     );
   }
-
-  protected readonly BEAN_CODE_ACTION = BEAN_CODE_ACTION;
 }

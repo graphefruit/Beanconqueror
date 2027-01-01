@@ -61,6 +61,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
   'e2e/bean-scan.spec.ts': ['@bean', '@overlay', '@a11y'],
   'e2e/bean-select.spec.ts': ['@bean'],
+  'e2e/bean-share-code.spec.ts': ['@bean', '@overlay', '@a11y'],
   'e2e/bean-varieties.spec.ts': ['@bean'],
   'e2e/brew-add-button.spec.ts': ['@brew', '@layout'],
   'e2e/brew-card-actions.spec.ts': ['@brew', '@date'],

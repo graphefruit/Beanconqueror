@@ -2052,6 +2052,7 @@
         "CHOOSE_ACTION": "Choose action on scan",
         "REPEAT_LAST_BREW": "Repeat last brew"
     },
+    "BEAN_CODE_LINK_COPY": "Copy link",
     "DOWNLOAD_QR_CODE": "Download QR code",
     "NFC": {
         "WRITE_NFC_TAG": "Write NFC tag"
@@ -4595,7 +4596,6 @@
         "PAUSE_TIMER": "Pause timer",
         "RESUME_TIMER": "Resume timer",
         "RESET_TIMER": "Reset timer",
-        "COPY_TO_CLIPBOARD": "Copy to clipboard",
         "ADD_AROMA": "Add aroma",
         "REMOVE_AROMA": "Remove aroma: {{aroma}}",
         "UNFROZEN": "Unfrozen",
