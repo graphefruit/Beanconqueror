@@ -6,7 +6,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -58,6 +58,7 @@ function storedMethod(
 
 describe('PreparationCustomParametersComponent', () => {
   let dismiss: jasmine.Spy;
+  let hostModal: HTMLElement;
   let create: jasmine.Spy;
   let saveCustomParameters: jasmine.Spy;
   let saveCardView: jasmine.Spy;
@@ -75,6 +76,7 @@ describe('PreparationCustomParametersComponent', () => {
   beforeEach(() => {
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     create = jasmine.createSpy('create');
+    hostModal = document.createElement('div');
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
       .and.resolveTo(true);
@@ -89,6 +91,7 @@ describe('PreparationCustomParametersComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss, create } },
+        { provide: IonModalToken, useValue: hostModal },
         {
           provide: PreparationCommands,
           useValue: { saveCustomParameters, saveCardView },
@@ -623,10 +626,11 @@ describe('PreparationCustomParametersComponent', () => {
     const adding = new Preparation();
     adding.use_custom_parameters = false;
     adding.manage_parameters.tds = false;
-    const { dialog } = await render(storedMethod(false), adding);
+    await render(storedMethod(false), adding);
     expect(adding.manage_parameters.tds).toBeTrue();
 
-    dialog.dismiss();
+    // Android back and Escape close the modal without asking the dialog.
+    hostModal.dispatchEvent(new CustomEvent('ionModalWillDismiss'));
 
     expect(adding.manage_parameters.tds).toBeFalse();
     expect(adding.use_custom_parameters).toBeFalse();

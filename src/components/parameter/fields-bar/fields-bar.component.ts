@@ -27,14 +27,15 @@ import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
   imports: [HeaderComponent, IonButton, IonIcon, TranslatePipe],
   styles: `
     /* Where the bar ends between two pixels of the screen, the page would show as a line. */
-    app-header {
+    app-header.bq-head-goes-on {
       box-shadow: 0 1px 0 var(--bq-head);
     }
   `,
   template: `
     <app-header
-      class="bq-head-goes-on"
+      [class.bq-head-goes-on]="!rolled()"
       [title]="'FIELDS_TITLE' | translate"
+      [inPane]="beside()"
       [runningName]="head()?.block.name() ?? ''"
       [rolled]="rolled()"
       (runningPressed)="toTop()"
@@ -61,6 +62,8 @@ export class FieldsBarComponent {
   /** The form is being set, so it can be looked at. */
   public readonly previewable = input(false);
   public readonly previewed = output<void>();
+  /** In the column beside the overview, which has the heading of the page. */
+  public readonly beside = input(false);
 
   protected readonly head = headBelowBar(DetailHeadComponent);
   protected readonly rolled = computed(() => this.head()?.rolled());

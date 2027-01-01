@@ -192,7 +192,9 @@ describe('WaterPage', () => {
     shown.showArchive();
     expect(shown.chips()).toEqual([{ key: 'show', label: 'Archive' }]);
     // The number on the button to sort and filter is said, too.
-    expect(shown.filterSay()).toBe('LIST_FILTER_SAY, LIST_FILTER_SAY_SET_ONE');
+    expect(shown.filterSay()).toBe(
+      'LIST_FILTER_SORTED_SCREEN_READER, LIST_FILTER_SAY_SET_ONE',
+    );
     expect(shown.status()).toBe('1 of 2 waters');
   });
 
@@ -643,7 +645,7 @@ describe('WaterPage', () => {
       const shown = page();
       // Used last first; B has a brew.
       expect(names(shown)).toEqual(['B', 'A']);
-      expect(shown.filterSay()).toBe('LIST_FILTER_SAY');
+      expect(shown.filterSay()).toBe('LIST_FILTER_SORTED_SCREEN_READER');
 
       await shown.openFilter();
 

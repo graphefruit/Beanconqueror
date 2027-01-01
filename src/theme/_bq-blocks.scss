@@ -711,9 +711,16 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Beside "Save" it moves to the middle as far as it has the room, and else
   // takes all of it, over two lines: most of what gives way is the room before it.
   ion-toolbar.bq-head:has(app-head-save) :is(.titles, .bq-form-title.centred) {
+    position: relative;
     display: flex;
     align-items: center;
     padding-inline: 0 var(--bq-space-1);
+
+    // It takes the place of the title, not room beside it.
+    > .running {
+      position: absolute;
+      inset-inline: 0;
+    }
 
     &::before,
     &::after {
@@ -886,15 +893,19 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   // A row is at least 52 high, 12 above and below its words: the name 16/500 and 4 below it
   // what it does, 14 and quiet, which keeps clear of a switch and an arrow.
-  :is(.bq-section-card, .bq-fold) ion-list.bq-rows {
+  // The groups of a detail bring rows of their own (`equipment-rows.scss`).
+  :is(.bq-section-card:not(:where(app-detail-group > *)), .bq-fold)
+    ion-list.bq-rows {
     @include paper-card.rows;
 
-    --row-sign: calc(var(--bq-space-1) * 5);
+    // The arrow or the sign at the end of a row, as large as that of a choice.
+    --row-sign: 1.25rem;
     // A line of the name.
     --name-line: calc(var(--bq-type-body) * var(--bq-leading-subhead));
 
     ion-item {
       --min-height: var(--bq-row-height);
+      --detail-icon-font-size: var(--row-sign);
     }
 
     ion-item > ion-label,
@@ -938,10 +949,6 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-size: var(--row-sign);
       color: var(--bq-text-secondary);
-    }
-
-    ion-item:has(> ion-icon[slot='end']) {
-      --row-sign: 1.25rem;
     }
 
     // Over an explanation the arrow or the sign stands beside the name, over the state of a
@@ -1087,11 +1094,16 @@ $bq-page: ':where(.bq-page):is(html *)';
       > [slot='end'] {
         position: absolute;
         inset-block-start: 0;
-        inset-inline-end: calc(-1 * var(--knob-half));
+        inset-inline: auto calc(-1 * var(--knob-half));
         margin: 0;
-        font-size: var(--bq-type-body);
+        font-size: 1.125rem;
         line-height: var(--name-line);
         color: var(--bq-text-primary);
+      }
+
+      // Figures run from left to right in every language, and their edges with them.
+      &:dir(rtl) > [slot='end'] {
+        inset-inline: calc(-1 * var(--knob-half)) auto;
       }
     }
 
@@ -1120,7 +1132,8 @@ $bq-page: ':where(.bq-page):is(html *)';
     --rows-end-radius: 0;
   }
 
-  // At large text words are wider than a line, and the value of a slider stands beside it.
+  // At large text words are wider than a line, and the value of a slider stands
+  // below its name, above the bar.
   .bq-large ion-list.bq-rows {
     &,
     :is(ion-toggle, ion-checkbox)::part(label) {
@@ -1129,20 +1142,31 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     ion-range {
       &::part(label) {
+        padding-block-end: calc(var(--name-line) + var(--bq-space-1));
         padding-inline-end: 0;
+        // Also where the browser has no dictionary for the language.
+        overflow-wrap: anywhere;
       }
 
       > [slot='end'] {
-        position: static;
-        margin-inline: calc(var(--knob-half) + var(--bq-space-3))
-          calc(-1 * var(--knob-half));
+        inset-block: auto calc(var(--height) + var(--bq-space-1));
+        inset-inline: calc(-1 * var(--knob-half)) auto;
+      }
+
+      &:dir(rtl) > [slot='end'] {
+        inset-inline: auto calc(-1 * var(--knob-half));
       }
     }
   }
 
   // At large text the explanation takes the whole row, also below the switch, the arrow or
   // the sign, which stands beside the first line of the name then.
-  .bq-large :is(.bq-section-card, .bq-fold) ion-list.bq-rows {
+  :is(
+      .bq-large
+        :is(.bq-section-card:not(:where(app-detail-group > *)), .bq-fold),
+      .bq-large.bq-fold
+    )
+    ion-list.bq-rows {
     ion-toggle.toggle-alignment-start {
       &::part(label) {
         margin-inline-end: 0;
@@ -1273,6 +1297,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     margin: 0 calc(-1 * var(--bq-section-pad));
     border-block-start: 1px solid var(--bq-card-line);
 
+    > :not(ion-item, ion-radio-group) + app-choice-row {
+      border-block-start: 1px solid var(--bq-card-line);
+    }
+
     // A section without a heading that is seen begins with its first row.
     &:is(:first-child, .visually-hidden:first-child + *) {
       margin-block-start: calc(-1 * var(--bq-section-before));
@@ -1331,14 +1359,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // As high as the line of the heading, touched on 44; its word or its sign
-    // ends where the fields do.
+    // ends where the fields do, and on a line of its own begins there.
     > button {
       display: grid;
       place-items: center;
       min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
       margin-block: calc(-1 * var(--key-reach));
-      margin-inline-end: calc(var(--bq-space-1) * -2.5);
+      margin-inline: calc(var(--bq-space-1) * -2.5);
       padding: 0 calc(var(--bq-space-1) * 2.5);
       border: 0;
       border-radius: var(--bq-radius-pill);
@@ -1501,16 +1529,20 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The row of what is shown beside the list (tablet): area and an ink
-    // stripe on the native box, which would cover a stripe on the row itself.
+    // stripe, straight to the corners of the card, which cut it. Above the
+    // native box, which Ionic raises and would cover it.
     ion-item[aria-current='true'] {
       --background: var(--bq-surface-icon);
 
-      &::part(native) {
-        box-shadow: inset 3px 0 0 var(--bq-text-primary);
-      }
-
-      &:dir(rtl)::part(native) {
-        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      &::before {
+        content: '';
+        position: absolute;
+        z-index: 2;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: var(--bq-space-1);
+        background: var(--bq-text-primary);
+        pointer-events: none;
       }
 
       .bq-state {
@@ -1782,7 +1814,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // As large as the arrows of its rows.
     .ion-accordion-toggle-icon {
+      font-size: 1.25rem;
       color: var(--bq-text-secondary);
     }
   }
@@ -2416,6 +2450,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   :is(ion-input, ion-textarea).bq-field {
+    --placeholder-color: var(--bq-text-secondary);
     --background: var(--bq-surface-card);
     --highlight-height: 0;
     --padding-top: 0;

@@ -2,6 +2,8 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideIonicAngular } from '@ionic/angular';
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
+import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
 import { defineCustomElement as defineList } from '@ionic/core/components/ion-list.js';
 import { defineCustomElement as defineRange } from '@ionic/core/components/ion-range.js';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
@@ -23,6 +25,8 @@ describe('a card of rows and the heading above it', () => {
   // No test before may have started Ionic, which marks the page and draws its elements so.
   beforeEach(() => {
     document.documentElement.classList.add('md');
+    defineButton();
+    defineItem();
     TestBed.configureTestingModule({
       providers: [provideIonicAngular({ mode: 'md' })],
     });
@@ -119,6 +123,21 @@ describe('a card of rows and the heading above it', () => {
         <ion-item><ion-label>Fields<p class="bq-state">Which fields</p></ion-label></ion-item>
       </ion-list></section></div>`;
 
+    it('leaves the rows of a group of a detail to their own styles', async () => {
+      const weight = async (card: string) => {
+        const host = await show(card);
+        return getComputedStyle(host.querySelector('ion-label')).fontWeight;
+      };
+      const group = CARD.replace('<section', '<app-detail-group><section');
+
+      expect(await weight(CARD)).toBe('500');
+      expect(
+        await weight(
+          group.replace('</section>', '</section></app-detail-group>'),
+        ),
+      ).toBe('400');
+    });
+
     it('makes a row 52 high, with its name stronger than what it says below', async () => {
       const host = await show(CARD);
       const [row, second] = host.querySelectorAll('ion-item');
@@ -178,9 +197,21 @@ describe('a card of rows and the heading above it', () => {
       expect(widths).toEqual(['0 0 1px', '0']);
     });
 
+    it('draws a line below the last row of its own before rows that components bring along, none at the end', async () => {
+      defineList();
+      const row = '<ion-item></ion-item>';
+      const host = await show(
+        `<div class="bq-page"><section class="bq-section-card"><ion-list class="bq-rows" inset>${row}${row}<app-rating-scale>${row}${row}</app-rating-scale><app-device-reset>${row}${row}</app-device-reset></ion-list></section></div>`,
+      );
+      const widths = [...host.querySelectorAll('ion-item')].map((item) =>
+        getComputedStyle(item).getPropertyValue('--border-width').trim(),
+      );
+      expect(widths).toEqual([...Array<string>(5).fill('0 0 1px'), '0']);
+    });
+
     /** A card as wide as on the smallest phone, in a row of 256 at large text. */
-    const card = (rows: string, page = '') =>
-      `<div lang="de" class="bq-page ${page}" style="width: 288px; --bq-section-pad: 12px"><section class="bq-section-card"><ion-list class="bq-rows">${rows}</ion-list></section></div>`;
+    const card = (rows: string, page = '', lang = 'de') =>
+      `<div lang="${lang}" class="bq-page ${page}" style="width: 288px; --bq-section-pad: 12px"><section class="bq-section-card"><ion-list class="bq-rows">${rows}</ion-list></section></div>`;
     const slider = (label: string, value: string) =>
       `<ion-item><ion-range class="in-item" label-placement="stacked" label="${label}"><span slot="end" class="bq-figure">${value}</span></ion-range></ion-item>`;
     const box = (part: Element) => part.getBoundingClientRect();
@@ -223,17 +254,93 @@ describe('a card of rows and the heading above it', () => {
       );
     });
 
-    it('keeps the value 12 off the bar of a slider at large text, up to the edge of the words', async () => {
+    /** Where the parts of the one slider in `host` are drawn. */
+    const drawn = (host: HTMLElement, card = 'section') => {
+      const { shadowRoot } = host.querySelector('ion-range');
+      const name = document.createRange();
+      name.selectNodeContents(shadowRoot.querySelector('.label-text'));
+      const edges = box(host.querySelector(card));
+      return {
+        name: name.getBoundingClientRect(),
+        value: box(host.querySelector('ion-range > span')),
+        bar: box(shadowRoot.querySelector('.range-bar')),
+        knob: box(shadowRoot.querySelector('.range-knob')),
+        // The card without the room at its sides.
+        left: edges.left + 12,
+        right: edges.right - 12,
+      };
+    };
+
+    it('sets the value of a slider at the end of its row, also from right to left', async () => {
+      defineRange();
+      const row = card(slider('Tonhöhe', '0.0–16.0'));
+      const ltr = drawn(await show(row));
+      expect(ltr.value.right).toBeCloseTo(ltr.right, 0);
+      expect(ltr.value.left).toBeGreaterThan(ltr.name.right);
+
+      const rtl = drawn(await show(`<div dir="rtl">${row}</div>`));
+      expect(rtl.value.left).toBeCloseTo(rtl.left, 0);
+      expect(rtl.value.right).toBeLessThan(rtl.name.left);
+    });
+
+    for (const dir of ['ltr', 'rtl'] as const) {
+      it(`sets the value of a slider below its name at large text and leaves the bar the whole row, ${dir}`, async () => {
+        defineRange();
+        document.documentElement.style.fontSize = '200%';
+        const row = card(slider('Sprechgeschwindigkeit', '1'), 'bq-large');
+        const { name, value, bar, knob, left, right } = drawn(
+          await show(`<div dir="${dir}">${row}</div>`),
+        );
+        expect(value.top).toBeGreaterThanOrEqual(name.bottom);
+        expect(value.bottom).toBeLessThanOrEqual(knob.top);
+        if (dir === 'ltr') {
+          expect(value.left).toBeCloseTo(left, 0);
+        } else {
+          expect(value.right).toBeCloseTo(right, 0);
+        }
+        // Its shadow takes it on to the edges of the words.
+        expect([bar.left - 13, bar.right + 13]).toEqual([left, right]);
+      });
+    }
+
+    it('breaks the name of a slider that is wider than its row at large text where no dictionary can hyphenate it', async () => {
       defineRange();
       document.documentElement.style.fontSize = '200%';
-      const host = await show(card(slider('Tonhöhe', '1'), 'bq-large'));
-      const value = box(host.querySelector('ion-range > span'));
-      const { shadowRoot } = host.querySelector('ion-range');
-      const barEnd = box(shadowRoot.querySelector('.range-bar')).right + 13;
-      expect(value.left - barEnd).toBeCloseTo(12, 0);
-      expect(value.right).toBeCloseTo(
-        box(host.querySelector('section')).right - 12,
-        0,
+      const host = await show(
+        card(slider('Sprechgeschwindigkeit', '1'), 'bq-large', 'zxx'),
+      );
+      const { name, bar, right } = drawn(host);
+      expect(name.right).toBeLessThanOrEqual(right);
+      expect(bar.right + 13).toBe(right);
+    });
+
+    it('draws the arrows of a card in one size, which grows with the text', async () => {
+      const rows = card(
+        '<ion-item button detail="true"><ion-label>Felder</ion-label></ion-item><ion-item><ion-label>Sprachtest</ion-label><ion-icon slot="end"></ion-icon></ion-item>',
+      );
+      const sizes = (host: HTMLElement) =>
+        [
+          host.querySelector('ion-item').shadowRoot.querySelector('ion-icon'),
+          host.querySelector('ion-icon'),
+        ].map((sign) => getComputedStyle(sign).fontSize);
+      expect(sizes(await show(rows))).toEqual(['20px', '20px']);
+
+      document.documentElement.style.fontSize = '200%';
+      expect(sizes(await show(rows))).toEqual(['40px', '40px']);
+    });
+
+    it('sets the rows folded under a head as those of a section at large text, with the arrow of the head as large as theirs', async () => {
+      defineRange();
+      document.documentElement.style.fontSize = '200%';
+      const host = await show(
+        `<div class="bq-page" style="width: 320px"><ion-accordion-group class="bq-fold bq-large" style="--bq-section-pad: 12px"><ion-item><ion-icon class="ion-accordion-toggle-icon"></ion-icon></ion-item><ion-list class="bq-rows">${slider('Heartbeat-Timer, nur Acaia', '1000<small> ms</small>')}</ion-list></ion-accordion-group></div>`,
+      );
+      const group = box(host.querySelector('ion-accordion-group'));
+      const { name, value, bar } = drawn(host, 'ion-accordion-group');
+      expect(value.top).toBeGreaterThanOrEqual(name.bottom);
+      expect(bar.right + 13).toBeLessThanOrEqual(group.right);
+      expect(getComputedStyle(host.querySelector('ion-icon')).fontSize).toBe(
+        '40px',
       );
     });
 

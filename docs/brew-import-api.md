@@ -18,6 +18,8 @@ The implementation is split across these files:
   grinder a sent name belongs to.
 - `src/stores/brews/brew-source-rules.ts` reads the `imported` block of a stored
   brew for display: the name of the app, its device and a safe link.
+  The card, the details and the shared picture of the brew show them; the
+  picture leaves out the device.
 
 ## Transport
 

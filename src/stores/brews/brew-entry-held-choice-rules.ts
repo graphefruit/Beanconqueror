@@ -4,6 +4,7 @@ import {
   inMilliseconds,
   type ClockTime,
 } from '../../brew-session/rules/timer-status';
+import { keepsSwap } from './brew-beans-undo-rules';
 import {
   chooseBean,
   chooseMill,
@@ -38,6 +39,32 @@ import { machineChoice } from './machine-choice-rules';
  * then, though a chooser can still be open that was there before the scale has begun it.
  */
 
+/** What somebody chooses for a brew that can bring other values along. */
+export type Choice =
+  | { readonly of: 'bean'; readonly uuid: string; readonly at: number }
+  | { readonly of: 'method'; readonly uuid: string }
+  | ({ readonly of: 'mill' } & Pick<DraftValues, 'mill' | 'mill_burr'>)
+  | { readonly of: 'source'; readonly brew: object };
+
+export function withChosen(
+  held: HeldEntry,
+  choice: Choice,
+  sources: HeldSources,
+): NextHeld | undefined {
+  switch (choice.of) {
+    case 'bean':
+      return chosenBean(held, choice.uuid, choice.at, sources);
+    case 'method':
+      return chosenMethod(held, choice.uuid, sources);
+    case 'mill': {
+      const { mill, mill_burr } = choice;
+      return chosenMill(held, { mill, mill_burr }, sources);
+    }
+    case 'source':
+      return chosenSource(held, choice.brew, sources);
+  }
+}
+
 /** The bean in a place of the brew, the first one unless there are several. */
 export function chosenBean(
   held: HeldEntry,
@@ -59,7 +86,13 @@ export function addedBean(
   const { draft } = held.entry;
   const shown = fieldsWith(draft.values, sources.choice);
   const next = withAnotherBean(draft, bean, shown.includes('bean_weight_in'));
-  return withOther(held, next, sources);
+  const { change, values } = draft;
+  // The swap of another bean before it can still be taken back, and nothing but that.
+  return change?.of === 'bean_type' &&
+    !isUnderWay(sources.now) &&
+    keepsSwap(change.before.values, values, bean)
+    ? { held: { ...held, entry: { ...held.entry, draft: next } } }
+    : withOther(held, next, sources);
 }
 
 export function removedBean(
@@ -115,9 +148,8 @@ function hasOther({ values }: BrewDraft, before: BrewDraft): boolean {
 }
 
 /**
- * What is chosen again as it was is no choice. Nothing moves with one more bean, or with another
- * one behind the first, so there is nothing to take back, and the choice before it is not the last
- * one any more.
+ * What is chosen again as it was is no choice. Nothing moves with one more bean, so there is
+ * nothing to take back, and the choice before it is not the last one any more.
  */
 function withOther(
   held: HeldEntry,
@@ -147,11 +179,13 @@ function withOther(
   return {
     held: {
       ...held,
+      // Only the last step can be taken back; but a shot or a whole brew that was given up
+      // would be lost for good.
+      undos: omit(held.undos, 'emptied'),
       entry:
         changed && dropsTime
           ? { ...after, changed: { ...changed, time } }
           : after,
-      untold: entry.draft,
       ...(isOtherMethod && { isChoiceGone: false }),
     },
     ...clockAfter(entry, after, undefined),
@@ -204,14 +238,4 @@ export function withoutChoice(
     ...(now.phase === 'before' &&
       clockAfter(entry, after, entry.changed?.time)),
   };
-}
-
-/** Whether the last choice is still to be told of; one before it that comes back was told. */
-export function isUntold({ entry, untold }: HeldEntry): boolean {
-  return untold !== undefined && entry.draft.change?.before === untold;
-}
-
-/** Somebody has seen what the last choice has changed. */
-export function choiceTold(held: HeldEntry): NextHeld {
-  return { held: omit(held, 'untold') };
 }

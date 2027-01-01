@@ -1,16 +1,7 @@
 import { inject, Service } from '@angular/core';
 
-import moment from 'moment';
-
-import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { AppClock } from '../../../stores/core/app-clock';
-import { countKey } from '../../../stores/core/count-key';
 import { numberText } from '../../../stores/core/number-text';
 import { field } from '../../../stores/core/stored-entry-fields';
-import {
-  preparationLastUsed,
-  spokenFormats,
-} from '../../../stores/preparations/preparation-card-rules';
 import {
   WATER_UNIT_KEYS,
   WaterAmount,
@@ -20,6 +11,7 @@ import {
   khAgainstSca,
   scaRange,
 } from '../../../stores/waters/water-hardness-rules';
+import { EquipmentWording } from '../../equipment/equipment-wording';
 
 /**
  * Where the alkalinity stands against the SCA recommendation, its range
@@ -44,9 +36,9 @@ function apartRange(text: string): Omit<KhHint, 'said'> {
  */
 @Service()
 export class WaterWording {
-  public readonly language = appLanguage();
-  public readonly t = appText();
-  private readonly today = inject(AppClock).today;
+  private readonly equipment = inject(EquipmentWording);
+  public readonly language = this.equipment.language;
+  public readonly t = this.equipment.t;
 
   public number(value: number): string {
     return numberText(value, this.language(), { max: 2 });
@@ -120,10 +112,7 @@ export class WaterWording {
 
   /** "13 brews". */
   public brews(count: number): string {
-    const text = countKey('PREPARATION_LIST_BREWS', count, this.language());
-    return this.t(text.key, {
-      count: numberText(count, this.language(), { max: 0 }),
-    });
+    return this.equipment.brews(count);
   }
 
   /** The parts of the line below a name, as shown. */
@@ -160,15 +149,6 @@ export class WaterWording {
     const config = field(lastBrew, 'config', null) as {
       unix_timestamp?: number;
     } | null;
-    const at = config?.unix_timestamp ?? -1;
-    const formats = {
-      date: this.t('PREPARATION_LIST_DATE'),
-      withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-    };
-    const say = (key: string) => this.t(key);
-    const today = moment(this.today());
-    const shown = preparationLastUsed(at, say, formats, today);
-    const said = preparationLastUsed(at, say, spokenFormats(formats), today);
-    return shown && said ? { shown, said } : undefined;
+    return this.equipment.lastUsed(config?.unix_timestamp ?? -1);
   }
 }

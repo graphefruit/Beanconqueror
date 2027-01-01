@@ -203,7 +203,7 @@ describe('settings registry', () => {
   it('shows no hint on the espresso stop that leaves out its conditions in a language not translated yet', () => {
     const hint = settingEntry('scale.espressoStop')?.descKey;
 
-    expect(translated(en, hint)).toContain('5 seconds and 1 : 1');
+    expect(translated(en, hint)).toContain('5 seconds and 1\u00a0:\u00a01');
     expect(translated(fr, hint) ?? '').toMatch(/^$|5/);
   });
 

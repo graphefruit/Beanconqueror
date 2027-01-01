@@ -29,6 +29,9 @@ export interface FullExportResult {
   aborted: boolean;
 }
 
+/** How many of the files are through, also those that could not be copied. */
+export type ExportProgress = (done: number, total: number) => void;
+
 /**
  * Writes a full export: the zip of the data and every photo and flow profile
  * file the attachment manifest names, under the path the app stores it at.
@@ -56,12 +59,14 @@ export class AttachmentExportService {
   /**
    * Writes the zip and the referenced files into `_folder`. A file that
    * cannot be copied is logged and counted; anything else that fails
-   * rejects.
+   * rejects. `_onProgress` hears of each portion, and of the last file
+   * before the zip is written.
    */
   public async writeExport(
     _folder: ExportFolder,
     _zip: Blob,
     _signal?: AbortSignal,
+    _onProgress?: ExportProgress,
   ): Promise<FullExportResult> {
     const staging: ExportFolder = {
       path: `${_folder.path}/${AttachmentExportService.STAGING_FOLDER}`,
@@ -77,6 +82,7 @@ export class AttachmentExportService {
         staging,
         resuming,
         _signal,
+        _onProgress,
       ));
       if (_signal?.aborted) {
         return { missing, aborted: true };
@@ -188,6 +194,7 @@ export class AttachmentExportService {
     _staging: ExportFolder,
     _resuming: boolean,
     _signal: AbortSignal | undefined,
+    _onProgress: ExportProgress | undefined,
   ): Promise<{ copied: string[]; missing: number }> {
     const copied: string[] = [];
     let missing = 0;
@@ -195,9 +202,10 @@ export class AttachmentExportService {
     const dataDirectory = this.uiFileHelper.getDataDirectory();
     for (let i = 0; i < _paths.length; i++) {
       if (_signal?.aborted) {
-        break;
+        return { copied, missing };
       }
       if (i > 0 && i % AttachmentExportService.PORTION === 0) {
+        _onProgress?.(i, _paths.length);
         await new Promise((_resolve) => setTimeout(_resolve, 0));
       }
       const path = _paths[i];
@@ -243,6 +251,7 @@ export class AttachmentExportService {
         await this.__delete(unfinished, _staging.directory);
       }
     }
+    _onProgress?.(_paths.length, _paths.length);
     return { copied, missing };
   }
 

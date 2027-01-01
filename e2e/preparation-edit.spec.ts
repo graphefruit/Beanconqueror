@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
+import { pressHardwareBack } from './support/back-button';
 import { dialogsClosed } from './support/beans';
 import { answerDiscardQuestion, discardQuestion } from './support/discard';
 import {
@@ -198,6 +200,39 @@ test('"Duplicate" opens the form of a copy, which only "Save" adds', async ({
     ESPRESSO_NOTE,
     'PORTAFILTER',
   ]);
+});
+
+test('a copy is as it was once its fields were only looked at, also left with Escape or the back of the phone', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  // It follows the template, which has other fields than its own ones that are stored.
+  const source = seededPreparation(data, PREPARATIONS.espresso);
+  Object.assign(source, {
+    use_custom_parameters: false,
+    manage_parameters: { tds: true, note: false },
+  });
+  await startWithPreparations(page, data);
+  await preparationAction(page, PREPARATIONS.espresso, 'Duplicate');
+  await expect(formName(page)).toBeFocused();
+  const fields = dialogTitled(page, 'Fields');
+
+  for (const leave of [
+    () => page.keyboard.press('Escape'),
+    () => pressHardwareBack(page),
+  ]) {
+    await preparationForm(page)
+      .getByRole('button', { name: /^Fields, As template/ })
+      .click();
+    await expect(fields).toBeVisible();
+    await settle(page);
+    await leave();
+    await expect(fields).toHaveCount(0);
+  }
+
+  await page.getByRole('button', { name: 'Close editing' }).click();
+  await dialogsClosed(page);
+  await expect(discardQuestion(page)).toHaveCount(0);
 });
 
 test('the page of accessories stores a new accessory, and the form keeps it', async ({

@@ -15,17 +15,26 @@ export interface FieldsOverview {
   readonly own: readonly Method[];
 }
 
-/** Archived methods are left out, as on the page of the methods. */
+/**
+ * Archived methods are left out, as on the page of the methods. Those that `before` has stay in
+ * the group where it has them.
+ */
 export function fieldsOverview(
   preparations: readonly Method[],
   language: string,
+  before?: FieldsOverview,
 ): FieldsOverview {
+  const has = (group: readonly Method[] | undefined, { config }: Method) =>
+    group?.some((method) => method.config.uuid === config.uuid) === true;
+  const inOwn = (method: Method) =>
+    has(before?.own, method) ||
+    (method.use_custom_parameters && !has(before?.following, method));
   const methods = preparations
     .filter((preparation) => !preparation.finished)
     .sort((a, b) => a.name.localeCompare(b.name, languageTag(language)));
   return {
-    following: methods.filter((method) => !method.use_custom_parameters),
-    own: methods.filter((method) => method.use_custom_parameters),
+    following: methods.filter((method) => !inOwn(method)),
+    own: methods.filter(inOwn),
   };
 }
 

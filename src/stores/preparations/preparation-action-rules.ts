@@ -85,8 +85,8 @@ function mainAction(
 }
 
 /**
- * The bar of an opened card before its "More": edit and the main action,
- * the same places on every card. Deleting never has a place of its own.
+ * The bar of an opened card before its "More", below the row to all details:
+ * edit and the main action, the same places on every card. Deleting never has a place of its own.
  */
 export function preparationBar(
   preparation: PreparationActionFields,
@@ -133,7 +133,7 @@ function entry(
   return { role, translationKey, icon };
 }
 
-const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
+const DETAIL = entry(A.DETAIL, 'DETAIL_ALL', 'list-outline');
 const DUPLICATE = entry(
   A.REPEAT,
   'PREPARATION_ACTION_DUPLICATE',

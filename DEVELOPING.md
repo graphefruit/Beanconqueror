@@ -1029,7 +1029,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
   `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
   both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
-  no name; `RequiredFields.report` still marks and announces the fields.
+  no name; `RequiredFields.report` still marks and announces the fields. A box (`app-cell`) takes
+  `[formField]` too; its form sets `error`, and `report` puts the cursor in it.
 - New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
   `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
   updating the draft, and a screen that saves at once binds them the same way. The existing
@@ -1046,6 +1047,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
   Edit and New open in the right column with the same form as the phone modal; changes there are
   asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+- The overviews of the fields (`FieldsListPage`) open what a row chooses in the same column. On a
+  tablet with room for one column it stands there alone (`FieldsPane`), not as a page or dialog, so
+  that turning the tablet builds nothing anew; Android back then leads to the overview first
+  (`leadUpWithHardwareBack`). Beside the overview Back leaves the overview.
+  The column stays while another tab is used, so the fields of a method take over there what is
+  stored elsewhere, but not while a write of their own runs (`MethodFieldsDialog.during`). A method
+  that changes its group beside the overview moves in it only when that is opened again.
 
 ### Look, motion and speed
 
@@ -1238,11 +1246,13 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Need                                                                     | Use                                                                                     | Where                                                         |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                      | `numberText()`, `stepDecimals()`                                                        | `src/stores/core/number-text.ts`                              |
+| A sentence with whole numbers in the digits of values ("3 of 12")        | `countsSentence()`                                                                      | `src/stores/core/counts-sentence.ts`                          |
 | A time as a clock, "0:42", "62:05", "1:02:03"                            | `clockText()`                                                                           | `src/stores/core/clock-text.ts`                               |
 | The colons of a time while its digits are typed ("1030" → "10:30")       | `typedClock()`                                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)                | `typedDecimal()`, `positiveDecimal()`                                                   | `src/stores/core/number-text.ts`                              |
 | Round a value of a device to decimals; 0 when it is no number            | `roundedNumber()`                                                                       | `src/stores/core/rounded-number.ts`                           |
 | A value of a brew or bean as shown and said (ratio, amount, time …)      | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …                          | `src/stores/core/value-text.ts`                               |
+| The words of the app for a day, for `dayText()`                          | `dateFormatsOf()`                                                                       | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                   | `pluralKey()`                                                                           | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                               | `listText()`                                                                            | `src/stores/core/list-text.ts`                                |
 | Paragraphs of a translated text that breaks them with `<br>`             | `textParagraphs()`                                                                      | `src/stores/core/text-paragraphs.ts`                          |
@@ -1337,8 +1347,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The user's text size as a signal                                         | `appTextScale()`, `measureTextScale()`                                                  | `src/classes/angular/text-scale.ts`                           |
 | Head, heart, arrow, rating and line of a brew or bean card               | `app-list-row objectCard`, `[bqMarks]`, `[bqRating]`, `[bqBelow]`                       | `src/components/ui/list-row/`                                 |
 | A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
+| An amount at the end of the line below the title; the state of a device  | `app-list-row` (`amount`, `SublineGroup.lamp`); mixin `lamp`                            | `src/components/ui/list-row/`, `src/theme/_lamp.scss`         |
 | A card whose lines flow beside its picture, nothing cut (a bean)         | `app-list-row flow`, `[bqBeside]`, `[bqBelow]`, `[bqValues]`                            | `src/components/ui/list-row/`                                 |
-| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed; `[bqBare]` without its picture)    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (a form: `ofForm`, `typing`, `quiet`)                                 | `src/components/ui/detail/`                                   |
 | Up to three values large over their labels in that head                  | `app-value-row inHead` in its place `[bqBelow]`                                         | `src/components/ui/value-row/`                                |
 | A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
 | The same with rows of settings: title with sign, large text              | `app-section-card` (`heading`, `icon`, `level`, `headingId`)                            | `src/app/settings/group/section-card.component.ts`            |
@@ -1350,6 +1362,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a name of another app means an entry (exact, longer, several)    | `matchByName()`, `beanMatch()`, `preparationMatch()`, `millMatch()`                     | `src/stores/brews/brew-handoff-rules.ts`                      |
 | Store brews of another app with what is created for them, or nothing     | `BrewImportService.take()`                                                              | `src/services/brewImport/brew-import.service.ts`              |
 | Text of another app on one line, cut at a word; where a brew came from   | `shownForeignText()`, `brewSource()`                                                    | `src/stores/brews/brew-source-rules.ts`                       |
+| "From xBloom" on a brew of another app; the same as a row of a card      | `app-brew-source`, `app-brew-source-row`                                                | `src/components/brews/brew-source/`                           |
 | The characters of a text as one sees them (an emoji is one)              | `graphemes()`                                                                           | `src/stores/core/graphemes.ts`                                |
 | Large title of a list in its bar; scrolled, it leads back to the top     | `app-bar-title` in the place `header-title` of an `app-header`                          | `src/components/list-head/`                                   |
 | Search of a list and the button to sort and filter; both go to the bar   | `app-list-head`: `filterLabel`, `filterCount`, `searchable` …                           | `src/components/list-head/`                                   |
@@ -1409,6 +1422,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A value that is worked out of a brew, as its form writes it              | `computedText()`                                                                        | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text   | `readField()`, `fieldText()`, `typedTime()`                                             | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water …); `groups` filter or divide it    | `EquipmentListPage`                                                                     | `src/app/equipment/equipment-list-page.ts`                    |
+| Brews and last use in the words of every equipment card, its keys        | `EquipmentWording`, `cardKeys()`, `saidAfterName()`, `equipment-card.scss`              | `src/app/equipment/`                                          |
 | Take what is deleted out of a list of the stored brews, all else kept    | `brewsWithoutListed()`, `brewsListing()`                                                | `src/stores/brews/brew-listed-rules.ts`                       |
 | Uuids that several stored entries share, which must not be replaced      | `sharedUuids()`                                                                         | `src/stores/core/stored-entry-fields.ts`                      |
 | Write the fields of a form, or new photos first, onto a stored entry     | `withFields()`, `withPhotosFirst()`                                                     | `collection-store.ts`, `src/stores/photo-rules.ts`            |
@@ -1453,11 +1467,11 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The answers of a sheet side by side while they fit, Cancel first         | `.bq-answers`                                                                           | `src/theme/_bq-blocks.scss`                                   |
 | A question in a sheet: a sentence and its answers side by side           | `QuestionSheetComponent.ask()`                                                          | `src/components/ui/question-sheet/`                           |
 | "Save" in the head of a form, held while it saves                        | `app-head-save`                                                                         | `src/components/ui/head-save/`                                |
-| The action of a detail or a sheet across its footer                      | `app-save-line`, with `detail` and `icon`                                               | `src/components/ui/save-line/`                                |
+| The action of a detail or a sheet across its footer, or two              | `app-save-line`, with `detail`, `icon` and `beside`                                     | `src/components/ui/save-line/`                                |
 | What the camera of a phone on its side takes at either end of a line     | `--bq-edge-start`, `--bq-edge-end`                                                      | `src/theme/bq-tokens.scss`                                    |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                                    | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                                        | `src/components/ui/choice-row/`                               |
-| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`                          | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`, in a form `.bq-rows`; `icon`            | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too    | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`                       | `src/components/ui/device-row/`                               |
 | How a device stands: a full dot or a ring, and a word                    | `app-standing`: `on`, `word`                                                            | `src/components/ui/standing/`                                 |
 | The red one of outlined buttons, the thing to do now                     | class `bq-outline-pill-main` beside `bq-outline-pill`                                   | `src/theme/_outline-pill.scss`                                |
@@ -1472,7 +1486,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The sign of something that runs: the turning bean, or the logo           | `app-busy-mark` (`look`, `size`), beside the words for it                               | `src/components/ui/busy-mark/`                                |
 | That bean before the words for what is waited for, in a line             | `.bq-busy-line`, `quiet` among other lines                                              | `src/theme/_bq-blocks.scss`                                   |
 | A key that works: a ring in it, and it keeps the focus                   | `ion-spinner.bq-ring`, `aria-busy` and `appHeldKey` on the key                          | `src/theme/_bq-blocks.scss`                                   |
-| The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `setLoadingProgress()`                                  | `src/services/uiAlert.ts`                                     |
+| The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `showLoadingCount()`, `setLoadingCount()`               | `src/services/uiAlert.ts`                                     |
 | The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                                              | `src/components/ui/step-list/`                                |
 | A field of names and terms that the phone does not correct               | `app-cell` with `terms`                                                                 | `src/components/ui/cell/`                                     |
 | An exact number set with − and +, in a row; large where it leads a sheet | `app-stepper` in `.bq-stepper-row`, `longest`, `clears`, `holds`; `big` with `notation` | `src/components/ui/stepper/`                                  |

@@ -265,7 +265,6 @@ export class GreenBeanDetailComponent {
     const greenBean = this.greenBean();
     const origins = greenBean.bean_information ?? [];
     return beanDetailGroups({
-      freezing: false,
       selfRoasted: false,
       varieties:
         origins.length === 0 ? 'none' : origins.length > 1 ? 'several' : 'one',

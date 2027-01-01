@@ -789,6 +789,17 @@ describe('BeanFormComponent', () => {
       ]);
     });
 
+    it('keeps that a bean was received as a share when it is saved', async () => {
+      const { page } = await harness.open({
+        template: { name: 'Kenya', shared: true },
+      });
+
+      await page.save();
+
+      const stored = harness.db.entry<IBean>('BEANS');
+      expect([stored.name, stored.shared]).toEqual(['Kenya', true]);
+    });
+
     it('reads typed weight and cost with the grouping of the app language', async () => {
       const { page, element, render } = await harness.open({});
       const type = (id: string, text: string) => {

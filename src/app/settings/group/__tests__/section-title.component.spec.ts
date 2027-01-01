@@ -10,6 +10,7 @@ import {
 import { defineCustomElement as defineAccordionGroup } from '@ionic/core/components/ion-accordion-group.js';
 import { defineCustomElement as defineAccordion } from '@ionic/core/components/ion-accordion.js';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { until } from '../../../../test-utils/settings-section-harness';
 import { SectionCardComponent } from '../section-card.component';
 import {
@@ -88,6 +89,28 @@ async function accordionHeadings(offset?: number): Promise<string[][]> {
     header?.getAttribute('aria-level'),
   ]);
 }
+
+describe('SectionHeadingsDirective', () => {
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
+  });
+
+  it('tells the folded rows that the text is large', async () => {
+    configure();
+    const fixture = TestBed.createComponent(AccordionHostComponent);
+    await fixture.whenStable();
+    const { classList } = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-accordion-group',
+    );
+    expect(classList).not.toContain('bq-large');
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    await fixture.whenStable();
+    expect(classList).toContain('bq-large');
+  });
+});
 
 describe('SectionTitleComponent', () => {
   it('is a heading of its level on a page of its own', async () => {

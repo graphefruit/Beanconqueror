@@ -13,13 +13,10 @@ const entry = (
 ): ActionEntry<VESSEL_ACTION> => ({ role, translationKey, icon });
 
 const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
-const DETAIL = entry(A.DETAIL, 'DETAIL', 'list-outline');
+const DETAIL = entry(A.DETAIL, 'DETAIL_ALL', 'list-outline');
 
-/** The buttons of an opened vessel card before its "…": edit and details. */
-export const VESSEL_CARD_BAR: readonly ActionEntry<VESSEL_ACTION>[] = [
-  EDIT,
-  DETAIL,
-];
+/** The key of an opened vessel card before its "…", below the row to all details. */
+export const VESSEL_CARD_BAR: readonly ActionEntry<VESSEL_ACTION>[] = [EDIT];
 
 /** What the menu of a vessel depends on besides the vessel. */
 export interface VesselMenuContext {

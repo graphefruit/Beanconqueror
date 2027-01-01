@@ -61,7 +61,7 @@ test('a statistics row opens its brews, narrowed by a chip that removes the narr
   // All its brews at once: a list renders only those near the screen.
   await tallScreen(page);
 
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
   await expect(
     millDetailPage(page).getByRole('heading', { level: 2, name: MILLS.hand }),
   ).toBeVisible();
@@ -154,7 +154,7 @@ test('a strip of the preparations narrows the rows, also by the arrow keys', asy
 }) => {
   const { data, other } = twoPreparations();
   await startWithMills(page, data);
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
 
   const strip = page.getByRole('radiogroup', { name: 'Preparation' });
   const all = strip.getByRole('radio', { name: /^All \d+$/ });
@@ -180,7 +180,7 @@ test('the head says what was brewed and ground, with the speed of the last grind
   page,
 }) => {
   await startWithMills(page);
-  await millBarAction(page, MILLS.electric, 'Details');
+  await millBarAction(page, MILLS.electric, 'All details');
   const detail = millDetailPage(page);
 
   await expect(detail.getByText('800 rpm', { exact: true })).toBeVisible();
@@ -203,7 +203,7 @@ test('the best brews name bean and preparation, also two of the same bean and pr
     ),
   });
 
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
 
   await expect(
     page.getByRole('heading', { level: 2, name: 'Best brews' }),
@@ -219,7 +219,7 @@ test('the rows of scale, speed and timer open the form at their field', async ({
   page,
 }) => {
   await startWithMills(page, clicksDataSet());
-  await millBarAction(page, MILLS.electric, 'Details');
+  await millBarAction(page, MILLS.electric, 'All details');
 
   await page.getByRole('button', { name: /^Grind timer, On, Edit$/ }).click();
   const form = page.getByRole('dialog', { name: 'Edit grinder' });
@@ -232,7 +232,7 @@ test('the rows of scale, speed and timer open the form at their field', async ({
     .filter({ visible: true })
     .last()
     .click();
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
   await page
     .getByRole('button', { name: /^Grind scale, Clicks 0 to 40, Edit$/ })
     .click();
@@ -244,7 +244,7 @@ test('the bar is the one of every detail: Back, the kind, Edit and "…"', async
   page,
 }) => {
   await startWithMills(page);
-  await millBarAction(page, MILLS.hand, 'Details');
+  await millBarAction(page, MILLS.hand, 'All details');
   const detail = millDetailPage(page);
 
   await expect(detailTitle(page, detail)).toHaveText('Grinder');
@@ -291,7 +291,7 @@ test.describe('with the largest text on the smallest phone', () => {
 
   test('keeps Edit and "…" in targets of 44 side by side', async ({ page }) => {
     await startWithMills(page);
-    await millBarAction(page, MILLS.hand, 'Details');
+    await millBarAction(page, MILLS.hand, 'All details');
     // The card behind the sliding page has an "Edit" and "…" of its own.
     const detail = millDetailPage(page);
     const edit = detailBarButton(page, 'Edit', detail);
@@ -317,7 +317,7 @@ test.describe('with the largest text on the smallest phone', () => {
     page,
   }) => {
     await startWithMills(page, createBurrMillDataSet());
-    await millBarAction(page, MILLS.hand, 'Details');
+    await millBarAction(page, MILLS.hand, 'All details');
     await expect(
       page.getByRole('heading', { level: 2, name: 'Burrs' }),
     ).toBeVisible();

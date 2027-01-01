@@ -11,6 +11,7 @@ import {
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { tap } from '../../../../test-utils/tap';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
 import { BrewAnew } from '../../brew-form/brew-anew';
 import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
@@ -102,7 +103,7 @@ describe('where the values of a new brew come from', () => {
     );
   });
 
-  it('is another one with a tap, which shows what that has changed', async () => {
+  it('is another one with a tap, which a line tells of that takes it back', async () => {
     await opened();
     await tapsLine();
     await chooses(1);
@@ -110,9 +111,8 @@ describe('where the values of a new brew come from', () => {
     expect(values()).toEqual(
       jasmine.objectContaining({ grind_size: '15', grind_weight: 17 }),
     );
-    expect(sheets.open.length).toBe(1);
-    expect(sheets.top.find('h1').textContent).toBe('Preset changed');
-    sheets.top.tap('Undo');
+    expect(sheets.open).toEqual([]);
+    tap(form.find('app-note-line'), 'Undo: Preset changed');
     await settled();
     expect(values().grind_size).toBe('14');
     expect(document.activeElement).toBe(line());

@@ -222,6 +222,7 @@ export class BeansPage {
   private readonly list =
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
+  private readonly listHead = viewChild(ListHeadComponent);
   public readonly rowKey = (row: Row): string => row.key;
   /** The view of the cards, chosen in the sheet "View". */
   public readonly cardLevel: CardViewSheet = injectCardViewSheet('BEANS', {
@@ -379,29 +380,30 @@ export class BeansPage {
   );
 
   /**
-   * What shows without a card: no bean yet, none in stock, or nothing found
-   * with a sentence about matching archived beans.
+   * What shows without a card: no bean yet; none in stock, with what the archive holds
+   * and a way there; or nothing found, where the button takes back the search first and
+   * then the filters.
    */
   public readonly empty = computed(() => {
-    const list = this.rows();
-    if (list.rows.length > 0) {
+    const { rows, archived } = this.rows();
+    if (rows.length > 0) {
       return undefined;
     }
-    const note = countKey(
-      'BEAN_LIST_ARCHIVE_MATCHES',
-      list.archived,
-      this.language(),
-    );
-    const archived = list.archived > 0 ? this.t(note.key, note.params) : '';
-    if (!this.narrowed()) {
+    const inArchive = (prefix: string) => {
+      const text = countKey(prefix, archived, this.language());
+      return archived > 0 ? this.t(text.key, text.params) : '';
+    };
+    // Without a bean to find, search and filters stored from before hide none.
+    if (!this.narrowed() || !this.searchable()) {
       return {
         text: this.t(
-          this.searchable()
+          this.beanStore.entries().length > 0
             ? 'PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS'
             : 'BEAN_LIST_EMPTY',
         ),
-        note: archived,
+        note: inArchive('BEAN_LIST_IN_ARCHIVE'),
         action: this.t('ADD_BEAN'),
+        second: archived > 0 ? this.t('GREEN_BEAN_LIST_SHOW_ARCHIVE') : '',
         live: false,
       };
     }
@@ -410,11 +412,17 @@ export class BeansPage {
       text: query
         ? this.t('BEAN_LIST_NO_HITS', { query })
         : this.t('BEAN_LIST_NONE_SHOWN'),
-      note: archived,
-      action: this.t('LIST_FILTER_RESET_ALL'),
+      note: inArchive('BEAN_LIST_ARCHIVE_MATCHES'),
+      action: this.t(query ? 'LIST_SEARCH_RESET' : 'LIST_FILTER_RESET_ALL'),
+      second: '',
       live: true,
     };
   });
+
+  /** The empty list itself has the button "Reset filters", so the chips need none. */
+  public readonly emptyResetsFilters = computed(
+    () => this.empty()?.live === true && this.query().trim() === '',
+  );
 
   private readonly sortChoices = computed(() => [
     ...MAIN_BEAN_SORTS,
@@ -517,13 +525,24 @@ export class BeansPage {
     }
   }
 
-  /** The button of the empty list: add a bean, or show all again. */
+  /** The button of the empty list: add a bean, or take back the search, else the filters. */
   public async emptyAction(): Promise<void> {
-    if (this.narrowed()) {
+    if (!this.empty()?.live) {
+      await this.add();
+    } else if (this.emptyResetsFilters()) {
       await this.resetFilters();
     } else {
-      await this.add();
+      this.search('');
+      this.listHead()?.focusSearch();
     }
+  }
+
+  /** "Show archive" of the list without a bean in stock: the archived beans alone. */
+  public showArchive(): void {
+    this.chosenStates.set(['archive']);
+    this.open.set(null);
+    this.list()?.scrollToTop();
+    this.focusOn('[data-bean] button.head');
   }
 
   /** A new bean; its page may hand over to the scan or the import from photos. */

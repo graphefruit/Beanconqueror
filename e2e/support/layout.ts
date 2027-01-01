@@ -20,8 +20,15 @@ export interface Layout {
   overflowing: string[];
 }
 
+/**
+ * The content of a page, also of one that has it in the list column of its split view. Read in
+ * the page, where only what is handed over is known.
+ */
+export const PAGE_CONTENT =
+  ':scope > ion-content, :scope > app-split-view > .bq-split-list > .column > ion-content';
+
 export async function measureLayout(page: Page): Promise<Layout> {
-  return page.evaluate(() => {
+  return page.evaluate((content) => {
     const px = (name: string) =>
       parseFloat(
         getComputedStyle(document.documentElement).getPropertyValue(name),
@@ -40,16 +47,14 @@ export async function measureLayout(page: Page): Promise<Layout> {
       (element) =>
         visible(element) &&
         !element.classList.contains('ion-page-hidden') &&
-        element.querySelector(':scope > ion-content'),
+        element.querySelector(content)?.checkVisibility(),
     );
     const front = pages.at(-1);
     if (!front) {
       throw new Error('no visible page with content');
     }
 
-    const regions = front.querySelectorAll(
-      ':scope > ion-content, :scope > ion-footer',
-    );
+    const regions = front.querySelectorAll(`${content}, :scope > ion-footer`);
     const blocks = [...regions].flatMap((region) =>
       [...region.children]
         .filter((child) => child.getAttribute('slot') !== 'fixed')
@@ -70,9 +75,9 @@ export async function measureLayout(page: Page): Promise<Layout> {
     const scrollers = [
       document.documentElement,
       document.body,
-      ...[...front.querySelectorAll(':scope > ion-content')].map(
-        (content) =>
-          content.shadowRoot?.querySelector('.inner-scroll') ?? content,
+      ...[...front.querySelectorAll(content)].map(
+        (element) =>
+          element.shadowRoot?.querySelector('.inner-scroll') ?? element,
       ),
     ];
     const overflowing = scrollers
@@ -89,7 +94,7 @@ export async function measureLayout(page: Page): Promise<Layout> {
       blockButtons,
       overflowing,
     };
-  });
+  }, PAGE_CONTENT);
 }
 
 export interface SplitLayout {

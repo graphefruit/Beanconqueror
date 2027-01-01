@@ -10,6 +10,7 @@ import { environment } from '../../../../environments/environment';
 import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
+import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIExcel } from '../../../../services/uiExcel';
@@ -195,6 +196,7 @@ describe('settings sections of the general tab', () => {
         { flow_profile: 'a', customInformation: { visualizer_id: '' } },
         { flow_profile: 'b', customInformation: { visualizer_id: '' } },
       ];
+      visualizer.uploadToVisualizer.calls.reset();
       harness = new SectionHarness(SettingsVisualizerComponent, [
         {
           provide: UIBrewStorage,
@@ -352,6 +354,46 @@ describe('settings sections of the general tab', () => {
         true,
       ]);
     });
+
+    it('counts every brew it is through with, also one that fails, and then tells', async () => {
+      brews.push({
+        flow_profile: 'c',
+        customInformation: { visualizer_id: '' },
+      });
+      const steps: unknown[] = [];
+      const alert = TestBed.inject(UIAlert);
+      spyOn(alert, 'showLoadingCount').and.callFake((...opened) => {
+        steps.push(opened);
+        return Promise.resolve();
+      });
+      spyOn(alert, 'setLoadingCount').and.callFake((_key, done, total) => {
+        steps.push([done, total]);
+      });
+      spyOn(alert, 'hideLoadingSpinner').and.callFake(() => {
+        steps.push('gone');
+        return Promise.resolve();
+      });
+      harness.showMessage.and.callFake((message: string) => {
+        steps.push(message);
+        return Promise.resolve();
+      });
+      visualizer.uploadToVisualizer.and.returnValues(
+        Promise.resolve(),
+        Promise.reject(new Error('offline')),
+        Promise.resolve(),
+      );
+
+      await harness.call('uploadBrews');
+
+      expect(steps).toEqual([
+        ['WAIT.UPLOAD', 3, 'WAIT.UPLOAD_ONE'],
+        [1, 3],
+        [2, 3],
+        [3, 3],
+        'gone',
+        'VISUALIZER.NOT_ALL_SHOTS_UPLOADED',
+      ]);
+    });
   });
 
   describe('brew by weight webhook', () => {
@@ -388,9 +430,15 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.url).toBe(
         'http://192.168.1.50/off',
       );
-      expect(harness.element.textContent).toContain(
+      const warning = harness.element.querySelector('app-note-line.warn.quiet');
+      expect(warning?.textContent.trim()).toBe(
         harness.t('BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING'),
       );
+      expect(
+        warning?.querySelector('ion-icon')?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      // A line of the card like the others, not a block of colour.
+      expect(warning?.closest('ion-item').getAttribute('color')).toBeNull();
     });
 
     it('saves a typed address once, when the field is left, not per key', async () => {

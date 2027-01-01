@@ -38,6 +38,7 @@ import { millFeedText } from '../../stores/core/value-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { BrewSourceComponent } from '../brews/brew-source/brew-source.component';
 import {
   ShareSheetComponent,
   ShareSwitch,
@@ -85,7 +86,12 @@ function beanAge(brew: Brew): number | undefined {
   templateUrl: './brew-share.component.html',
   styleUrls: ['./brew-share.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
+  imports: [
+    TranslatePipe,
+    BrewSourceComponent,
+    ShareSheetComponent,
+    ShareStarsComponent,
+  ],
 })
 export class BrewShareComponent implements OnInit {
   private readonly translate = inject(TranslateService);

@@ -39,50 +39,33 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
-// The label quietly above one line of suggestions: what runs past
-// its end is hidden by the component and clipped here; the padding keeps the
-// 44 target.
-.suggest {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--bq-space-1);
-  overflow: hidden;
-  padding: var(--bq-space-1) 0 var(--bq-space-2);
-}
-
-.suggest[hidden],
-.chip[hidden] {
-  display: none;
-}
-
+// The label quietly above what it names.
 .suggest-label {
-  flex: none;
+  margin: 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.suggest-line {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  gap: var(--bq-space-2);
+.chips + .suggest-label {
+  margin-block-start: calc(var(--bq-space-4) + var(--bq-space-1) / 2);
 }
 
-// 36 high to the eye, a 44 target to the finger.
-.chip.quiet {
-  position: relative;
-  flex: none;
-  min-height: calc(var(--bq-space-8) + var(--bq-space-1));
-  white-space: nowrap;
+.suggest-label + .chips {
+  margin-block-start: var(--bq-space-2);
 }
 
-.chip.quiet::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block: calc(var(--bq-space-1) / -1);
+.chips + .chips {
+  margin-block-start: var(--bq-space-3);
+}
+
+// Its chips wrap with the one behind them.
+.suggest {
+  display: contents;
+}
+
+.to-add svg {
+  color: var(--bq-text-accent);
 }
 
 svg {

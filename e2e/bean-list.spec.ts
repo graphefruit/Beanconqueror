@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BEANS, ROASTER_NORTH } from './support/bean-data';
+import { BEANS, createBeanDataSet, ROASTER_NORTH } from './support/bean-data';
 import {
   BEAN_TEST_NOW,
   beanAction,
@@ -317,9 +317,42 @@ test('a search finds over all states and names the state of each card', async ({
   await searchBeans(page, 'nothing like it');
   await expect(beanCards(page)).toHaveCount(0);
   await expect(page.getByText('No hits for “nothing like it”.')).toBeVisible();
-  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await page.getByRole('button', { name: 'Reset search' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await expect(beanCard(page, BEANS.alpha)).toBeVisible();
+});
+
+test('without a bean in stock the list leads to the archive, and its first bean brings the "+" back', async ({
+  page,
+}) => {
+  const data = createBeanDataSet({ now: BEAN_TEST_NOW });
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, {
+    ...data,
+    BEANS: data.BEANS.filter((bean) => bean.finished),
+  });
+  await page.goto('/');
+  await openBeansTab(page);
+
+  await expect(
+    page.getByRole('heading', { name: "You're out of fresh beans!" }),
+  ).toBeVisible();
+  await expect(page.getByText('3 beans are in the archive.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show archive' }).click();
+  await expect
+    .poll(() => beanNames(page))
+    .toEqual([BEANS.archived, BEANS.archivedFrozen, BEANS.archivedLate]);
+  await expect(beanCardHead(page, BEANS.archived)).toBeFocused();
+  // The "+" takes the place of the button of the empty list.
+  await expect(
+    page.getByRole('button', { name: 'Add bean' }).filter({ visible: true }),
+  ).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Archived, remove filter' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Show archive' }),
+  ).toBeVisible();
 });
 
 test('the sheet sorts and filters by roaster and stores both for the beans in stock', async ({

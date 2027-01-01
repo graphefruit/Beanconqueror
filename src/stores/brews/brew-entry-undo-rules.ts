@@ -77,23 +77,16 @@ export function withChoice(
   return draft.change ? { ...after, changed: { before: entry, after } } : after;
 }
 
-/** The undo of another bean, method, grinder or source. */
+/** The undo of another bean, method, grinder or source, and of no choice before that. */
 export function undoneChange(
   entry: BrewEntry,
   shows: ChangeSources['shows'],
 ): BrewEntry {
   const { draft, changed: step } = entry;
   const before = step && undoChange(draft, shows);
-  if (!before || before === draft) {
-    return entry;
-  }
-  // The choice before this one is the last one then.
-  const { changed } = step.before;
-  return {
-    ...undoneAround(entry, step),
-    draft: before,
-    ...(changed && { changed }),
-  };
+  return !before || before === draft
+    ? entry
+    : { ...undoneAround(entry, step), draft: omit(before, 'change') };
 }
 
 /**

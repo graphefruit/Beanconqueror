@@ -197,9 +197,6 @@ describe('the sheets of the form', () => {
       import('../../sheets/menu'),
       import('../../sheets/reference'),
       import('../../sheets/time-of-day'),
-      import('../../sheets/tools'),
-      import('../../sheets/vessel'),
-      import('../../sheets/water'),
       import('../../sheets/webhook'),
     ]);
 

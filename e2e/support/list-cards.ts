@@ -4,8 +4,8 @@ import { waitForScrollRest } from './virtual-list';
 
 /**
  * The cards of an equipment list: the rows of its list, each
- * one button named with the values of its entry (R14), opening to a bar
- * "Edit · Details · …" and the values of the entry.
+ * one button named with the values of its entry (R14), opening to more values,
+ * a row "All details" and a bar "Edit · …".
  */
 export function listCards(page: Page): Locator {
   return page.getByRole('listitem').filter({
@@ -56,21 +56,33 @@ export async function cardSubline(card: Locator): Promise<string[]> {
   );
 }
 
+/** The values at the fixed places of a card, closed or open, as `cardFacts`. */
+export function cardPlaces(card: Locator): Promise<string[]> {
+  return valuesIn(card, '.values .bq-card-value');
+}
+
 /**
- * The values of an opened card as shown: label and value per line; a value
- * said in other words counts as shown.
+ * The values only an opened card has, as shown: label and value per line; a
+ * value said in other words counts as shown.
  */
-export async function cardFacts(card: Locator): Promise<string[]> {
-  return card.evaluate((element) =>
-    [...element.querySelectorAll('.bq-facts > div')].map((row) => {
-      const value =
-        row.querySelector('dd [aria-hidden="true"]') ?? row.querySelector('dd');
-      return `${row.querySelector('dt')?.textContent?.trim()}: ${(
-        value?.textContent ?? ''
-      )
-        .replace(/\s+/g, ' ')
-        .trim()}`;
-    }),
+export function cardFacts(card: Locator): Promise<string[]> {
+  return valuesIn(card, '.bq-facts > div, .extra .bq-card-value');
+}
+
+async function valuesIn(card: Locator, rows: string): Promise<string[]> {
+  return card.evaluate(
+    (element, selector) =>
+      [...element.querySelectorAll(selector)].map((row) => {
+        const value =
+          row.querySelector('dd [aria-hidden="true"]') ??
+          row.querySelector('dd');
+        return `${row.querySelector('dt')?.textContent?.trim()}: ${(
+          value?.textContent ?? ''
+        )
+          .replace(/\s+/g, ' ')
+          .trim()}`;
+      }),
+    rows,
   );
 }
 
@@ -104,11 +116,11 @@ export async function cardAction(
     .click();
 }
 
-/** Picks a place of the bar of an opened card: "Edit", "Details" or "Restore". */
+/** Picks a key of an opened card: "All details" ("Details" in the lists of before), "Edit" or "Restore". */
 export async function cardBarAction(
   page: Page,
   name: string,
-  action: 'Edit' | 'Details' | 'Restore',
+  action: 'All details' | 'Details' | 'Edit' | 'Restore',
 ): Promise<void> {
   await openListCard(page, name);
   await listCard(page, name)
@@ -118,7 +130,7 @@ export async function cardBarAction(
 
 /**
  * The entries of the open sheet "More actions" as a screen reader names
- * them: "Show brews, 5".
+ * them: "Brews, 5".
  */
 export async function sheetEntryNames(page: Page): Promise<string[]> {
   const entries = page.getByRole('menuitem');

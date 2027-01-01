@@ -21,11 +21,8 @@
       [valueLabel]="authTypeLabel() | translate" (opened)="chooseAuthType()" />
   </ion-item>
   @if (settings().brew_by_weight_webhook.authType !== webhookAuthTypeEnum.NONE && isPlainHttp()) {
-  <ion-item lines="none" color="warning">
-    <ion-icon aria-hidden="true" name="warning-outline" slot="start" />
-    <ion-label class="ion-text-wrap">
-      <p>{{ "BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING" | translate }}</p>
-    </ion-label>
+  <ion-item>
+    <app-note-line tone="quiet" [warn]="true" [text]="'BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING' | translate" />
   </ion-item>
   }
   @if (settings().brew_by_weight_webhook.authType === webhookAuthTypeEnum.BEARER) {

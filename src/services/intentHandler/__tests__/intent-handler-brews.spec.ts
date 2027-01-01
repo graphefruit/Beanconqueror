@@ -547,7 +547,9 @@ describe('IntentHandlerService, brews of another app', () => {
         ['One', 'First coffee'],
         ['Two', 'Second coffee'],
       ]);
-      expect(uiAlert.showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(uiAlert.showLoadingSpinner.calls.allArgs()).toEqual([
+        ['WAIT.BREW'],
+      ]);
       // The one that is on its way is not done yet.
       const figure = (number: string) => ({ number, unit: '' });
       expect(uiAlert.setLoadingProgress.calls.allArgs()).toEqual([

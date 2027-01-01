@@ -122,6 +122,29 @@ describe('BrewFieldListComponent', () => {
     expect(seen[1]).toEqual(seen[0]);
   });
 
+  it('keeps the room of the hint that a method loses with own fields, so that no row below moves', async () => {
+    const preparation = method();
+    preparation.use_custom_parameters = false;
+    const fixture = await render(preparation);
+    const drip = () =>
+      items(fixture).find((row) => keyOf(row) === 'coffee_first_drip_time');
+    const unseen = () =>
+      [...drip().querySelectorAll('.hint .unseen')].map((text) =>
+        text.textContent?.trim(),
+      );
+    const before = drip().querySelector('.hint span')?.textContent?.trim();
+    expect(before).toContain(de.FIELDS_DRIP_TEMPLATE);
+
+    preparation.use_custom_parameters = true;
+    fixture.componentRef.setInput('version', 1);
+    await fixture.whenStable();
+
+    expect(
+      drip().querySelector('.hint span:not(.unseen)')?.textContent,
+    ).not.toContain(de.FIELDS_DRIP_TEMPLATE);
+    expect(unseen()).toContain(before);
+  });
+
   it('lists every field once in the order of the form, named by the head', async () => {
     const fixture = await render(method());
     const element = fixture.nativeElement as HTMLElement;

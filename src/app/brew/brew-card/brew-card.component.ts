@@ -15,6 +15,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
+import { BrewSourceComponent } from '../../../components/brews/brew-source/brew-source.component';
 import { GraphDisplayCardComponent } from '../../../components/graph-display-card/graph-display-card.component';
 import {
   CardAction,
@@ -39,6 +40,10 @@ import {
   brewLevelFields,
   brewWhen,
 } from '../../../stores/brews/brew-card-rules';
+import {
+  brewSource,
+  shownForeignText,
+} from '../../../stores/brews/brew-source-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { ValueText } from '../../../stores/core/value-text';
@@ -53,6 +58,9 @@ import {
   brewCardWords,
 } from './brew-card-texts';
 
+/** So much of the name of another app fits beside the values. */
+const LONGEST_SOURCE = 24;
+
 /** Height of the graph of an open card, without its box. */
 const GRAPH_HEIGHT = 120;
 
@@ -62,7 +70,8 @@ const GRAPH_HEIGHT = 120;
  * (`level`): compact in one line below the title, standard with the recipe
  * in pairs, detailed with all of them. The rating and, for a favourite,
  * a heart only to look at stand at the end of the head, the arrow below
- * them. Opened, up to four more values and the graph follow, then the heart
+ * them. But for compact, a quiet line below the values names the app that
+ * handed the brew over. Opened, up to four more values and the graph follow, then the heart
  * as a toggle · Edit · Repeat · "…" as the last line. A long press opens the sheet of "…". The button of the card
  * has a short name; the values follow it as a term–value list. Under a head
  * of its day the card shows only the time. The page carries out the actions.
@@ -78,6 +87,7 @@ const GRAPH_HEIGHT = 120;
   imports: [
     TranslatePipe,
     BrewLineComponent,
+    BrewSourceComponent,
     CardFavouriteMarkComponent,
     CardRatingComponent,
     IonIcon,
@@ -123,6 +133,9 @@ const GRAPH_HEIGHT = 120;
       }
       @if (view().cells.length > 0) {
         <app-card-values bqValues [values]="view().cells" />
+      }
+      @if (source(); as app) {
+        <app-brew-source bqValues class="source" [app]="app" />
       }
       <!-- One element per block: only so does it reach its slot, 16 apart. -->
       @if (view().more.length > 0) {
@@ -289,6 +302,16 @@ export class BrewCardComponent {
 
   /** "Kiambu AA 9 g, Guji 9 g" of a brew of several beans. */
   private readonly shares = computed(() => this.beans().sharesText);
+
+  /** The app that handed the brew over, '' for none. */
+  protected readonly source = computed(() =>
+    this.level() === 'compact'
+      ? ''
+      : shownForeignText(
+          brewSource(this.brew().customInformation?.imported)?.app,
+          LONGEST_SOURCE,
+        ),
+  );
 
   /** What the card shows in its view: rating, line, cells. */
   protected readonly view = computed(() => {

@@ -81,6 +81,11 @@ p {
   hyphenate-limit-chars: 6 3 3;
 }
 
+:host(.quiet) .name {
+  font-weight: 500;
+  color: var(--bq-text-secondary);
+}
+
 // Too narrow for a word of the name: the name takes the width.
 :host(.bare) {
   .lead {
@@ -93,7 +98,13 @@ p {
   }
 }
 
+:host(.long) .name {
+  font-size: calc(var(--bq-type-detail-name) * 9 / 11);
+}
+
+// As high for a long name, which is smaller: it gets long while it is typed.
 :host(.typing) .name {
+  line-height: calc(1.2 * var(--bq-type-detail-name));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

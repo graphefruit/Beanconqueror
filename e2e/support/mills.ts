@@ -6,6 +6,7 @@ import {
   cardAction,
   cardBarAction,
   cardFacts,
+  cardPlaces,
   cardSubline,
   listCard,
   listCardButton,
@@ -142,6 +143,7 @@ export const millCard = listCard;
 export const millCardButton = listCardButton;
 export const millNames = listNames;
 export const millSubline = cardSubline;
+export const millPlaces = cardPlaces;
 export const millFacts = cardFacts;
 export const openMillCard = openListCard;
 export const openMillMenu = openCardMenu;

@@ -176,6 +176,8 @@ describe('GrinderWizardComponent', () => {
       screen.radio.holdsConnect = true;
       await open(MOTTO);
       document.body.append(screen.element);
+      // The title takes the focus once it is shown, and would take it later from the row.
+      await screen.until(() => focused()?.id === 'grinder-wizard-title');
       await screen.press(NAME);
       expect(screen.shows('GRINDER.CONNECTING_TO')).toBeTrue();
       await screen.press('CANCEL');

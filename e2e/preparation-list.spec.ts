@@ -1,8 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectScreenContract } from './support/a11y-contract';
 import { dialogsClosed } from './support/beans';
 import { headingOutline } from './support/headings';
+import { cardFacts, cardPlaces, cardSubline } from './support/list-cards';
 import {
   createPreparationDataSet,
   openPreparationFilter,
@@ -67,13 +69,14 @@ test('the page lists the current methods used last first, each with its brews', 
   // One stop per card: the name says the style and the brews, which the card shows.
   await expect(
     preparationCardHead(page, PREPARATIONS.v60),
-  ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, /);
-  // Brews and last use stand in the line below the name.
-  await expect(
-    preparationCard(page, PREPARATIONS.v60).getByText('5 brews', {
-      exact: true,
-    }),
-  ).toBeVisible();
+  ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, last used /);
+  // Brews and last use stand at their places below the style.
+  const v60 = preparationCard(page, PREPARATIONS.v60);
+  expect(await cardSubline(v60)).toEqual(['Pourover']);
+  expect(await cardPlaces(v60)).toEqual([
+    'Brews: 5',
+    expect.stringMatching(/^used: \S/),
+  ]);
   await expect(
     preparationCardHead(page, PREPARATIONS.jebena),
   ).toHaveAccessibleName(/^Äthiopische Jebena ?, Immersion$/);
@@ -84,7 +87,7 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(listStatus(page)).toHaveCount(0);
 });
 
-test('an open card shows its tools below its values, then Edit, Brew and "…" as its last line; each card opens on its own', async ({
+test('an open card shows its tools below its places, a row to all details, then Edit, Brew and "…" as its last line; each card opens on its own', async ({
   page,
 }) => {
   await startWithPreparations(page);
@@ -97,27 +100,28 @@ test('an open card shows its tools below its values, then Edit, Brew and "…" a
     'true',
   );
   const actions = v60.getByRole('group', { name: 'Actions for V60' });
-  await expect(actions.getByRole('button')).toHaveCount(3);
-  for (const name of ['Edit', 'Brew', 'More actions for V60']) {
+  await expect(actions.getByRole('button')).toHaveCount(4);
+  for (const name of ['All details', 'Edit', 'Brew', 'More actions for V60']) {
     await expect(
       actions.getByRole('button', { name, exact: true }),
     ).toBeVisible();
   }
-  const tools = v60.getByText('Accessories: Paper filter, Metal filter');
+  const tools = v60.getByText('Paper filter, Metal filter');
   await expect(tools).toBeVisible();
-  // The values stay where they were, the tools follow them, the buttons
+  expect(await cardFacts(v60)).toEqual([
+    'Accessories: Paper filter, Metal filter',
+  ]);
+  await expectScreenContract(page, { heading: 'Preparations' });
+  // The places stay where they were, the tools follow them, the buttons
   // come last.
-  const sentence = (await v60
-    .getByText('5 brews', { exact: true })
-    .boundingBox())!;
+  const brews = (await v60.getByText('Brews', { exact: true }).boundingBox())!;
   const shown = (await tools.boundingBox())!;
-  expect(shown.y).toBeGreaterThan(sentence.y + sentence.height);
+  expect(shown.y).toBeGreaterThan(brews.y + brews.height);
   expect((await actions.boundingBox())!.y).toBeGreaterThan(
     shown.y + shown.height,
   );
   // The arrow turns in 0.2 s.
   await expect.poll(() => arrowPlace(v60)).toEqual(closed);
-  await expect(v60.getByRole('button', { name: 'All details' })).toHaveCount(0);
 
   // A second card opens beside the first; tapping one closes only that one.
   await preparationCardHead(page, PREPARATIONS.espresso).click();
@@ -172,7 +176,7 @@ test('the archive is a state of the list that Back leaves first', async ({
     chemex
       .getByRole('group', { name: 'Actions for Chemex' })
       .getByRole('button'),
-  ).toHaveText(['Edit', 'Restore', '']);
+  ).toHaveText(['All details', 'Edit', 'Restore', '']);
 
   // Back is named after where it goes: the current methods first.
   await page.getByRole('button', { name: 'Back to Preparations' }).click();
@@ -194,7 +198,9 @@ test('without archived methods shown the list has no archive', async ({
   await expect(archiveRow(page)).toHaveCount(0);
   await searchField(page).fill('chemex');
   await expect(preparationCards(page)).toHaveCount(0);
-  await expect(page.getByText('No hits for “chemex”.')).toBeVisible();
+  await expect(
+    page.getByText('No preparation matches “chemex”.'),
+  ).toBeVisible();
 });
 
 test('without any method the page offers the first one and no search', async ({
@@ -203,7 +209,7 @@ test('without any method the page offers the first one and no search', async ({
   const data = createPreparationDataSet();
   await startWithPreparations(page, { ...data, PREPARATION: [], BREWS: [] });
 
-  await expect(page.getByText('No preparations yet.')).toBeVisible();
+  await expect(page.getByText('No preparation yet.')).toBeVisible();
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: /^Sort and filter/ }),
@@ -214,7 +220,7 @@ test('without any method the page offers the first one and no search', async ({
   ).toBeVisible();
 });
 
-test('with archived methods only the list holds the archive row', async ({
+test('with archived methods only the card of the empty list leads to the archive', async ({
   page,
 }) => {
   const data = createPreparationDataSet();
@@ -224,10 +230,15 @@ test('with archived methods only the list holds the archive row', async ({
   });
 
   await expect(preparationCards(page)).toHaveCount(0);
-  await showPreparationArchive(page);
+  await expect(archiveRow(page)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Add preparation' }),
+  ).toHaveCount(1);
+  await page.getByRole('button', { name: 'Show archive' }).click();
   await expect
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.archived]);
+  await expect(preparationCardHead(page, PREPARATIONS.archived)).toBeFocused();
 });
 
 test('the search finds names, types and notes, the archived hits apart', async ({
@@ -267,13 +278,12 @@ test('the search finds names, types and notes, the archived hits apart', async (
 
   await searchField(page).fill('siphon');
   await expect(preparationCards(page)).toHaveCount(0);
-  await expect(page.getByText('No hits for “siphon”.')).toBeVisible();
-  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(
+    page.getByText('No preparation matches “siphon”.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Reset search' }).click();
   await expect.poll(() => preparationNames(page)).toEqual(USED_LAST_FIRST);
-  // The message after the reset brings the search back.
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(searchField(page)).toHaveValue('siphon');
-  await expect(page.getByText('No hits for “siphon”.')).toBeVisible();
+  await expect(searchField(page)).toBeFocused();
 });
 
 test('with nothing current left by the filters the list says what the archive holds', async ({
@@ -310,6 +320,9 @@ test('with nothing current left by the filters the list says what the archive ho
   await expect(
     page.getByRole('button', { name: /^Sort and filter/ }),
   ).toBeFocused();
+  // The message after the reset brings the filter back.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(preparationCards(page)).toHaveCount(0);
 });
 
 test('the search offers the terms searched last while its field is empty', async ({
@@ -343,7 +356,7 @@ test('the sheet sorts and filters, the sort is kept after a restart', async ({
   await startWithPreparations(page);
   const filterButton = page.getByRole('button', { name: /^Sort and filter/ });
   await expect(filterButton).toHaveAccessibleName(
-    'Sort and filter, sorted by Used last first',
+    'Sort and filter, sorted by Last used, Newest first',
   );
 
   let sheet = await openPreparationFilter(page);
@@ -372,7 +385,7 @@ test('the sheet sorts and filters, the sort is kept after a restart', async ({
   await dialogsClosed(page);
   await expect.poll(() => preparationNames(page)).toEqual([PREPARATIONS.v60]);
   await expect(filterButton).toHaveAccessibleName(
-    'Sort and filter, sorted by Z to A, 1 filter set',
+    'Sort and filter, sorted by Name, Z to A, 1 filter set',
   );
   await page.getByRole('button', { name: 'Pourover, remove filter' }).click();
   await expect.poll(() => preparationNames(page)).toHaveLength(3);

@@ -1,3 +1,8 @@
+.lead {
+  margin: 0 var(--bq-gutter) var(--bq-space-3);
+  line-height: 1.4;
+}
+
 ion-searchbar {
   flex: none;
 }

@@ -14,10 +14,8 @@ import type { BrewEvent } from '../../../brew-session/brew-session';
 import { leaveField } from '../../../services/a11y/leave-field';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
-import { BrewEntryEditor } from './brew-entry-editor';
-import { BrewEntryState } from './brew-entry-state';
-import { BrewFormChange } from './brew-form-change';
 import { BREW_SESSION } from './brew-form-session';
+import { BurrInstalling } from './burr-installing';
 import { choiceKey } from './choice-key';
 import { FormFocus } from './form-focus';
 import { injectBarInUse } from './form-foot';
@@ -73,13 +71,11 @@ const MOST_TRIES = 40;
 export class BrewFormSheets {
   private readonly loader = inject(ScreenLoader);
   private readonly injector = inject(Injector);
-  private readonly brew = inject(BrewEntryState);
-  private readonly editor = inject(BrewEntryEditor);
-  private readonly change = inject(BrewFormChange);
   private readonly barInUse = injectBarInUse();
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(BREW_SESSION);
   private readonly focus = inject(FormFocus);
+  private readonly burrs = inject(BurrInstalling);
   private readonly modals = inject(ModalController);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -106,26 +102,10 @@ export class BrewFormSheets {
     }
     const opener = this.focus.opener();
     const isLedElsewhere = await this.show(sheet, asked);
-    const isTold = await this.tellOfChoice();
     // With a key of the bar, which stays in reach below a sheet, somebody has gone there.
-    if (!isLedElsewhere && !isTold && !this.focus.isIn('app-form-foot')) {
+    if (!isLedElsewhere && !this.focus.isIn('app-form-foot')) {
       this.focus.leadTo(() => this.keyFor(sheet, opener));
     }
-  }
-
-  /**
-   * Whoever chooses another bean, method, grinder or source sees at once what that has changed;
-   * where it has changed nothing, only the line in the form says so. True once the focus was led on from there.
-   */
-  public async tellOfChoice(): Promise<boolean> {
-    if (!this.brew.isUntold()) {
-      return false;
-    }
-    const isSeen =
-      this.change.told()?.isNews === true && (await this.show('change'));
-    // Also where it could not load: what is new is marked in the form only then.
-    this.editor.choiceTold();
-    return isSeen;
   }
 
   /** True where the sheet has led the focus somewhere itself, false also if it did not load. */
@@ -142,6 +122,7 @@ export class BrewFormSheets {
       if (!loaded || shown.isOver || this.destroyRef.destroyed) {
         return false;
       }
+      this.burrs.hush();
       const above = this.barInUse();
       const isLedElsewhere = await runInInjectionContext(this.injector, () =>
         loaded.open({

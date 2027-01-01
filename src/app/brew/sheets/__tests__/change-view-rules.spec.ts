@@ -24,6 +24,7 @@ import {
 import { partTitles } from '../../../../stores/brews/brew-bean-names';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
+import type { ChangeAsked } from '../change-title-rules';
 import type { ChangeView } from '../change-view';
 import { toldChange, type ToldChange } from '../change-view-rules';
 
@@ -68,6 +69,7 @@ function told(
   stored: Partial<Kitchen> = {},
   way: BrewWay = ESPRESSO,
   words = DAY_WORDS,
+  asked?: ChangeAsked,
 ): ToldChange | undefined {
   const all = kitchen({ mills: MILLS, brews: LAST, ...stored });
   const { facts } = choose(new ChoosingBrew(way, all));
@@ -79,66 +81,65 @@ function told(
       of.find(({ config }) => config.uuid === uuid);
   return (
     facts &&
-    toldChange(facts, {
-      ...sourcesOf(all),
-      methodOf: one(all.methods),
-      millOf: one(all.mills),
-      beanOf: one(all.beans),
-      titlesOf: (parts) => partTitles(parts, one(all.beans), BEAN_TEXTS),
-      words,
-    })
+    toldChange(
+      facts,
+      {
+        ...sourcesOf(all),
+        methodOf: one(all.methods),
+        millOf: one(all.mills),
+        titlesOf: (parts) => partTitles(parts, one(all.beans), BEAN_TEXTS),
+        words,
+      },
+      asked,
+    )
   );
 }
 
 /** Each row as somebody reads it. */
-function rows({ grind, rows: others, kept }: ChangeView): string[] {
+function rows({ rows: changed, kept }: ChangeView): string[] {
   const text = (sentence: Sentence) => sentenceText(sentence);
   return [
-    ...[...(grind ? [grind] : []), ...others].map(
+    ...changed.map(
       ({ name, before, now }) => `${name}: ${text(before)} → ${text(now)}`,
     ),
-    ...kept.map(({ text: stays, by, take }) =>
-      [text(stays), by, take && `[${text(take.text)}]`]
+    ...kept.map(({ name, value, hint, take }) =>
+      [`${name} ${text(value)}`, hint, take && `[${text(take.text)}]`]
         .filter(Boolean)
         .join(' / '),
     ),
   ];
 }
 
-/** "Preparation changed: v60 (instead of espresso)". */
-function head({ title, tiles }: ChangeView): string {
-  const names = tiles.map(({ name, instead }) =>
-    instead ? `${name} (${instead})` : name,
-  );
-  return `${title}: ${names.join(', ')}`;
+/** "Preparation changed: espresso → v60". */
+function head({ title, chosen: { before, now } }: ChangeView): string {
+  return `${title}: ${before ? `${before} → ` : ''}${now}`;
 }
 
 const from = ({ view }: ToldChange) => sentenceText(view.from);
-const lines = ({ line }: ToldChange) =>
-  [line.text, ...line.shorter].map(sentenceText);
+const lines = ({ line }: ToldChange) => `${line.title}: ${line.more}`;
 
 describe('the sheet for the last choice', () => {
   it('names what was chosen, and the grinder that came along with it', () => {
     const { view } = told((brew) => brew.method('v60'));
 
-    expect(head(view)).toBe(
-      'Zubereitung gewechselt: v60 (statt espresso), Comandante C40 · Red Clix (statt Niche Zero)',
-    );
+    expect(head(view)).toBe('Zubereitung gewechselt: espresso → v60');
+    expect(rows(view)[0]).toBe('Mühle: Niche Zero → Comandante C40 · Red Clix');
     expect(sentenceText(view.from)).toBe('Ausgefüllt wie heute, 09:15');
     expect(view.from).toContain({ number: '09:15', unit: '' });
   });
 
-  it('has each value old and new, one unit for both, and leads with the grind size', () => {
+  it('has each value old and new, one unit for both, behind a grinder that came along', () => {
     const { view } = told((brew) => brew.method('v60'));
 
-    expect(view.grind.said).toBe('Mahlgrad: vorher 14.5, jetzt 24 Klicks');
-    expect(rows(view)).toEqual([
+    expect(rows(view).slice(1)).toEqual([
       'Mahlgrad: 14.5 → 24 Klicks',
       'Dosis: 18 → 16 g',
       'Wassermenge: – → 260 g',
       'Brühtemperatur: 93 → 96 °C',
     ]);
     expect(view.rows.map(({ said }) => said)).toEqual([
+      'Mühle: vorher Niche Zero, jetzt Comandante C40 · Red Clix',
+      'Mahlgrad: vorher 14.5, jetzt 24 Klicks',
       'Dosis: vorher 18 Gramm, jetzt 16 Gramm',
       'Wassermenge: vorher leer, jetzt 260 Gramm',
       'Brühtemperatur: vorher 93 Grad Celsius, jetzt 96 Grad Celsius',
@@ -151,18 +152,17 @@ describe('the sheet for the last choice', () => {
       { brews: [LAST[1]] },
       { by: 'method', method: 'v60' },
     );
-    expect(rows(back.view)).toEqual([
+    expect(rows(back.view).filter((row) => !row.startsWith('Mühle'))).toEqual([
       'Mahlgrad: 24 Klicks → geleert',
       'Dosis: 16 g → geleert',
       'Wassermenge: 260 g → entfällt',
       'Brühtemperatur: 96 °C → geleert',
     ]);
-    expect(back.view.grind.said).toBe(
-      'Mahlgrad: vorher 24 Klicks, jetzt geleert',
-    );
-    expect(back.view.rows[1].said).toBe(
-      'Wassermenge: vorher 260 Gramm, entfällt',
-    );
+    const isGone = back.view.rows.map((row) => row.isGone);
+    expect(isGone).toEqual([true, true, true, true]);
+    const said = back.view.rows.map((row) => row.said);
+    expect(said).toContain('Mahlgrad: vorher 24 Klicks, jetzt geleert');
+    expect(said).toContain('Wassermenge: vorher 260 Gramm, entfällt');
   });
 
   it('says what stays, whose it is, and what there would have been', () => {
@@ -173,26 +173,21 @@ describe('the sheet for the last choice', () => {
         .gets('brew_temperature', { brew_temperature: 91 })
         .method('v60'),
     );
-    const [size, dose, temperature] = own.view.kept;
+    const [size, dose] = own.view.kept;
 
-    expect(rows(own.view)).toEqual([
+    expect(rows(own.view).slice(1)).toEqual([
       'Wassermenge: – → 260 g',
-      'Mahlgrad 15 bleibt / von dir · für Niche Zero / [24 Klicks übernehmen]',
-      'Dosis bleibt leer / von dir / [16 g übernehmen]',
-      'Brühtemperatur 91 °C bleibt / gemessen',
+      'Mahlgrad 15 / von dir · für Niche Zero / [Vorschlag 24 Klicks]',
+      'Dosis leer / [Vorschlag 16 g]',
+      'Brühtemperatur 91 °C',
     ]);
-    expect(size.text).toContain({ number: '15', unit: '' });
+    expect(size.value).toContain({ number: '15', unit: '' });
     expect(dose.take.taken).toBe('Dosis 16 g übernommen');
-    expect([size, dose, temperature].map((row) => row.isForAnother)).toEqual([
-      true,
-      false,
-      false,
-    ]);
   });
 
   it('names a bean as the brew does, and the one that was taken out', () => {
     const other = told((brew) => brew.bean('brazil'));
-    expect(head(other.view)).toBe('Bohne gewechselt: brazil (statt kenya)');
+    expect(head(other.view)).toBe('Bohne gewechselt: kenya → brazil');
     expect(from(other)).toBe('Mahlgrad zuletzt mit dieser Bohne');
 
     const gone = told((brew) =>
@@ -214,24 +209,20 @@ describe('the sheet for the last choice', () => {
     expect(from(gone)).toBe('Mahlgrad zuletzt mit brazil');
   });
 
-  it('shows the roast of the bean that has come, and tells two of one name apart', () => {
-    const beans = [
-      { ...bean('kenya'), roast_range: 2 },
-      { ...bean('brazil'), name: 'kenya', roast_range: 4 },
-    ];
-    const [tile] = told((brew) => brew.bean('brazil'), { beans }).view.tiles;
+  it('tells two beans of one name apart', () => {
+    const beans = [bean('kenya'), { ...bean('brazil'), name: 'kenya' }];
+    const { view } = told((brew) => brew.bean('brazil'), { beans });
 
-    expect(tile.roast).toBe(4);
-    expect([tile.name, tile.instead]).toEqual([
-      'kenya (Bohne 1)',
-      'statt kenya (Bohne 2)',
-    ]);
+    expect(view.chosen).toEqual({
+      now: 'kenya (Bohne 1)',
+      before: 'kenya (Bohne 2)',
+    });
   });
 
   it('names a grinder with its burrs, and other burrs of the same one alone', () => {
     const other = told((brew) => brew.mill('comandante', 'red-clix'));
     expect(head(other.view)).toBe(
-      'Mühle gewechselt: Comandante C40 · Red Clix (statt Niche Zero)',
+      'Mühle gewechselt: Niche Zero → Comandante C40 · Red Clix',
     );
     expect(from(other)).toBe(
       'Mit dieser Mahlscheibe und Zubereitung noch kein Mahlgrad',
@@ -245,9 +236,7 @@ describe('the sheet for the last choice', () => {
         method: 'v60',
       },
     );
-    expect(head(stock.view)).toBe(
-      'Mahlscheibe gewechselt: Stock (statt Red Clix)',
-    );
+    expect(head(stock.view)).toBe('Mahlscheibe gewechselt: Red Clix → Stock');
   });
 
   it('names another earlier brew by its day', () => {
@@ -258,11 +247,11 @@ describe('the sheet for the last choice', () => {
     const source = told((brew) => brew.source(older));
 
     expect(head(source.view)).toBe(
-      'Vorbelegung gewechselt: 20.12. (statt gestern, 15:20)',
+      'Vorbelegung gewechselt: gestern, 15:20 → 20.12.',
     );
     expect(from(source)).toBe('');
     expect(head(told((brew) => brew.source(older).source(LAST[0])).view)).toBe(
-      'Vorbelegung gewechselt: Gestern, 15:20 (statt 20.12.)',
+      'Vorbelegung gewechselt: 20.12. → Gestern, 15:20',
     );
   });
 
@@ -282,30 +271,23 @@ describe('the sheet for the last choice', () => {
     );
 
     expect(rows(lost.view)).toEqual(['Zubehör: gelöscht → geleert']);
-    expect(lost.view.tiles[0].instead).toBeUndefined();
+    expect(lost.view.chosen.before).toBeUndefined();
   });
 
-  it('puts a grind size in words among the others, as it is no large number', () => {
+  it('knows a grind size in words', () => {
     const words = brewAt(TODAY, { ...LAST[1], grind_size: 'mittel fein' });
     const { view } = told((brew) => brew.method('v60'), {
       brews: [LAST[0], words],
     });
 
-    expect(view.grind).toBeUndefined();
-    expect(sentenceText(view.rows[0].before)).toBe('14.5');
-    expect(view.rows[0].now).toBe('mittel fein');
-    expect(view.rows.map(({ of, isInWords }) => [of, isInWords])).toEqual([
-      ['grind_size', true],
-      ['grind_weight', false],
-      ['brew_quantity', false],
-      ['brew_temperature', false],
-    ]);
+    const values = view.rows.filter(({ of }) => of !== 'mill');
+    expect(sentenceText(values[0].before)).toBe('14.5');
+    expect(values[0].now).toBe('mittel fein');
 
     const back = told((brew) => brew.method('v60').method('espresso'), {
       brews: [LAST[0], words],
     });
-    expect(back.view.grind).toBeUndefined();
-    expect(rows(back.view)[0]).toBe('Mahlgrad: mittel fein → 14.5');
+    expect(rows(back.view)).toContain('Mahlgrad: mittel fein → 14.5');
   });
 
   describe('of a long note', () => {
@@ -420,65 +402,73 @@ describe('the sheet for the last choice', () => {
       words,
     );
 
-    expect(head(view)).toBe(
-      'Preparation changed: v60 (instead of espresso), Comandante C40 · Red Clix (instead of Niche Zero)',
-    );
+    expect(head(view)).toBe('Preparation changed: espresso → v60');
     expect(sentenceText(view.from)).toBe('Filled in like today, 09:15');
-    expect(rows(view).at(-1)).toBe(
-      'Dose 17 g stays / yours / [Take over 16 g]',
-    );
+    expect(rows(view).at(-1)).toBe('Dose 17 g / [Suggestion 16 g]');
   });
 });
 
-describe('the line that stays in the form', () => {
-  it('names what was chosen and how many values are new, and has shorter words', () => {
-    expect(lines(told((brew) => brew.method('v60')))).toEqual([
-      'Zubereitung v60: 4 Werte neu',
-      'v60: 4 Werte neu',
-      'Zubereitung: 4 Werte neu',
-    ]);
-    const { line } = told((brew) => brew.method('v60'));
-    expect(line.text).toContain({ sign: '→' });
-    expect(lines(told((brew) => brew.bean('brazil')))[0]).toBe(
-      'Bohne brazil: 1 Wert neu',
+describe('before anything is changed', () => {
+  const ASKED = { isAsked: true, isOver: false };
+
+  it('says what it is to be, and what becomes of the machines', () => {
+    const { view } = told(
+      (brew) => brew.method('v60'),
+      {},
+      ESPRESSO,
+      DAY_WORDS,
+      { ...ASKED, machines: { goes: 'Sanremo YOU', comes: '' } },
+    );
+    expect(view.title).toBe('Zubereitung wechseln');
+    expect(view.machines).toEqual(['Die Sanremo YOU wird getrennt.']);
+    expect(view.stays).toBe('');
+  });
+
+  it('has what the machine was to run, and of a shot what it keeps', () => {
+    const { view } = told(
+      (brew) => brew.method('v60'),
+      {},
+      ESPRESSO,
+      DAY_WORDS,
+      { isAsked: true, isOver: true, programs: { before: 'P1', now: '' } },
+    );
+    expect(view.title).toBe('Zubereitung berichtigen');
+    expect(rows(view).at(-1)).toBe('Programm: P1 → entfällt');
+    expect(view.stays).toContain('Kurve, Zeit, Mengen');
+  });
+});
+
+describe('the card that stays in the form', () => {
+  it('names what there was before, two of the values and how many more', () => {
+    expect(lines(told((brew) => brew.method('v60')))).toBe(
+      'Zubereitung gewechselt: vorher espresso · auch geändert: Mühle, Mahlgrad und 3 weitere',
+    );
+    expect(lines(told((brew) => brew.bean('brazil')))).toBe(
+      'Bohne gewechselt: vorher kenya · auch geändert: Mahlgrad',
     );
   });
 
-  it('names a value that was emptied, and counts several', () => {
-    const other = told((brew) => brew.mill('comandante', 'red-clix'));
-    expect(lines(other)[0]).toBe(
-      'Mühle Comandante C40 · Red Clix: Mahlgrad geleert',
+  it('says that a machine was let go of', () => {
+    const { line } = told(
+      (brew) => brew.bean('brazil'),
+      {},
+      ESPRESSO,
+      DAY_WORDS,
+      { isAsked: false, isOver: false, machines: { goes: 'Move 2' } },
     );
-    const lost = told((brew) => brew.method('v60'), { brews: [LAST[0]] });
-    expect(lines(lost)[1]).toBe('v60: 3 Werte geleert');
-    // The water goes with its field, so it is none of them.
-    const back = told(
-      (brew) => brew.method('espresso'),
-      { brews: [LAST[1]] },
-      { by: 'method', method: 'v60' },
+    expect(line.more).toBe(
+      'vorher kenya · Move 2 getrennt · auch geändert: Mahlgrad',
     );
-    expect(lines(back)[1]).toBe('espresso: 3 Werte geleert');
   });
 
   it('says no more than what was chosen where only an own value stays', () => {
     const own = (brew: ChoosingBrew) =>
       brew.types('grind_size', '15').bean('brazil');
-    expect(lines(told(own))[0]).toBe('Bohne brazil: gewechselt');
+    expect(lines(told(own))).toBe('Bohne gewechselt: vorher kenya');
   });
 
-  it('says of an earlier brew no name twice, and of a bean that it is gone', () => {
-    const older = brewAt(secondsAt('2026-12-20T08:00'), {
-      ...BREWS[2],
-      grind_weight: 17,
-    });
-    expect(lines(told((brew) => brew.source(older)))).toEqual([
-      'Vorbelegung 20.12.: 2 Werte neu',
-      'Vorbelegung: 2 Werte neu',
-    ]);
-    const gone = told((brew) =>
-      brew.types('grind_weight', '10').adds('brazil').takesOut(0),
-    );
-    expect(lines(gone)[1]).toContain('Bohne entfernt: ');
-    expect(lines(gone)[0]).toContain('Ohne kenya: ');
+  it('names the bean that is gone', () => {
+    const gone = told((brew) => brew.adds('brazil').takesOut(0));
+    expect(lines(gone)).toContain('Bohne entfernt: kenya');
   });
 });

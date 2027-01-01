@@ -390,7 +390,7 @@ export class BrewPage {
     );
     return {
       text: query
-        ? this.t('PREPARATION_LIST_NO_HITS', { query })
+        ? this.t('BREW_LIST_NO_HITS', { query })
         : this.t('BREW_LIST_NONE_SHOWN'),
       note:
         archived > 0 ? this.t(note.key, { count: this.number(archived) }) : '',

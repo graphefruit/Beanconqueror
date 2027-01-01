@@ -203,7 +203,7 @@ export class BaristamodeBrewInformationComponent {
   }
 
   public async shareToVisualizer() {
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('WAIT.UPLOAD_ONE');
     try {
       await this.visualizerService.uploadBaristamodeBrewToVisualizer(
         this.brew(),

@@ -115,6 +115,20 @@ describe('brew share card rules', () => {
     expect(card.imported).toBeUndefined();
   });
 
+  it('shortens the name of the other app to 40 characters, and takes no source that is none', () => {
+    brew.customInformation.imported = {
+      source: 'x',
+      sourceName: 'x'.repeat(512),
+      schema: 1,
+    };
+    expect(brewShareCard(source()).imported).toBe(`${'x'.repeat(39)}…`);
+
+    for (const imported of ['xBloom', 42, null]) {
+      brew.customInformation.imported = imported as never;
+      expect(brewShareCard(source()).imported).toBeUndefined();
+    }
+  });
+
   it('shows what the brew card shows with the default settings, empty fields left out', () => {
     const card = brewShareCard(source());
 
@@ -432,7 +446,8 @@ describe('brew share card rules', () => {
         POPOVER_BREWS_OPTION_TOGGLE_FAVOURITE: 'Favourite',
         FROZEN_BEANS: 'Frozen',
         'A11Y.UNFROZEN': 'Unfrozen',
-        BREW_IMPORTED_FROM: 'Imported from',
+        'TAKEOVER.SHARE_IMAGE_SOURCE_SCREEN_READER':
+          'Added from the app {{appName}}',
       },
       de: {
         'SHARE_CARD.DESCRIPTION': 'Bild der Brühung: {{content}}',
@@ -494,7 +509,7 @@ describe('brew share card rules', () => {
           translate('en'),
         ),
       ).toMatch(
-        /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Unfrozen\. Yirgacheffe \(Tonino\)\. Rating: 4 of 5 stars\. Imported from Gaggiuino\. Preparation method/,
+        /^Image of the brew: Best brew\. Favourite\. 15\.01\.2027 09:20\. Unfrozen\. Yirgacheffe \(Tonino\)\. Rating: 4 of 5 stars\. Added from the app Gaggiuino\. Preparation method/,
       );
     });
 

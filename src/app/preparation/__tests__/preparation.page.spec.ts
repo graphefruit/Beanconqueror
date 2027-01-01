@@ -1,5 +1,13 @@
-import { signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  forwardRef,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
@@ -9,6 +17,7 @@ import { Subject } from 'rxjs';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
+import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.component';
 import { FilterSheetComponent } from '../../../components/ui/filter-sheet/filter-sheet.component';
 import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
@@ -35,6 +44,8 @@ import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FakeBluetoothAccess } from '../../../test-utils/fake-bluetooth-access';
 import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { MachineWrites } from '../machine/machine-writes';
+import { PreparationDetailPaneComponent } from '../preparation-detail-page/preparation-detail-pane.component';
+import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
 import { PreparationMenu } from '../preparation-menu';
 import { PreparationPage } from '../preparation.page';
 
@@ -49,6 +60,44 @@ function preparation(
   entry.style_type = style;
   entry.config.uuid = name;
   return JSON.parse(JSON.stringify(entry)) as IPreparation;
+}
+
+/** What the question of the form answers, and how often it was asked. */
+let givesUp = true;
+let asked = 0;
+
+/** Stands in for the form of a method. */
+@Component({
+  selector: 'app-preparation-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+  providers: [
+    {
+      provide: PreparationFormComponent,
+      useExisting: forwardRef(() => FormStub),
+    },
+  ],
+})
+class FormStub {
+  public readonly preparation = input<DeepReadonly<IPreparation>>();
+  public readonly copyOf = input<DeepReadonly<IPreparation>>();
+  public readonly closed = output<boolean>();
+
+  public confirmLeave(): Promise<boolean> {
+    asked++;
+    return Promise.resolve(givesUp);
+  }
+}
+
+/** Stands in for the details in the column, by what takes the focus there. */
+@Component({
+  selector: 'app-preparation-detail-pane',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DetailBarComponent],
+  template: '<app-detail-bar title="" name="" editLabel="" />',
+})
+class DetailStub {
+  public readonly preparation = input<DeepReadonly<IPreparation>>();
 }
 
 describe('PreparationPage', () => {
@@ -143,6 +192,12 @@ describe('PreparationPage', () => {
         { provide: LocalNetworkAccess, useValue: {} },
         { provide: MachineWrites, useValue: {} },
       ],
+    });
+    TestBed.overrideComponent(PreparationPage, {
+      remove: {
+        imports: [PreparationFormComponent, PreparationDetailPaneComponent],
+      },
+      add: { imports: [FormStub, DetailStub] },
     });
     fixture = TestBed.createComponent(PreparationPage);
   });
@@ -434,11 +489,29 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
+      button: 'add',
       action: 'ADD_PREPARATION',
+      second: '',
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
+  });
+
+  it('leads to the archive where nothing else is there', () => {
+    entries.set([
+      preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
+    ]);
+    expect(kinds()).toEqual([]);
+    expect(page().empty()).toEqual(
+      jasmine.objectContaining({
+        text: 'PREPARATION_LIST_EMPTY',
+        button: 'add',
+        second: 'GREEN_BEAN_LIST_SHOW_ARCHIVE',
+      }),
+    );
+    page().showArchive();
+    expect(kinds()).toEqual(['card:Moka']);
   });
 
   it('offers a new method where all are archived and the settings hide the archive', async () => {
@@ -452,40 +525,71 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_EMPTY',
       note: '',
+      button: 'add',
       action: 'ADD_PREPARATION',
+      second: '',
       live: false,
     });
     await page().emptyAction();
     expect(helper.addPreparation.calls.count()).toBe(1);
   });
 
-  it('says when nothing is found and resets the filters from there, with undo', async () => {
+  it('says when nothing is found and takes back the search alone from there', async () => {
+    spyOn(FilterSheetComponent, 'open').and.resolveTo({
+      sort: 'lastUsed',
+      reversed: false,
+      only: [],
+      picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
+    });
+    await page().openFilter();
     page().search('nothing');
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_NO_HITS',
       note: '',
-      action: 'LIST_FILTER_RESET_ALL',
+      button: 'search',
+      action: 'LIST_SEARCH_RESET',
+      second: '',
       live: true,
     });
     await page().emptyAction();
     expect(page().query()).toBe('');
-    expect(toast.showUndoToast.calls.allArgs()).toEqual([
-      [
-        'LIST_FILTER_RESET_UNDO',
-        undefined,
-        jasmine.objectContaining({ until: jasmine.anything() }),
-      ],
-    ]);
-    expect(toast.announceUndone.calls.count()).toBe(0);
+    expect(kinds()).toContain('card:Espresso');
+    expect(page().filters()).toBe(1);
+    expect(toast.showUndoToast.calls.count()).toBe(0);
   });
 
-  it('brings the search and the filters back when the reset is undone', async () => {
-    toast.showUndoToast.and.resolveTo(true);
-    page().search('nothing');
-    await page().emptyAction();
-    await fixture.whenStable();
-    expect(page().query()).toBe('nothing');
-    expect(toast.announceUndone.calls.count()).toBe(1);
+  describe('resetting the filters where none of them finds a method', () => {
+    beforeEach(async () => {
+      spyOn(FilterSheetComponent, 'open').and.resolveTo({
+        sort: 'lastUsed',
+        reversed: false,
+        only: [],
+        picked: [PREPARATION_STYLE_TYPE.FULL_IMMERSION],
+      });
+      await page().openFilter();
+      expect(page().empty().button).toBe('filters');
+    });
+
+    it('offers to undo it', async () => {
+      await page().emptyAction();
+      expect(page().filters()).toBe(0);
+      expect(toast.showUndoToast.calls.allArgs()).toEqual([
+        [
+          'LIST_FILTER_RESET_UNDO',
+          undefined,
+          jasmine.objectContaining({ until: jasmine.anything() }),
+        ],
+      ]);
+      expect(toast.announceUndone.calls.count()).toBe(0);
+    });
+
+    it('brings them back when it is undone', async () => {
+      toast.showUndoToast.and.resolveTo(true);
+      await page().emptyAction();
+      await fixture.whenStable();
+      expect(page().filters()).toBe(1);
+      expect(toast.announceUndone.calls.count()).toBe(1);
+    });
   });
 
   it('says in a sentence when the archive holds methods that match', async () => {
@@ -502,7 +606,9 @@ describe('PreparationPage', () => {
     expect(page().empty()).toEqual({
       text: 'PREPARATION_LIST_NONE_SHOWN',
       note: 'PREPARATION_LIST_ARCHIVE_MATCHES_ONE',
+      button: 'filters',
       action: 'LIST_FILTER_RESET_ALL',
+      second: '',
       live: true,
     });
 
@@ -706,18 +812,20 @@ describe('PreparationPage', () => {
         expect(focusedCard()).toBe('Espresso');
       });
 
-      it('goes to "Sort and filter" where it was the only card', async () => {
+      it('goes to the button of the empty list where only archived methods are left', async () => {
         entries.set([
           preparation('V60'),
           preparation('Moka', true, PREPARATION_STYLE_TYPE.PERCOLATION),
         ]);
         await render();
+        const focus = spyOn(HTMLElement.prototype, 'focus');
 
         await page().more(entries()[0]);
         await settle();
 
         expect(cards()).toEqual([]);
-        expect(document.activeElement?.matches('ion-button.filter')).toBe(true);
+        const target = focus.calls.first().object as HTMLElement;
+        expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 
       it('goes to the button of the empty list where no method is left', async () => {
@@ -772,16 +880,15 @@ describe('PreparationPage', () => {
         });
       });
 
-      it('opens with the focus on its chip', async () => {
+      it('opens with the focus on its first card', async () => {
         await render();
 
         page().showArchive();
+        drawCards();
         await settle();
 
         expect(cards()).toEqual(['Espresso old', 'Moka']);
-        expect(document.activeElement?.matches('app-active-chips .chip')).toBe(
-          true,
-        );
+        expect(focusedCard()).toBe('Espresso old');
       });
 
       it('is left by Back with the focus on "Sort and filter"', async () => {
@@ -801,10 +908,12 @@ describe('PreparationPage', () => {
         page().showArchive();
         expect(kinds()).toEqual([]);
         expect(page().empty()).toEqual({
-          text: 'PREPARATION_LIST_NONE_SHOWN',
+          text: 'PREPARATION_LIST_NO_ARCHIVED',
           note: '',
-          action: 'LIST_FILTER_RESET_ALL',
-          live: true,
+          button: undefined,
+          action: '',
+          second: '',
+          live: false,
         });
       });
 
@@ -855,12 +964,12 @@ describe('PreparationPage', () => {
                 label: 'PREPARATION_STYLE_POUR_OVER',
               },
               {
-                value: PREPARATION_STYLE_TYPE.ESPRESSO,
-                label: 'PREPARATION_STYLE_ESPRESSO',
-              },
-              {
                 value: PREPARATION_STYLE_TYPE.FULL_IMMERSION,
                 label: 'PREPARATION_STYLE_FULL_IMMERSION',
+              },
+              {
+                value: PREPARATION_STYLE_TYPE.ESPRESSO,
+                label: 'PREPARATION_STYLE_ESPRESSO',
               },
               {
                 value: PREPARATION_STYLE_TYPE.PERCOLATION,
@@ -1035,6 +1144,164 @@ describe('PreparationPage', () => {
         await settle();
         await drainMicrotasks();
         expect(search.observed).toBeTrue();
+      });
+    });
+
+    describe('a method edited beside the list', () => {
+      const form = () =>
+        fixture.debugElement.query(By.directive(FormStub))
+          ?.componentInstance as FormStub | undefined;
+
+      beforeEach(() => {
+        entries.set([preparation('Chemex'), preparation('V60')]);
+        split.set(true);
+        givesUp = true;
+        asked = 0;
+      });
+
+      it('has its form in the column, and its card is the current one', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+
+        expect(menu.run.calls.count()).toBe(0);
+        expect(form()?.preparation()?.name).toBe('V60');
+        expect(page().paneKey()).toBe('V60');
+        // Looking for another one leaves it as it is.
+        page().search('Chemex');
+        await settle();
+        expect(form()?.preparation()?.name).toBe('V60');
+      });
+
+      it('stays while its input is not given up', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+        const before = form();
+        givesUp = false;
+
+        await page().choose(entries()[0]);
+        await settle();
+        expect(asked).toBe(1);
+        expect(form()).toBe(before);
+        expect(page().paneKey()).toBe('V60');
+
+        // The sheet of another card would change what the column shows.
+        menu.pick.and.resolveTo('ARCHIVE');
+        await page().more(entries()[0]);
+        expect(asked).toBe(2);
+        expect(menu.run.calls.count()).toBe(0);
+        menu.pick.and.resolveTo('SHOW_BREWS');
+        await page().more(entries()[0]);
+        expect(asked).toBe(2);
+        expect(menu.run.calls.count()).toBe(1);
+
+        expect(await page().mayLeave('/home/profile')).toBeFalse();
+        expect(asked).toBe(3);
+      });
+
+      it('gives way to another card once its input is given up', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+
+        await page().choose(entries()[0]);
+        await settle();
+
+        expect(asked).toBe(1);
+        expect(form()).toBeUndefined();
+        expect(page().paneKey()).toBe('Chemex');
+      });
+
+      it('begins anew when it is edited again after its input was given up', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+        const before = form();
+        menu.pick.and.resolveTo('EDIT');
+
+        await page().more(entries()[1]);
+        await settle();
+
+        expect(form()?.preparation()?.name).toBe('V60');
+        expect(form()).not.toBe(before);
+      });
+
+      it('leads back to its details, with the focus on Edit', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+
+        form()?.closed.emit(true);
+        await settle();
+
+        expect(form()).toBeUndefined();
+        expect(page().paneKey()).toBe('V60');
+        const onEdit = () =>
+          document.activeElement?.matches('app-detail-bar .edit') ?? false;
+        // Ionic shows the button a few frames later.
+        for (let frame = 0; frame < 30 && !onEdit(); frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        expect(onEdit()).toBeTrue();
+      });
+
+      it('is copied there, too, marked in the list, and the copy shown once it is added', async () => {
+        await render();
+        await page().act(entries()[1], 'REPEAT');
+        await settle();
+
+        expect(menu.run.calls.count()).toBe(0);
+        expect(form()?.copyOf()?.name).toBe('V60');
+        expect(form()?.preparation()).toBeUndefined();
+        expect(page().paneKey()).toBe('V60');
+
+        entries.update((all) => [...all, preparation('Copy of V60')]);
+        form()?.closed.emit(true);
+        await settle();
+        expect(form()).toBeUndefined();
+        expect(page().paneKey()).toBe('Copy of V60');
+
+        // Edited after that, it is no copy.
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+        expect(form()?.copyOf()).toBeUndefined();
+        expect(form()?.preparation()?.name).toBe('V60');
+      });
+
+      it('shows the method again once its copy was given up', async () => {
+        await render();
+        await page().act(entries()[1], 'REPEAT');
+        await settle();
+
+        form()?.closed.emit(false);
+        await settle();
+
+        expect(page().paneKey()).toBe('V60');
+      });
+
+      it('stays open, and alone, when the tablet is turned', async () => {
+        await render();
+        await page().act(entries()[1], 'EDIT');
+        await settle();
+        const before = form();
+
+        split.set(false);
+        await settle();
+        expect(form()).toBe(before);
+        expect(page().layout()).toBe('detail');
+
+        form()?.closed.emit(false);
+        await settle();
+        expect(page().layout()).toBe('list');
+      });
+
+      it('opens in its dialog where there is no column', async () => {
+        split.set(false);
+        await page().act(entries()[1], 'EDIT');
+
+        expect(menu.run.calls.count()).toBe(1);
+        expect(page().editing()).toBeUndefined();
       });
     });
 

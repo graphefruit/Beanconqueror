@@ -110,8 +110,9 @@ export class BrewActionRunner {
 
   private async uploadToVisualizer(brew: Brew): Promise<void> {
     try {
-      await this.uiAlert.withLoadingSpinner(() =>
-        this.visualizerService.uploadToVisualizer(brew),
+      await this.uiAlert.withLoadingSpinner(
+        () => this.visualizerService.uploadToVisualizer(brew),
+        'WAIT.UPLOAD_ONE',
       );
     } catch {
       // The service has logged the failure and told the user.

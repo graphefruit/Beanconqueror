@@ -97,6 +97,17 @@ describe('PreparationDetailPaneComponent', () => {
     expect(pane.menuOpen()).toBeFalse();
   });
 
+  it('asks the list page for a copy, from the menu', async () => {
+    const duplicate = jasmine.createSpy('duplicate');
+    fixture.componentInstance.duplicate.subscribe(duplicate);
+    actions.pick.and.resolveTo(PREPARATION_ACTION.REPEAT);
+
+    await pane.more();
+
+    expect(duplicate).toHaveBeenCalledTimes(1);
+    expect(actions.run.calls.count()).toBe(0);
+  });
+
   it('carries out the other actions and reports when the method is gone', async () => {
     const gone = jasmine.createSpy('gone');
     fixture.componentInstance.gone.subscribe(gone);

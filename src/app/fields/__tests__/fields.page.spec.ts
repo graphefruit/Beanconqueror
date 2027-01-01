@@ -14,6 +14,7 @@ import en from '../../../assets/i18n/en.json';
 import { Settings } from '../../../classes/settings/settings';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { storedPreparation } from '../../../stores/preparations/__tests__/preparation-fixtures';
@@ -55,6 +56,7 @@ describe('FieldsPage', () => {
         },
         { provide: PreparationStore, useValue: { entries } },
         { provide: UIPreparationHelper, useValue: { editCustomParameters } },
+        { provide: UIAnalytics, useValue: {} },
         {
           provide: BrewUsageStore,
           useValue: { byPreparation: signal(new Map()) },

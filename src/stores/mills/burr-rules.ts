@@ -70,6 +70,14 @@ export function activeBurrs(mill: BurrMill): Burr[] {
   return burrsOf(mill).filter((burr) => burr.archived !== true);
 }
 
+/** The name of burrs, or words for none. */
+export function burrText(
+  { name }: { readonly name?: string },
+  t: (key: string) => string,
+): string {
+  return name?.trim() || t('MILL_BURR_UNNAMED');
+}
+
 /** The brew form offers burrs from two active ones on, as for tools. */
 export function showsBurrChoice(mill: BurrMill): boolean {
   return activeBurrs(mill).length >= 2;

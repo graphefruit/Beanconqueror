@@ -1,3 +1,4 @@
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import {
   BeanDetailFacts,
   beanDetailGroups,
@@ -7,7 +8,6 @@ import {
 
 function facts(values: Partial<BeanDetailFacts> = {}): BeanDetailFacts {
   return {
-    freezing: true,
     selfRoasted: false,
     varieties: 'one',
     has: () => true,
@@ -46,15 +46,6 @@ describe('beanDetailGroups', () => {
       'frozenId',
       'frozenStorageType',
       'frozenNote',
-    ]);
-  });
-
-  it('shows nothing of freezing while freezing is switched off', () => {
-    expect(keysOf('freshness', facts({ freezing: false }))).toEqual([
-      'roastingDate',
-      'age',
-      'bestDate',
-      'openDate',
     ]);
   });
 
@@ -112,7 +103,7 @@ describe('beanDetailGroups', () => {
     expect(keysOf('origin', facts({ varieties: 'none' }))).toEqual([]);
   });
 
-  it('puts cost, buy date, weight, website, EAN and CO₂ under the purchase', () => {
+  it('puts cost, buy date, weight, website, EAN, CO₂ and where it came from under the purchase', () => {
     expect(keysOf('purchase')).toEqual([
       'cost',
       'buyDate',
@@ -120,6 +111,7 @@ describe('beanDetailGroups', () => {
       'url',
       'ean_article_number',
       'co2e_kg',
+      'source',
     ]);
   });
 
@@ -160,20 +152,17 @@ describe('beanDetailHead', () => {
   };
 
   it('names the roaster, also of a frozen bean, and its state', () => {
-    expect(beanDetailHead(bean, true).parts).toEqual([{ text: 'The Barn' }]);
+    expect(beanDetailHead(bean).parts).toEqual([{ text: 'The Barn' }]);
+    expect(beanDetailHead({ ...bean, frozenDate: '2026-01-01' }).parts).toEqual(
+      [{ key: 'FROZEN_BEANS' }, { text: 'The Barn' }],
+    );
     expect(
-      beanDetailHead({ ...bean, frozenDate: '2026-01-01' }, true).parts,
-    ).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'The Barn' }]);
-    expect(
-      beanDetailHead(
-        {
-          ...bean,
-          finished: true,
-          frozenDate: '2026-01-01',
-          unfrozenDate: '2026-02-01',
-        },
-        true,
-      ).parts,
+      beanDetailHead({
+        ...bean,
+        finished: true,
+        frozenDate: '2026-01-01',
+        unfrozenDate: '2026-02-01',
+      }).parts,
     ).toEqual([
       { key: 'ARCHIVED' },
       { key: 'BEAN_CARD_THAWED' },
@@ -181,7 +170,7 @@ describe('beanDetailHead', () => {
     ]);
   });
 
-  it('names a portion of a roast still frozen by its place and id, a thawed one as thawed', () => {
+  it('names a portion of a bag still frozen by its place and id, a thawed one by its id', () => {
     const portion = {
       ...bean,
       roaster: '',
@@ -189,36 +178,55 @@ describe('beanDetailHead', () => {
       frozenId: 'K1-3',
       bean_roast_information: { bean_uuid: 'green' },
     };
-    expect(beanDetailHead(portion, true, 3).parts).toEqual([
+    expect(beanDetailHead(portion, 3).parts).toEqual([
       { portion: 3 },
       { text: 'K1-3' },
       { key: 'A11Y.SELF_ROASTED' },
     ]);
     expect(
-      beanDetailHead({ ...portion, unfrozenDate: '2026-12-10' }, true, 3).parts,
-    ).toEqual([{ key: 'BEAN_CARD_THAWED' }, { key: 'A11Y.SELF_ROASTED' }]);
+      beanDetailHead({ ...portion, unfrozenDate: '2026-12-10' }, 3).parts,
+    ).toEqual([
+      { key: 'BEAN_CARD_THAWED' },
+      { text: 'K1-3' },
+      { key: 'A11Y.SELF_ROASTED' },
+    ]);
     // A bag frozen whole stays "Frozen".
-    expect(beanDetailHead(portion, true).parts[0]).toEqual({
+    expect(beanDetailHead(portion).parts[0]).toEqual({
       key: 'FROZEN_BEANS',
     });
   });
 
+  it('names the roast category after the roaster, none while it is unknown', () => {
+    const category = (type: unknown) =>
+      beanDetailHead({
+        ...bean,
+        bean_roasting_type: type as BEAN_ROASTING_TYPE_ENUM,
+      }).parts;
+    expect(category('ESPRESSO')).toEqual([
+      { text: 'The Barn' },
+      { key: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+    ]);
+    for (const unknown of ['UNKNOWN', '', null, undefined]) {
+      expect(category(unknown))
+        .withContext(String(unknown))
+        .toEqual([{ text: 'The Barn' }]);
+    }
+  });
+
   it('names a bean the user roasted as such', () => {
     expect(
-      beanDetailHead(
-        { ...bean, bean_roast_information: { bean_uuid: 'green' } },
-        true,
-      ).parts,
+      beanDetailHead({
+        ...bean,
+        bean_roast_information: { bean_uuid: 'green' },
+      }).parts,
     ).toEqual([{ key: 'A11Y.SELF_ROASTED' }]);
   });
 
   it('shows the roaster and the photo, and decaf only in its group', () => {
     const frozen = { ...bean, frozenDate: '2026-01-01' };
-    const head = beanDetailHead(frozen, false);
-    expect(head.parts).toEqual([{ text: 'The Barn' }]);
+    const head = beanDetailHead(frozen);
+    expect(head.parts).toEqual([{ key: 'FROZEN_BEANS' }, { text: 'The Barn' }]);
     expect(head.photo).toBeTrue();
-    expect(
-      beanDetailHead({ ...bean, attachments: [] }, true).photo,
-    ).toBeFalse();
+    expect(beanDetailHead({ ...bean, attachments: [] }).photo).toBeFalse();
   });
 });
