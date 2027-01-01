@@ -21,6 +21,7 @@ import { CellComponent } from '../cell.component';
     style="display: flex"
     [dir]="dir()"
     [style.width.px]="width()"
+    [style.min-height.px]="minHeight()"
   >
     <app-cell
       [label]="label()"
@@ -50,6 +51,8 @@ import { CellComponent } from '../cell.component';
 })
 class HostComponent {
   public readonly width = signal(163);
+  /** As high as a box beside it makes the row. */
+  public readonly minHeight = signal(0);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly label = signal('Weight');
   public readonly value = signal('');
@@ -244,8 +247,31 @@ describe('CellComponent, as it looks', () => {
     expect([look.fontSize, look.fontWeight]).toEqual(['17px', '400']);
   });
 
-  it('shows the whole of a long name until it is typed in, then the field in its place', async () => {
+  it('wraps a long name also while it is typed, with no line empty below it', async () => {
     host.kind.set('text');
+    host.value.set('Ethiopia Gesha Village Lot 74');
+    await render();
+    const lines = height();
+    expect(lines).toBeCloseTo(6 + 17.55 + 2 * 21.25 + 5, 0);
+
+    field().focus();
+    await render();
+    expect(height()).toBe(lines);
+    expect(field().clientHeight).toBeCloseTo(2 * 21.25, 0);
+    expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
+    expect(getComputedStyle(field()).fontWeight).toBe('500');
+
+    await type('Ethiopia Gesha Village Lot 74 Anaerobic Natural');
+    expect(height() - lines).toBeGreaterThan(21);
+    expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
+
+    await type('');
+    expect(height()).toBe(56);
+  });
+
+  it('shows the whole of a long value with suggestions until it is typed in, then the field in its place', async () => {
+    host.kind.set('text');
+    host.suggest.set(() => ({ own: [], known: [] }));
     host.value.set('Ethiopia Gesha Village Lot 74');
     await render();
     const copy = () => getComputedStyle(find('.figure'), '::after');
@@ -264,6 +290,23 @@ describe('CellComponent, as it looks', () => {
     field().blur();
     expect(getComputedStyle(field()).opacity).toBe('1');
     expect(height()).toBe(56);
+  });
+
+  it('keeps a short value right below its name where its neighbour makes the box high, a number at the lower edge', async () => {
+    host.kind.set('text');
+    host.value.set('Äthiopien');
+    await render();
+    const gap = inBox('.value').top;
+
+    host.minHeight.set(92);
+    await render();
+    expect(height()).toBe(92);
+    expect(inBox('.value').top).toBeCloseTo(gap, 1);
+
+    host.kind.set('decimal');
+    host.value.set('18');
+    await render();
+    expect(inBox('.value').bottom).toBeCloseTo(5, 0);
   });
 
   it('says what belongs in an empty field, "–" by default', async () => {

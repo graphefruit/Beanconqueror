@@ -136,7 +136,9 @@ describe('BeanFormComponent with a field of an origin typed anew', () => {
   }
 
   const field = (key: string, part = '.origin') =>
-    element.querySelector<HTMLInputElement>(`${part} [id$="-${key}"] input`);
+    element.querySelector<HTMLInputElement>(
+      `${part} [id$="-${key}"] :is(input, textarea)`,
+    );
   /** The fields of the origin that is open, by their places. */
   const places = () =>
     [...element.querySelectorAll('.origin app-cell')].map((cell) =>

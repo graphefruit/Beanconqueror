@@ -5,7 +5,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController } from '@ionic/angular';
+import { AlertController, ToastController } from '@ionic/angular';
 
 /** A page with the styles of the app. */
 @Component({
@@ -52,5 +52,22 @@ describe('the styles of every page', () => {
     const style = getComputedStyle(element.querySelector('p'));
     expect(style.hyphens).toBe('auto');
     expect(style.getPropertyValue('hyphenate-limit-chars')).toBe('10 4 4');
+  });
+
+  it('do so in a short message, too', async () => {
+    const toast = await TestBed.inject(ToastController).create({
+      message: 'The attempt failed',
+      animated: false,
+    });
+    try {
+      await toast.present();
+      const style = getComputedStyle(
+        toast.shadowRoot.querySelector('[part="content"]'),
+      );
+      expect(style.hyphens).toBe('auto');
+      expect(style.getPropertyValue('hyphenate-limit-chars')).toBe('10 4 4');
+    } finally {
+      await toast.dismiss();
+    }
   });
 });

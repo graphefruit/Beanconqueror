@@ -7,8 +7,12 @@ import { IonToolbar } from '@ionic/angular';
 @Component({
   imports: [IonToolbar],
   encapsulation: ViewEncapsulation.None,
-  styleUrls: ['../bq-tokens.scss', '../_bq-blocks.scss'],
-  template: `<ion-toolbar class="bq-head"
+  styleUrls: [
+    '../bq-tokens.scss',
+    '../_bq-blocks.scss',
+    '../../test-utils/drawn-part.scss',
+  ],
+  template: `<ion-toolbar class="bq-head page"
     ><div class="bq-form-title">
       <span role="heading" aria-level="1">{{ text }}</span>
     </div></ion-toolbar
@@ -59,4 +63,21 @@ describe('the title of a form', () => {
 
     expect(height).toBe(44);
   });
+
+  for (const size of ['100%', '200%']) {
+    it(`shows its letters whole at ${size}, those that reach below the line too`, async () => {
+      document.documentElement.style.fontSize = size;
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.text = 'Bohne hinzufügen';
+      const page = fixture.nativeElement as HTMLElement;
+      document.body.append(page);
+      await document.fonts.load('600 1rem Inter');
+      await fixture.whenStable();
+      const text = page.querySelector<HTMLElement>('[role="heading"]');
+      const { scrollHeight, clientHeight } = text;
+      page.remove();
+
+      expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
+    });
+  }
 });

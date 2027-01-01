@@ -64,10 +64,11 @@ function isInWords({ key, text }: FieldView): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CellComponent, TranslatePipe],
   templateUrl: './field-cell.component.html',
-  // A note is as large as the values around it.
+  // A note is as large as the values around it, and words stand in line with them.
   styles: `
     :host {
       display: contents;
+      --bq-words-place: stretch;
       --bq-type-note: var(--bq-type-input);
       --bq-leading-note: var(--bq-leading-caption);
     }
