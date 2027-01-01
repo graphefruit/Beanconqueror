@@ -57,9 +57,11 @@ const headings = (element: HTMLElement) =>
 describe('MillDetailComponent', () => {
   let brews: Record<string, unknown>[];
   let viewPhotos: jasmine.Spy;
+  let beans: ReturnType<typeof signal<object[]>>;
 
   beforeEach(() => {
     brews = [];
+    beans = signal([{ config: { uuid: 'guji' }, name: 'Guji' }]);
     viewPhotos = jasmine.createSpy('viewPhotos').and.resolveTo();
     TestBed.configureTestingModule({
       imports: [MillDetailComponent],
@@ -94,9 +96,7 @@ describe('MillDetailComponent', () => {
         },
         {
           provide: BeanStore,
-          useValue: {
-            entries: signal([{ config: { uuid: 'guji' }, name: 'Guji' }]),
-          },
+          useValue: { entries: beans },
         },
         {
           provide: PreparationStore,
@@ -171,6 +171,23 @@ describe('MillDetailComponent', () => {
       'H2 Scale and brewing',
       'H2 Notes',
     ]);
+  });
+
+  it('counts the beans of all its brews, an archived one among them', async () => {
+    beans.update((all) => [
+      ...all,
+      { config: { uuid: 'kenia' }, name: 'Kenia' },
+      { config: { uuid: 'past' }, name: 'Past', finished: true },
+    ]);
+    brews = [
+      brew(1, { bean: 'past', grind_weight: 10 }),
+      brew(2, { bean: 'kenia', grind_weight: 10 }),
+      brew(3, { grind_weight: 10 }),
+    ];
+    const element = (await render(entry({ name: 'DF64' })))
+      .nativeElement as HTMLElement;
+
+    expect(texts(element, '.used')).toEqual(['3 beans']);
   });
 
   it('names no kilograms below 50 g and no speed without one', async () => {
@@ -356,6 +373,30 @@ describe('MillDetailComponent', () => {
       'Number 0 to 90',
       '300–1,500 rpm',
       'Off',
+    ]);
+  });
+
+  it('puts a last grind size in many words below the burrs, not a number stored with its unit', async () => {
+    brews = [
+      brew(5, { grind_size: '24.0 clicks' }),
+      brew(9, { mill_burr: 'ssp', grind_size: 'between 3 and 4' }),
+    ];
+    const element = (
+      await render(
+        entry({
+          name: 'DF64',
+          grind_scale: { kind: 'clicks', step: 1, min: 0, max: 40 },
+          burrs: [burr('df64'), burr('ssp')],
+        }),
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(texts(element, '.burr .last')).toEqual([
+      'last 24',
+      'last between 3 and 4',
+    ]);
+    expect(texts(element, '.burr .wordy .last')).toEqual([
+      'last between 3 and 4',
     ]);
   });
 

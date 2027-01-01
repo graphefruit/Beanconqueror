@@ -1,3 +1,5 @@
+@use '../../../theme/hyphens';
+
 :host {
   display: block;
   // Running text breaks between words; a word that fits the next line is
@@ -74,6 +76,7 @@ app-detail-group > app-fold-section.burrs:first-child {
 }
 
 .bean {
+  @include hyphens.long-words;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -135,6 +138,22 @@ app-detail-group > app-fold-section.burrs:first-child {
   }
 }
 
+// So does one of the best brews: words below the bean, which break between each other.
+.best.wordy {
+  :is(.bean, .bq-figure) {
+    grid-column: 1 / -1;
+  }
+
+  .bq-figure {
+    justify-self: start;
+    font-family: inherit;
+    font-size: 1rem;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .brew-count {
   font-size: 1.125rem;
 }
@@ -142,7 +161,7 @@ app-detail-group > app-fold-section.burrs:first-child {
 // All below each other, the values at the start.
 :host(.large) {
   .bean {
-    hyphens: auto;
+    @include hyphens.long-words(6, 3);
   }
 
   .line {

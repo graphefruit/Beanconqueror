@@ -25,6 +25,7 @@ import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillDetailComponent } from '../mill-detail/mill-detail.component';
+import { MillStatsView } from '../mill-detail/mill-stats-view';
 import { MillFormComponent } from '../mill-form/mill-form.component';
 import { MillMenu } from '../mill-menu';
 import { MillPage } from '../mill.page';
@@ -315,6 +316,11 @@ describe('MillPage', () => {
       expect(shown.selected()?.name).toBe('B');
       expect(confirmLeave).not.toHaveBeenCalled();
       expect(shown.columns()).toBeTrue();
+    });
+
+    it('keeps how the statistics were left while the form takes their place', () => {
+      const { injector } = TestBed.createComponent(MillPage).debugElement;
+      expect(injector.get(MillStatsView, null)).not.toBeNull();
     });
 
     it('edits and adds in the right column', async () => {

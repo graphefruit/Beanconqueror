@@ -23,11 +23,7 @@ import {
   ValuePair,
   ValueRowComponent,
 } from '../../../components/ui/value-row/value-row.component';
-import {
-  Sentence,
-  sentenceOf,
-  sentenceText,
-} from '../../../interfaces/i18n/sentence';
+import { sentenceOf, sentenceText } from '../../../interfaces/i18n/sentence';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIImage } from '../../../services/uiImage';
@@ -414,7 +410,14 @@ export class MillDetailComponent {
           burr.brews > 0 ? this.counted('MILL_CARD_SAY_BREWS', burr.brews) : '',
           this.kilogramsText(burr.grams),
         ].filter((part) => part !== '');
-        const last = burr.lastGrind ? this.lastOf(burr.lastGrind) : undefined;
+        const grind = shownGrind(
+          burr.lastGrind,
+          grindScaleOf(mill),
+          this.language(),
+        );
+        const last = grind
+          ? sentenceOf(this.t, 'MILL_DETAIL_LAST', { grind: grindPart(grind) })
+          : undefined;
         return {
           uuid: burr.uuid,
           focus: `burr:${burr.uuid}` as MillFormFocus,
@@ -424,7 +427,7 @@ export class MillDetailComponent {
             ...used.map((text) => ({ text, isInstalled: false })),
           ],
           last,
-          isWordy: isLongGrind(burr.lastGrind ?? ''),
+          isWordy: isLongGrind(grind),
           said: [
             burr.name,
             ...states.map((state) => state.text),
@@ -439,14 +442,6 @@ export class MillDetailComponent {
       },
     );
   });
-
-  /** "last 14.5", the grind size in the digits of values. */
-  private lastOf(raw: string): Sentence {
-    const grind = shownGrind(raw, grindScaleOf(this.mill()), this.language());
-    return sentenceOf(this.t, 'MILL_DETAIL_LAST', {
-      grind: grindPart(grind),
-    });
-  }
 
   /** "1.5 kg ground", empty below 50 g. */
   private kilogramsText(grams: number): string {

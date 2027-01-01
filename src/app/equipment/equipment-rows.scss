@@ -1,3 +1,5 @@
+@use '../../theme/hyphens';
+
 // Rows in a card of a detail: name 16/600 with a quiet line of 14 below it, a value at the
 // end, which moves below both at large text.
 ion-list.bq-rows ion-item {
@@ -44,12 +46,23 @@ ion-label {
   min-width: min-content;
 }
 
+// A value keeps its line, so it goes below a name whose longest word leaves it no room.
+.entry:has(> .last) {
+  flex-wrap: wrap;
+  gap: var(--bq-space-1) var(--bq-space-3);
+
+  > .words {
+    flex-basis: min-content;
+    min-width: 0;
+  }
+}
+
 .name {
   display: block;
   font-size: var(--bq-type-body);
   font-weight: 600;
   line-height: 1.3;
-  hyphens: manual;
+  @include hyphens.long-words;
   overflow-wrap: break-word;
 }
 

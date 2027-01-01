@@ -5,9 +5,7 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 
 import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
@@ -48,6 +46,7 @@ import { PreparationStore } from '../../../stores/preparations/preparation.store
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MillFormFocus } from '../mill-form/mill-form.component';
 import { BestLine, GrindTexts, StatLine } from './mill-grind-texts';
+import { MillStatsView } from './mill-stats-view';
 
 /** What is folded in a section: further beans, or the frozen ones. */
 interface FoldedLines {
@@ -73,6 +72,8 @@ interface ShownSection {
 }
 
 const ALL = '';
+/** The chip of brews that name no preparation; no uuid is like it. */
+const UNNAMED = 'unnamed';
 
 /**
  * "Grind size per bean" of the grinder detail, a card: a strip of the preparations, a row per
@@ -146,7 +147,7 @@ const ALL = '';
             [label]="'MILL_STATS_PREPARATION' | translate"
             [options]="strip()"
             [value]="chosen()"
-            (valueChange)="preparation.set($event)"
+            (valueChange)="choose($event)"
           />
         }
         @for (shown of sections(); track shown.section.burr) {
@@ -241,7 +242,7 @@ const ALL = '';
           }
           <span class="use" aria-hidden="true">
             <span class="counts"
-              >{{ line.brews }} ·
+              >{{ line.brews }}{{ line.range.length > 0 ? ' · ' : '' }}
               @for (part of line.range; track $index) {
                 <!-- prettier-ignore -->
                 <span class="part">{{ part }}{{ $last ? '' : ',' }}</span
@@ -267,15 +268,11 @@ const ALL = '';
       >
         <ul class="best-brews">
           @for (line of best(); track line.key) {
-            <li class="best">
+            <li class="best" [class.wordy]="line.isWordy">
               <span class="visually-hidden">{{ line.said }}</span>
               <span class="bean" aria-hidden="true">{{ line.bean }}</span>
-              <span class="bq-figure" aria-hidden="true"
-                >{{ line.grind }}
-                @if (line.unit) {
-                  <small>&#160;{{ line.unit }}</small>
-                }
-              </span>
+              <!-- prettier-ignore -->
+              <span class="bq-figure" aria-hidden="true">{{ line.grind }}@if (line.unit) {<small>&#160;{{ line.unit }}</small>}</span>
               <span class="hint" aria-hidden="true">
                 @if (line.isTrophy) {
                   <span class="part"
@@ -313,12 +310,8 @@ export class MillGrindStatsComponent {
   /** A value asks to open the form at a field: the scale. */
   public readonly edit = output<MillFormFocus>();
 
-  protected readonly preparation = signal<string>(ALL);
-  /** What was folded or opened by hand, until the page is left or shows another grinder. */
-  private readonly folds = linkedSignal<string, ReadonlyMap<string, boolean>>({
-    source: () => this.mill().config.uuid,
-    computation: () => new Map(),
-  });
+  private readonly view =
+    inject(MillStatsView, { optional: true }) ?? new MillStatsView();
 
   private readonly language = appLanguage();
   protected readonly large = largeTextOfApp();
@@ -373,19 +366,20 @@ export class MillGrindStatsComponent {
   /** The preparations with the number of their rows; shown from two on. */
   protected readonly strip = computed((): FilterStripOption[] =>
     preparationChips(this.rows()).map(({ preparation, rows }) => ({
-      value: preparation,
+      value: preparation || UNNAMED,
       label: this.texts().preparationName(preparation),
       count: rows,
     })),
   );
 
   /** A preparation without rows any more counts as all, and so does the only one. */
-  protected readonly chosen = computed(() =>
-    this.strip().length > 1 &&
-    this.strip().some((option) => option.value === this.preparation())
-      ? this.preparation()
-      : ALL,
-  );
+  protected readonly chosen = computed(() => {
+    const chosen = this.view.preparations().get(this.mill().config.uuid) ?? ALL;
+    return this.strip().length > 1 &&
+      this.strip().some((option) => option.value === chosen)
+      ? chosen
+      : ALL;
+  });
 
   /** The rows follow the heading at once, without a strip or a fold between. */
   protected readonly listed = computed(
@@ -403,12 +397,15 @@ export class MillGrindStatsComponent {
   });
 
   protected readonly sections = computed((): ShownSection[] => {
-    const folds = this.folds();
+    const folds = this.view.folds();
+    const chosen = this.chosen();
     return statSections(this.stats(), this.mill(), {
-      preparation: this.chosen(),
+      preparation:
+        chosen === ALL ? undefined : chosen === UNNAMED ? '' : chosen,
       stateOf: this.stateOf(),
       installed: this.installed(),
     }).map((section) => {
+      const place = `${this.mill().config.uuid}\u0000${section.burr}`;
       const linesOf = (rows: readonly GrindStatRow[]) =>
         rows.map((row) => this.texts().row(row, section.name));
       const folded = (
@@ -416,7 +413,7 @@ export class MillGrindStatsComponent {
         heading: string,
         rows: readonly GrindStatRow[],
       ) => {
-        const key = `${section.burr}\u0000${name}`;
+        const key = `${place}\u0000${name}`;
         return {
           key,
           heading: this.t(heading),
@@ -429,7 +426,7 @@ export class MillGrindStatsComponent {
           lines: linesOf(rows),
         };
       };
-      const key = `${section.burr}\u0000\u0000${this.chosen()}`;
+      const key = `${place}\u0000\u0000${chosen}`;
       const count =
         section.open.length + section.more.length + section.frozen.length;
       const state = section.archived
@@ -471,8 +468,14 @@ export class MillGrindStatsComponent {
     addIcons({ chevronForwardOutline, trophy });
   }
 
+  protected choose(preparation: string): void {
+    this.view.preparations.update((chosen) =>
+      new Map(chosen).set(this.mill().config.uuid, preparation),
+    );
+  }
+
   protected fold(key: string, isOpen: boolean): void {
-    this.folds.update((folds) => new Map(folds).set(key, isOpen));
+    this.view.folds.update((folds) => new Map(folds).set(key, isOpen));
   }
 
   /** All brews of the grinder, where every bean of them is archived. */

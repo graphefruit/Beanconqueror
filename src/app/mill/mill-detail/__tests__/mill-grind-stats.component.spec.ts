@@ -21,6 +21,7 @@ import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { HEADING_OFFSET } from '../../../settings/group/section-title.component';
 import { MillFormFocus } from '../../mill-form/mill-form.component';
 import { MillGrindStatsComponent } from '../mill-grind-stats.component';
+import { MillStatsView } from '../mill-stats-view';
 
 const CLICKS = { kind: 'clicks' as const, step: 1, min: 0, max: 40 };
 
@@ -56,7 +57,7 @@ function bean(uuid: string, name: string, values: object = {}) {
 /** The right column of a wide tablet, below the title of its entry. */
 @Component({
   imports: [MillGrindStatsComponent],
-  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }, MillStatsView],
   template: `@if (mill(); as shown) {
     <app-mill-grind-stats [mill]="shown" />
   }`,
@@ -301,10 +302,14 @@ describe('MillGrindStatsComponent', () => {
     const fixture = await render(entry({}));
     const element = fixture.nativeElement as HTMLElement;
     expect(texts(element, 'button.line .visually-hidden')).toEqual([
-      'Kenia, V60, 1 brew, grind sizes as text, show brews',
-      'Guji, V60, 3 brews, last 24 fine, 24 clicks, mostly 24 clicks, show brews',
+      'Kenia, V60, 1 brew, show brews',
+      'Guji, V60, 3 brews, last 24 fine, 24 clicks, show brews',
     ]);
     expect(texts(element, 'button.line .last')).toEqual(['last 24 fine']);
+    expect(texts(element, 'button.line .counts')).toEqual([
+      'V60 · 1×',
+      'V60 · 3× · 24',
+    ]);
     expect(element.querySelector('.wordy')).toBeNull();
   });
 
@@ -320,6 +325,80 @@ describe('MillGrindStatsComponent', () => {
     expect(texts(element, '.wordy .last')).toEqual(['last between 3 and 4']);
     expect(element.querySelector('.last .bq-figure')).toBeNull();
     expect(top('.last').top).toBeGreaterThanOrEqual(top('.bean').bottom);
+  });
+
+  it('tells a long last setting by what it shows, not by a unit stored with it', async () => {
+    brews = [brew({ grind_size: '24.0 clicks', rating: 4 })];
+    const element = (await render(entry({}))).nativeElement as HTMLElement;
+
+    expect(texts(element, 'button.line .last')).toEqual(['last 24']);
+    expect(element.querySelector('.wordy')).toBeNull();
+  });
+
+  it('names a row of text settings as such', async () => {
+    brews = [brew({ grind_size: 'fine' })];
+    const element = (await render(entry({}))).nativeElement as HTMLElement;
+
+    expect(texts(element, 'button.line .counts')).toEqual([
+      'V60 · 1× · grind sizes as text',
+    ]);
+  });
+
+  it('has a chip of their own for brews without a preparation', async () => {
+    brews = [
+      brew({}),
+      brew({ bean: 'kenia' }),
+      brew({ method_of_preparation: '' }),
+    ];
+    const fixture = await render(entry({}));
+    const element = fixture.nativeElement as HTMLElement;
+    const chosen = () => texts(element, '[aria-checked="true"]');
+    expect(chosen()).toEqual(['All 3']);
+
+    element.querySelectorAll<HTMLElement>('[role="radio"]')[2].click();
+    await fixture.whenStable();
+    expect(chosen()).toEqual(['Unknown 1']);
+    expect(texts(element, 'button.line .counts')).toEqual([
+      'Unknown · 1× · 24',
+    ]);
+  });
+
+  it('is as it was left once the form has closed in its column', async () => {
+    beans.update((all) => [
+      ...all,
+      bean('ice', 'Ice', { frozenDate: '2026-01-01T08:00:00.000Z' }),
+    ]);
+    brews = [
+      brew({}),
+      brew({ bean: 'ice' }),
+      brew({ method_of_preparation: 'aero' }),
+    ];
+    const column = TestBed.createComponent(ColumnComponent);
+    const element = column.nativeElement as HTMLElement;
+    const show = async (mill: ReturnType<typeof entry> | undefined) => {
+      column.componentInstance.mill.set(mill);
+      await column.whenStable();
+    };
+    const state = () => [
+      ...texts(element, '[aria-checked="true"]'),
+      ...[...element.querySelectorAll('[aria-expanded]')].map(
+        (key) => key.ariaExpanded,
+      ),
+    ];
+    await show(entry({}));
+    element.querySelectorAll<HTMLElement>('[role="radio"]')[1].click();
+    element.querySelector<HTMLElement>('[aria-expanded="false"]').click();
+    await column.whenStable();
+    expect(state()).toEqual(['V60 2', 'true']);
+
+    await show(undefined);
+    await show(entry({}));
+    expect(state()).toEqual(['V60 2', 'true']);
+
+    // Each grinder has its own.
+    brews = brews.map((one) => ({ ...one, mill: 'ek' }));
+    await show(entry({ config: { uuid: 'ek', unix_timestamp: 1 } }));
+    expect(state()).toEqual(['All 3', 'false']);
   });
 
   it('opens the brews of a row, narrowed to its bean, preparation and burrs', async () => {
@@ -419,6 +498,10 @@ describe('MillGrindStatsComponent', () => {
       '20 clicks',
       'fine',
     ]);
+    // One gap before the unit, as in the head.
+    expect(element.querySelector('.best .bq-figure').textContent).toBe(
+      '21\u00a0clicks',
+    );
     expect(texts(element, '.best app-star-text')).toEqual([
       '70/100',
       '90/100',
@@ -472,8 +555,8 @@ describe('MillGrindStatsComponent', () => {
           `${key.querySelector('.visually-hidden').textContent} ${key.ariaExpanded}`,
       );
     const whole = [
-      'C40, 1 entry false',
       'B, 1 entry, installed true',
+      'C40, 1 entry false',
       'C, 1 entry false',
       'D, 2 entries false',
       'E, 1 entry, archived false',

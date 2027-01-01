@@ -28,7 +28,7 @@ export interface StatLine {
   /** It is a text that needs the width of the row. */
   readonly isWordy: boolean;
   readonly brews: string;
-  /** "30–33" and "mostly 32", each kept on its line. */
+  /** "30–33" and "mostly 32", each kept on its line; empty without any grind size. */
   readonly range: readonly string[];
   readonly best: string;
   readonly said: string;
@@ -41,6 +41,8 @@ export interface BestLine {
   readonly isTrophy: boolean;
   readonly sub: string;
   readonly grind: string;
+  /** It is a text that needs the width of the row. */
+  readonly isWordy: boolean;
   readonly unit: string;
   /** "★ 4.5"; empty without a rating. */
   readonly rating: string;
@@ -79,6 +81,7 @@ export class GrindTexts {
       isTrophy: brew.trophy,
       sub: `${preparation} · ${date}`,
       grind: grind.shown,
+      isWordy: isLongGrind(grind.shown),
       unit:
         (brew.grind !== undefined &&
           grindUnitOf(brew.grindText, {
@@ -123,7 +126,7 @@ export class GrindTexts {
       row,
       bean,
       last: last?.shown ?? '',
-      isWordy: isLongGrind(row.last?.text ?? ''),
+      isWordy: last?.isLong ?? false,
       brews: `${preparation} · ${this.number(row.brews)}×`,
       range: range.shown,
       best: best?.shown ?? '',
@@ -135,7 +138,7 @@ export class GrindTexts {
   private lastOf(
     { last }: GrindStatRow,
     scale: IGrindScale,
-  ): { shown: Sentence; said: string } | undefined {
+  ): { shown: Sentence; said: string; isLong: boolean } | undefined {
     if (!last) {
       return undefined;
     }
@@ -147,18 +150,22 @@ export class GrindTexts {
         grind: grindPart(shown),
       }),
       said: this.words.t('MILL_DETAIL_LAST', { grind: said }),
+      isLong: isLongGrind(shown),
     };
   }
 
   /**
-   * "30–33, mostly 32", shown and said; the most used setting only where it
-   * is not the last one.
+   * "30–33, mostly 32", shown and said; the most used setting only of several
+   * and where it is not the last one.
    */
   private rangeOf(
     { min, max, mostFrequent, last }: GrindStatRow,
     scale: IGrindScale,
   ): { shown: string[]; said: string } {
     if (min === undefined || max === undefined || mostFrequent === undefined) {
+      if (!last) {
+        return { shown: [], said: '' };
+      }
       const text = this.words.t('MILL_STATS_ONLY_TEXT');
       return { shown: [text], said: text };
     }
@@ -173,7 +180,7 @@ export class GrindTexts {
             max: this.heard(max, scale),
           }),
     ];
-    if (mostFrequent !== last?.grind) {
+    if (ends.length > 1 && mostFrequent !== last?.grind) {
       shown.push(
         this.words.t('MILL_STATS_MOST', {
           value: this.grind(mostFrequent, scale),
