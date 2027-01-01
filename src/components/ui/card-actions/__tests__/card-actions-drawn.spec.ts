@@ -153,4 +153,14 @@ describe('CardActionsComponent with a main action and symbols', () => {
     rebuy.click();
     expect(part.host.chosen).toEqual(['DETAIL', 'rebuy']);
   });
+
+  it('lets a single word below that row fill the line up to "…"', async () => {
+    part.host.details.set(true);
+    part.host.actions.set([{ id: 'EDIT', label: 'BEAN_ACTION_REBUY' }]);
+    await part.drawn();
+
+    const [, word, more] = keys().map((key) => part.place(key));
+    expect([word.from, word.to]).toEqual([0, 334 - 44 - 8]);
+    expect(more.to).toBe(334);
+  });
 });

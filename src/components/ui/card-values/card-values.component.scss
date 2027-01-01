@@ -125,7 +125,8 @@
 // every card of a list. What does not fit goes down whole, never to "…".
 :host(.before) {
   .bq-card-values {
-    grid-template-columns: 7.75rem minmax(0, 1fr);
+    // The second takes "Mahlgrad 24 Klicks" and "zuletzt Sept. 2025" in one line.
+    grid-template-columns: minmax(0, 7.35rem) minmax(8.5rem, 1fr);
     align-items: baseline;
   }
 
@@ -156,11 +157,30 @@
     font-size: var(--bq-type-subhead);
     line-height: 1;
   }
+
+  // A long count of brews a step smaller, or it goes below its label.
+  .bq-card-value.thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-lead);
+  }
+
+  .bq-card-value.ten-thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-body);
+  }
+}
+
+@container (width < 15.75em) {
+  :host(.before) .bq-card-value.thousands .figure.bq-card-value-text {
+    font-size: var(--bq-type-body);
+  }
+}
+
+:host(.brief) .bq-card-values {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
 }
 
 // Too narrow for both: one below the other, without a line.
 @container (width < 15em) {
-  :host(.before) {
+  :host(.before:not(.brief)) {
     .bq-card-values {
       display: flex;
       flex-direction: column;
@@ -183,6 +203,10 @@
 :host(.list) .bq-card-values {
   display: flex;
   flex-direction: column;
+}
+
+:host(.brief.list) .bq-card-values {
+  gap: calc(var(--bq-space-1) / 2);
 }
 
 :host(.list) .bq-card-value.hide-list {

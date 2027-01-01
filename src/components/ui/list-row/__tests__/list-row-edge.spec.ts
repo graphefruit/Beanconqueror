@@ -2,8 +2,9 @@ import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import type { ValueFigure } from '../../../../interfaces/i18n/sentence';
 import { ThumbComponent } from '../../thumb/thumb.component';
-import { ListRowComponent } from '../list-row.component';
+import { ListRowComponent, SublineGroup } from '../list-row.component';
 
 @Component({
   imports: [ListRowComponent, ThumbComponent],
@@ -14,13 +15,17 @@ import { ListRowComponent } from '../list-row.component';
       leadFill
       title="Comandante C40"
       panelId="card"
-      [subtitle]="['Hand grinder']"
+      [subtitle]="subtitle()"
+      [amount]="amount()"
       [objectCard]="dense()"
       [line]="!dense()"
       [expanded]="open()"
       [current]="current()"
     >
       <app-thumb bqLead size="edge" icon="beanconqueror-mill-hand" />
+      @if (valued()) {
+        <p bqValues style="height: 23px; margin: 0">5 brews</p>
+      }
       <p bqExtra class="more" style="height: 50px; margin: 0">24 clicks</p>
     </app-list-row>
   </div>`,
@@ -30,6 +35,11 @@ class HostComponent {
   public readonly width = signal(390);
   public readonly open = signal(false);
   public readonly dense = signal(false);
+  public readonly valued = signal(false);
+  public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
+    'Hand grinder',
+  ]);
+  public readonly amount = signal<ValueFigure | undefined>(undefined);
   public readonly current = signal<boolean | undefined>(undefined);
 }
 
@@ -72,6 +82,12 @@ describe('ListRowComponent with its picture at the edge', () => {
     expect(box('.title').left).toBe(card.left + 94);
   });
 
+  it('is 60 wide beside the detail of a tablet', async () => {
+    host.current.set(false);
+    await draw();
+    expect(box('app-thumb').width).toBe(60);
+  });
+
   it('leaves the name the room up to the arrow, which stands 6 off the edge, in lines of 1.3', () => {
     const [card, name] = [box('app-list-row'), box('.text')];
 
@@ -79,6 +95,64 @@ describe('ListRowComponent with its picture at the edge', () => {
     expect(name.right).toBe(box('.chevron').left);
     expect(name.width).toBe(238);
     expect(getComputedStyle(find('.title')).lineHeight).toBe('20.8px');
+  });
+
+  it('sets an amount of 22 at the end of the line below the name, both on one line', async () => {
+    host.subtitle.set(['92 brews', 'today']);
+    host.amount.set({ number: '238', unit: 'g' });
+    await draw();
+
+    const [amount, line] = [box('.amount'), box('.sub')];
+    expect(getComputedStyle(find('.amount')).fontSize).toBe('22px');
+    expect(find('.amount').textContent).toBe('238\u00a0g');
+    expect(find('.amount').getAttribute('aria-hidden')).toBe('true');
+    // At the end of the head, below the arrow, which has 4 of room around its sign.
+    expect(amount.right).toBe(box('.chevron').right - 4);
+    expect(line.right).toBeLessThanOrEqual(amount.left);
+    expect(amount.top).toBeLessThan(line.bottom);
+    expect(amount.bottom).toBeGreaterThan(line.top);
+
+    // Also without a line, and in large text below it.
+    host.subtitle.set([]);
+    await draw();
+    expect(box('.amount').right).toBe(box('.chevron').right - 4);
+    host.current.set(false);
+    await draw();
+    expect(box('.amount').right).toBe(box('.text').right);
+    host.current.set(undefined);
+    host.subtitle.set(['92 brews', 'today']);
+    document.documentElement.style.fontSize = '200%';
+    await draw();
+    expect(box('.amount').top).toBeGreaterThanOrEqual(box('.sub').bottom - 1);
+  });
+
+  it('sets values right below the words, without room for a line that is not there', async () => {
+    host.valued.set(true);
+    await draw();
+    expect(box('.head').height).toBe(box('.text').height);
+    const closed = box('app-thumb').height;
+
+    host.open.set(true);
+    await draw();
+    expect(box('app-thumb').height).toBe(closed);
+  });
+
+  it('leads the state of a device with a dot, filled while it is on', async () => {
+    const state = (lamp: boolean) => ({
+      pieces: [lamp ? 'on' : 'standby'],
+      unit: '',
+      lamp,
+    });
+    host.subtitle.set(['Sanremo YOU', state(false)]);
+    await draw();
+    const ground = () => getComputedStyle(find('.lamp')).backgroundColor;
+    expect([box('.lamp').width, box('.lamp').height]).toEqual([9, 9]);
+    expect(ground()).toBe('rgba(0, 0, 0, 0)');
+
+    host.subtitle.set(['Sanremo YOU', state(true)]);
+    await draw();
+    expect(ground()).toBe(getComputedStyle(find('.lit')).color);
+    expect(getComputedStyle(find('.lit')).fontWeight).toBe('600');
   });
 
   it('sets what an open card adds apart by a line from edge to edge, right below the picture', async () => {

@@ -21,6 +21,7 @@ import { checkmark, chevronDownOutline } from 'ionicons/icons';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
+import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import {
   CardSignComponent,
   CardSignKind,
@@ -50,6 +51,8 @@ export interface SublineGroup {
   readonly short?: string;
   /** A state of the bean, whose sign leads its word. */
   readonly sign?: CardSignKind;
+  /** The state of a device: a dot before its word, filled and the word stronger while on. */
+  readonly lamp?: boolean;
   /** Left out first where the line is tight even so (a roaster). */
   readonly yields?: boolean;
 }
@@ -91,6 +94,7 @@ export interface SublineGroup {
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
     '[class.lead-fill]': 'leadFills()',
+    '[class.beside]': 'current() !== undefined',
     '[class.flow]': 'flow()',
     '[class.large]': 'flow() && isLarge()',
     '[class.large-text]': 'largeText()',
@@ -131,7 +135,7 @@ export interface SublineGroup {
             ><ng-container [ngTemplateOutlet]="lead"
           /></span>
         }
-        <span class="text">
+        <span class="text" [class.with-amount]="!!amount()">
           <span class="line">
             <!-- Words apart, so that only one wider than its line is
                  hyphenated; a line break here would add a space. -->
@@ -151,10 +155,14 @@ export interface SublineGroup {
               ><span class="parts">
                 @for (part of parts(); track $index) {
                   <!-- prettier-ignore -->
-                  <span class="part" [class.signed]="!!part.sign" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
+                  <span class="part" [class.signed]="!!part.sign || part.lamp !== undefined" [class.lit]="!!part.lamp" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.lamp !== undefined) {<span class="lamp" [class.on]="part.lamp"></span>}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
                 }
               </span></span
             >
+          }
+          @if (amount(); as amount) {
+            <!-- prettier-ignore -->
+            <span class="amount bq-figure" aria-hidden="true" [class.to-edge]="current() === undefined && checked() === undefined">{{ amount.number }}<small>&nbsp;{{ amount.unit }}</small></span>
           }
           <ng-content select="[bqLine]" />
         </span>
@@ -223,6 +231,8 @@ export class ListRowComponent {
   public readonly subtitle = input<readonly (string | SublineGroup)[]>([]);
   /** Short text at the end of the title line, e.g. "Archived". */
   public readonly side = input('');
+  /** What an entry is told by, large at the end of the line below the title: a weight. */
+  public readonly amount = input<ValueFigure | undefined>(undefined);
   /** Said after the title, starting with ', '. */
   public readonly said = input('');
   public readonly expanded = input(false);
@@ -255,7 +265,7 @@ export class ListRowComponent {
    */
   public readonly tileAtLargeText = input(true);
   /**
-   * The picture fills the card from its edge, 84 wide, 60 on a narrow card and 56
+   * The picture fills the card from its edge, 84 wide, 60 on a narrow card and beside a detail, 56
    * in the compact view; from large text on there is none.
    */
   public readonly leadFill = input(false, { transform: booleanAttribute });

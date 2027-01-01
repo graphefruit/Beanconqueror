@@ -1,3 +1,5 @@
+@use '../../../theme/lamp';
+
 :host {
   display: flex;
   flex-wrap: wrap;
@@ -139,16 +141,8 @@
 }
 
 .lamp {
+  @include lamp.lamp(0.615em, max(calc(var(--bq-space-1) / 2), 0.15em));
   display: inline-block;
-  box-sizing: border-box;
-  width: 0.615em;
-  height: 0.615em;
   margin-inline-end: 0.1em;
-  border: max(calc(var(--bq-space-1) / 2), 0.15em) solid currentColor;
-  border-radius: 50%;
   vertical-align: 0.06em;
-
-  &.on {
-    background: currentColor;
-  }
 }

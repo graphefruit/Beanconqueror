@@ -138,7 +138,8 @@ const NONE: ReadonlySet<string> = new Set();
   host: {
     '[class.list]': 'listed()',
     '[class.places]': 'places() !== undefined && !listed()',
-    '[class.before]': "places() !== undefined && labels() === 'before'",
+    '[class.before]': "places() !== undefined && labels() !== 'below'",
+    '[class.brief]': "places() !== undefined && labels() === 'brief'",
     '[style.--places]': 'places()',
   },
   template: `
@@ -157,6 +158,10 @@ const NONE: ReadonlySet<string> = new Set();
           [class.linked]="!!cell.link"
           [class.later]="cell.place > 1"
           [class.text]="!cell.figure && !cell.parts"
+          [class.thousands]="cell.place === 1 && cell.figure?.number.length > 4"
+          [class.ten-thousands]="
+            cell.place === 1 && cell.figure?.number.length > 5
+          "
           [style.grid-column]="cell.place"
           [attr.data-key]="cell.key"
         >
@@ -210,8 +215,11 @@ export class CardValuesComponent {
    * in the same column. An empty one (`shown` is '') keeps its place free.
    */
   public readonly places = input<2 | 3 | undefined>(undefined);
-  /** Where the labels stand in such places: below the value, or before it in one line. */
-  public readonly labels = input<'below' | 'before'>('below');
+  /**
+   * Where the labels stand in such places: below the value, or before it in one line. Brief
+   * ones, such as "GH", leave room for both places on a narrow card too.
+   */
+  public readonly labels = input<'below' | 'before' | 'brief'>('below');
   /** A value that is a link was tapped: its key. */
   public readonly opened = output<string>();
 
