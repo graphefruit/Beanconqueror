@@ -1435,7 +1435,7 @@
             "NAME": "Name der Referenzkurve",
             "NOTES": "Notizen"
         },
-        "UPLOAD": "Referenzkurve hochladen",
+        "UPLOAD": "Referenz\u00adkurve hochladen",
         "DELETE": "Kurve entfernen",
         "UPLOAD_DESCRIPTION": "Importiere eine .JSON-Datei welche du in der Brühdetailansicht herunterladen kannst. Andernfalls kannst du auch geteilte Referenzkurven, die vom Typ .JSON sind, von der Community importieren"
     },

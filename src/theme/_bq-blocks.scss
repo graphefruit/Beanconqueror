@@ -548,6 +548,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // Without a label, e.g. what takes a file, its words stand in the middle.
+  .bq-pick:not(:has(.bq-pick-label)) {
+    justify-content: center;
+
+    > ion-icon {
+      inset-block: 0;
+      margin-block: auto;
+    }
+  }
+
   // In a grid of boxes a name asks for more room than a number.
   app-cell-grid .bq-pick:not(.wide) {
     flex: 1 1 max(9.5em, var(--bq-box-width));
@@ -1827,6 +1837,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     // So does a name (appOneLine).
     &.one-line .textarea-control > .native-wrapper {
       @include field-box.words;
+    }
+
+    // And what an empty one says of itself, where the web view can size it so.
+    &.one-line textarea:placeholder-shown {
+      field-sizing: content;
     }
 
     :is(input, textarea)::placeholder {
