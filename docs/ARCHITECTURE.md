@@ -2367,7 +2367,8 @@ file maps them onto Ionic's variables at the end.
   at least the same specificity; light values use `:root.md, :root.ios`.
 - Black and white: `data-pref-black-and-white="true"` on `<html>` turns every colour
   token, the Ionic ones too, into paper or ink, in light and dark mode (mixin
-  `black-and-white`). Nothing sets the attribute yet. Only the roast degrees and the
+  `black-and-white`). `ThemeService` sets it from `SETTINGS.black_and_white`, which has
+  no switch yet. Only the roast degrees and the
   steps Ionic mixes are grey, and the palette keeps its colours, so nobody outside
   `src/theme/` reads it but the white ground of a QR code. A new colour token goes into
   one of the lists above the mixin, or `e2e/tokens.check.ts` fails.
@@ -2496,7 +2497,8 @@ as the live view does on a wide tablet, sets the property to `100%`.
 
 `ThemeService` colours what the system draws around the app from the tokens. In
 both modes the status bar and the `theme-color` meta tags take the colour of the
-dark head (`--bq-head`), with light signs. The Android navigation bar and the
+dark head (`--bq-head`), with light signs; only in black and white the head of light
+mode is white, with dark signs. The Android navigation bar and the
 strip beside a display cutout take the colour of the page
 (`--bq-system-bar-light` / `--bq-system-bar-dark`), as does the iOS keyboard
 style. The plugins (`@capacitor/status-bar`, `SystemBars`, the edge-to-edge
