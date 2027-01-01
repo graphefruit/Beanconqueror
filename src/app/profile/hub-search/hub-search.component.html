@@ -1,36 +1,39 @@
 @if (groups(); as groups) {
   @for (group of groups; track group.group) {
     <h2 class="bq-section-title">{{ group.labelKey | translate }}</h2>
-    <ion-list class="bq-rows" lines="full">
-      @for (row of group.rows; track row.id) {
-        @if (row.toggle; as toggle) {
-          <ion-item>
-            <ion-toggle justify="space-between" [checked]="toggle.on"
-              [helperText]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.SEARCH_ALSO_MATCHES' | translate: { word: row.also }) : '')"
-              (ionChange)="switchInPlace(toggle.field, $event.detail.checked)">
-              <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
-            </ion-toggle>
-            <ion-button slot="end" fill="clear" class="open-setting"
-              [attr.aria-label]="'PROFILE_HUB.OPEN_IN_SETTINGS' | translate: { name: row.label }"
-              (click)="open.emit(row.id)">
-              <ion-icon slot="icon-only" name="chevron-forward-outline" aria-hidden="true" />
-            </ion-button>
-          </ion-item>
-        } @else {
-          <ion-item button detail="true" (click)="open.emit(row.id)">
-            <ion-label>
-              <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
-              <p>{{ row.path }}</p>
-              @if (row.also) {
-                <p>{{ "PROFILE_HUB.SEARCH_ALSO_MATCHES" | translate: { word: row.also } }}</p>
-              }
-            </ion-label>
-          </ion-item>
+    <app-section-card>
+      <ion-list class="bq-rows" inset>
+        @for (row of group.rows; track row.id) {
+          @if (row.toggle; as toggle) {
+            <div role="listitem" class="switch-hit">
+              <app-switch-row [name]="row.label" [on]="toggle.on"
+                [hint]="row.path + (row.also ? ' · ' + ('PROFILE_HUB.SEARCH_ALSO_MATCHES' | translate: { word: row.also }) : '')"
+                (switched)="switchInPlace(toggle.field, $event)">
+                <span bqName [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
+              </app-switch-row>
+              <ion-button fill="clear" class="open-setting"
+                [attr.aria-label]="'PROFILE_HUB.OPEN_IN_SETTINGS' | translate: { name: row.label }"
+                (click)="open.emit(row.id)">
+                <ion-icon slot="icon-only" name="chevron-forward-outline" aria-hidden="true" />
+              </ion-button>
+            </div>
+          } @else {
+            <ion-item button detail="true" (click)="open.emit(row.id)">
+              <ion-label>
+                <span [attr.lang]="row.lang"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: row.labelParts }" /></span>
+                <p class="bq-state bq-state--value">{{ row.path }}</p>
+                @if (row.also) {
+                  <p class="bq-state bq-state--value">{{ "PROFILE_HUB.SEARCH_ALSO_MATCHES" | translate: { word: row.also } }}</p>
+                }
+              </ion-label>
+            </ion-item>
+          }
         }
-      }
-    </ion-list>
+      </ion-list>
+    </app-section-card>
   } @empty {
-    <p class="no-hits">{{ "PROFILE_HUB.NO_HITS" | translate: { query: query().trim() } }}</p>
+    <app-empty-state [live]="true" [text]="'PROFILE_HUB.NO_HITS' | translate: { query: query().trim() }"
+      [action]="'LIST_SEARCH_RESET' | translate" (acted)="cleared.emit()" />
   }
 }
 

@@ -14,6 +14,7 @@ import { NEVER, of } from 'rxjs';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../classes/angular/text-scale';
 import { BluetoothTypes, ScaleType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -36,6 +37,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHealthKit } from '../../../services/uiHealthKit';
 import { UIHelper } from '../../../services/uiHelper';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -339,7 +341,7 @@ describe('ProfilePage', () => {
 
     try {
       const icons = [
-        ...page.querySelectorAll<HTMLElement>('.bq-iconcircle ion-icon'),
+        ...page.querySelectorAll<HTMLElement>('ion-item ion-icon'),
       ];
       // Water, reference graphs, green beans, roasting machines, barista mode.
       expect(icons.length).toBe(ENTRY_NAMES.length + GROUP_NAMES.length + 5);
@@ -536,7 +538,12 @@ describe('ProfilePage', () => {
     const page = open().componentInstance;
 
     const texts = en as Translations;
-    for (const entry of [page.fields, page.baristaMode(), ...page.insights()]) {
+    for (const row of page.equipment()) {
+      for (const key of [row.title, row.state.key]) {
+        expect(translated(texts, key)).withContext(key).toBeDefined();
+      }
+    }
+    for (const entry of page.insights()) {
       for (const key of [entry.title, entry.description]) {
         expect(translated(texts, key)).withContext(key).toBeDefined();
       }
@@ -632,6 +639,140 @@ describe('ProfilePage', () => {
     expect(page.querySelector('#profile-group-title')?.textContent).toBe(
       'Data & backup',
     );
+  });
+
+  it('shows drawings for what is brewed with and the signs of the rest on the same tile', () => {
+    settings.show_water_section = true;
+    preparations = [sanremoYou()];
+    const pictures = [...render().querySelectorAll('app-thumb')];
+
+    expect(
+      pictures.map((picture) => picture.querySelector('ion-icon')?.name),
+    ).toEqual([
+      'beanconqueror-preparation-bialetti',
+      'list-outline',
+      'beanconqueror-mill',
+      'beanconqueror-nodo-droplet',
+      'beanconqueror-preparation-sanremo-you',
+    ]);
+    expect(
+      pictures.map((picture) => picture.classList.contains('drawn')),
+    ).toEqual([true, false, true, false, true]);
+  });
+
+  it('warns with a dot of missing methods and grinders only', () => {
+    settings.show_water_section = true;
+    const dotted = entries(render()).filter((row) =>
+      row.querySelector('.setup-dot'),
+    );
+    expect(dotted.map(accessibleName)).toEqual([
+      'Preparations None added yet',
+      'Grinders None added yet',
+    ]);
+  });
+
+  it('has a full dot at the devices only while the scale is connected, a ring while it is set up', () => {
+    const connected = signal('');
+    spyOn(TestBed.inject(DeviceState), 'connectedId').and.callFake((kind) =>
+      kind === BluetoothTypes.SCALE ? connected() : '',
+    );
+    const fixture = open();
+    const standing = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-standing');
+    expect(standing()).toBeNull();
+
+    settings.scale_id = 'S1';
+    settings.scale_type = ScaleType.LUNAR;
+    saved();
+    fixture.detectChanges();
+    expect(standing()?.classList).not.toContain('on');
+    expect(standing()?.textContent).toContain('not connected');
+
+    connected.set('S1');
+    fixture.detectChanges();
+    expect(standing()?.classList).toContain('on');
+    expect(standing()?.textContent).toMatch(/ connected\s*$/);
+  });
+
+  it('keeps a very long nickname beside the title, and below it over the whole width at large text', () => {
+    settings.user = {
+      ...settings.user,
+      nickname: 'Maximiliane-Friederike vom Kaffeekontor'.repeat(3),
+    };
+    const beside = render();
+    const name = beside.querySelector('ion-header .nickname');
+    expect(name?.textContent).toBe(settings.user.nickname);
+    expect(beside.querySelector('app-list-head .lead')).toBeNull();
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      const below = render();
+      expect(below.querySelector('.nickname')).toBeNull();
+      expect(below.querySelector('app-list-head .lead')?.textContent).toBe(
+        settings.user.nickname,
+      );
+      // The words need the room.
+      expect(below.querySelector('app-thumb, .sign')).toBeNull();
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
+  it('resets a search without hits by its button and puts the focus in the field', async () => {
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    document.body.append(page);
+    try {
+      fixture.componentInstance.search('xylophone');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const none = page.querySelector('app-empty-state');
+      expect(none?.textContent).toContain('No setting matches “xylophone”.');
+
+      none.querySelector('button').click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.query()).toBe('');
+      expect(page.querySelector('app-empty-state')).toBeNull();
+      await until(
+        () =>
+          document.activeElement === page.querySelector('ion-searchbar input'),
+      );
+      expect(document.activeElement).toBe(
+        page.querySelector('ion-searchbar input'),
+      );
+    } finally {
+      page.remove();
+    }
+  });
+
+  it('gives each column of a wide tablet a head and a page of its own, and the phone one', () => {
+    const phone = render();
+    expect(phone.querySelectorAll('ion-header').length).toBe(1);
+    expect(phone.querySelectorAll('ion-content').length).toBe(1);
+
+    split.set(true);
+    const tablet = render();
+    expect(
+      [...tablet.querySelectorAll('ion-header :is(h1, h2)')].map((title) => [
+        title.tagName,
+        title.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['H1', 'Profile'],
+      ['H2', 'Devices'],
+    ]);
+    // A page has one banner and one main part.
+    const parts = [...tablet.querySelectorAll('ion-header, ion-content')];
+    expect(parts.map((part) => part.hasAttribute('noLandmark'))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
   it('opens a search hit in its group with focus on the setting', async () => {
@@ -730,7 +871,7 @@ describe('ProfilePage', () => {
     const title = () => page.querySelector<HTMLElement>('#profile-group-title');
     // Ionic hands the name on to the button in its shadow root.
     const back = () =>
-      [...page.querySelectorAll('.pane-head ion-button')].find(
+      [...page.querySelectorAll('.group-pane ion-header ion-button')].find(
         (button) =>
           (button.getAttribute('aria-label') ??
             button.shadowRoot
@@ -800,7 +941,7 @@ describe('ProfilePage', () => {
       'bq-split-page',
     );
     const content = (fixture.nativeElement as HTMLElement).querySelector(
-      'ion-content',
+      '.group-pane ion-content',
     );
     const group = () =>
       fixture.debugElement.query(

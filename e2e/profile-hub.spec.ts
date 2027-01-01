@@ -106,6 +106,12 @@ test('a search without hits says so, and clearing it shows the hub again', async
   ).toBeVisible();
   await expect(liveRegion(page)).toHaveText('0 results');
 
+  await hub(page).getByRole('button', { name: 'Reset search' }).click();
+  await expect(hub(page).getByText('Equipment')).toBeVisible();
+  await expect(searchField(page)).toBeFocused();
+  await expect(searchField(page)).toHaveValue('');
+
+  await searchField(page).fill('xylophone');
   await searchField(page).fill('');
   await expect(hub(page).getByText('Equipment')).toBeVisible();
 });
@@ -123,6 +129,28 @@ test('the search lines up with the cards, a gutter of 16 from the edges', async 
   expect(field.x).toBeCloseTo(16, 0);
   expect(width - (field.x + field.width)).toBeCloseTo(16, 0);
   expect(field.x).toBeCloseTo(card.x, 0);
+});
+
+test('the search stays in reach while the hub scrolls, and closed it leaves the hub where it was', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await startWithSkippedFirstRun(page);
+  await showProfileHub(page);
+  const last = hub(page).getByRole('button', { name: /^Info & help/ });
+  await last.scrollIntoViewIfNeeded();
+  const before = (await last.boundingBox())!.y;
+  const open = hub(page).getByRole('button', { name: 'Search settings' });
+  await open.click();
+  await expect(searchField(page)).toBeFocused();
+  await searchField(page).fill('tara');
+  await expect(hub(page).getByRole('switch', { name: HIT })).toBeVisible();
+
+  await hub(page).getByRole('button', { name: 'Close search' }).click();
+  await expect(open).toBeFocused();
+  await expect
+    .poll(async () => Math.abs((await last.boundingBox())!.y - before))
+    .toBeLessThanOrEqual(1);
 });
 
 test('the hub and the hits stay whole at 200 % text size', async ({ page }) => {
@@ -157,7 +185,8 @@ test('a setting higher than the page is jumped to with its name below the head',
   await hub(page)
     .getByRole('button', { name: `Open ${name} in the settings` })
     .click();
-  const control = settingSwitch(page, name);
+  // The hub keeps its hit of the same name while it leaves.
+  const control = settingSwitch(settingsPage(page), name);
   await expect(control).toBeFocused();
   const head = await page
     .getByRole('banner')

@@ -136,6 +136,7 @@ export class BarTitleComponent {
   );
   /** Goes back to where the list was as its search opened. */
   private backToPlace?: () => void;
+  private isScrollingBack = false;
 
   public constructor() {
     addIcons({ closeOutline, optionsOutline, searchOutline });
@@ -194,7 +195,7 @@ export class BarTitleComponent {
     this.backToPlace = () =>
       rows
         ? rows.restore(anchor)
-        : this.afterRender(() => scroller?.scrollTo({ top }));
+        : this.afterRender(() => this.scrollBack(scroller, top));
 
     // The row goes, and what is on the screen stays where it is.
     const height = scroller?.scrollHeight ?? 0;
@@ -227,8 +228,27 @@ export class BarTitleComponent {
     this.focus(
       () =>
         this.host.querySelector<HTMLElement>('ion-button.search') ??
-        (++frames > 10 ? this.heading().nativeElement : null),
+        (!this.isScrollingBack && ++frames > 10
+          ? this.heading().nativeElement
+          : null),
     );
+  }
+
+  /**
+   * Rows that are drawn anew get their height some frames later, and until then the page is
+   * too short for the place.
+   */
+  private scrollBack(
+    scroller: Element | null | undefined,
+    top: number,
+    frame = 0,
+  ): void {
+    scroller?.scrollTo({ top });
+    this.isScrollingBack =
+      !!scroller && scroller.scrollTop < top - 1 && frame < 30;
+    if (this.isScrollingBack) {
+      requestAnimationFrame(() => this.scrollBack(scroller, top, frame + 1));
+    }
   }
 
   /**

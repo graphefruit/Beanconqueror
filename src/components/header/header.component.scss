@@ -40,7 +40,8 @@
   text-align: start;
 }
 
-h1 {
+h1,
+h2 {
   margin: 0;
   outline: none;
   font-size: var(--bq-type-head-title);
@@ -52,6 +53,7 @@ h1 {
    its words. With a line below it there is that room only at large text, as for the name that
    takes its place. */
 h1,
+h2,
 .two-lines .name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -60,7 +62,7 @@ h1,
   overflow-wrap: break-word;
 }
 
-:not(.two-lines) > .shown > h1:has(+ .line > *) {
+:not(.two-lines) > .shown > :is(h1, h2):has(+ .line > *) {
   -webkit-line-clamp: 1;
 }
 

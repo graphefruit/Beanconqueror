@@ -23,7 +23,7 @@ type LoadedToggle = HTMLElement & {
  * A row with a switch in the middle of its name, and what the switch does below both: the
  * switch stays where it is when that text changes, comes or goes. A screen reader hears it
  * with the switch, as its description, and not once more below it. A tap anywhere in the row
- * switches.
+ * switches. A place may bring the same name with a part of it marked (`bqName`).
  */
 @Component({
   selector: 'app-switch-row',
@@ -37,7 +37,9 @@ type LoadedToggle = HTMLElement & {
       [checked]="on()"
       [disabled]="busy()"
       (ionChange)="switched.emit($event.detail.checked)"
-      ><span class="name" [class.grey]="grey()">{{ name() }}</span></ion-toggle
+      ><span class="name" [class.grey]="grey()"
+        ><ng-content select="[bqName]">{{ name() }}</ng-content></span
+      ></ion-toggle
     >
     @if (hintOff()) {
       <app-either-text

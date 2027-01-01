@@ -45,12 +45,20 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
           [class.two-lines]="large()"
         >
           <div class="shown">
-            <h1
-              tabindex="-1"
-              [attr.id]="titleId() || null"
-              [attr.aria-level]="inPane() ? 2 : null"
-              [textContent]="title()"
-            ></h1>
+            @if (isH2()) {
+              <h2
+                tabindex="-1"
+                [attr.id]="titleId() || null"
+                [textContent]="title()"
+              ></h2>
+            } @else {
+              <h1
+                tabindex="-1"
+                [attr.id]="titleId() || null"
+                [attr.aria-level]="inPane() ? 2 : null"
+                [textContent]="title()"
+              ></h1>
+            }
             <div class="line">
               @if (subtitle()) {
                 <span>{{ subtitle() }}</span>
@@ -96,6 +104,11 @@ export class HeaderComponent {
   public readonly titleId = input<string>();
   /** Beside a list, whose title is the heading of the page. */
   public readonly inPane = input(false, { transform: booleanAttribute });
+  /**
+   * The same as a real h2, as some browsers and tools take the level from the tag and not
+   * from aria-level.
+   */
+  public readonly isH2 = input(false, { transform: booleanAttribute });
   public readonly runningName = input('');
   /** A word behind that name, which would be out of sight with the head: "connected". */
   public readonly runningState = input('');

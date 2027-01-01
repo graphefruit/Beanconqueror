@@ -16,7 +16,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonToggle,
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -25,6 +24,8 @@ import { chevronForwardOutline } from 'ionicons/icons';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, map, switchMap } from 'rxjs';
 
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
+import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
@@ -40,6 +41,7 @@ import {
   markHits,
   searchSettings,
 } from '../../../stores/settings/settings-search';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { SearchDictionaries } from './search-dictionaries';
 
@@ -58,9 +60,11 @@ import { SearchDictionaries } from './search-dictionaries';
     IonList,
     IonItem,
     IonLabel,
-    IonToggle,
     IonButton,
     IonIcon,
+    EmptyStateComponent,
+    SectionCardComponent,
+    SwitchRowComponent,
   ],
 })
 export class HubSearchComponent {
@@ -74,6 +78,9 @@ export class HubSearchComponent {
   public readonly query = input.required<string>();
   /** The id of the setting to open in its group. */
   public readonly open = output<string>();
+
+  /** "Reset search", where nothing is found. */
+  public readonly cleared = output<void>();
 
   private readonly lang = appLanguage();
 

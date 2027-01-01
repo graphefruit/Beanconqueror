@@ -11,12 +11,12 @@ import { conceptFile, measure, openFrame, type Targets } from './measure';
 /** The profile hub of a fresh install against its frame in the concept. */
 
 const APP: Targets = {
-  title: 'ion-header [role="heading"]',
+  title: 'ion-header h1',
   search: 'ion-searchbar',
   sectionTitle: 'h2.bq-section-title',
-  rows: 'ion-list.bq-rows',
+  rows: '.bq-section-card',
   row: 'ion-list.bq-rows ion-item',
-  iconCircle: '.bq-iconcircle',
+  iconCircle: 'app-thumb',
 };
 const IN_FRAME: Targets = {
   title: '.bq-head h1',
