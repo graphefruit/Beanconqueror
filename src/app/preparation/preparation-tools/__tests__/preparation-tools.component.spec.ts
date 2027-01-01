@@ -132,9 +132,13 @@ describe('PreparationToolsComponent', () => {
     expect(element().querySelector('.tool')?.getAttribute('aria-label')).toBe(
       'Paper, 1 brew, edit',
     );
-    expect(archive()?.querySelector('.text')?.textContent?.trim()).toBe(
-      'Archive · 1',
-    );
+    // Spaces beside each other show as one.
+    expect(
+      archive()
+        ?.querySelector('.text')
+        ?.textContent?.trim()
+        .replaceAll(/ +/g, ' '),
+    ).toBe('Archive · 1');
     expect(archive()?.querySelector('.visually-hidden')?.textContent).toBe(
       'Archive, 1 accessory',
     );
