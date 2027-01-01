@@ -1,15 +1,19 @@
-<ion-header translucent />
+<app-sheet-head [title]="title() | translate" (closed)="dismiss()" />
 <ion-content>
-  <ion-item class="ion-margin-top">
-    <ion-input label-placement="stacked" label='{{"NAME" | translate}}' [(ngModel)]="name" name="name"
-      placeholder="{{'MILL.PLACE_HOLDER.NAME' | translate}}" spellcheck="false" type="text"
-      autocapitalize="sentences" errorText="{{'NAME_REQUIRED' | translate}}" required />
-  </ion-item>
-  <ion-row>
-    <ion-col size="12">
-      <ion-button (click)="editTool()" color="accent" expand="block" tappable
-      type="submit">{{"SAVE" | translate}}</ion-button>
-    </ion-col>
-  </ion-row>
-  <app-sheet-close-button />
+  <app-sheet-edge />
+  <div class="field">
+  <ion-textarea
+    appOneLine
+    class="bq-field"
+    labelPlacement="stacked"
+    [label]="'NAME' | translate"
+    [value]="name()"
+    [errorText]="'NAME_REQUIRED' | translate"
+    required
+    spellcheck="false"
+    autocapitalize="sentences"
+    (ionInput)="name.set($event.detail.value ?? '')"
+  />
+  </div>
 </ion-content>
+<app-sheet-keys [keys]="keys()" (pressed)="save()" />

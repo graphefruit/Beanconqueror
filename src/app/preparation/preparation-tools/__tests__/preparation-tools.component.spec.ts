@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
 import {
-  AlertController,
   IonModalToken,
   ModalController,
   PopoverController,
@@ -24,7 +23,6 @@ import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits'
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeleteChoice } from '../../../../stores/delete-flow';
@@ -36,6 +34,7 @@ import { PreparationActionRunner } from '../../../../stores/preparations/prepara
 import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { useRunningClock } from '../../../../test-utils/fake-clock';
+import { PreparationEditToolComponent } from '../../preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationSortToolsComponent } from '../../preparation-sort-tools/preparation-sort-tools.component';
 import { PreparationToolsComponent } from '../preparation-tools.component';
 
@@ -51,15 +50,16 @@ describe('PreparationToolsComponent', () => {
   let fixture: ComponentFixture<PreparationToolsComponent>;
   let entries: ReturnType<typeof signal<IPreparation[]>>;
   let commands: jasmine.SpyObj<PreparationCommands>;
-  let helper: jasmine.SpyObj<UIPreparationHelper>;
+  let openTool: jasmine.Spy<typeof PreparationEditToolComponent.open>;
   let createModal: jasmine.Spy;
-  let createAlert: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let runner: jasmine.SpyObj<PreparationActionRunner>;
   let hidden: ReturnType<typeof signal<ReadonlySet<string>>>;
   let announce: jasmine.Spy;
 
   const element = () => fixture.nativeElement as HTMLElement;
+  const archive = () =>
+    element().querySelector<HTMLElement>('app-fold-section button');
   const rows = () =>
     [...element().querySelectorAll('.tool')].map((row) =>
       [...row.children].map((part) => part.textContent?.trim()).join(' '),
@@ -82,12 +82,8 @@ describe('PreparationToolsComponent', () => {
     ]);
     commands.sortTools.and.resolveTo(true);
     commands.saveTool.and.resolveTo(true);
-    helper = jasmine.createSpyObj<UIPreparationHelper>('helper', [
-      'editPreparationTool',
-    ]);
-    helper.editPreparationTool.and.resolveTo(true);
+    openTool = spyOn(PreparationEditToolComponent, 'open').and.resolveTo();
     createModal = jasmine.createSpy('create');
-    createAlert = jasmine.createSpy('create');
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     hidden = signal<ReadonlySet<string>>(new Set());
     runner = jasmine.createSpyObj<PreparationActionRunner>(
@@ -102,7 +98,6 @@ describe('PreparationToolsComponent', () => {
         provideTranslateService(),
         { provide: PreparationStore, useValue: { entries } },
         { provide: PreparationCommands, useValue: commands },
-        { provide: UIPreparationHelper, useValue: helper },
         {
           provide: BrewUsageStore,
           useValue: {
@@ -115,7 +110,6 @@ describe('PreparationToolsComponent', () => {
           },
         },
         { provide: ModalController, useValue: { create: createModal } },
-        { provide: AlertController, useValue: { create: createAlert } },
         { provide: IonModalToken, useValue: { dismiss } },
         { provide: UIAlert, useValue: {} },
         { provide: PreparationActionRunner, useValue: runner },
@@ -138,12 +132,15 @@ describe('PreparationToolsComponent', () => {
     expect(element().querySelector('.tool')?.getAttribute('aria-label')).toBe(
       'Paper, 1 brew, edit',
     );
-    const archive = element().querySelector<HTMLElement>(
-      '.archive ion-item[aria-expanded]',
+    expect(archive()?.querySelector('.text')?.textContent?.trim()).toBe(
+      'Archive · 1',
     );
-    expect(archive?.textContent?.trim()).toBe('Archive · 1 accessory');
+    expect(archive()?.querySelector('.visually-hidden')?.textContent).toBe(
+      'Archive, 1 accessory',
+    );
+    expect(archive()?.getAttribute('aria-expanded')).toBe('false');
 
-    archive?.click();
+    archive()?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -183,13 +180,13 @@ describe('PreparationToolsComponent', () => {
     fixture.detectChanges();
     // The archived "Filter 1" shows among the hits without opening the archive.
     expect(rows()).toEqual(['Filter 1 1 brew']);
-    // Its row is then only their title: no button that would not close.
-    expect(
-      element().querySelector('.archive ion-item[aria-expanded]'),
-    ).toBeNull();
-    expect(element().querySelector('.archive h2')?.textContent?.trim()).toBe(
-      'Archive · 1 accessory',
-    );
+    // Their row still folds them, for this search alone.
+    archive()?.click();
+    fixture.detectChanges();
+    expect(rows()).toEqual([]);
+    expect(element().querySelector('app-empty-state')).toBeNull();
+    archive()?.click();
+    fixture.detectChanges();
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
     expect(announce).toHaveBeenCalledWith('1 result');
 
@@ -198,20 +195,30 @@ describe('PreparationToolsComponent', () => {
     );
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(element().querySelector('.none')?.textContent?.trim()).toBe(
-      'No accessory matches “grinder”.',
-    );
+    expect(
+      element().querySelector('app-empty-state p')?.textContent?.trim(),
+    ).toBe('No accessory matches “grinder”.');
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
     expect(announce).toHaveBeenCalledWith('No accessory matches “grinder”.');
+
+    const reset = element().querySelector<HTMLElement>(
+      'app-empty-state button',
+    );
+    expect(reset?.textContent?.trim()).toBe('Reset search');
+    reset?.click();
+    fixture.detectChanges();
+    expect(rows().length).toBe(8);
+    expect(archive()?.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('opens the sheet of an accessory', () => {
     element().querySelector<HTMLElement>('.tool')?.click();
 
-    expect(helper.editPreparationTool.calls.count()).toBe(1);
-    expect(helper.editPreparationTool.calls.mostRecent().args[1].name).toBe(
-      'Paper',
-    );
+    expect(openTool.calls.count()).toBe(1);
+    const [, tablet, method, opened] = openTool.calls.mostRecent().args;
+    expect(tablet).toBeFalse();
+    expect(method.config.uuid).toBe('p1');
+    expect(opened?.name).toBe('Paper');
   });
 
   it('stores the order the dialog closes with, only when it changed', async () => {
@@ -256,28 +263,13 @@ describe('PreparationToolsComponent', () => {
     ]);
   });
 
-  it('adds a named accessory and ignores an empty name', async () => {
-    const answer = (name: string, role = 'confirm') =>
-      createAlert.and.resolveTo({
-        present: () => Promise.resolve(),
-        onWillDismiss: () =>
-          Promise.resolve({ data: { values: { name } }, role }),
-      });
-    const add = () =>
-      (
-        fixture.componentInstance as unknown as { addTool(): Promise<void> }
-      ).addTool();
+  it('opens the sheet for a new accessory', () => {
+    element().querySelector<HTMLElement>('.add')?.click();
 
-    answer('  ');
-    await add();
-    answer('Kettle', 'cancel');
-    await add();
-    answer(' Kettle ');
-    await add();
-
-    expect(commands.saveTool.calls.allArgs()).toEqual([
-      ['p1', jasmine.objectContaining({ name: 'Kettle', archived: false })],
-    ]);
+    expect(openTool.calls.count()).toBe(1);
+    const [, , method, opened] = openTool.calls.mostRecent().args;
+    expect(method.config.uuid).toBe('p1');
+    expect(opened).toBeUndefined();
   });
 
   it('goes back to the form', () => {
@@ -324,9 +316,7 @@ describe('PreparationToolsComponent', () => {
     it('opens the sheet of the accessory to edit it', async () => {
       await choose(1, 'EDIT');
 
-      expect(helper.editPreparationTool.calls.mostRecent().args[1].name).toBe(
-        'Cloth',
-      );
+      expect(openTool.calls.mostRecent().args[3]?.name).toBe('Cloth');
     });
 
     it('archives an accessory', async () => {
@@ -338,9 +328,7 @@ describe('PreparationToolsComponent', () => {
     });
 
     it('brings an archived accessory back', async () => {
-      element()
-        .querySelector<HTMLElement>('.archive ion-item[aria-expanded]')
-        ?.click();
+      archive()?.click();
       fixture.detectChanges();
 
       await choose(2, 'UNARCHIVE');

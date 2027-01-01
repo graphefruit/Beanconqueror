@@ -1,8 +1,25 @@
-:host {
-  ion-item {
-    margin-left: 16px;
-    margin-right: 16px;
-    line-height: 0.75rem;
-    font-size: var(--bq-type-micro);
+ion-searchbar {
+  flex: none;
+}
+
+ion-checkbox {
+  width: 100%;
+
+  &::part(label) {
+    white-space: normal;
   }
+}
+
+.choice-label {
+  overflow-wrap: anywhere;
+}
+
+// The first row stands right under the search, as in the other sheets with one.
+ion-content > ion-list.bq-rows {
+  margin-block: 0;
+}
+
+.end {
+  display: block;
+  height: 1px;
 }
