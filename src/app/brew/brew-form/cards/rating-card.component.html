@@ -17,6 +17,7 @@
     } @else {
       <app-stepper
         clears
+        holds
         [label]="name"
         [unit]="'BREW_RATING.OF' | translate: { max: scale().max }"
         [min]="scale().step"

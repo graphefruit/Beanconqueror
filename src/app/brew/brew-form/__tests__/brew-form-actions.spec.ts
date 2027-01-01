@@ -186,6 +186,30 @@ describe('the sheets of the form', () => {
     }
   });
 
+  it('open nothing yet where they are still to be built', async () => {
+    const modules: SheetModule[] = await Promise.all([
+      import('../../sheets/connect'),
+      import('../../sheets/devices'),
+      import('../../sheets/fields'),
+      import('../../sheets/graph'),
+      import('../../sheets/grinder-setup'),
+      import('../../sheets/import-shot'),
+      import('../../sheets/menu'),
+      import('../../sheets/method'),
+      import('../../sheets/mill'),
+      import('../../sheets/reference'),
+      import('../../sheets/time-of-day'),
+      import('../../sheets/tools'),
+      import('../../sheets/vessel'),
+      import('../../sheets/water'),
+      import('../../sheets/webhook'),
+    ]);
+
+    for (const { open } of modules) {
+      expect(await open({ leadTo: () => undefined })).toBeUndefined();
+    }
+  });
+
   it('are told what was tapped, and in a shot which bar has to stay in reach', async () => {
     await form.drawn();
     const asked: object[] = [];

@@ -10,7 +10,7 @@
         | translate: { name: name(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMin()"
-  [holdRepeats]="big()"
+  [holdRepeats]="big() || holds()"
   (appHoldRepeat)="change(-1, field, offWord, offSaid, unsetWord)"
 >
   <ion-icon name="remove-outline" aria-hidden="true" />
@@ -82,7 +82,7 @@
         | translate: { name: name(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMax()"
-  [holdRepeats]="big()"
+  [holdRepeats]="big() || holds()"
   (appHoldRepeat)="change(1, field, offWord, offSaid, unsetWord)"
 >
   <ion-icon name="add-outline" aria-hidden="true" />

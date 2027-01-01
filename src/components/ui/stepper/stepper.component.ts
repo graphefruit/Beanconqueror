@@ -122,6 +122,8 @@ export class StepperComponent {
   public readonly start = input<number | null>(null);
   /** With `start`: − on the smallest value takes it back to not set, and stops there. */
   public readonly clears = input(false, { transform: booleanAttribute });
+  /** − and + go on while they are held down, as those of a big one do: for a long scale. */
+  public readonly holds = input(false, { transform: booleanAttribute });
   /** Unit shown after the value, e.g. "g". */
   public readonly unit = input('');
   /** Unit as a screen reader says it, e.g. "grams"; the shown unit by default. */

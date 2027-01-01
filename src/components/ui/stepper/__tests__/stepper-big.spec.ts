@@ -23,6 +23,7 @@ import { StepperComponent } from '../stepper.component';
   template: `<div [style.width.px]="width()" [dir]="dir()">
     <app-stepper
       [big]="big()"
+      [holds]="holds()"
       label="Stopp bei Gewicht"
       [source]="source()"
       unit="g"
@@ -45,6 +46,7 @@ class HostComponent {
   public readonly width = signal(358);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly big = signal(true);
+  public readonly holds = signal(false);
   public readonly source = signal('Je Bohne · P1');
   public readonly weight = signal<number | null>(36);
   public readonly off = signal<boolean | null>(null);
@@ -433,6 +435,23 @@ describe('StepperComponent large', () => {
     keys()[1].dispatchEvent(new PointerEvent('pointerup'));
     await advance(0);
     uninstallFakeClock();
+  });
+
+  it('goes on while a key is held down also in a row, where its scale is long', async () => {
+    host.big.set(false);
+    host.holds.set(true);
+    host.weight.set(198);
+    await render();
+    installFakeClock();
+    keys()[1].dispatchEvent(
+      new PointerEvent('pointerdown', { isPrimary: true, button: 0 }),
+    );
+    await advance(2000);
+    keys()[1].dispatchEvent(new PointerEvent('pointerup'));
+    await advance(0);
+    uninstallFakeClock();
+
+    expect(host.weight()).toBe(200);
   });
 
   it('is the stepper of every other place without it', async () => {
