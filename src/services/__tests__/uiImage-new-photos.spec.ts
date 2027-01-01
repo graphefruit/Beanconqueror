@@ -19,7 +19,7 @@ describe('UIImage storing new photos on Android', () => {
 
   let uiImage: UIImage;
   let uiAlert: jasmine.SpyObj<
-    Pick<UIAlert, 'showLoadingSpinner' | 'hideLoadingSpinner'>
+    Pick<UIAlert, 'showLoadingCount' | 'setLoadingCount' | 'hideLoadingSpinner'>
   >;
   let files: jasmine.SpyObj<
     Pick<
@@ -32,7 +32,8 @@ describe('UIImage storing new photos on Android', () => {
 
   beforeEach(() => {
     uiAlert = jasmine.createSpyObj<typeof uiAlert>('UIAlert', [
-      'showLoadingSpinner',
+      'showLoadingCount',
+      'setLoadingCount',
       'hideLoadingSpinner',
     ]);
     files = jasmine.createSpyObj<typeof files>('UIFileHelper', [
@@ -115,11 +116,32 @@ describe('UIImage storing new photos on Android', () => {
     });
 
     await uiImage.choosePhoto();
-    expect(uiAlert.showLoadingSpinner).toHaveBeenCalledTimes(1);
+    expect(uiAlert.showLoadingCount).toHaveBeenCalledTimes(1);
     expect(uiAlert.hideLoadingSpinner).not.toHaveBeenCalled();
 
     await advance(50);
     expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts every chosen photo it is through with, also one that is no image', async () => {
+    spyOn(FilePickerWeb.prototype, 'pickFiles').and.resolveTo({
+      files: [
+        picked('a.png', 'image/png'),
+        picked('b.zip', 'application/zip'),
+        picked('c.png', 'image/png'),
+        picked('d.png', 'image/png'),
+      ],
+    });
+
+    expect((await uiImage.choosePhoto()).length).toBe(3);
+    await advance(50);
+
+    expect(uiAlert.showLoadingCount.calls.allArgs()).toEqual([
+      ['WAIT.PHOTOS', 4, 'PLEASE_WAIT'],
+    ]);
+    expect(uiAlert.setLoadingCount.calls.allArgs()).toEqual(
+      [1, 2, 3, 4].map((done) => ['WAIT.PHOTOS', done, 4]),
+    );
   });
 
   it('passes on why a chosen photo cannot be read and hides the spinner', async () => {

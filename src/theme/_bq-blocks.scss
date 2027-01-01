@@ -1219,16 +1219,20 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The row of what is shown beside the list (tablet): area and an ink
-    // stripe on the native box, which would cover a stripe on the row itself.
+    // stripe, straight to the corners of the card, which cut it. Above the
+    // native box, which Ionic raises and would cover it.
     ion-item[aria-current='true'] {
       --background: var(--bq-surface-icon);
 
-      &::part(native) {
-        box-shadow: inset 3px 0 0 var(--bq-text-primary);
-      }
-
-      &:dir(rtl)::part(native) {
-        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      &::before {
+        content: '';
+        position: absolute;
+        z-index: 2;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: var(--bq-space-1);
+        background: var(--bq-text-primary);
+        pointer-events: none;
       }
 
       .bq-state {

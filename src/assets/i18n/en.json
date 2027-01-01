@@ -4408,6 +4408,9 @@
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_FEW": "Own fields: {{count}} methods",
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_MANY": "Own fields: {{count}} methods",
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_OTHER": "Own fields: {{count}} methods",
+    "FIELDS_OVERVIEW_ROW_SHOWN_SCREEN_READER": "Shown beside the list.",
+    "FIELDS_CHOOSE_PANE": "Choose template, method or bean",
+    "FIELDS_CHOOSE_PANE_VIEWS": "Choose template or method",
     "CARD_LEVEL_EMPTY_CHOOSE_SCREEN_READER": "No value yet. Choose a value for “{{levelName}}”",
     "BREW_CARD_LEVELS_DERIVED": "Ratio and extraction yield show from standard on by themselves beside dose and quantity or TDS and take no place; not in compact.",
     "CARD_PREVIEW_LEVEL": "Level of the preview",
@@ -5819,5 +5822,15 @@
     "PREPARATION_FORM_STYLE_SCALE_SCREEN_READER": "Preparation style, {{styleName}}, Scale {{scaleName}}",
     "PREPARATION_FORM_TOOLS_SCREEN_READER": "{{chosenCount}} of {{offeredCount}}, {{toolNames}}, choose accessories",
     "PREPARATION_FORM_TOOLS_NONE_SCREEN_READER": "{{chosenCount}} of {{offeredCount}}, choose accessories",
-    "PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER": "Manage accessories"
+    "PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER": "Manage accessories",
+    "WAIT": {
+        "EXPORT": "Writing the export …",
+        "EXPORT_OF": "Export: {{done}} of {{total}} files",
+        "EXCEL_IMPORT": "Importing the Excel file …",
+        "UPLOAD": "Uploading brews: {{done}} of {{total}}",
+        "UPLOAD_ONE": "Uploading the brew …",
+        "BREW": "Importing the brew …",
+        "BEAN": "Loading the bean …",
+        "PHOTOS": "Adding photos: {{done}} of {{total}}"
+    }
 }

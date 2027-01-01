@@ -30,6 +30,8 @@ export interface ToggleListRow {
   readonly hint?: string;
   /** Shown instead while it is off, in the same place, so that the row keeps its height. */
   readonly hintOff?: string;
+  /** A hint that stood here before and whose place is kept, beside `hintOff`. */
+  readonly hintRoom?: string;
   /** The name of the row for screen readers: name and hint. */
   readonly say: string;
   readonly on: boolean;
@@ -113,6 +115,7 @@ export interface ToggleListRow {
                       [text]="row.hint ?? ''"
                       [other]="row.hintOff"
                       [second]="!row.on"
+                      [room]="row.hintRoom"
                     />
                   } @else if (row.hint) {
                     <span class="hint">{{ row.hint }}</span>

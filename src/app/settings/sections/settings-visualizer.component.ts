@@ -160,13 +160,18 @@ export class SettingsVisualizerComponent {
   protected async uploadBrews(): Promise<void> {
     const brews = notUploadedToVisualizer(this.uiBrewStorage.getAllEntries());
     let notAllUploaded = false;
-    await this.uiAlert.showLoadingSpinner();
-    for (const brew of brews) {
+    await this.uiAlert.showLoadingCount(
+      'WAIT.UPLOAD',
+      brews.length,
+      'WAIT.UPLOAD_ONE',
+    );
+    for (const [at, brew] of brews.entries()) {
       try {
         await this.visualizerService.uploadToVisualizer(brew, false);
       } catch {
         notAllUploaded = true;
       }
+      this.uiAlert.setLoadingCount('WAIT.UPLOAD', at + 1, brews.length);
     }
     await this.uiAlert.hideLoadingSpinner();
     void this.uiAlert.showMessage(

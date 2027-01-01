@@ -1047,6 +1047,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
   Edit and New open in the right column with the same form as the phone modal; changes there are
   asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+- The overviews of the fields (`FieldsListPage`) open what a row chooses in the same column. On a
+  tablet with room for one column it stands there alone (`FieldsPane`), not as a page or dialog, so
+  that turning the tablet builds nothing anew; Android back then leads to the overview first
+  (`leadUpWithHardwareBack`). Beside the overview Back leaves the overview.
+  The column stays while another tab is used, so the fields of a method take over there what is
+  stored elsewhere, but not while a write of their own runs (`MethodFieldsDialog.during`). A method
+  that changes its group beside the overview moves in it only when that is opened again.
 
 ### Look, motion and speed
 
@@ -1239,6 +1246,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Need                                                                     | Use                                                                                     | Where                                                         |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                      | `numberText()`, `stepDecimals()`                                                        | `src/stores/core/number-text.ts`                              |
+| A sentence with whole numbers in the digits of values ("3 of 12")        | `countsSentence()`                                                                      | `src/stores/core/counts-sentence.ts`                          |
 | A time as a clock, "0:42", "62:05", "1:02:03"                            | `clockText()`                                                                           | `src/stores/core/clock-text.ts`                               |
 | The colons of a time while its digits are typed ("1030" → "10:30")       | `typedClock()`                                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)                | `typedDecimal()`, `positiveDecimal()`                                                   | `src/stores/core/number-text.ts`                              |
@@ -1470,7 +1478,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The sign of something that runs: the turning bean, or the logo           | `app-busy-mark` (`look`, `size`), beside the words for it                               | `src/components/ui/busy-mark/`                                |
 | That bean before the words for what is waited for, in a line             | `.bq-busy-line`, `quiet` among other lines                                              | `src/theme/_bq-blocks.scss`                                   |
 | A key that works: a ring in it, and it keeps the focus                   | `ion-spinner.bq-ring`, `aria-busy` and `appHeldKey` on the key                          | `src/theme/_bq-blocks.scss`                                   |
-| The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `setLoadingProgress()`                                  | `src/services/uiAlert.ts`                                     |
+| The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `showLoadingCount()`, `setLoadingCount()`               | `src/services/uiAlert.ts`                                     |
 | The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                                              | `src/components/ui/step-list/`                                |
 | A field of names and terms that the phone does not correct               | `app-cell` with `terms`                                                                 | `src/components/ui/cell/`                                     |
 | An exact number set with − and +, in a row; large where it leads a sheet | `app-stepper` in `.bq-stepper-row`, `longest`, `clears`, `holds`; `big` with `notation` | `src/components/ui/stepper/`                                  |

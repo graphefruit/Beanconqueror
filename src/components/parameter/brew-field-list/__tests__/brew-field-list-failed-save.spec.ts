@@ -35,6 +35,11 @@ describe('BrewFieldListComponent when storing fails', () => {
   let saveCustomParameters: jasmine.Spy;
   /** Closes the message that storing failed. */
   let closeMessage: () => void;
+  let backupBeforeFirstFlatBrewOrder: jasmine.Spy<
+    BackupCommands['backupBeforeFirstFlatBrewOrder']
+  >;
+  /** The card over the page and the messages, one after the other. */
+  let said: string[];
 
   beforeEach(async () => {
     method = new Preparation();
@@ -48,6 +53,10 @@ describe('BrewFieldListComponent when storing fails', () => {
     saveCustomParameters = jasmine
       .createSpy('saveCustomParameters')
       .and.resolveTo(false);
+    said = [];
+    backupBeforeFirstFlatBrewOrder = jasmine
+      .createSpy<BackupCommands['backupBeforeFirstFlatBrewOrder']>('backup')
+      .and.resolveTo(true);
     TestBed.configureTestingModule({
       imports: [BrewFieldListComponent],
       providers: [
@@ -67,16 +76,25 @@ describe('BrewFieldListComponent when storing fails', () => {
         {
           provide: UIAlert,
           useValue: {
-            showMessage: () =>
-              new Promise<void>((resolve) => (closeMessage = resolve)),
+            showMessage: (message: string) => {
+              said.push(message);
+              return new Promise<void>((resolve) => (closeMessage = resolve));
+            },
+            withLoadingSpinner: async (
+              work: () => Promise<boolean>,
+              message: string,
+            ) => {
+              said.push(message);
+              const done = await work();
+              said.push('gone');
+              return done;
+            },
           },
         },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: BackupCommands,
-          useValue: {
-            backupBeforeFirstFlatBrewOrder: () => Promise.resolve(true),
-          },
+          useValue: { backupBeforeFirstFlatBrewOrder },
         },
         { provide: ModalController, useValue: {} },
         { provide: Announcer, useValue: { announce: () => undefined } },
@@ -147,6 +165,28 @@ describe('BrewFieldListComponent when storing fails', () => {
     expect(toggleOf('grind_size').checked).toBeTrue();
     expect(toggleOf('brew_quantity').checked).toBeFalse();
     expect(inForm('brew_quantity')).toBeFalse();
+  });
+
+  it('says that it backs up before the first order is stored, and tells when that failed', async () => {
+    backupBeforeFirstFlatBrewOrder.and.callFake((during) =>
+      during(() => {
+        said.push('written');
+        return Promise.resolve(false);
+      }),
+    );
+
+    const moved = list.move({ from: 1, to: 0 });
+    await settled();
+    closeMessage();
+    await moved;
+
+    expect(said).toEqual([
+      'MILL_MERGE_BUSY',
+      'written',
+      'gone',
+      'BREW_ORDER_BACKUP_FAILED',
+    ]);
+    expect(saveCustomParameters).not.toHaveBeenCalled();
   });
 
   it('puts a moved field back to its place', async () => {

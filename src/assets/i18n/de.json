@@ -4408,6 +4408,9 @@
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_FEW": "Eigene Felder: {{count}} Zubereitungen",
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_MANY": "Eigene Felder: {{count}} Zubereitungen",
     "FIELDS_OVERVIEW_GROUP_OWN_SCREEN_READER_OTHER": "Eigene Felder: {{count}} Zubereitungen",
+    "FIELDS_OVERVIEW_ROW_SHOWN_SCREEN_READER": "Wird neben der Liste gezeigt.",
+    "FIELDS_CHOOSE_PANE": "Vorlage, Zubereitung oder Bohne wählen",
+    "FIELDS_CHOOSE_PANE_VIEWS": "Vorlage oder Zubereitung wählen",
     "CARD_LEVEL_EMPTY_CHOOSE_SCREEN_READER": "Noch kein Wert. Einen Wert für „{{levelName}}“ auswählen",
     "BREW_CARD_LEVELS_DERIVED": "Verhältnis und Extraktionsausbeute erscheinen ab Standard von selbst neben Dosis und Menge bzw. TDS und belegen keinen Platz; in Kompakt nicht.",
     "CARD_PREVIEW_LEVEL": "Stufe der Vorschau",
@@ -5819,5 +5822,15 @@
     "PREPARATION_FORM_STYLE_SCALE_SCREEN_READER": "Zubereitungsart, {{styleName}}, Waage {{scaleName}}",
     "PREPARATION_FORM_TOOLS_SCREEN_READER": "{{chosenCount}} von {{offeredCount}}, {{toolNames}}, Zubehör wählen",
     "PREPARATION_FORM_TOOLS_NONE_SCREEN_READER": "{{chosenCount}} von {{offeredCount}}, Zubehör wählen",
-    "PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER": "Verwalten, Zubehör"
+    "PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER": "Verwalten, Zubehör",
+    "WAIT": {
+        "EXPORT": "Export wird geschrieben …",
+        "EXPORT_OF": "Export: {{done}} von {{total}} Dateien",
+        "EXCEL_IMPORT": "Excel-Datei wird übernommen …",
+        "UPLOAD": "Brühungen hochladen: {{done}} von {{total}}",
+        "UPLOAD_ONE": "Brühung wird hochgeladen …",
+        "BREW": "Brühung wird übernommen …",
+        "BEAN": "Bohne wird geladen …",
+        "PHOTOS": "Fotos übernehmen: {{done}} von {{total}}"
+    }
 }

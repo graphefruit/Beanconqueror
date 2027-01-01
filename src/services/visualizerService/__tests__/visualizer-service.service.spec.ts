@@ -5,6 +5,7 @@ import { Brew, BrewInstanceHelper } from '../../../classes/brew/brew';
 import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
+import { advance, useFakeClock } from '../../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { LocalNetworkAccess } from '../../local-network-access.service';
 import { UIAlert } from '../../uiAlert';
@@ -62,6 +63,8 @@ describe('VisualizerService', () => {
   let showInfoToast: jasmine.Spy;
   let showErrorToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
+  /** What the card over the page said, until it was gone. */
+  let card: string[];
   let addBrewFromVisualizerWithGraph: jasmine.Spy;
   let log: { error: jasmine.Spy; info: jasmine.Spy };
 
@@ -121,7 +124,21 @@ describe('VisualizerService', () => {
     // The network is the boundary; the plugins of the browser build use it too.
     fetchSpy = spyOn(window, 'fetch').and.callFake(() => answer());
 
-    const alert = { showMessage };
+    card = [];
+    const alert = {
+      showMessage,
+      withLoadingSpinner: async <T>(
+        work: () => Promise<T>,
+        message: string,
+      ) => {
+        card.push(message);
+        try {
+          return await work();
+        } finally {
+          card.push('gone');
+        }
+      },
+    };
     const providers = database.providers();
     (UIAlert.getInstance as jasmine.Spy).and.returnValue(alert);
     TestBed.configureTestingModule({
@@ -814,6 +831,35 @@ describe('VisualizerService', () => {
   describe('importing a shared shot', () => {
     const flow = { weight: [{ actual_weight: 30 }] };
     const shot = { brewdata: { application: 'BEANCONQUEROR', brewFlow: flow } };
+
+    it('says that it takes the brew over, until the form opens', async () => {
+      answer = () => {
+        card.push('asked');
+        return json(shot);
+      };
+      addBrewFromVisualizerWithGraph.and.callFake(() => card.push('form'));
+
+      await service.importShotWithSharedCode('ABCD');
+
+      expect(card).toEqual(['WAIT.BREW', 'asked', 'gone', 'form']);
+    });
+
+    describe('without an answer', () => {
+      useFakeClock();
+
+      it('gives up after half a minute, and tells so once the card is gone', async () => {
+        answer = () => new Promise<Response>(() => undefined);
+        showMessage.and.callFake(() => card.push('message'));
+
+        void service.importShotWithSharedCode('ABCD');
+        await advance(29_999);
+        expect(card).toEqual(['WAIT.BREW']);
+        await advance(1);
+
+        expect(card).toEqual(['WAIT.BREW', 'gone', 'message']);
+        expect(addBrewFromVisualizerWithGraph).not.toHaveBeenCalled();
+      });
+    });
 
     it('asks visualizer.coffee for the shot with its data', async () => {
       answer = () => json(shot);

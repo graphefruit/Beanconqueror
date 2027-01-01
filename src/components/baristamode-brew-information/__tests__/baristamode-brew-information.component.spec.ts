@@ -386,6 +386,9 @@ describe('BaristamodeBrewInformationComponent', () => {
 
       expect(shown(pick)).toContain(BREW_ACTION.VISUALIZER);
       expect(upload).toHaveBeenCalledOnceWith(shot.brew());
+      expect(spinner.showLoadingSpinner).toHaveBeenCalledOnceWith(
+        'WAIT.UPLOAD_ONE',
+      );
       expect(spinner.hideLoadingSpinner).toHaveBeenCalled();
     });
 

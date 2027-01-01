@@ -358,8 +358,17 @@ describe('Opening the database at the start', () => {
       await uiStorage.removeDuplicateEntries(backup);
       startPage.answers = (_view) =>
         _view.kind === 'unreadable' ? 'renew' : 'delete';
+      const waited = spyOn(
+        TestBed.inject(UIAlert),
+        'showLoadingSpinner',
+      ).and.resolveTo();
 
       expect(await start()).toBe('loads the page again');
+
+      expect(waited.calls.allArgs()).toEqual([
+        ['FULL_IMPORT_READING'],
+        ['PLEASE_WAIT_DO_NOT_CLOSE_APP'],
+      ]);
 
       expect(startPage.shown).toEqual([
         { kind: 'unreadable', way: 'restart' },
@@ -408,8 +417,8 @@ describe('Opening the database at the start', () => {
       const holding = await resultOf(openDatabase(name));
       const uiAlert = TestBed.inject(UIAlert);
       const steps: unknown[] = [];
-      spyOn(uiAlert, 'showLoadingSpinner').and.callFake(async () => {
-        steps.push('spinner');
+      spyOn(uiAlert, 'showLoadingSpinner').and.callFake(async (_message) => {
+        steps.push(_message);
       });
       spyOn(uiAlert, 'hideLoadingSpinner').and.callFake(async () => {
         steps.push('no spinner');
@@ -435,7 +444,7 @@ describe('Opening the database at the start', () => {
       holding.close();
 
       expect(steps).toEqual([
-        'spinner',
+        'PLEASE_WAIT_DO_NOT_CLOSE_APP',
         'no spinner',
         ['START_DATA.NOT_RENEWED', jasmine.any(Error)],
       ]);

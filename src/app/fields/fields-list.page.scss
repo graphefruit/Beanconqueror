@@ -1,0 +1,8 @@
+// Beside the overview the cards of a page are at most as wide as in any other pane, and a
+// narrower column keeps only their gutter. Alone it has the edges of a page.
+app-split-view:not(.bq-split--detail) .column[bqDetail] {
+  --bq-content-gutter: 0px;
+  --bq-content-max-width: calc(
+    var(--bq-pane-max-width) + 2 * var(--bq-space-6)
+  );
+}
