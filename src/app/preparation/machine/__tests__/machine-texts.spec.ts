@@ -4,7 +4,7 @@ import {
   LagEntry,
   StopEntry,
 } from '../../../../stores/preparations/machine-rules';
-import { lagTexts, stopTexts, weightText } from '../machine-texts';
+import { lagTexts, stopTexts } from '../machine-texts';
 
 /** Writes the key with its parameters, so a test sees both. */
 const translate: AppText = (key, params) =>
@@ -57,7 +57,7 @@ describe('lagTexts', () => {
   it('offers to reset only a lag that is not at its start value', () => {
     expect(lagTexts(entry({}), translate, 'de').reset).toBe('');
     expect(lagTexts(entry({ seconds: 0.85 }), translate, 'de').reset).toBe(
-      'PREPARATION_MACHINE_LAG_RESET {"seconds":"0,90\u00a0s"}',
+      'MACHINE_STOP.BARISTA_RESET {"seconds":"0,90\u00a0s"}',
     );
   });
 
@@ -137,58 +137,75 @@ describe('stopTexts', () => {
     };
   }
 
-  it('gives a program its weight, lag and how the lag is doing', () => {
-    expect(stopTexts(stop({}), translate, 'de')).toEqual(
-      jasmine.objectContaining({
-        label: 'PREPARATION_MACHINE_PROGRAM_P1',
-        value:
-          '36,0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0,90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED',
-      }),
+  it('gives a program its weight and lag, and below how the lag is doing', () => {
+    const texts = stopTexts(stop({ weight: 36.46 }), translate, 'de');
+    expect(texts.name).toBe('P1');
+    expect(texts.label).toBe('PREPARATION_MACHINE_PROGRAM_P1');
+    expect(texts.value).toEqual([
+      { number: '36,5', unit: 'g' },
+      ' · ',
+      { number: '0,90', unit: 's' },
+    ]);
+    expect(texts.hint).toBe(
+      'PREPARATION_MACHINE_LAG_SETTLED · PREPARATION_MACHINE_LAG_FROM_OTHER {"count":5}',
     );
   });
 
-  it('leaves the state out for a lag the user sets', () => {
-    expect(
-      stopTexts(
-        stop({ mode: 'brew', program: 'single' }, { learned: false }),
-        translate,
-        'en',
-      ),
-    ).toEqual(
-      jasmine.objectContaining({
-        label: 'PREPARATION_MACHINE_STOP_WEIGHT',
-        value:
-          '36.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"}',
-      }),
+  it('says for a screen reader which mode a program is of', () => {
+    const spoken = (fields: Partial<StopEntry>) =>
+      stopTexts(stop(fields), translate, 'en').said;
+
+    expect(spoken({})).toBe(
+      'MACHINE_STOP.BARISTA_ROW_SCREEN_READER {"programName":"P1","stopGrams":"36","lagSeconds":"0.90","valueOrigin":"PREPARATION_MACHINE_LAG_SETTLED, PREPARATION_MACHINE_LAG_FROM_OTHER {\\"count\\":5}"}',
+    );
+    expect(spoken({ mode: 'brew' })).toMatch(
+      /^MACHINE_STOP\.BREW_ROW_SCREEN_READER /,
+    );
+    expect(spoken({ mode: 'brew', weight: 0 })).toMatch(
+      /^MACHINE_STOP\.BREW_ROW_OFF_SCREEN_READER /,
+    );
+  });
+
+  it('says that a learned lag has not learned anything yet', () => {
+    expect(stopTexts(stop({}, { misses: [] }), translate, 'en').hint).toBe(
+      'MACHINE_STOP.BARISTA_NOT_YET',
+    );
+  });
+
+  it('says of the values of a brew when they apply, and nothing about learning', () => {
+    const brew = stop({ mode: 'brew', program: 'single' }, { learned: false });
+    const texts = stopTexts(brew, translate, 'en', { start: 'bean' });
+    expect(texts.name).toBe('MACHINE_STOP.TITLE');
+    expect(texts.hint).toBe('MACHINE_STOP.ROW_FALLBACK');
+    expect(stopTexts(brew, translate, 'en', { start: 'fixed' }).hint).toBe(
+      'MACHINE_STOP.ROW_FIXED',
     );
   });
 
   it('says when the programmed volume ends the shot before its weight', () => {
     // Apart from the value, so the row can set it off as a warning.
-    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 38)).toEqual(
-      jasmine.objectContaining({
-        value:
-          '40.0\u00a0g · PREPARATION_MACHINE_LAG_SHORT {"seconds":"0.90\u00a0s"} · PREPARATION_MACHINE_LAG_SETTLED',
-        warn: 'PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT',
-      }),
-    );
-    expect(stopTexts(stop({ weight: 40 }), translate, 'en', 45)).toEqual(
-      jasmine.objectContaining({ warn: '' }),
-    );
+    expect(
+      stopTexts(stop({ weight: 40 }), translate, 'en', { volume: 38 }).warn,
+    ).toBe('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT');
+    expect(
+      stopTexts(stop({ weight: 40 }), translate, 'en', { volume: 45 }).warn,
+    ).toBe('');
   });
 
-  it('says only "off" for a program that does not stop', () => {
-    expect(stopTexts(stop({ weight: 0 }), translate, 'en').value).toBe(
-      'PREPARATION_MACHINE_STOP_OFF',
+  it('says only "off" for a program that does not stop, and what its shot does then', () => {
+    const off = (program: StopEntry['program'], volume?: number) =>
+      stopTexts(stop({ weight: 0, program }), translate, 'en', { volume });
+    expect(off('P1').value).toBe('PREPARATION_MACHINE_STOP_OFF');
+    expect(off('P1', 60).hint).toBe(
+      'PREPARATION_MACHINE_STOP_OFF_VOLUME {"program":"P1","ml":60}',
     );
+    expect(off('P1', 60).warn).toBe('');
+    expect(off('M').hint).toBe('MACHINE_STOP.RUNS_UNTIL_STOPPED');
   });
 
-  it('writes grams to one decimal in the language', () => {
-    expect(weightText(38, 'de')).toBe('38,0\u00a0g');
-    expect(weightText(36.46, 'en')).toBe('36.5\u00a0g');
-  });
-
-  it('writes grams for an app language with a region, as Traditional Chinese', () => {
-    expect(weightText(38, 'zh_TW')).toBe('38.0\u00a0g');
+  it('writes the numbers for an app language with a region, as Traditional Chinese', () => {
+    expect(stopTexts(stop({ weight: 38.5 }), translate, 'zh_TW').value).toEqual(
+      [{ number: '38.5', unit: 'g' }, ' · ', { number: '0.90', unit: 's' }],
+    );
   });
 });

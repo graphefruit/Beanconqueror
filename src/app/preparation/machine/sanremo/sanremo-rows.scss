@@ -1,59 +1,17 @@
-// Rows of the Sanremo YOU parts of the machine page and the wizard
-// (measured at 390): the radio at the start at
-// 20, the text from 60; a state row with its symbol in the same column.
-@use '../machine' as *;
-
+// The firmware of a Sanremo YOU in a card under its heading: a radio at the start of each row,
+// and in the same column the sign of what the machine has reported.
 :host {
   display: block;
 }
 
-// In a card under its heading: its rows as those around it, each with a name that leads.
-:host(.plain) {
-  --bq-card-pad: var(--bq-section-pad);
-
-  .radio {
-    padding-block: var(--bq-space-3);
-  }
-
-  .radio + .radio,
-  .m-state {
-    border-block-start: 1px solid var(--bq-card-line);
-  }
-
-  .radio .m-plain,
-  .m-state-title {
-    font-weight: 600;
-  }
-
-  .m-state {
-    padding-block: var(--bq-space-3) calc(var(--bq-space-1) * 3.5);
-
-    ion-icon {
-      color: var(--bq-brass);
-    }
-
-    &.warn ion-icon {
-      color: var(--bq-warn);
-    }
-
-    ion-icon {
-      width: 1.375rem;
-      height: 1.375rem;
-    }
-  }
-}
-
 .radio {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
-  padding-block: var(--bq-space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-subhead);
   cursor: pointer;
-
-  // Nothing follows the words, so they take just the room beside the ring.
-  .m-texts {
-    min-width: 0;
-  }
 
   // A ring of 22 in the edge of a field, the chosen one red around a dot of 12.
   input {
@@ -80,53 +38,76 @@
   }
 }
 
-// ✓ or ⚠ with a title 16/700 and a sentence; a button under the sentence.
+.radio + .radio,
+.m-state {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+.m-texts {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.m-plain,
+.m-state-title,
+.m-value {
+  display: block;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+
+.m-plain,
+.m-state-title {
+  font-weight: 600;
+}
+
+.m-value {
+  margin-block-start: calc(var(--bq-space-1) / 2);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+}
+
+// The version of the board comes once the machine has answered, on a phone of 320 in a second
+// line that has its room before.
+@media (max-width: 374px) {
+  .board {
+    min-height: 2.7em;
+  }
+}
+
+// A sign with a title and a sentence; a button under the sentence.
 .m-state {
   display: flex;
   align-items: flex-start;
-  gap: var(--bq-space-3);
-  padding: var(--bq-space-2) var(--bq-card-pad);
-  // A sentence, as under a card: "YOUmod" never breaks into "YO-Umod".
+  gap: calc(var(--bq-space-1) * 2.5);
+  padding: var(--bq-space-3) var(--bq-section-pad) calc(var(--bq-space-1) * 3.5);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-subhead);
+  // "YOUmod" never breaks into "YO-Umod".
   hyphens: manual;
 
   ion-icon {
     flex: none;
-    width: calc(var(--bq-space-4) + var(--bq-space-1));
-    height: calc(var(--bq-space-4) + var(--bq-space-1));
-    color: var(--ion-color-success);
+    width: 1.375rem;
+    height: 1.375rem;
+    color: var(--bq-brass);
   }
 
-  .m-texts {
-    gap: 0;
+  .m-value {
+    margin-block-start: 0;
   }
 
-  .m-outline {
-    margin-top: var(--bq-space-1);
+  button {
+    margin-block-start: calc(var(--bq-space-1) * 2.5);
+
+    &[aria-disabled='true'] {
+      opacity: 0.55;
+      cursor: default;
+    }
   }
 
   &.warn ion-icon {
     color: var(--bq-warn);
   }
-}
-
-// The state belongs to the custom radio above it: no line between them.
-.m-card > .m-state {
-  border-top: 0;
-}
-
-.m-state-title {
-  font-size: var(--bq-type-body);
-  font-weight: 700;
-  line-height: var(--bq-leading-caption);
-}
-
-// A state that only confirms ("YOUmod erkannt") reads as a plain line.
-.m-state-title--plain {
-  font-weight: 400;
-}
-
-// On the page ground, without a card (nothing found, machine gone): its text in
-// the column of the rows of a card.
-.m-state.bare {
-  margin: var(--bq-space-2) var(--bq-gutter) 0;
 }

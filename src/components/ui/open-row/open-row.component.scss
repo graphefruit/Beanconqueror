@@ -1,0 +1,163 @@
+@use '../../../theme/row-key';
+
+:host {
+  container-type: inline-size;
+  display: block;
+}
+
+// A line sets it apart from the row or the words above; the first one follows the heading.
+:host(:not(:first-child)) {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+// The name, the value and the arrow in one line, the quiet lines across the row below.
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  align-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--bq-row-height);
+  padding: var(--bq-space-3) var(--bq-section-pad);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-subhead);
+}
+
+button.row {
+  @include row-key.look;
+  line-height: var(--bq-leading-subhead);
+}
+
+// One part for a screen reader, which hears its own words instead.
+.shown {
+  display: contents;
+}
+
+.name {
+  grid-area: 1 / 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+
+.value {
+  grid-area: 1 / 2;
+  max-width: 62cqi;
+  margin-inline-start: var(--bq-space-3);
+  color: var(--bq-text-secondary);
+  text-align: end;
+  overflow-wrap: anywhere;
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  --bq-sentence-figure: 1.125rem;
+}
+
+.arrow {
+  grid-area: 1 / 3;
+  width: calc(var(--bq-space-1) * 5);
+  height: calc(var(--bq-space-1) * 5);
+  margin-inline-start: var(--bq-space-2);
+  color: var(--bq-text-secondary);
+}
+
+.lines {
+  grid-area: 2 / 1 / auto / -1;
+  min-width: 0;
+  margin-block-start: var(--bq-space-1);
+}
+
+.line {
+  display: block;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+
+.warning {
+  display: flex;
+  gap: calc(var(--bq-space-1) * 1.5);
+  color: var(--bq-warn);
+  font-weight: 600;
+
+  ion-icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: inherit;
+  }
+}
+
+.strong {
+  .name {
+    font-weight: 600;
+  }
+
+  // Beside its lines, and in the middle of them.
+  .arrow {
+    grid-row: 1 / span 2;
+  }
+
+  .lines {
+    grid-area: 2 / 1 / auto / 3;
+    margin-block-start: calc(var(--bq-space-1) / 2);
+  }
+}
+
+.adds {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--bq-space-3);
+
+  .name,
+  .plus {
+    color: var(--bq-text-accent);
+  }
+
+  .plus {
+    grid-area: 1 / 1 / span 2 / auto;
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  .name {
+    grid-area: 1 / 2;
+    font-weight: 600;
+  }
+
+  .lines {
+    grid-area: 2 / 2;
+    margin-block-start: calc(var(--bq-space-1) / 2);
+  }
+}
+
+// Quieter, but readable: the value says why.
+.row[aria-disabled='true'] {
+  cursor: default;
+
+  .name {
+    color: var(--bq-text-secondary);
+    font-weight: 400;
+  }
+
+  .arrow {
+    opacity: 0.38;
+  }
+}
+
+// Large words need the width: the value goes below the name.
+:host(.large) {
+  .value {
+    grid-area: 2 / 1 / auto / -1;
+    max-width: none;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+
+  .row:not(.strong, .adds) .lines {
+    grid-row: 3;
+  }
+}

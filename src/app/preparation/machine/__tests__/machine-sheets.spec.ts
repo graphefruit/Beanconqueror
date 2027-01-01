@@ -113,20 +113,25 @@ describe('machine sheets', () => {
       return { fixture, element: fixture.nativeElement as HTMLElement };
     }
 
-    function toggle(element: HTMLElement, index: number, checked: boolean) {
-      element
-        .querySelectorAll('ion-toggle')
-        [index].dispatchEvent(
-          new CustomEvent('ionChange', { detail: { checked } }),
-        );
+    const steppers = (element: HTMLElement) => [
+      ...element.querySelectorAll<HTMLElement>('app-stepper'),
+    ];
+    const offHint = (element: HTMLElement) =>
+      element.querySelector('.bq-stepper-hint')?.textContent?.trim();
+
+    /** "+" switches it on again, as its name says. */
+    function switchWeight(element: HTMLElement, on: boolean) {
+      const [weight] = steppers(element);
+      (on
+        ? [...weight.querySelectorAll('button')].at(-1)
+        : weight.querySelector<HTMLButtonElement>('.switch-off')
+      ).click();
     }
 
     it('names program and mode and answers the weight on Save', () => {
       const { fixture, element } = render(stop());
 
-      expect(element.querySelector('app-sheet-head .mode')?.textContent).toBe(
-        'Barista-Modus',
-      );
+      expect(element.querySelector('.mode')?.textContent).toBe('Barista-Modus');
       const plus = [...element.querySelectorAll('app-stepper button')].at(
         -1,
       ) as HTMLButtonElement;
@@ -177,13 +182,12 @@ describe('machine sheets', () => {
     it('switches the stop off with what then happens to the shot', () => {
       const { fixture, element } = render(stop(), 60);
 
-      toggle(element, 0, false);
+      switchWeight(element, false);
       fixture.detectChanges();
 
-      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
-        'PREPARATION_MACHINE_STOP_OFF_VOLUME',
-      );
-      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+      expect(offHint(element)).toBe('PREPARATION_MACHINE_STOP_OFF_VOLUME');
+      expect(steppers(element)[0].classList).toContain('is-off');
+      expect(steppers(element).length).toBe(1);
       buttonNamed(element, 'SAVE').click();
       expect(dismiss).toHaveBeenCalledWith(
         { weight: 0, lag: 0.85 },
@@ -193,14 +197,14 @@ describe('machine sheets', () => {
 
     it('shows no lag while the stop is off', () => {
       const learned = render(stop());
-      toggle(learned.element, 0, false);
+      switchWeight(learned.element, false);
       learned.fixture.detectChanges();
       expect(learned.element.querySelector('app-lag-card')).toBeNull();
 
       const set = render(stop({}, false));
-      toggle(set.element, 0, false);
+      switchWeight(set.element, false);
       set.fixture.detectChanges();
-      expect(set.element.querySelector('app-stepper')).toBeNull();
+      expect(steppers(set.element).length).toBe(1);
       expect(
         buttonNamed(set.element, 'PREPARATION_MACHINE_LAG_RESET'),
       ).toBeUndefined();
@@ -209,10 +213,8 @@ describe('machine sheets', () => {
     it('switches on at a double espresso and says to stop manual by hand', () => {
       const { fixture, element } = render(stop({ program: 'M', weight: 0 }));
 
-      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
-        'PREPARATION_MACHINE_STOP_OFF_HAND',
-      );
-      toggle(element, 0, true);
+      expect(offHint(element)).toBe('PREPARATION_MACHINE_STOP_OFF_HAND');
+      switchWeight(element, true);
       fixture.detectChanges();
       buttonNamed(element, 'SAVE').click();
 
@@ -232,38 +234,34 @@ describe('machine sheets', () => {
       expect(render(stop(), 45).element.querySelector('.warn')).toBeNull();
     });
 
-    it('gives a Xenia its "Brew by weight" switch, with the lag only while it counts', () => {
+    it('says of the lag of a Xenia that only "Brew by weight" counts it', () => {
       const { fixture, element } = render(
         stop({ program: 'single', brewByWeight: false }, false),
       );
       fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
       fixture.detectChanges();
-      expect(element.querySelectorAll('app-stepper').length).toBe(1);
-
-      toggle(element, 1, true);
-      fixture.detectChanges();
-      expect(element.querySelectorAll('app-stepper').length).toBe(2);
+      expect(steppers(element).length).toBe(2);
+      expect(element.textContent).toContain(
+        'MACHINE_STOP.LAG_NEEDS_BREW_BY_WEIGHT',
+      );
+      // The switch for it is on the page, so nothing of it is answered here.
       buttonNamed(element, 'SAVE').click();
-
       expect(dismiss).toHaveBeenCalledWith(
-        { weight: 40, lag: 0.85, brewByWeight: true },
+        { weight: 40, lag: 0.85 },
         SHEET_DONE,
       );
     });
 
-    it('lets a Xenia without the stop run its script, without its switches', () => {
+    it('lets a Xenia without the stop run its script, without a lag', () => {
       const { fixture, element } = render(
         stop({ program: 'single', brewByWeight: true }, false),
       );
       fixture.componentRef.setInput('type', PreparationDeviceType.XENIA);
-      toggle(element, 0, false);
+      switchWeight(element, false);
       fixture.detectChanges();
 
-      expect(element.querySelector('.m-row .m-value')?.textContent).toBe(
-        'PREPARATION_MACHINE_STOP_OFF_SCRIPT',
-      );
-      expect(element.querySelectorAll('ion-toggle').length).toBe(1);
-      expect(element.querySelectorAll('app-stepper').length).toBe(0);
+      expect(offHint(element)).toBe('PREPARATION_MACHINE_STOP_OFF_SCRIPT');
+      expect(steppers(element).length).toBe(1);
     });
 
     it('says under the weight of a new brew when it applies', () => {
@@ -271,7 +269,7 @@ describe('machine sheets', () => {
       fixture.componentRef.setInput('startNote', 'Gilt nur, solange …');
       fixture.detectChanges();
 
-      expect(element.querySelector('.stepper .note')?.textContent).toBe(
+      expect(element.querySelector('.note')?.textContent).toBe(
         'Gilt nur, solange …',
       );
     });

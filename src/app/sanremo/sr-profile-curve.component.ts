@@ -60,18 +60,14 @@ const HEIGHT = 100;
   styles: `
     :host {
       display: block;
-      margin: var(--bq-space-3) var(--bq-gutter) 0;
-      padding: var(--bq-card-pad);
-      border: 1px solid var(--bq-card-edge);
-      border-radius: var(--bq-radius-card);
-      background: var(--bq-surface-card);
-      box-shadow: var(--bq-shadow-card);
+      padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad)
+        var(--bq-space-3);
     }
 
     svg {
       display: block;
       width: 100%;
-      height: 120px;
+      height: 150px;
       overflow: visible;
     }
 

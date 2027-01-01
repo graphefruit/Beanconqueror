@@ -34,6 +34,7 @@ type LoadedToggle = HTMLElement & {
       #toggle
       justify="space-between"
       [checked]="on()"
+      [disabled]="busy()"
       (ionChange)="switched.emit($event.detail.checked)"
       ><span class="name" [class.grey]="grey()">{{ name() }}</span></ion-toggle
     >
@@ -106,6 +107,8 @@ export class SwitchRowComponent {
   public readonly on = input.required<boolean>();
   /** What it switches does not show now. */
   public readonly grey = input(false, { transform: booleanAttribute });
+  /** Not while the last change is on its way. */
+  public readonly busy = input(false);
   public readonly switched = output<boolean>();
 
   protected readonly large = largeTextOfApp();
@@ -130,5 +133,11 @@ export class SwitchRowComponent {
         }
       });
     });
+  }
+
+  /** The change was not taken: `on` has not changed, so nothing else would set it back. */
+  public restore(): void {
+    const toggle = this.toggle().nativeElement as HTMLIonToggleElement;
+    toggle.checked = this.on();
   }
 }

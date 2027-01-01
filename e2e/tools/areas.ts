@@ -135,6 +135,8 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/list-head.spec.ts': ['@brew', '@layout'],
   'e2e/list-turn.spec.ts': ['@layout', '@bean', '@brew'],
   'e2e/loading-card.spec.ts': ['@a11y', '@overlay'],
+  'e2e/machine-pages.spec.ts': ['@preparation', '@a11y', '@layout'],
+  'e2e/machine-pages.tablet.spec.ts': ['@preparation', '@layout'],
   'e2e/mill-a11y.spec.ts': ['@mill', '@a11y', '@brew', '@date'],
   'e2e/mill-actions.spec.ts': ['@mill', '@settings', '@brew', '@date'],
   'e2e/mill-add.spec.ts': ['@mill'],

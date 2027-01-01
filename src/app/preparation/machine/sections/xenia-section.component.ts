@@ -6,10 +6,14 @@ import {
   input,
 } from '@angular/core';
 
-import { IonToggle } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { codeSlashOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { DetailGroupComponent } from '../../../../components/ui/detail/detail-group.component';
+import { SegmentComponent } from '../../../../components/ui/segment/segment.component';
+import { SwitchRowComponent } from '../../../../components/ui/switch-row/switch-row.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { MachineWrites } from '../machine-writes';
@@ -20,52 +24,41 @@ const API_VERSIONS = [
 ] as const;
 
 /**
- * The part of the Xenia page below "Stop at weight": its API version and
+ * The part of the Xenia page below where it stops: its API version and
  * whether its logs go into the note of a brew. Each change is stored at once.
  */
 @Component({
   selector: 'app-machine-xenia-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonToggle],
+  imports: [
+    TranslatePipe,
+    DetailGroupComponent,
+    SegmentComponent,
+    SwitchRowComponent,
+  ],
   styleUrl: './machine-section.scss',
   template: `
-    <h2 class="bq-section-title" id="xenia-api">
-      {{ 'PREPARATION_MACHINE_API_VERSION' | translate }}
-    </h2>
-    <div class="m-seg" role="radiogroup" aria-labelledby="xenia-api">
-      @for (version of versions; track version.value) {
-        <label>
-          <input
-            class="visually-hidden"
-            type="radio"
-            name="xenia-api"
-            [value]="version.value"
-            [checked]="apiVersion() === version.value"
-            (change)="setApiVersion(version.value)"
-          />
-          {{ version.label | translate }}
-        </label>
-      }
-    </div>
-    <div class="m-card m-gap">
-      <div class="m-row">
-        <ion-toggle
-          labelPlacement="start"
-          justify="space-between"
-          [checked]="logs()"
-          (ionChange)="setLogs($event.detail.checked)"
-        >
-          <span class="m-texts">
-            <span class="m-plain">{{
-              'PREPARATION_MACHINE_LOGS' | translate
-            }}</span>
-            <span class="m-value">{{
-              'PREPARATION_MACHINE_LOGS_HINT' | translate
-            }}</span>
-          </span>
-        </ion-toggle>
+    <app-detail-group
+      rows
+      icon="code-slash-outline"
+      [line]="false"
+      [heading]="'PREPARATION_MACHINE_API_VERSION' | translate"
+    >
+      <div class="choices">
+        <app-segment
+          label="PREPARATION_MACHINE_API_VERSION"
+          [options]="versions"
+          [value]="apiVersion()"
+          (valueChange)="setApiVersion($event)"
+        />
       </div>
-    </div>
+      <app-switch-row
+        [name]="'PREPARATION_MACHINE_LOGS' | translate"
+        [hint]="'PREPARATION_MACHINE_LOGS_HINT' | translate"
+        [on]="logs()"
+        (switched)="setLogs($event)"
+      />
+    </app-detail-group>
   `,
 })
 export class MachineXeniaSectionComponent {
@@ -86,6 +79,11 @@ export class MachineXeniaSectionComponent {
   protected readonly logs = computed(
     () => this.params().saveLogfilesFromMachine === true,
   );
+
+  public constructor() {
+    addIcons({ codeSlashOutline });
+  }
+
   protected setApiVersion(version: string): void {
     void this.writes.param(this.preparation(), 'apiVersion', version);
   }

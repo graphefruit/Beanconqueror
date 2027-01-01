@@ -1,0 +1,64 @@
+import { expect, test } from './fixtures';
+import { axe, settle } from './support/axe';
+import {
+  machineDataSet,
+  machineState,
+  standInMachines,
+} from './support/machine-pages';
+import {
+  preparationCard,
+  preparationCardHead,
+  startWithPreparations,
+} from './support/preparations';
+
+/** The pages of a machine beside the list of the methods, which stays. */
+
+test('a machine and its schedule and profiles stand beside the list', async ({
+  page,
+}) => {
+  const viewport = page.viewportSize();
+  test.skip(
+    !viewport || viewport.width < viewport.height,
+    'Upright, there is one column',
+  );
+  const log = await standInMachines(page);
+  const { data } = machineDataSet('SANREMO_YOU', {
+    params: { firmware: 'custom' },
+  });
+  await startWithPreparations(page, data);
+  await preparationCardHead(page, 'At home').click();
+  await page.getByRole('button', { name: /^Set up machine/ }).click();
+
+  const column = page.getByRole('region', { name: 'Set up machine' });
+  await expect(column).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Set up machine' }),
+  ).toBeFocused();
+  await expect(machineState(page)).toHaveText('on');
+  await expect(preparationCard(page, 'At home')).toBeVisible();
+  await settle(page);
+  const results = await axe(page).include('app-machine-column').analyze();
+  expect(results.violations.map(({ id, nodes }) => [id, nodes])).toEqual([]);
+
+  const schedule = column.getByRole('button', { name: /^Schedule/ });
+  await expect(schedule).toContainText('2 time windows');
+  await schedule.click();
+  await expect(page.getByText('Mo–Fr · 06:45–09:00')).toBeVisible();
+  await expect(preparationCard(page, 'At home')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Sanremo YOU' }).click();
+  await expect(schedule).toBeFocused();
+
+  await column.getByRole('button', { name: /^Profiles/ }).click();
+  await page.getByRole('button', { name: /^Lever/ }).click();
+  await page.getByRole('button', { name: /^Londinium Medium/ }).click();
+  await expect(page.getByRole('button', { name: 'Save as own' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Profiles' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Profiles' }).first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Sanremo YOU' }).click();
+
+  await page.getByRole('button', { name: 'Back to At home' }).click();
+  await expect(page.getByRole('region', { name: 'At home' })).toBeVisible();
+  expect(log.commands()).toEqual([]);
+});

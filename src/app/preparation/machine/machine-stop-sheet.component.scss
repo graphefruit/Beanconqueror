@@ -1,16 +1,56 @@
-// 16 between the cards of the sheet, as in the frame.
-app-lag-card.m-gap,
-.m-card.m-gap {
-  margin-top: var(--bq-space-4);
+ion-content {
+  --padding-top: 0;
 }
 
-// The mode under the title of the sheet, as the line under a page title.
+// What it is for, right below the title.
+.mode,
+.note,
+h2 {
+  margin: 0;
+  padding-inline: var(--bq-gutter);
+}
+
 .mode {
-  display: block;
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
+  padding-block-end: var(--bq-space-3);
+  font-size: var(--bq-type-body);
   line-height: var(--bq-leading-caption);
+}
+
+h2 {
+  padding-block: calc(var(--bq-space-1) * 1.5);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.note {
+  padding-block-end: var(--bq-space-2);
   color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+}
+
+// The parts of the sheet go from edge to edge, a line between them.
+.part {
+  display: block;
+  padding-inline: var(--bq-gutter);
+  border-block-start: 1px solid var(--bq-card-line);
+  font-size: var(--bq-type-body);
+}
+
+.bq-stepper-label,
+.name {
+  font-weight: 500;
+}
+
+app-lag-card {
+  padding-block: var(--bq-space-4) var(--bq-space-3);
+}
+
+// Set with wet fingers beside the machine.
+.tall {
+  --bq-stepper-height: calc(var(--bq-space-1) * 14);
+  --bq-stepper-figure: 1.75rem;
 }
 
 .stepper:focus-visible {
@@ -18,37 +58,35 @@ app-lag-card.m-gap,
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// A warning in the text colour with its symbol, no box.
+.reset {
+  display: block;
+  width: 100%;
+  margin-block-end: var(--bq-space-3);
+}
+
+// The volume at the end of the line of its name, what it means across both.
+.volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--bq-space-1) var(--bq-space-3);
+  padding-block: var(--bq-space-3);
+
+  .name {
+    flex: 1 1 10em;
+  }
+
+  .bq-figure {
+    font-size: 1.125rem;
+  }
+}
+
 .warn {
-  color: var(--bq-text-primary);
+  color: var(--bq-warn);
+  font-weight: 600;
 
   ion-icon {
+    color: inherit;
     vertical-align: text-bottom;
-    color: var(--bq-warn);
-  }
-}
-
-// When the weight applies for new brews, under its stepper.
-.note {
-  margin: var(--bq-space-1) 0 0;
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-// The volume beside its name, bold and on its first line;
-// at large text sizes it moves below the name instead of off the card.
-.m-row.volume {
-  align-items: flex-start;
-
-  .m-texts {
-    flex: 1 1 12rem;
-    min-width: 0;
-  }
-
-  .ml {
-    flex: none;
-    margin-inline-start: auto;
-    font-weight: 600;
   }
 }

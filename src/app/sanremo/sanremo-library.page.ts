@@ -5,25 +5,19 @@ import {
   DestroyRef,
   inject,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
-import {
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  NavController,
-} from '@ionic/angular';
+import { IonContent, IonHeader } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { OpenRowComponent } from '../../components/ui/open-row/open-row.component';
 import { appLanguage } from '../../services/i18n/app-language';
 import { libraryLine } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
+import { machineWay } from '../preparation/machine/machine-way';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { srLine } from './sr-text';
 
@@ -51,14 +45,12 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
     HeaderComponent,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
+    OpenRowComponent,
   ],
   styleUrl: './sanremo-page.scss',
   template: `
     <ion-header>
-      <app-header [title]="title() | translate">
+      <app-header [title]="title() | translate" [inPane]="way.inPane">
         <app-header-button
           header-slot="start"
           icon="chevron-back-outline"
@@ -72,31 +64,37 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
       </app-header>
     </ion-header>
     <ion-content>
-      <p class="sr-note">{{ intro() }}</p>
-      @if (rows().length > 0) {
-        <ion-list class="bq-rows sr-gap" inset>
-          @for (row of rows(); track row.id) {
-            <ion-item button detail="true" (click)="open(row.id)">
-              <ion-label>
-                <span class="sr-label">{{ row.name }}</span>
-                <span class="sr-value">{{ row.line }}</span>
-              </ion-label>
-            </ion-item>
-          }
-        </ion-list>
-      }
+      <div class="sr-page">
+        <p class="sr-note">{{ intro() }}</p>
+        @if (rows().length > 0) {
+          <section
+            class="bq-section-card"
+            [attr.aria-label]="'SANREMO_PROFILE_PROFILES' | translate"
+          >
+            @for (row of rows(); track row.id) {
+              <app-open-row
+                strong
+                opens="page"
+                [controlId]="'sanremo-profile-' + row.id"
+                [name]="row.name"
+                [hint]="row.line"
+                (opened)="open(row.id)"
+              />
+            }
+          </section>
+        }
+      </div>
     </ion-content>
   `,
 })
 export class SanremoLibraryPage {
   private readonly translate = inject(TranslateService);
-  private readonly navController = inject(NavController);
+  protected readonly way = machineWay();
   private readonly library = inject(SanremoLibraryStore);
   private readonly language = appLanguage();
-  private readonly route = inject(ActivatedRoute).snapshot.paramMap;
 
-  private readonly machineUuid = this.route.get('uuid') ?? '';
-  private readonly group = this.route.get('group') ?? '';
+  private readonly machineUuid = this.way.uuid ?? '';
+  private readonly group = this.way.group;
 
   protected readonly title = computed(
     () => GROUP_TITLES[this.group] ?? this.group,
@@ -129,13 +127,11 @@ export class SanremoLibraryPage {
 
   /** To the list of profiles, also when the page was opened from elsewhere. */
   protected back(): void {
-    void this.navController.navigateBack(sanremoProfilesPath(this.machineUuid));
+    void this.way.back(sanremoProfilesPath(this.machineUuid));
   }
 
   protected open(id: string): void {
-    void this.navController.navigateForward(
-      sanremoProfilePath(this.machineUuid, id),
-    );
+    void this.way.forward(sanremoProfilePath(this.machineUuid, id));
   }
 }
 

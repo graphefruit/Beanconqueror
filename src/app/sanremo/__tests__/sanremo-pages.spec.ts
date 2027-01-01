@@ -44,7 +44,11 @@ async function render<T>(page: Type<T>) {
   await fixture.whenStable();
   const element = fixture.nativeElement as HTMLElement;
   const item = (text: string) =>
-    [...element.querySelectorAll<HTMLElement>('ion-item, ion-button')].find(
+    [
+      ...element.querySelectorAll<HTMLElement>(
+        'app-open-row button, .keys button, ion-button',
+      ),
+    ].find(
       (one) =>
         textOf(one).startsWith(text) || one.getAttribute('aria-label') === text,
     );
@@ -86,27 +90,27 @@ describe('Sanremo profile pages', () => {
     it('shows own, built-in and library profiles with their places', async () => {
       const { element } = await render(SanremoProfilesPage);
 
-      expect(lines(element, 'h2 [aria-hidden=true]')).toEqual([
+      expect(lines(element, 'h3 > [aria-hidden=true]:not(ion-icon)')).toEqual([
         'Own · 2',
         'Built in · 11',
         'Library · 47',
       ]);
-      expect(lines(element, 'h2 .visually-hidden')).toEqual([
+      expect(lines(element, 'h3 .visually-hidden')).toEqual([
         'Own, 2 profiles',
         'Built in, 11 profiles',
         'Library, 47 profiles',
       ]);
-      const rows = lines(element, 'ion-item ion-label');
+      const rows = lines(element, 'app-open-row .row');
       expect(rows).toContain(
-        'Blooming 18 g2 stages · Flow · on slot 12 · changed since it was loaded',
+        'Blooming 18 g 2 stages · Flow · on slot 12 · changed since it was loaded',
       );
       expect(rows).toContain(
-        'Lever 20262 stages · Flow · on P2 · changed since it was loaded',
+        'Lever 2026 2 stages · Flow · on P2 · changed since it was loaded',
       );
-      expect(rows).toContain('Damian LRv38 stages · on P1');
+      expect(rows).toContain('Damian LRv3 8 stages · on P1');
 
       expect(rows).toContain('All 11 built-in profiles');
-      expect(rows).toContain('Meticulous11 profiles');
+      expect(rows).toContain('Meticulous 11 profiles');
       expect(textOf(element.querySelector('p.sr-note'))).toContain(
         'Shipped: 11 built-in and 47 from the YOUmod library',
       );
@@ -142,17 +146,17 @@ describe('Sanremo profile pages', () => {
           new CustomEvent('ionInput', { detail: { value: 'lever' } }),
         );
       await fixture.whenStable();
-      expect(textOf(element.querySelector('h2 .visually-hidden'))).toMatch(
+      expect(textOf(element.querySelector('h3 .visually-hidden'))).toMatch(
         /^Found, \d+ profiles$/,
       );
-      expect(lines(element, 'ion-item')).toContain('Lever 2026');
+      expect(lines(element, 'app-open-row')).toContain('Lever 2026');
       element
         .querySelector('ion-searchbar')
         .dispatchEvent(
           new CustomEvent('ionInput', { detail: { value: 'zzz' } }),
         );
       await fixture.whenStable();
-      expect(textOf(element.querySelector('p.sr-note'))).toBe(
+      expect(textOf(element.querySelector('p.note'))).toBe(
         'No profile has this in its name.',
       );
       element
@@ -163,18 +167,13 @@ describe('Sanremo profile pages', () => {
       await fixture.whenStable();
 
       bed.modals.results.push({ data: 'name', role: 'choose' });
-      element.querySelector<HTMLElement>('ion-button.filter').click();
+      element.querySelector<HTMLElement>('.sort').click();
       await settle();
       expect(bed.modals.propsOf(ChoiceSheetComponent).value).toBe('group');
-      // Ionic moves the name from the host into its button.
-      expect(
-        (
-          fixture.componentInstance as unknown as { sortSaid(): string }
-        ).sortSaid(),
-      ).toBe('Sort, sorted by Name');
-      expect(
-        lines(element, 'ion-item ion-label .sr-label').slice(2, 4),
-      ).toEqual(['Blooming 18 g', 'Lever 2026']);
+      expect(textOf(element.querySelector('.sort'))).toBe('Sort: Name');
+      expect(lines(element.querySelector('app-detail-group'), '.name')).toEqual(
+        ['Blooming 18 g', 'Lever 2026'],
+      );
       item('Back to Sanremo YOU');
     });
 
@@ -231,7 +230,7 @@ describe('Sanremo profile pages', () => {
       expect(textOf(element.querySelector('p.sr-note'))).toMatch(
         /^11 profiles from the YOUmod library/,
       );
-      expect(lines(element, 'ion-item .sr-value')).toContain(
+      expect(lines(element, 'app-open-row .line')).toContain(
         'Med-Dark · Lever · 1:2 · 8 stages · pressure ceiling 10 bar, saved as 9 bar',
       );
       item('Substance').click();
@@ -274,9 +273,9 @@ describe('Sanremo profile pages', () => {
       expect(textOf(element.querySelector('h1'))).toBe('Blooming 18 g');
       expect(element.querySelector('app-sr-profile-curve')).not.toBeNull();
       expect(textOf(element.querySelector('.info'))).toBe(
-        'On the machine: P1 · slot 1changed since it was loaded',
+        'On the machine: P1 · slot 1 changed since it was loaded',
       );
-      expect(lines(element, 'ion-item .visually-hidden')).toEqual([
+      expect(lines(element, 'app-open-row .visually-hidden')).toEqual([
         'Name, Blooming 18 g',
         'Stop volume, 36 ml',
         'Maximum time, 120 s',
@@ -285,7 +284,7 @@ describe('Sanremo profile pages', () => {
         'Stage 1, Pressure 9.0 bar, linear 4 s · at most 4.0 ml/s · until 30 s or 36 ml',
         'Stage 2, Flow 2.0 ml/s, 93.0 °C · until below 1.0 ml/s',
       ]);
-      expect(lines(element, 'ion-item.sr-add .sr-value')).toEqual(['2 of 12']);
+      expect(lines(element, 'app-open-row .adds .line')).toEqual(['2 of 12']);
 
       // "Profiles" leads to the list, also when the page was opened from elsewhere.
       element.querySelector<HTMLElement>('app-header .back').click();
@@ -350,10 +349,11 @@ describe('Sanremo profile pages', () => {
 
     it('edits, deletes and adds stages', async () => {
       const { element, item, settle } = await open('own');
-      const stages = () =>
-        [...element.querySelectorAll<HTMLElement>('ion-item')].filter((one) =>
-          textOf(one).includes('Stage '),
-        );
+      const stages = () => [
+        ...element.querySelectorAll<HTMLElement>(
+          '[id^=sanremo-stage-]:not(.adds)',
+        ),
+      ];
 
       bed.modals.results.push({
         data: { ...RECIPE.profile.stages[1], target: 30 },
@@ -497,8 +497,8 @@ describe('Sanremo profile pages', () => {
       const { element, item, settle } = await open('preset-2');
 
       expect(textOf(element.querySelector('h1'))).toBe("Damian's LRv3");
-      expect(element.querySelectorAll('ion-item[button]').length).toBe(0);
-      expect(lines(element, 'ion-item .visually-hidden')).toContain(
+      expect(element.querySelectorAll('app-open-row button').length).toBe(0);
+      expect(lines(element, 'app-open-row .visually-hidden')).toContain(
         'Pressure ceiling, 9.0 bar · ceiling 10 bar, saved as 9 bar',
       );
       expect(

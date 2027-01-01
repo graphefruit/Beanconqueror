@@ -86,6 +86,8 @@
           [preparation]="preparation"
           (closed)="machineConnected(preparation, $event)"
         />
+      } @else if (settingUp(); as preparation) {
+        <app-machine-column class="ion-page" [uuid]="preparation.config.uuid" (closed)="machineClosed()" />
       } @else if (pane(); as preparation) {
         <app-preparation-detail-pane
           [preparation]="preparation"

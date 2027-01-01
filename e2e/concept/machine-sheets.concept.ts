@@ -56,9 +56,9 @@ const SHEETS: Record<string, SheetCheck> = {
     app: {
       steps: 'ion-content ul',
       step: 'ion-content ul li',
-      disconnect: 'ion-content .m-btnrow .m-outline',
-      forget: 'ion-content .m-btnrow .m-text',
-      intro: 'ion-content .m-intro',
+      disconnect: 'ion-content .keys button:not(.forget)',
+      forget: 'ion-content .keys .forget',
+      intro: 'ion-content .aside',
     },
     inFrame: {
       steps: `${DIALOG} .tlist`,
@@ -71,11 +71,11 @@ const SHEETS: Record<string, SheetCheck> = {
   stops: {
     frame: 'machine-stops',
     app: {
-      card: 'ion-content .m-card',
-      row: 'ion-content .m-card .m-row',
-      stepper: 'ion-content .m-card .stepper',
-      lag: 'ion-content app-lag-card, ion-content .m-card.m-gap',
-      primary: 'ion-footer .m-primary',
+      card: 'ion-content .part',
+      row: 'ion-content .part .bq-stepper-row',
+      stepper: 'ion-content .part app-stepper',
+      lag: 'ion-content app-lag-card, ion-content .part:has(.stepper)',
+      primary: 'ion-footer ion-button',
     },
     inFrame: {
       card: `${FRAME_BODY} .bq-rows`,
@@ -132,7 +132,7 @@ async function openMachinePage(page: Page, reachable: boolean): Promise<void> {
   }
   await startAppWith(page, data);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+    page.getByRole('heading', { level: 1, name: 'Set up machine' }),
   ).toBeVisible();
 }
 
@@ -150,13 +150,13 @@ test.describe('machine page sheets against the concept', () => {
 
   test('machine test', async ({ page }, testInfo) => {
     await openMachinePage(page, true);
-    await page.getByRole('button', { name: 'Test', exact: true }).click();
+    await page.getByRole('button', { name: /^Check connection/ }).click();
     await expectSheetMeasured(page, testInfo, 'machine-test', SHEETS['test']);
   });
 
   test('disconnect', async ({ page }, testInfo) => {
     await openMachinePage(page, true);
-    await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+    await page.getByRole('button', { name: /^Disconnect/ }).click();
     await expectSheetMeasured(
       page,
       testInfo,
@@ -167,10 +167,7 @@ test.describe('machine page sheets against the concept', () => {
 
   test('stops', async ({ page }, testInfo) => {
     await openMachinePage(page, true);
-    await page
-      .getByRole('button', { name: /^Program 1/ })
-      .first()
-      .click();
+    await page.getByRole('button', { name: /^P1/ }).first().click();
     // The frame shows the program with the stop switched on; the seeded program has it off.
     await page.locator('app-machine-stop-sheet ion-toggle').first().click();
     await expect(

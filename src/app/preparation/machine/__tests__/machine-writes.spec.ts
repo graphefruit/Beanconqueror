@@ -133,7 +133,7 @@ describe('MachineWrites and MachineStops', () => {
     );
     const preparation = method({ residualLagTimeP1: 0.7, stopAtWeightP1: 36 });
     const writes = TestBed.inject(MachineWrites);
-    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[1].stops;
 
     const reset = writes.stop(
       preparation,
@@ -156,7 +156,7 @@ describe('MachineWrites and MachineStops', () => {
     showUndoToast.and.resolveTo(true);
     spyOn(Date, 'now').and.returnValue(1_700_000_000_900);
     const preparation = method({ residualLagTimeP1: 0.7, stopAtWeightP1: 36 });
-    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[1].stops;
 
     await TestBed.inject(MachineWrites).stop(
       preparation,
@@ -175,7 +175,7 @@ describe('MachineWrites and MachineStops', () => {
 
   it('stores nothing and offers no Undo when nothing changed or was stored', async () => {
     const preparation = method({ stopAtWeightP1: 36 });
-    const [p1] = TestBed.inject(MachineStops).parts(preparation)[0].stops;
+    const [p1] = TestBed.inject(MachineStops).parts(preparation)[1].stops;
     const writes = TestBed.inject(MachineWrites);
     const undo = { key: 'UNDO_KEY', params: {} };
 
@@ -218,7 +218,7 @@ describe('MachineWrites and MachineStops', () => {
   it('opens a program in its sheet and stores what it answers', async () => {
     const stops = TestBed.inject(MachineStops);
     const preparation = method({ residualLagTime: 1.1 });
-    const [barista, brew] = stops.parts(preparation);
+    const [brew, barista] = stops.parts(preparation);
     expect(barista.stops.length).toBe(4);
     expect(brew.stops.length).toBe(4);
 
@@ -248,7 +248,7 @@ describe('MachineWrites and MachineStops', () => {
     await stops.open(preparation, barista.stops[0], undefined);
     expect(create.calls.mostRecent().args[0].componentProps.startNote).toBe('');
     const fixed = method({ stopWeightStart: 'fixed' });
-    await stops.open(fixed, stops.parts(fixed)[1].stops[0], undefined);
+    await stops.open(fixed, stops.parts(fixed)[0].stops[0], undefined);
     expect(create.calls.mostRecent().args[0].componentProps.startNote).toBe('');
 
     const before = saveConnectedDevice.calls.count();
@@ -322,7 +322,7 @@ describe('MachineWrites and MachineStops', () => {
       shot(6, 22, false),
     ];
 
-    const shown = TestBed.inject(MachineStops).parts(method({}))[0].stops;
+    const shown = TestBed.inject(MachineStops).parts(method({}))[1].stops;
 
     expect(shown[0].entry.lag.misses).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
     expect(shown[0].entry.lag.summary.state).toBe('settled');

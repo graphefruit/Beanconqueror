@@ -212,7 +212,7 @@ async function openMachinePage(page: Page): Promise<void> {
   );
   await startAppWith(page, data);
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+    page.getByRole('heading', { level: 1, name: 'Set up machine' }),
   ).toBeVisible();
 }
 
@@ -247,7 +247,9 @@ test.describe('Sanremo YOU sheets against the concept', () => {
   test('temperatures', async ({ page }, testInfo) => {
     await openMachinePage(page);
     const row = page
-      .locator('app-machine-sanremo-section .m-navrow[aria-haspopup="dialog"]')
+      .locator(
+        'app-machine-sanremo-section app-open-row button[aria-haspopup="dialog"]',
+      )
       .first();
     await expect(row).toBeVisible();
     await row.click();

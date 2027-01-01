@@ -38,17 +38,11 @@ export interface ShownStop {
   readonly texts: StopTexts;
 }
 
-/** The programs of one mode, under their heading. */
+/** The programs of one mode, a card of its own. */
 export interface StopPart {
   readonly mode: StopMode;
-  readonly title: string;
   readonly stops: readonly ShownStop[];
 }
-
-const MODE_KEYS: Record<StopMode, string> = {
-  barista: 'PREPARATION_MACHINE_STOP_BARISTA',
-  brew: 'PREPARATION_MACHINE_STOP_BREW',
-};
 
 /** `single`: the hint for a machine without programs, without "same program". */
 const START_KEYS: Record<
@@ -93,23 +87,22 @@ export class MachineStops {
    */
   public parts(preparation: Method, doses: unknown = null): StopPart[] {
     const language = this.language();
+    const device = preparation.connectedPreparationDevice;
     const shown = stopEntries(
-      preparation.connectedPreparationDevice,
+      device,
       this.shots.entries(),
       preparation.config.uuid,
     ).map((entry) => ({
       entry,
-      texts: stopTexts(
-        entry,
-        this.t,
-        language,
-        programVolume(doses, entry.program),
-      ),
+      texts: stopTexts(entry, this.t, language, {
+        volume: programVolume(doses, entry.program),
+        type: device.type,
+        start: stopStart(device.customParams ?? {}),
+      }),
     }));
-    return (['barista', 'brew'] as const)
+    return (['brew', 'barista'] as const)
       .map((mode) => ({
         mode,
-        title: this.t(MODE_KEYS[mode]),
         stops: shown.filter((stop) => stop.entry.mode === mode),
       }))
       .filter((part) => part.stops.length > 0);
@@ -158,13 +151,14 @@ export class MachineStops {
     const { entry, texts } = stop;
     const device = preparation.connectedPreparationDevice;
     const start = stopStart(device.customParams ?? {});
+    const words = this.sheetWords(stop);
     const answer = await openMachineSheet<StopAnswer>(
       this.modalController,
       this.tablet.tablet(),
       MachineStopSheetComponent,
       {
-        title: texts.label,
-        mode: this.t(MODE_KEYS[entry.mode]),
+        ...words,
+        program: texts.name,
         entry,
         lagTexts: texts.lag,
         volume,
@@ -178,7 +172,7 @@ export class MachineStops {
               })
             : '',
       },
-      `${texts.label}, ${this.t(MODE_KEYS[entry.mode])}`,
+      `${words.title}, ${words.mode}`,
     );
     if (!answer) {
       return;
@@ -189,12 +183,34 @@ export class MachineStops {
       answer,
       answer.reset
         ? {
-            key: 'PREPARATION_MACHINE_LAG_RESET_UNDO',
+            key: 'MACHINE_STOP.BARISTA_RESET_DONE',
             params: {
+              programName: texts.name,
               seconds: secondsText(entry.lag.reset, this.language()),
             },
           }
         : undefined,
     );
+  }
+
+  /** "P1: Stop and lag" over "Brew · Program 1"; without programs the mode says it all. */
+  private sheetWords({ entry, texts }: ShownStop): {
+    title: string;
+    mode: string;
+  } {
+    const names = { programName: texts.name };
+    const long = { programName: texts.label };
+    if (entry.mode === 'barista') {
+      return {
+        title: this.t('MACHINE_STOP.SHEET_TITLE_BARISTA', names),
+        mode: this.t('MACHINE_STOP.BARISTA_ONLY', long),
+      };
+    }
+    return entry.program === 'single'
+      ? { title: texts.name, mode: this.t('MACHINE_STOP.TAG_BREW') }
+      : {
+          title: this.t('MACHINE_STOP.SHEET_TITLE', names),
+          mode: this.t('MACHINE_STOP.SHEET_BREW_PROGRAM', long),
+        };
   }
 }

@@ -1,3 +1,4 @@
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { AppText } from '../../../interfaces/i18n/appText';
 import { Sentence } from '../../../interfaces/i18n/sentence';
 import { numberText } from '../../../stores/core/number-text';
@@ -14,7 +15,9 @@ import {
 } from '../../../stores/preparations/machine-rules';
 import {
   StopOff,
+  stopOffKind,
   StopProgram,
+  StopStart,
   volumeTooSmall,
 } from '../../../stores/preparations/stop-weight-rules';
 
@@ -139,56 +142,137 @@ export function lagTexts(
         : '',
     // Offered only where it changes something.
     reset: lagDiffers(entry.seconds, entry.reset)
-      ? translate('PREPARATION_MACHINE_LAG_RESET', {
-          seconds: secondsText(entry.reset, language),
-        })
+      ? translate(
+          entry.learned
+            ? 'MACHINE_STOP.BARISTA_RESET'
+            : 'PREPARATION_MACHINE_LAG_RESET',
+          {
+            seconds: secondsText(entry.reset, language),
+          },
+        )
       : '',
   };
 }
 
-/** Grams to one decimal with the unit, e.g. "36,0 g". */
-export function weightText(grams: number, language: string): string {
-  return `${numberText(grams, language, { min: 1, max: 1 })}\u00a0g`;
+/** What the page knows beside a program that says more about it. */
+export interface StopSurroundings {
+  /** What a Sanremo program is set to at the machine, in ml. */
+  readonly volume?: number;
+  readonly type?: PreparationDeviceType;
+  /** What new brews start from. */
+  readonly start?: StopStart;
 }
 
 /** The texts of a program in a mode, for its row and its sheet. */
 export interface StopTexts {
-  /** "Program 1", or "Stop at weight" for a machine without programs. */
+  /** "Program 1", or "Weight" for a machine without programs. */
   readonly label: string;
-  /** "36.0 g · Lag 0.90 s · settled", or "off". */
-  readonly value: string;
+  /** Short, for a row below the heading of its mode: "P1", "Manual". */
+  readonly name: string;
+  /** "36 g · 0.90 s", or "off". */
+  readonly value: Sentence;
+  /** Where that comes from, or what a shot does without the stop. */
+  readonly hint: string;
+  /** The row for a screen reader, with its mode: both have the same programs. */
+  readonly said: string;
   /** That the programmed volume ends the shot first; '' when it does not. */
   readonly warn: string;
   readonly lag: LagTexts;
 }
 
+const ROW_SAID = {
+  barista: {
+    on: 'MACHINE_STOP.BARISTA_ROW_SCREEN_READER',
+    off: 'MACHINE_STOP.BARISTA_ROW_OFF_SCREEN_READER',
+  },
+  brew: {
+    on: 'MACHINE_STOP.BREW_ROW_SCREEN_READER',
+    off: 'MACHINE_STOP.BREW_ROW_OFF_SCREEN_READER',
+  },
+} as const;
+
+function nameOf(program: StopProgram, translate: AppText): string {
+  switch (program) {
+    case 'single':
+      return translate('MACHINE_STOP.TITLE');
+    case 'M':
+      return translate(LABEL_KEYS.M);
+    default:
+      return program;
+  }
+}
+
+/** Where weight and lag of a program that stops come from. */
+function originOf(
+  { lag }: StopEntry,
+  start: StopStart | undefined,
+  translate: AppText,
+  language: string,
+): string {
+  if (!lag.learned) {
+    return translate(
+      start === 'fixed'
+        ? 'MACHINE_STOP.ROW_FIXED'
+        : 'MACHINE_STOP.ROW_FALLBACK',
+    );
+  }
+  const { shots } = lag.summary;
+  return shots === 0
+    ? translate('MACHINE_STOP.BARISTA_NOT_YET')
+    : `${lagStateText(lag.summary, translate)} · ${translate(
+        pluralKey('PREPARATION_MACHINE_LAG_FROM', shots, language),
+        { count: shots },
+      )}`;
+}
+
+/** What a shot does without the stop, in a row that says "off" already. */
+function withoutStop(
+  { program }: StopEntry,
+  { type, volume }: StopSurroundings,
+  translate: AppText,
+): string {
+  const kind = stopOffKind(type, program, volume);
+  return kind === 'hand'
+    ? translate('MACHINE_STOP.RUNS_UNTIL_STOPPED')
+    : translate(STOP_OFF_KEYS[kind], {
+        program: nameOf(program, translate),
+        ml: volume,
+      });
+}
+
 /**
- * What the page says about one program: the weight it stops at with its lag
- * and, when learned, how the lag is doing, or that the programmed `volume`
- * (ml) ends the shot first; only "off" when it does not stop.
+ * What the page says about one program: the weight it stops at with its lag, where both come
+ * from, or that the programmed volume ends the shot first; only "off" when it does not stop.
  */
 export function stopTexts(
   entry: StopEntry,
   translate: AppText,
   language: string,
-  volume?: number,
+  surroundings: StopSurroundings = {},
 ): StopTexts {
   const lag = lagTexts(entry.lag, translate, language);
-  const parts =
-    entry.weight > 0
-      ? [
-          weightText(entry.weight, language),
-          translate('PREPARATION_MACHINE_LAG_SHORT', { seconds: lag.seconds }),
-          ...(entry.lag.learned
-            ? [lagStateText(entry.lag.summary, translate)]
-            : []),
-        ]
-      : [translate('PREPARATION_MACHINE_STOP_OFF')];
+  const name = nameOf(entry.program, translate);
+  const isOn = entry.weight > 0;
+  const grams = numberText(entry.weight, language, { max: 1 });
+  const seconds = numberText(entry.lag.seconds, language, { min: 2, max: 2 });
+  const hint = isOn
+    ? originOf(entry, surroundings.start, translate, language)
+    : withoutStop(entry, surroundings, translate);
   return {
     label: translate(LABEL_KEYS[entry.program]),
-    value: parts.join(' · '),
+    name,
+    value: isOn
+      ? [{ number: grams, unit: 'g' }, ' · ', { number: seconds, unit: 's' }]
+      : translate('PREPARATION_MACHINE_STOP_OFF'),
+    hint,
+    said: translate(ROW_SAID[entry.mode][isOn ? 'on' : 'off'], {
+      programName: name,
+      stopGrams: grams,
+      lagSeconds: seconds,
+      valueOrigin: hint.replaceAll(' · ', ', '),
+    }),
     warn:
-      entry.weight > 0 && volumeTooSmall(volume, entry.weight)
+      isOn && volumeTooSmall(surroundings.volume, entry.weight)
         ? translate('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT')
         : '',
     lag,

@@ -35,7 +35,7 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
     IonIcon,
     IonContent,
   ],
-  styleUrl: './machine-test-sheet.component.scss',
+  styleUrl: './machine-disconnect-sheet.component.scss',
   template: `
     <app-sheet-head
       [title]="
@@ -53,15 +53,26 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
           </li>
         }
       </ul>
-      <div class="m-btnrow">
-        <button type="button" class="m-outline" (click)="answer('disconnect')">
+      <div class="keys">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="answer('disconnect')"
+        >
           {{ 'DISCONNECT' | translate }}
         </button>
-        <button type="button" class="m-text" (click)="answer('forget')">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key forget"
+          aria-describedby="machine-forget-hint"
+          (click)="answer('forget')"
+        >
           {{ 'PREPARATION_MACHINE_FORGET' | translate }}
         </button>
       </div>
-      <p class="m-intro">{{ forgetHint() | translate }}</p>
+      <p class="aside" id="machine-forget-hint">
+        {{ forgetHint() | translate }}
+      </p>
     </ion-content>
   `,
 })
@@ -75,12 +86,12 @@ export class MachineDisconnectSheetComponent {
   protected readonly lines = computed(() =>
     this.bluetooth()
       ? [
-          'PREPARATION_MACHINE_DISCONNECT_CLOSE_BLUETOOTH',
+          'MACHINE_PAGE.STOPS_CONNECTING',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_ID',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_BREWS',
         ]
       : [
-          'PREPARATION_MACHINE_DISCONNECT_CLOSE_WIFI',
+          'MACHINE_PAGE.STOPS_ASKING',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_BREWS',
         ],

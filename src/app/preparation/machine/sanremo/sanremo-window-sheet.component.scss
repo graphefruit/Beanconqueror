@@ -13,25 +13,22 @@
 }
 
 .bq-fgroup-title {
-  margin: var(--bq-space-3) 0 var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
+  margin: var(--bq-space-4) 0 var(--bq-space-2);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
-// Seven chips, 32 to see and 44 to touch (plan 12.7).
+// The seven days of a week in one row, or in two where their words need it.
 .days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bq-space-2);
-  padding-block: var(--bq-space-1);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(2.5rem, 2.9em), 1fr));
+  gap: var(--bq-space-1);
 }
 
 .day {
-  min-width: var(--bq-touch-target);
   min-height: var(--bq-touch-target);
-  padding: var(--bq-space-1) var(--bq-space-3);
+  padding: 0;
   border: 1px solid var(--bq-border-field);
   border-radius: var(--bq-radius-stack);
   background: transparent;

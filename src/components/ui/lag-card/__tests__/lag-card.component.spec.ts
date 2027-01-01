@@ -13,12 +13,14 @@ import { LagCardComponent, lagDots } from '../lag-card.component';
     alt="Letzte 2 Shots: 1 innerhalb ±0,5 g, Mittel +0,1 g"
     [hint]="hint()"
     resetLabel="Zurücksetzen auf 0,90 s"
+    [plain]="plain()"
     (resetTapped)="resets = resets + 1"
   />`,
 })
 class HostComponent {
   public readonly misses = signal<readonly number[]>([0.8, -0.2]);
   public readonly hint = signal('');
+  public readonly plain = signal(false);
   public resets = 0;
 }
 
@@ -80,6 +82,19 @@ describe('LagCardComponent', () => {
 
     element.querySelector<HTMLButtonElement>('.text')?.click();
 
+    expect(fixture.componentInstance.resets).toBe(1);
+  });
+
+  it('is no card within a sheet, and its reset is a button as wide as it', async () => {
+    const { fixture, element } = setup();
+    fixture.componentInstance.plain.set(true);
+    await fixture.whenStable();
+    const card = element.querySelector<HTMLElement>('app-lag-card');
+    const reset = card.querySelector('button');
+
+    expect(getComputedStyle(card).borderTopWidth).toBe('0px');
+    expect(reset.classList).toContain('bq-outline-pill');
+    reset.click();
     expect(fixture.componentInstance.resets).toBe(1);
   });
 });

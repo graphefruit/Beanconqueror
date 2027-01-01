@@ -1,12 +1,120 @@
-@use 'machine' as *;
+@use 'connect' as *;
 
 ion-content {
   --background: var(--bq-surface-page);
-  --padding-bottom: var(--bq-space-4);
 }
 
 // On a tablet the page is the detail column beside the list:
 // the app's centred column, as wide as a pane, with the page's own gutters.
 :host-context(.bq-tablet) {
   --bq-content-max-width: var(--bq-pane-max-width);
+}
+
+// 14 below the red line of the head; the first card brings no gap of its own.
+.page {
+  padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
+    var(--bq-gutter) var(--bq-space-6);
+}
+
+// How the machine stands: a full dot while it answers, else a ring; always with its word.
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-caption);
+
+  &.on {
+    color: var(--bq-text-primary);
+    font-weight: 600;
+  }
+}
+
+.lamp {
+  flex: none;
+  box-sizing: border-box;
+  width: 0.8125em;
+  height: 0.8125em;
+  border: max(calc(var(--bq-space-1) / 2), 0.125em) solid currentColor;
+  border-radius: 50%;
+
+  .on > & {
+    background: currentColor;
+  }
+}
+
+// The button keeps its place and its size whatever the machine does.
+.switch {
+  padding-block-start: var(--bq-space-3);
+
+  button {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+  }
+
+  .main {
+    border-color: transparent;
+    background: var(--bq-action-primary);
+    color: var(--bq-action-primary-contrast);
+  }
+}
+
+.note-below {
+  margin: calc(var(--bq-space-1) * 2.5) 0 0;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-group);
+  line-height: 1.4;
+  hyphens: manual;
+}
+
+app-machine-problem,
+.report {
+  margin-inline: 0;
+}
+
+.report {
+  margin-block-start: var(--bq-card-gap);
+}
+
+// As high with the button to find the machine as without it.
+.address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  app-open-row {
+    flex: 999 1 8.5em;
+    min-width: 0;
+  }
+}
+
+.find {
+  flex: 0 1 auto;
+  margin-inline: var(--bq-section-pad);
+  margin-block: var(--bq-space-3);
+}
+
+// On a phone of 320 the sentence takes two lines and the button breaks beside the shorter one.
+@media (max-width: 374px) {
+  .address {
+    min-height: 6.5rem;
+  }
+
+  .find {
+    max-width: 7.5rem;
+    margin-inline-start: 0;
+    padding-inline: var(--bq-space-3);
+  }
+}
+
+.away {
+  display: block;
+  margin-block-end: var(--bq-space-4);
+}
+
+.last {
+  font-size: var(--bq-type-caption);
+  padding-block-start: var(--bq-space-3);
 }

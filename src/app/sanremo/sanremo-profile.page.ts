@@ -6,7 +6,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 
 import {
   IonButton,
@@ -14,18 +13,14 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
   ModalController,
-  NavController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  addOutline,
   arrowUpOutline,
   copyOutline,
   ellipsisHorizontal,
+  optionsOutline,
   shareOutline,
   trashOutline,
 } from 'ionicons/icons';
@@ -40,6 +35,10 @@ import {
 } from '../../components/actions-popover/actions-popover.component';
 import { HeaderButtonComponent } from '../../components/header/header-button.component';
 import { HeaderComponent } from '../../components/header/header.component';
+import { DetailGroupComponent } from '../../components/ui/detail/detail-group.component';
+import { OpenRowComponent } from '../../components/ui/open-row/open-row.component';
+import { SaveLineComponent } from '../../components/ui/save-line/save-line.component';
+import { Sentence } from '../../interfaces/i18n/sentence';
 import { appLanguage } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
@@ -84,6 +83,7 @@ import {
   profilePlacements,
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
+import { machineWay } from '../preparation/machine/machine-way';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { SrProfileCurveComponent } from './sr-profile-curve.component';
@@ -93,6 +93,16 @@ import { SrStageSheetComponent } from './sr-stage-sheet.component';
 import { srLine, srText } from './sr-text';
 import { SrUploadSheetComponent } from './sr-upload-sheet.component';
 import { SrValue, SrValueSheetComponent } from './sr-value-sheet.component';
+
+/** A value of the profile in its row. */
+interface FieldRow {
+  readonly field: SanremoProfileField | 'name';
+  readonly label: string;
+  readonly value: Sentence;
+  /** The value in plain words, as it is read. */
+  readonly text: string;
+  readonly hint: string;
+}
 
 const FIELDS: readonly {
   readonly field: SanremoProfileField;
@@ -170,16 +180,16 @@ interface Shown {
     IonFooter,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
+    DetailGroupComponent,
+    OpenRowComponent,
+    SaveLineComponent,
   ],
   styleUrls: ['./sanremo-page.scss', './sanremo-profile.page.scss'],
   templateUrl: './sanremo-profile.page.html',
 })
 export class SanremoProfilePage {
   private readonly translate = inject(TranslateService);
-  private readonly navController = inject(NavController);
+  protected readonly way = machineWay();
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly store = inject(SanremoProfileStore);
@@ -188,11 +198,10 @@ export class SanremoProfilePage {
   private readonly toast = inject(UIToast);
   private readonly alert = inject(UIAlert);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly route = inject(ActivatedRoute).snapshot.paramMap;
 
   protected readonly language = appLanguage();
-  protected readonly machineUuid = this.route.get('uuid') ?? '';
-  private readonly id = this.route.get('profile') ?? '';
+  protected readonly machineUuid = this.way.uuid ?? '';
+  private readonly id = this.way.profile;
   private readonly machine: SanremoMachine | undefined = inject(
     SanremoMachines,
   ).use(this.machineUuid, this.destroyRef);
@@ -279,31 +288,37 @@ export class SanremoProfilePage {
       return [];
     }
     const { profile } = shown.recipe;
-    return [
+    const rows: FieldRow[] = [
       {
-        field: 'name' as const,
+        field: 'name',
         label: this.translate.instant('SANREMO_PROFILE_NAME') as string,
         value: shown.recipe.name,
+        text: shown.recipe.name,
+        hint: '',
       },
-      ...FIELDS.map(({ field, label }) => {
-        let value = srText(
-          this.translate,
-          fieldText(profile, field, this.language()),
-        );
+      ...FIELDS.map(({ field, label, unit }) => {
+        const shownValue = fieldText(profile, field, this.language());
+        let text = srText(this.translate, shownValue);
         if (field === 'pmax' && shown.ceilingLoweredFrom !== null) {
-          value = this.translate.instant('SANREMO_PROFILE_CEILING_LOWERED', {
+          text = this.translate.instant('SANREMO_PROFILE_CEILING_LOWERED', {
             from: numberText(shown.ceilingLoweredFrom / 10, this.language(), {
               max: 1,
             }),
           }) as string;
         }
+        // What a dot parts from the number goes below the name.
+        const [word, ...more] = text.split(' · ');
+        const number = shownValue.params?.['value'];
         return {
           field,
           label: this.translate.instant(label) as string,
-          value,
+          value: typeof number === 'string' ? [{ number, unit }] : word,
+          text,
+          hint: more.join(' · '),
         };
       }),
-    ].map((row) => ({ ...row, said: `${row.label}, ${row.value}` }));
+    ];
+    return rows.map((row) => ({ ...row, said: `${row.label}, ${row.text}` }));
   });
 
   protected readonly stages = computed(() => {
@@ -350,10 +365,10 @@ export class SanremoProfilePage {
 
   public constructor() {
     addIcons({
-      addOutline,
       arrowUpOutline,
       copyOutline,
       ellipsisHorizontal,
+      optionsOutline,
       shareOutline,
       trashOutline,
     });
@@ -366,7 +381,7 @@ export class SanremoProfilePage {
 
   /** To the list of profiles, also when the page was opened from elsewhere. */
   protected back(): void {
-    void this.navController.navigateBack(sanremoProfilesPath(this.machineUuid));
+    void this.way.back(sanremoProfilesPath(this.machineUuid));
   }
 
   private save(recipe: SanremoRecipe): Promise<boolean> {
@@ -497,9 +512,7 @@ export class SanremoProfilePage {
     const shipped = this.library.find(this.id);
     const uuid = shipped && (await this.commands.copyShipped(shipped));
     if (uuid) {
-      void this.navController.navigateForward(
-        sanremoProfilePath(this.machineUuid, uuid),
-      );
+      void this.way.forward(sanremoProfilePath(this.machineUuid, uuid));
     }
   }
 
@@ -553,9 +566,7 @@ export class SanremoProfilePage {
     if (role === MENU_DUPLICATE) {
       const uuid = await this.commands.duplicate(this.id);
       if (uuid) {
-        void this.navController.navigateForward(
-          sanremoProfilePath(this.machineUuid, uuid),
-        );
+        void this.way.forward(sanremoProfilePath(this.machineUuid, uuid));
       }
     } else if (role === MENU_DELETE) {
       await this.remove();

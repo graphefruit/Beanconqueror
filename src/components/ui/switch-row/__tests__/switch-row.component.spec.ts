@@ -107,4 +107,14 @@ describe('SwitchRowComponent', () => {
     expect(seen()).toContain('A hint that is');
     expect(element.offsetHeight).toBe(height);
   });
+
+  it('waits while a change is on its way, and goes back when it was not taken', async () => {
+    await set({ busy: true });
+    expect(toggle().disabled).toBeTrue();
+    await set({ busy: false });
+    toggle().checked = false;
+
+    fixture.componentInstance.restore();
+    expect(toggle().checked).toBeTrue();
+  });
 });
