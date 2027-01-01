@@ -6,6 +6,7 @@ import { openOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { WordsPipe } from '../../../pipes/words';
 import { UIHelper } from '../../../services/uiHelper';
 
 export const COMPATIBLE_DEVICES_URL =
@@ -19,7 +20,7 @@ export const COMPATIBLE_DEVICES_URL =
 @Component({
   selector: 'app-compatible-devices-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon],
+  imports: [TranslatePipe, WordsPipe, IonIcon],
   // The link is the text action of the blocks (.bq-textlink). It runs as
   // text, so its symbol follows the last word, held to it by a word joiner
   // (U+2060, hidden from screen readers), also where the link wraps on a
@@ -30,10 +31,16 @@ export const COMPATIBLE_DEVICES_URL =
       padding: var(--bq-space-3) var(--bq-gutter) 0;
     }
 
-    /* The domain is one long word: at 320 and 200 % text it breaks. */
     a {
       display: inline;
       padding-block: var(--bq-space-3);
+    }
+
+    /* A word goes to the next line whole. The address is wider than one at 320 and
+       200 % text and breaks before its ending then. */
+    .word {
+      display: inline-block;
+      max-width: 100%;
       overflow-wrap: anywhere;
     }
 
@@ -47,7 +54,7 @@ export const COMPATIBLE_DEVICES_URL =
   `,
   template: `
     <!-- prettier-ignore -->
-    <a class="bq-textlink" [href]="url" (click)="open($event)">{{ 'DEVICES.COMPATIBLE_DEVICES' | translate }}<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" /></a>
+    <a class="bq-textlink" [href]="url" (click)="open($event)">@for (word of 'DEVICES.COMPATIBLE_DEVICES' | translate | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="word">@if (word === 'beanconqueror.com') {beanconqueror<wbr />.com} @else {{{ word }}}@if ($last) {<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" />}</span>}</a>
   `,
 })
 export class CompatibleDevicesLinkComponent {
