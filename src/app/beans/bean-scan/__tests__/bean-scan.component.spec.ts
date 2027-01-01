@@ -502,6 +502,11 @@ describe('BeanScanComponent', () => {
         'Hold the top of your iPhone near the tag.',
       ]);
       expect(text('.nfc-text')).toBe('Reading the NFC tag …');
+      expect(
+        element().querySelector('.nfc app-busy-mark[data-size="text"]'),
+      ).not.toBeNull();
+      // The camera does nothing meanwhile.
+      expect(element().querySelector('.finder app-busy-mark')).toBeNull();
       expect(text('.aim')).toBe('Camera paused while NFC is reading.');
 
       nfc.present({ ndefMessage: [uriRecord(TAG_LINK)] });
@@ -903,6 +908,15 @@ describe('BeanScanComponent', () => {
   });
 
   describe('loading the roaster data', () => {
+    /** As it is seen: of the element and all that it lies in. */
+    function opacityOf(shown: Element | null): number {
+      let opacity = 1;
+      for (let at = shown; at; at = at.parentElement) {
+        opacity *= Number(getComputedStyle(at).opacity);
+      }
+      return opacity;
+    }
+
     function scan(value: string): void {
       camera.emit('barcodeScanned', {
         barcodes: [{ value, format: 'qr_code' }],
@@ -926,6 +940,13 @@ describe('BeanScanComponent', () => {
       expect(nfc.reading).toBeFalse();
       expect(camera.stopBarcodeScanner).toHaveBeenCalledTimes(1);
       expect(document.activeElement).toBe(button('Cancel'));
+      const mark = element().querySelector(
+        '.finder app-busy-mark[data-size="large"]',
+      );
+      expect(mark).not.toBeNull();
+      // Only the corners of the finder are dimmed, not the bean in it.
+      expect(opacityOf(mark)).toBe(1);
+      expect(opacityOf(element().querySelector('.finder > i'))).toBeLessThan(1);
 
       loaded.resolve({ ok: true, bean: ROASTER_BEAN });
       await settle();
@@ -965,6 +986,17 @@ describe('BeanScanComponent', () => {
       expect(text('[role="heading"]')).toBe('No connection');
       expect(document.activeElement?.id).toBe('bean-scan-title');
       expect(element().querySelector('.nfc')).toBeNull();
+      const card = element().querySelector('.bq-card');
+      expect(card?.querySelector('.picture ion-icon')).not.toBeNull();
+      expect(
+        [...(card?.querySelectorAll('ion-button') ?? [])].map((key) => [
+          key.textContent?.trim(),
+          key.classList.contains('bq-primary') ? 'main' : 'second',
+        ]),
+      ).toEqual([
+        ['Try again', 'main'],
+        ['Later', 'second'],
+      ]);
 
       loadRoasterBean.and.resolveTo({ ok: true, bean: ROASTER_BEAN });
       button('Try again').click();

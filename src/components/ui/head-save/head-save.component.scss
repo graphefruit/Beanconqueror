@@ -66,9 +66,6 @@ ion-icon {
 
 // Over the word, which fades behind it once it takes longer than a second.
 .ring {
-  width: calc(var(--bq-space-1) * 4.5);
-  height: calc(var(--bq-space-1) * 4.5);
-  color: inherit;
   opacity: 0;
   animation: ring-comes var(--motion-fast) 1s forwards;
 }

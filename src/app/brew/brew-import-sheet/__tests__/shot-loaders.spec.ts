@@ -70,6 +70,29 @@ describe('shot loaders', () => {
       expect(shot.ms).toBe(30_000);
     });
 
+    it('counts a shot only once it is loaded', async () => {
+      device.getRecentShots.and.resolveTo(
+        JSON.stringify([indexShot(3), indexShot(2)]),
+      );
+      const progress = jasmine.createSpy('progress');
+      const counted: number[] = [];
+      device.getShotSlog.and.callFake(() => {
+        counted.push(progress.calls.count());
+        return Promise.resolve({
+          samples: [{ t: 25_000, v: 36, cp: 9, tt: 93 }],
+          version: 5,
+        } as never);
+      });
+
+      await gaggimateLoader(device, OPTIONS).list(progress, never);
+
+      expect(counted).toEqual([0, 1]);
+      expect(progress.calls.allArgs()).toEqual([
+        [1, 2],
+        [2, 2],
+      ]);
+    });
+
     it('lists the shot of this brew first, from the whole index if needed', async () => {
       device.getRecentShots.and.resolveTo(
         JSON.stringify([indexShot(3), indexShot(2)]),

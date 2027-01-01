@@ -184,7 +184,7 @@ describe('ShareSheetComponent', () => {
       alert.compareDocumentPosition(button()) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(button().classList).not.toContain('share-busy');
+    expect(button().querySelector('ion-spinner')).toBeNull();
 
     shareElementAsImage.and.resolveTo('shared');
     await share();
@@ -195,11 +195,18 @@ describe('ShareSheetComponent', () => {
     fixture.componentRef.setInput('ready', false);
     fixture.detectChanges();
     expect(button().getAttribute('aria-busy')).toBe('true');
+    // A ring in place of the sign; the word stays as strong as it is.
+    expect(button().querySelector('ion-spinner')).not.toBeNull();
+    expect(button().querySelector('ion-icon')).toBeNull();
+    expect(button().textContent?.trim()).toBe('Share');
+    expect(getComputedStyle(button()).opacity).toBe('1');
     await share();
     expect(shareElementAsImage).not.toHaveBeenCalled();
 
     fixture.componentRef.setInput('ready', true);
     fixture.detectChanges();
+    expect(button().querySelector('ion-spinner')).toBeNull();
+    expect(button().querySelector('ion-icon')).not.toBeNull();
     let finish: (outcome: string) => void = () => undefined;
     shareElementAsImage.and.returnValue(
       new Promise((resolve) => (finish = resolve)),

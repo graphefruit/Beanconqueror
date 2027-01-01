@@ -35,9 +35,11 @@ import moment from 'moment';
 import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
 import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { revealAfterRender } from '../../../services/a11y/focus-when-shown';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
@@ -89,6 +91,7 @@ interface Row {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    BusyMarkComponent,
     OneLineDirective,
     TranslatePipe,
     HeaderComponent,
@@ -201,17 +204,22 @@ interface Row {
           }
         }
         @case (3) {
-          <ul class="preview">
-            @for (line of preview(); track $index) {
-              <li>{{ line }}</li>
-            }
-          </ul>
-          <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
-          <p class="lead" role="status">
+          <div class="bq-card result">
+            <ul role="list" class="preview">
+              @for (line of preview(); track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+            <p class="lead">{{ 'MILL_MERGE_BACKUP_NOTE' | translate }}</p>
+          </div>
+          <div role="status">
             @if (busy()) {
-              {{ 'MILL_MERGE_BUSY' | translate }}
+              <p class="bq-card bq-busy-line busy">
+                <app-busy-mark />
+                {{ 'MILL_MERGE_BUSY' | translate }}
+              </p>
             }
-          </p>
+          </div>
           @if (failure(); as key) {
             <p class="lead failure" role="alert">{{ key | translate }}</p>
           }
@@ -482,6 +490,9 @@ export class MillMergeComponent {
     const main = this.chosen();
     this.busy.set(true);
     this.failure.set(undefined);
+    revealAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector('.busy'),
+    );
     // Closed mid-way, the merge would go on with nobody told how it ended.
     setSheetDismissible(this.dialog(), false);
     let result: MergeResult;

@@ -22,6 +22,7 @@ import {
   IonIcon,
   IonItem,
   IonList,
+  IonSpinner,
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -97,6 +98,7 @@ export interface ShareSwitch {
     IonButton,
     IonIcon,
     IonList,
+    IonSpinner,
     IonItem,
     IonToggle,
     SheetEdgeComponent,
@@ -194,6 +196,7 @@ export class ShareSheetComponent {
   }
 
   protected async share(event: Event): Promise<void> {
+    // Not switched off meanwhile: that would drop the focus to the page.
     if (this.busy()) {
       return;
     }

@@ -313,6 +313,16 @@ describe('MillMergeComponent', () => {
     nextButton().click();
     fixture.detectChanges();
 
+    const status = element().querySelector('[role="status"]');
+    expect(status?.textContent?.trim()).toBe('MILL_MERGE_BUSY');
+    expect(status?.querySelector('app-busy-mark')).not.toBeNull();
+    expect(
+      [
+        ...element().querySelectorAll(
+          'ion-header ion-button, ion-footer ion-button',
+        ),
+      ].map((key) => (key as HTMLElement & { disabled?: boolean }).disabled),
+    ).toEqual([true, true, true]);
     expect(dialog.canDismiss).toBeFalse();
     expect(dialog.backdropDismiss).toBeFalse();
     element()

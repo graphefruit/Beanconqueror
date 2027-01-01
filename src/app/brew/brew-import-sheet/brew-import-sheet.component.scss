@@ -19,21 +19,46 @@
   margin-inline: var(--bq-gutter);
 }
 
-.loading {
+// What is loaded with its "Cancel", the bar below both; large text takes the whole line
+// and puts the button last.
+div.loading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--bq-space-3);
-  margin-block: var(--bq-space-4) var(--bq-space-2);
+  gap: 0 var(--bq-space-3);
+  padding-block: calc(var(--bq-space-1) * 2.5) var(--bq-space-4);
 
-  p {
+  .bq-busy-line {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  ion-button {
+    min-height: var(--bq-touch-target);
     margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    --border-width: 1px;
+    --border-color: var(--bq-border-field);
+  }
+
+  app-rest-bar {
+    flex: 1 0 100%;
+    margin-block-start: var(--bq-space-2);
   }
 }
 
-ion-progress-bar {
-  width: auto;
-  margin-inline: var(--bq-gutter);
+:host(.large-text) div.loading {
+  .bq-busy-line {
+    flex-basis: 100%;
+  }
+
+  ion-button {
+    flex: 1;
+    order: 1;
+    margin-block-start: var(--bq-space-2);
+  }
 }
 
 .message {
@@ -120,6 +145,7 @@ ion-button[fill='outline'] {
 
 // A touch target that grows with its text, which wraps at large text sizes.
 .choice ion-button,
+.more ion-button,
 .foot ion-button {
   height: auto;
   min-height: var(--bq-touch-target);

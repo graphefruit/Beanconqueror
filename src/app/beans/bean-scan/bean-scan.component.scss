@@ -21,6 +21,7 @@
 
 :host(:not(.scan-problem)) {
   @include mode.dark;
+  --bq-brass: #{mode.$brass-dark};
   --bq-focus-ring: #{mode.$white};
   --bq-focus-ring-gap: #{mode.$espresso-900};
 }
@@ -238,51 +239,59 @@ ion-footer ion-button.bq-secondary {
   padding: var(--bq-space-3) var(--bq-gutter) var(--bq-space-6);
 }
 
-// Loading, or the iPhone reading NFC in its sheet: the finder dims, the
-// spinner sits in it.
+// In place of the keys of the camera there is one, as wide as the foot.
+.foot .wide {
+  flex: 1;
+  max-width: 30rem;
+}
+
+// Loading, or the iPhone reading NFC in its sheet: the finder covers the picture as
+// well and its corners dim; while it loads the bean turns in it.
 .finder.dim {
   display: grid;
   place-items: center;
-  opacity: 0.45;
+  background: var(--scan-dim);
 
-  ion-spinner {
-    color: var(--bq-text-primary);
+  i {
+    opacity: 0.5;
   }
 }
 
-// A code that does not go on: icon on a round tile, sentence,
-// the ways on below each other, as wide as their words.
-.problem {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--bq-space-3);
-  padding: var(--bq-space-6) calc(var(--bq-gutter) + var(--bq-space-3))
-    var(--bq-space-2);
-  text-align: center;
+.aim.busy {
+  max-width: 21rem;
+  font-weight: 600;
 }
 
-.tile {
+// A code that does not go on: a card with the picture of why on top, the sentence and
+// the ways on below each other.
+.problem {
+  max-width: calc(var(--bq-space-1) * 180);
+  margin: var(--bq-space-4) auto;
+  inline-size: calc(100% - 2 * var(--bq-gutter));
+  box-sizing: border-box;
+  padding: var(--bq-section-before) var(--bq-section-pad)
+    var(--bq-section-after);
+  overflow: hidden;
+}
+
+.picture {
   display: grid;
   place-items: center;
-  box-sizing: border-box;
-  width: calc(var(--bq-space-12) + var(--bq-space-4));
-  height: calc(var(--bq-space-12) + var(--bq-space-4));
-  border: 1px solid var(--bq-card-edge);
-  border-radius: 50%;
-  background: var(--bq-surface-card);
-  box-shadow: var(--bq-shadow-card);
+  height: calc(var(--bq-space-1) * 29);
+  margin: calc(-1 * var(--bq-section-before)) calc(-1 * var(--bq-section-pad))
+    var(--bq-section-before);
+  background: var(--bq-tile);
 
   ion-icon {
-    width: 28px;
-    height: 28px;
-    --beanconqueror-icon-color: currentColor;
+    width: calc(var(--bq-space-1) * 15);
+    height: calc(var(--bq-space-1) * 15);
+    color: var(--bq-tile-symbol);
   }
 }
 
 .problem p {
-  max-width: 32rem;
   margin: 0;
+  color: var(--bq-text-secondary);
   font-size: var(--bq-type-body);
   line-height: var(--bq-leading-body);
   // A link in it is never hyphenated; it breaks anywhere when it must.
@@ -293,8 +302,7 @@ ion-footer ion-button.bq-secondary {
 .ways {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--bq-space-1);
-  max-width: 100%;
-  margin-block-start: var(--bq-space-2);
+  gap: var(--bq-space-2);
+  max-width: 30rem;
+  margin-block-start: var(--bq-space-4);
 }

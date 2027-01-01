@@ -20,7 +20,6 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonSpinner,
   IonTitle,
   IonToolbar,
   ModalController,
@@ -41,6 +40,8 @@ import {
 import type { PluginListenerHandle } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { ServerBean } from '../../../models/bean/serverBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { HapticService } from '../../../services/hapticService/haptic.service';
@@ -120,7 +121,7 @@ const LARGE_TEXT_PX = 24;
     IonButtons,
     IonButton,
     IonIcon,
-    IonSpinner,
+    BusyMarkComponent,
     IonTitle,
     IonContent,
     IonFooter,
@@ -196,6 +197,9 @@ export class BeanScanComponent {
       this.document.defaultView?.getComputedStyle(this.document.documentElement)
         .fontSize ?? '',
     ) >= LARGE_TEXT_PX;
+
+  /** A problem shows no picture then. */
+  protected readonly largeText = largeTextOfApp();
 
   protected readonly row = computed(() =>
     nfcRow(this.nfcState(), this.nfcPlatform, this.nfcEvent()),

@@ -34,9 +34,10 @@
       }
     </header>
     @if (loading()) {
-      <div class="loading">
-        <ion-spinner name="dots" />
-      </div>
+      <p class="bq-card loading" role="status">
+        <app-busy-mark size="large" />
+        {{ 'PLEASE_WAIT' | translate }}
+      </p>
     } @else {
       @if (viewed()?.name; as name) {
         <!-- What is shown only to look at; nothing of it is saved. -->

@@ -17,8 +17,12 @@
       [label]="'VISUALIZER.URL' | translate" [ngModel]="settings().visualizer_url" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="editor.change({ visualizer_url: $event })"
       autocapitalize="sentences" name="visualizer_url" [placeholder]="'VISUALIZER.URL' | translate"
       spellcheck="false" type="text" />
-    <ion-button (click)="checkConnection()" [attr.aria-label]="'A11Y.CHECK_CONNECTION' | translate" fill="clear" slot="end">
+    <ion-button (click)="checkConnection()" [attr.aria-busy]="checking() || null" [attr.aria-label]="'A11Y.CHECK_CONNECTION' | translate" fill="clear" slot="end">
+      @if (checking()) {
+      <ion-spinner slot="icon-only" class="bq-ring" name="crescent" aria-hidden="true" />
+      } @else {
       <ion-icon aria-hidden="true" name="checkmark-circle-outline" slot="icon-only" />
+      }
     </ion-button>
   </ion-item>
   <ion-item>

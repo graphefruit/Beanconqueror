@@ -11,22 +11,14 @@
   @if (step() === 'list') {
     @switch (listState()) {
       @case ('loading') {
-        @let count = progress();
-        <div class="loading" role="status">
-          <p>
-            @if (count.total > 0) {
-              {{ 'SHOT_IMPORT.LOADING_COUNT' | translate: count }}
-            } @else {
-              {{ 'SHOT_IMPORT.LOADING' | translate }}
-            }
+        <div class="loading">
+          <p class="bq-busy-line" role="status">
+            <app-busy-mark />
+            <app-sentence [text]="loadingText()" />
           </p>
-          <ion-button fill="clear" color="accent" (click)="cancel()">{{ 'CANCEL' | translate }}</ion-button>
+          <ion-button fill="outline" (click)="cancel()">{{ 'CANCEL' | translate }}</ion-button>
+          <app-rest-bar [value]="share()" [waiting]="share() === undefined" />
         </div>
-        @if (count.total > 0) {
-          <ion-progress-bar [value]="count.current / count.total" aria-hidden="true" />
-        } @else {
-          <ion-progress-bar type="indeterminate" aria-hidden="true" />
-        }
       }
       @case ('error') {
         @let text = problem();
@@ -64,7 +56,12 @@
         }
         @if (more()) {
           <div class="more">
-            <ion-button fill="outline" [disabled]="loadingMore()" (click)="loadMore()">{{ 'SHOT_IMPORT.LOAD_MORE' | translate }}</ion-button>
+            <ion-button fill="outline" [attr.aria-busy]="loadingMore() || null" (click)="loadMore()">
+              @if (loadingMore()) {
+                <ion-spinner slot="start" class="bq-ring" name="crescent" aria-hidden="true" />
+              }
+              {{ 'SHOT_IMPORT.LOAD_MORE' | translate }}
+            </ion-button>
           </div>
         }
       }
@@ -72,10 +69,10 @@
   } @else {
     @switch (shotState()) {
       @case ('loading') {
-        <div class="loading" role="status">
-          <ion-spinner aria-hidden="true" />
-          <p>{{ 'SHOT_IMPORT.LOADING' | translate }}</p>
-        </div>
+        <p class="bq-busy-line loading" role="status">
+          <app-busy-mark />
+          {{ 'SHOT_IMPORT.LOADING' | translate }}
+        </p>
       }
       @case ('error') {
         @let entry = chosen();

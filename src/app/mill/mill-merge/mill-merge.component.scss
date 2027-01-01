@@ -13,8 +13,7 @@
   color: var(--bq-text-secondary);
 }
 
-.lead,
-.preview {
+.lead {
   margin: var(--bq-space-2) var(--bq-gutter) var(--bq-space-3);
 }
 
@@ -30,11 +29,30 @@
   margin-bottom: var(--bq-space-2);
 }
 
+// What merging does in a card, and below it that it is being done.
+.result {
+  margin-block: var(--bq-space-3);
+  padding: var(--bq-section-before) var(--bq-section-pad)
+    var(--bq-section-after);
+
+  .lead {
+    margin: var(--bq-space-2) 0 0;
+  }
+}
+
 .preview {
   display: flex;
   flex-direction: column;
   gap: var(--bq-space-2);
-  padding-inline-start: var(--bq-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--bq-leading-body);
+}
+
+.busy.bq-card {
+  margin-block-end: var(--bq-space-3);
+  padding-inline: var(--bq-section-pad);
 }
 
 .lead.failure {

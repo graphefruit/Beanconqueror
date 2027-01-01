@@ -4,6 +4,7 @@ import {
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -21,6 +22,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import {
@@ -29,6 +31,7 @@ import {
 } from '../../../components/ui/sheet-head/sheet-head.component';
 import { sheetFrame } from '../../../components/ui/sheet/open-sheet';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
+import { revealAfterRender } from '../../../services/a11y/focus-when-shown';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -70,6 +73,7 @@ interface Row {
     IonFooter,
     IonItem,
     IonList,
+    BusyMarkComponent,
     SheetEdgeComponent,
     SheetHeadComponent,
     ButtonHintComponent,
@@ -121,7 +125,11 @@ interface Row {
     }
   `,
   template: `
-    <app-sheet-head [title]="'VESSEL.MERGE' | translate" (closed)="close()">
+    <app-sheet-head
+      [title]="'VESSEL.MERGE' | translate"
+      [closable]="!busy()"
+      (closed)="close()"
+    >
       <p class="into">{{ into() }}</p>
     </app-sheet-head>
     <ion-content>
@@ -149,7 +157,16 @@ interface Row {
           </ion-item>
         }
       </ion-list>
-      <p class="lead preview" role="status">{{ status() }}</p>
+      <div class="lead preview" role="status">
+        @if (busy()) {
+          <p class="bq-busy-line busy">
+            <app-busy-mark />
+            {{ 'MILL_MERGE_BUSY' | translate }}
+          </p>
+        } @else {
+          {{ status() }}
+        }
+      </div>
       @if (failure(); as key) {
         <p class="lead failure" role="alert">{{ key | translate }}</p>
       }
@@ -176,6 +193,7 @@ interface Row {
 })
 export class VesselMergeComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly vesselStore = inject(VesselStore);
   private readonly usage = inject(BrewUsageStore);
   private readonly runner = inject(VesselActionRunner);
@@ -235,11 +253,8 @@ export class VesselMergeComponent {
     ];
   });
 
-  /** "4 brews get “Carafe”.", or that the backup is being made. */
+  /** "4 brews get “Carafe”." */
   protected readonly status = computed(() => {
-    if (this.busy()) {
-      return this.words.t('MILL_MERGE_BUSY');
-    }
     const picked = this.picked();
     if (picked.size === 0) {
       return '';
@@ -299,6 +314,9 @@ export class VesselMergeComponent {
     const target = this.target();
     this.busy.set(true);
     this.failure.set(undefined);
+    revealAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector('.busy'),
+    );
     // Closed mid-way, the merge would go on with nobody told how it ended.
     setSheetDismissible(this.dialog(), false);
     let result: MergeResult;

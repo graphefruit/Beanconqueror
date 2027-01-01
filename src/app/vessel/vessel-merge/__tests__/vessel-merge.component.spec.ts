@@ -212,7 +212,11 @@ describe('VesselMergeComponent', () => {
     fixture.detectChanges();
 
     expect(text('[role="status"]')).toBe('MILL_MERGE_BUSY');
+    expect(
+      element().querySelector('[role="status"] app-busy-mark'),
+    ).not.toBeNull();
     expect(goButton().disabled).toBeTrue();
+    expect(element().querySelector('app-sheet-head button.close')).toBeNull();
     finish('merged');
     await render();
   });

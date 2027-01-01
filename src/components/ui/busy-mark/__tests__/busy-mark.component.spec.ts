@@ -16,7 +16,7 @@ import { BusyMarkComponent } from '../busy-mark.component';
 })
 class HostComponent {
   public readonly look = signal<'bean' | 'logo'>('bean');
-  public readonly size = signal<'text' | 'row' | 'large'>('row');
+  public readonly size = signal<'text' | 'row' | 'head' | 'large'>('row');
 }
 
 describe('BusyMarkComponent', () => {
@@ -35,7 +35,7 @@ describe('BusyMarkComponent', () => {
 
   async function show(
     look: 'bean' | 'logo',
-    size: 'text' | 'row' | 'large',
+    size: 'text' | 'row' | 'head' | 'large',
   ): Promise<HTMLElement> {
     fixture.componentInstance.look.set(look);
     fixture.componentInstance.size.set(size);
@@ -46,13 +46,15 @@ describe('BusyMarkComponent', () => {
     );
   }
 
-  const widths: ['bean' | 'logo', 'text' | 'row' | 'large', number][] = [
-    ['bean', 'text', 18],
-    ['bean', 'row', 22],
-    ['bean', 'large', 40],
-    ['logo', 'row', 48],
-    ['logo', 'large', 84],
-  ];
+  const widths: ['bean' | 'logo', 'text' | 'row' | 'head' | 'large', number][] =
+    [
+      ['bean', 'text', 18],
+      ['bean', 'row', 22],
+      ['bean', 'large', 40],
+      ['logo', 'row', 48],
+      ['logo', 'head', 76],
+      ['logo', 'large', 84],
+    ];
   for (const [look, size, width] of widths) {
     it(`shows the ${look} ${width} wide and high in the size "${size}"`, async () => {
       const mark = await show(look, size);
@@ -61,6 +63,12 @@ describe('BusyMarkComponent', () => {
       expect(mark.offsetHeight).toBe(width);
     });
   }
+
+  it('has no class, as a page with a class of that name would change how it looks', async () => {
+    for (const [look, size] of widths) {
+      expect((await show(look, size)).className).toBe('');
+    }
+  });
 
   it('is only seen: a word beside it says what is waited for', async () => {
     expect((await show('bean', 'row')).getAttribute('aria-hidden')).toBe(
