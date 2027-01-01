@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Dodaj nazwę",
             "NOTES": "Dodaj notatki na temat tego młynka"
         }
     },
@@ -1744,5 +1743,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "Zamiast strzelać dokładnie z docelową siłą, aplikacja odpala strzał nieco wcześniej, aby skompensować efekt przesiąkania. Czas wyprzedzenia jest automatycznie obliczany dla każdego strzału — ustaw 36 g, pierwszy strzał daje 38 g, kolejny ~37 g, a następnie zbiega się do 36 g."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Dodaj nazwę"
 }

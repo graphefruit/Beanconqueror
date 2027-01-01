@@ -297,6 +297,18 @@ describe('every sheet', () => {
     expect(drawn('ion-toggle', '.label-text-wrapper').fontWeight).toBe('600');
   });
 
+  it('has 12 above and below the words of a choice, and 2 between them', async () => {
+    await open({}, MarksComponent);
+    const row = place('ion-item:has(ion-radio)');
+    const name = place('.label');
+    const hint = place('.hint');
+
+    expect(name.top - row.top).toBe(12);
+    expect(hint.top - name.top - name.height).toBe(2);
+    const below = row.top + row.height - hint.top - hint.height;
+    expect(Math.abs(below - 12)).toBeLessThanOrEqual(1);
+  });
+
   it('has one ring around a row that a key has reached, and a ground below a pressed one', async () => {
     await open({}, MarksComponent);
     const [reached, pressed] = modal.querySelectorAll('ion-item');

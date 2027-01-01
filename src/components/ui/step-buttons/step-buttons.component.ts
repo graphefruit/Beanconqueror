@@ -12,11 +12,13 @@ import { addOutline, removeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import { HoldRepeatDirective } from '../../../../components/ui/hold-repeat/hold-repeat.directive';
-import type { GrindStep } from '../../../../stores/brews/grind-step-rules';
+import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
+
+/** A smaller number is finer. */
+type Step = -1 | 1;
 
 interface StepKey {
-  readonly by: GrindStep;
+  readonly by: Step;
   readonly icon: string;
   /** The key of the word below its circle. */
   readonly word: string;
@@ -57,7 +59,7 @@ export class StepButtonsComponent {
   /** What a step leads to, as it is said; left out where there is none. */
   public readonly finer = input<string>();
   public readonly coarser = input<string>();
-  public readonly stepped = output<GrindStep>();
+  public readonly stepped = output<Step>();
 
   protected readonly keys = computed<readonly StepKey[]>(() => [
     {

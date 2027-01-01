@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "添加名称",
             "NOTES": "为研磨机添加注释"
         }
     },
@@ -1744,5 +1743,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "这款应用不会精确控制咖啡粉的重量，而是会提前一点进行萃取，以补偿滴漏。萃取提前量会根据每次萃取的咖啡粉量自动调整——例如，设定目标重量为 36 克，第一次萃取量为 38 克，第二次约为 37 克，最终稳定在 36 克。"
     },
     "PREPARATION_LIST_DATE": "MMMD日",
-    "PREPARATION_LIST_DATE_YEAR": "YYYY年MMMD日"
+    "PREPARATION_LIST_DATE_YEAR": "YYYY年MMMD日",
+    "FORM_NAME_PLACEHOLDER": "添加名称"
 }

@@ -6,6 +6,8 @@ import {
   isLongGrind,
   lastUsedText,
   millCardFacts,
+  millFormFacts,
+  millFormLine,
   millIllustration,
   millLead,
   millPickSubline,
@@ -257,6 +259,38 @@ describe('millIllustration', () => {
     expect(millIllustration('hand')).toBe('beanconqueror-mill-hand');
     expect(millIllustration('electric')).toBe('beanconqueror-mill-electric');
     expect(millIllustration(undefined)).toBe('beanconqueror-mill');
+  });
+});
+
+describe('millFormLine', () => {
+  const t = (key: string) => key;
+  const line = (name: string, model?: string) =>
+    millFormLine({ name, model }, t);
+
+  it('names the model, unless the name does, and what it is', () => {
+    expect(line('Espressobar', 'df64v')).toEqual([
+      'Turin DF64V',
+      'MILL_KIND_ELECTRIC',
+    ]);
+    expect(line(' Turin DF64V ', 'df64v')).toEqual(['MILL_KIND_ELECTRIC']);
+    expect(line('', 'df64v')).toEqual(['MILL_KIND_ELECTRIC']);
+  });
+
+  it('says that no model is known, which the head says itself of one without a name', () => {
+    expect(line('Old one')).toEqual(['MILL_MODEL_OTHER_GRINDER']);
+    expect(line('Old one', 'gone')).toEqual(['MILL_MODEL_OTHER_GRINDER']);
+    expect(line(' ')).toEqual([]);
+  });
+});
+
+describe('millFormFacts', () => {
+  it('has all that the line can say, whatever the name is', () => {
+    const t = (key: string) => key;
+    expect(millFormFacts('df64v', t)).toEqual([
+      'Turin DF64V',
+      'MILL_KIND_ELECTRIC',
+    ]);
+    expect(millFormFacts(undefined, t)).toEqual(['MILL_MODEL_OTHER_GRINDER']);
   });
 });
 

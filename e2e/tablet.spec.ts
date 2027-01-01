@@ -307,8 +307,13 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
 
   // The form takes the place of the detail; the list stays.
   const form = page.getByRole('region', { name: 'Edit grinder' });
-  const title = form.getByRole('heading', { level: 2, name: 'Edit grinder' });
+  const title = form.getByRole('heading', { name: 'Edit grinder' });
   await expect(title).toBeFocused();
+  // Below the title of the list; the headings of the form are a level lower again.
+  await expect(title).toHaveAttribute('aria-level', '2');
+  await expect(
+    form.getByRole('heading', { name: 'Grind scale' }),
+  ).toHaveAttribute('aria-level', '3');
   await expect(card(MILLS.unused)).toBeVisible();
   // The grinder being edited stays marked in the list.
   await expect(card(MILLS.hand)).toHaveAttribute('aria-current', 'true');

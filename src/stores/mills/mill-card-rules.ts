@@ -10,7 +10,7 @@ import { TranslatedText } from '../delete-rules';
 import { installedBurr, showsBurrChoice } from './burr-rules';
 import { grindScaleOf, hearGrind, parseGrind, shownGrind } from './grind-scale';
 import { brewSeconds, lastEnteredGrind, LastGrind } from './last-grind';
-import { MILL_MODELS, MillKind } from './mill-models';
+import { MILL_MODELS, MillKind, modelPreset } from './mill-models';
 
 type Mill = DeepReadonly<IMill>;
 
@@ -41,6 +41,11 @@ const SCALE_KEYS: Readonly<Record<IGrindScale['kind'], string>> = {
   text: 'MILL_SCALE_KIND_TEXT',
 };
 
+/** Hand or electric; only a known model tells. */
+export function millKind(model: string | undefined): MillKind | undefined {
+  return MILL_MODELS.find(({ id }) => id === model)?.kind;
+}
+
 /** The short name of a kind of scale; clicks with Red Clix by that name. */
 export function scaleKindKey(scale: IGrindScale): string {
   return scale.kind === 'clicks' && scale.rc
@@ -65,7 +70,7 @@ export function millCardFacts(
     ? (field(lastBrew, 'config', null) as { unix_timestamp?: number } | null)
     : undefined;
   return {
-    kind: MILL_MODELS.find((model) => model.id === mill.model)?.kind,
+    kind: millKind(mill.model),
     scaleKey: scaleKindKey(grindScaleOf(mill)),
     installed: showsBurrChoice(mill) ? installedBurr(mill)?.name : undefined,
     brews: usage?.brews ?? 0,
@@ -152,6 +157,27 @@ export function millLead(
   return facts.kind ? t(KIND_KEYS[facts.kind]) : undefined;
 }
 
+/** All that the line below the name in the head of the form can say: the model and what it is. */
+export function millFormFacts(
+  model: Mill['model'],
+  t: AppText,
+): readonly string[] {
+  const preset = modelPreset(model);
+  const kind = millKind(model);
+  return preset && kind
+    ? [preset.name, t(KIND_KEYS[kind])]
+    : [t('MILL_MODEL_OTHER_GRINDER')];
+}
+
+/** The line itself: without what the name says, or what stands in for a name. */
+export function millFormLine(
+  { name, model }: Pick<Mill, 'name' | 'model'>,
+  t: AppText,
+): readonly string[] {
+  const facts = millFormFacts(model, t);
+  return ['', facts[0]].includes(name.trim()) ? facts.slice(1) : facts;
+}
+
 /**
  * The line below a grinder in "Choose grinder": its kind
  * when known, its kind of scale and its brews (`count` words them).
@@ -162,7 +188,7 @@ export function millPickSubline(
   t: AppText,
   count: (brews: number) => string,
 ): string {
-  const kind = MILL_MODELS.find((model) => model.id === mill.model)?.kind;
+  const kind = millKind(mill.model);
   return [
     kind ? t(KIND_KEYS[kind]) : undefined,
     t(scaleKindKey(grindScaleOf(mill))),
