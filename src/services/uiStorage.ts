@@ -28,6 +28,7 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../interfaces/changeTracking/iRestoreNote';
+import { withDeviceDrinkScale } from '../stores/settings/drink-scale-rules';
 import { keptOnImport } from '../stores/settings/import-kept-rules';
 import {
   phonePlatform,
@@ -652,7 +653,7 @@ export class UIStorage {
    * Backups do not contain credentials, so importing one must not wipe the
    * credentials already stored on this device. The Bluetooth devices this
    * phone knows are kept next to those of the backup, and so are the roles
-   * of its scales.
+   * of its scales and its second one for the drink.
    */
   private __keepDeviceSecrets(_data: any, _deviceData: any): any {
     const importedSettings = _data?.SETTINGS;
@@ -663,10 +664,14 @@ export class UIStorage {
     return {
       ..._data,
       SETTINGS: importedSettings.map((_settings: unknown) =>
-        withDeviceScaleSetups(
-          withDeviceKnownDevices(
-            withDeviceSettingsSecrets(_settings, deviceSettings),
+        withDeviceDrinkScale(
+          withDeviceScaleSetups(
+            withDeviceKnownDevices(
+              withDeviceSettingsSecrets(_settings, deviceSettings),
+              deviceSettings,
+            ),
             deviceSettings,
+            phonePlatform(this.platform),
           ),
           deviceSettings,
           phonePlatform(this.platform),
