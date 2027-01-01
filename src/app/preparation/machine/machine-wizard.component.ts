@@ -53,10 +53,7 @@ import {
   MachineLink,
   MachineValues,
 } from '../../../services/machine-link.service';
-import {
-  BLUETOOTH_CONNECT_MS,
-  BluetoothValues,
-} from '../../../services/move2-reading';
+import { BLUETOOTH_CONNECT_MS } from '../../../services/move2-reading';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -81,7 +78,10 @@ import {
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ConnectedText } from '../../equipment/connected-card.component';
-import { NearbyDevicesComponent } from '../../equipment/nearby-devices.component';
+import {
+  NearbyDevicesComponent,
+  NearbyState,
+} from '../../equipment/nearby-devices.component';
 import { ReportRow } from '../../equipment/reported-values.component';
 import { BluetoothMachine } from './bluetooth-machine';
 import {
@@ -89,6 +89,7 @@ import {
   TakenAddress,
 } from './machine-address.component';
 import {
+  DoneRooms,
   FirmwareQuestion,
   MachineDoneComponent,
 } from './machine-done.component';
@@ -116,7 +117,8 @@ interface ChosenLink {
 
 /** What a machine on the Wi-Fi has told; a number of it can be missing. */
 interface WifiReport {
-  readonly values?: MachineValues;
+  /** Undefined until it has answered, none where that brought no values. */
+  readonly values?: MachineValues | null;
   readonly profiles?: number;
   /** Whether its last shot can be read; undefined until it has answered. */
   readonly hasShot?: boolean;
@@ -306,7 +308,7 @@ export class MachineWizardComponent {
     const { url, isUnanswered, name: own } = this.link$();
     const address = shownAddress(url);
     if (this.bluetooth()) {
-      return this.saidOverBluetooth(name, this.deviceName());
+      return this.saidOverBluetooth(this.radio.state());
     }
     if (isUnanswered) {
       return {
@@ -356,17 +358,38 @@ export class MachineWizardComponent {
             hint: 'MACHINE_CONNECT.SHOTS_LATER',
           },
         ];
+      case 'link':
+        return this.radio.temperature() === undefined
+          ? []
+          : [this.temperatureRow(this.radio.temperature())];
       default:
-        return this.valueRows(this.bluetooth() ? this.radio.values() : values);
+        return values === null
+          ? undefined
+          : [this.temperatureRow(values?.temperature)];
     }
   });
   protected readonly note = computed(() => {
     if (this.bluetooth()) {
-      return 'MACHINE_CONNECT.COMPARE';
+      return this.radio.temperature() === undefined
+        ? 'MACHINE_CONNECT.VALUES_WITH_A_SHOT'
+        : 'MACHINE_CONNECT.COMPARE';
     }
     return machineReport(this.machine()) === 'values'
       ? 'MACHINE_CONNECT.ONLY_READ'
       : '';
+  });
+
+  /** One over Bluetooth can report later, be lost and connect anew while the step is open. */
+  protected readonly rooms = computed<DoneRooms | undefined>(() => {
+    if (!this.bluetooth()) {
+      return undefined;
+    }
+    const states = ['connected', 'connecting', 'lost'] as const;
+    return {
+      said: states.map((state) => this.saidOverBluetooth(state)),
+      report: [this.temperatureRow(100)],
+      note: 'MACHINE_CONNECT.COMPARE',
+    };
   });
 
   protected readonly settings = signal<MachineSettingsChoice>(
@@ -510,7 +533,7 @@ export class MachineWizardComponent {
         told = { hasShot: await this.link.lastShotReadable(...at) };
         break;
       default:
-        told = { values: await this.link.readValues(...at) };
+        told = { values: (await this.link.readValues(...at)) ?? null };
     }
     // The user may have gone back and taken another one meanwhile.
     if (this.machine() === machine && this.link$().url === url) {
@@ -548,8 +571,10 @@ export class MachineWizardComponent {
     this.focusTitle();
   }
 
-  private saidOverBluetooth(name: string, device: string): ConnectedText {
-    switch (this.radio.state()) {
+  private saidOverBluetooth(state: NearbyState): ConnectedText {
+    const name = this.machineName();
+    const device = this.deviceName();
+    switch (state) {
       case 'connected':
         return {
           title: this.text('PREPARATION_MACHINE_CONNECTED', { name }),
@@ -573,30 +598,11 @@ export class MachineWizardComponent {
     }
   }
 
-  private valueRows(values: BluetoothValues | undefined): ReportRow[] {
-    return [
-      {
-        key: 'MACHINE_CONNECT.PRESSURE',
-        value: figureOf(values?.pressure, 'bar', this.language(), 1),
-      },
-      {
-        key: 'MACHINE_CONNECT.TEMPERATURE',
-        value: figureOf(values?.temperature, '°C', this.language()),
-        hint: this.temperatureHint(values),
-      },
-    ];
-  }
-
-  /** The line, once shown, keeps its room, so nothing moves as the temperature comes. */
-  private temperatureHint(values?: BluetoothValues): string | undefined {
-    const isLate = !this.bluetooth() || this.radio.isTemperatureLate();
-    if (!values || !isLate) {
-      return undefined;
-    }
-    if (values.temperature === undefined) {
-      return 'MACHINE_CONNECT.NOT_YET';
-    }
-    return this.bluetooth() ? '' : undefined;
+  private temperatureRow(temperature: number | undefined): ReportRow {
+    return {
+      key: 'MACHINE_CONNECT.TEMPERATURE',
+      value: figureOf(temperature, '°C', this.language()),
+    };
   }
 
   protected focusTitle(): void {

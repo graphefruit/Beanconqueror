@@ -17,8 +17,8 @@ app-filter-strip {
   margin-block: calc(var(--bq-space-1) / -2) var(--bq-space-1);
 }
 
-app-detail-group > app-fold-section.burrs:first-child {
-  display: block;
+// Where no strip lies between it and the heading.
+app-fold-section.burrs:first-child {
   margin-block-start: var(--bq-space-3);
 }
 
@@ -150,8 +150,16 @@ app-detail-group > app-fold-section.burrs:first-child {
     font-size: 1rem;
     line-height: 1.3;
     white-space: normal;
-    overflow-wrap: anywhere;
   }
+}
+
+// A grind size in words may be one long word.
+.line.wordy .last,
+.use app-star-text,
+.best.wordy .bq-figure {
+  @include hyphens.long-words;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .brew-count {
@@ -160,7 +168,10 @@ app-detail-group > app-fold-section.burrs:first-child {
 
 // All below each other, the values at the start.
 :host(.large) {
-  .bean {
+  .bean,
+  .line.wordy .last,
+  .use app-star-text,
+  .best.wordy .bq-figure {
     @include hyphens.long-words(6);
   }
 

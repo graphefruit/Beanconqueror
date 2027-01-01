@@ -1,5 +1,4 @@
 import {
-  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -31,8 +30,12 @@ export interface StepRow {
   readonly state: StepState;
   /** The key of the word for the state; empty for none. */
   readonly stateKey: string;
+  /** The keys of all it may say there: the longest has its room from the start. */
+  readonly stateKeys?: readonly string[];
   /** A value the step found, below its name. */
   readonly detail?: string;
+  /** What it may find: the highest of them has its room from the start, so nothing moves. */
+  readonly details?: readonly string[];
   /** How far the step is; shown while it runs. */
   readonly count?: { readonly done: number; readonly total: number };
 }
@@ -61,14 +64,13 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
   ],
   host: {
     '[class.large-text]': 'largeText()',
-    '[class.roomy]': 'roomForDetails()',
   },
   styleUrl: './step-list.component.scss',
   template: `
     <!-- WebKit takes a list without markers for none, unless it has its role. -->
     <ol role="list" [attr.aria-label]="label()">
       @for (step of rows(); track step.key) {
-        <li [class]="step.state">
+        <li [class]="step.state" [class.changes]="step.stateKeys">
           @if (step.icon) {
             <ion-icon [name]="step.icon" aria-hidden="true" />
           } @else {
@@ -76,7 +78,9 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
           }
           <!-- The spaces keep its parts words of their own for screen readers. -->
           <span class="words">
-            <span class="step">{{ step.key | translate }}</span>&ngsp;
+            <span class="step"
+              ><span>{{ step.key | translate }}</span></span
+            >&ngsp;
             @if (step.stateKey) {
               <span class="state">{{ step.stateKey | translate }}</span>&ngsp;
             }
@@ -92,9 +96,32 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
           }
           @if (step.detail) {
             <!-- "0.0 bar" is not turned round in a line from right to left. -->
-            <span class="detail"
+            <span class="found detail"
               ><bdi>{{ step.detail }}</bdi></span
             >
+          }
+          @if (step.stateKeys || step.details) {
+            <!-- The row at its highest, unseen: what it has to spare stays below its last line. -->
+            <span class="room" aria-hidden="true">
+              <span class="words">
+                <span
+                  class="step"
+                  [attr.data-text]="step.key | translate"
+                ></span>
+                <span class="state">
+                  @for (key of step.stateKeys ?? [step.stateKey]; track key) {
+                    <span [attr.data-text]="key | translate"></span>
+                  }
+                </span>
+              </span>
+              @if (step.details) {
+                <span class="found">
+                  @for (text of step.details; track text) {
+                    <span [attr.data-text]="text"></span>
+                  }
+                </span>
+              }
+            </span>
           }
         </li>
       }
@@ -105,10 +132,6 @@ export class StepListComponent {
   public readonly steps = input.required<readonly StepRow[]>();
   /** The name of the list, where no heading names it. */
   public readonly label = input<string | null>(null);
-  /** Each step has room for its detail from the start, so nothing moves as one comes. */
-  public readonly roomForDetails = input(false, {
-    transform: booleanAttribute,
-  });
 
   protected readonly largeText = largeTextOfApp();
   protected readonly rows = computed(() =>

@@ -33,11 +33,7 @@ export interface ReportRow {
   imports: [TranslatePipe, DetailGroupComponent, SentenceComponent],
   styleUrl: './reported-values.component.scss',
   template: `
-    <app-detail-group
-      rows
-      icon="beanconqueror-nodo-gauge"
-      [heading]="heading() | translate"
-    >
+    <app-detail-group rows [icon]="icon()" [heading]="heading() | translate">
       @for (row of rows(); track row.key) {
         <div class="entry">
           <span class="words">{{ row.key | translate }}</span>
@@ -76,6 +72,7 @@ export interface ReportRow {
 })
 export class ReportedValuesComponent {
   public readonly rows = input.required<readonly ReportRow[]>();
+  public readonly icon = input('beanconqueror-nodo-gauge');
   /** The key of its heading. */
   public readonly heading = input('MACHINE_CONNECT.TELLS_NOW');
   /** The key of a sentence below them; anything else there is the content. */

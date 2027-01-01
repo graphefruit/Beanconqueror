@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Platform } from '@ionic/angular';
 
-import { Subscription, timer } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
@@ -11,11 +11,7 @@ import {
   FoundMachine,
   MachineLink,
 } from '../../../services/machine-link.service';
-import {
-  BluetoothValues,
-  MachineReading,
-  TEMPERATURE_MS,
-} from '../../../services/move2-reading';
+import { MachineReading } from '../../../services/move2-reading';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { NearbyState } from '../../equipment/nearby-devices.component';
 
@@ -33,15 +29,11 @@ export class BluetoothMachine {
 
   private readonly chosen = signal<FoundMachine | undefined>(undefined);
   private readonly now = signal<NearbyState>('none');
-  private readonly reported = signal<BluetoothValues | undefined>(undefined);
+  private readonly reported = signal<number | undefined>(undefined);
   public readonly machine = this.chosen.asReadonly();
   public readonly state = this.now.asReadonly();
-  /** What it reports now; undefined while it is not connected. */
-  public readonly values = this.reported.asReadonly();
-
-  /** It reports, but no temperature yet, which comes apart; stays so once it has come. */
-  private readonly late = signal(false);
-  public readonly isTemperatureLate = this.late.asReadonly();
+  /** What it reports now; undefined before a shot runs and while it is not connected. */
+  public readonly temperature = this.reported.asReadonly();
 
   private reading?: Subscription;
   /** Connects to the chosen machine once more. */
@@ -83,7 +75,6 @@ export class BluetoothMachine {
     this.again = () => {
       this.rest();
       this.reported.set(undefined);
-      this.late.set(false);
       this.now.set('connecting');
       this.isInterrupted = this.away.size > 0;
       if (this.isInterrupted) {
@@ -126,31 +117,17 @@ export class BluetoothMachine {
   private follow(told: MachineReading): void {
     switch (told.state) {
       case 'connecting':
-      case 'linked':
         return;
       case 'connected':
-        if (this.now() !== 'connected') {
-          this.reading?.add(
-            timer(TEMPERATURE_MS).subscribe(() =>
-              this.late.set(this.reported()?.temperature === undefined),
-            ),
-          );
-        }
         this.wasThere = true;
-        this.reported.set(told.values);
+        this.reported.set(told.temperature);
         this.now.set('connected');
         return;
       default:
         this.rest();
         this.reported.set(undefined);
         // Once it was there the user has the right one, whatever it does now.
-        this.now.set(
-          this.wasThere
-            ? 'lost'
-            : told.state === 'silent'
-              ? 'silent'
-              : 'failed',
-        );
+        this.now.set(this.wasThere ? 'lost' : 'failed');
     }
   }
 }
