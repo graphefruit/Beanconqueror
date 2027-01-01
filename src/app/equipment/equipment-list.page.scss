@@ -17,6 +17,11 @@ app-split-view {
   contain: layout;
 }
 
+// Without the search the first card is as far below the bar as below the search.
+app-list-head:not(.searchable):not(:has(+ app-virtual-list app-empty-state)) {
+  margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
 div.pane-empty {
   display: flex;
   flex-direction: column;

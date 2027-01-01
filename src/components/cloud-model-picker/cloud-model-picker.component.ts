@@ -10,6 +10,7 @@ import {
   linkedSignal,
   resource,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -43,6 +44,7 @@ import {
 import { SaveLineComponent } from '../ui/save-line/save-line.component';
 import { SheetEdgeComponent } from '../ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
+import { openAtChosen } from '../ui/sheet/open-at-chosen';
 import { closeSheet } from '../ui/sheet/open-sheet';
 
 /** What the sheet needs to list the models of a provider. */
@@ -153,7 +155,15 @@ export class CloudModelPickerComponent {
     );
   }
 
+  private readonly content = viewChild(IonContent, {
+    read: ElementRef<HTMLIonContentElement>,
+  });
+
   public constructor() {
+    // Its row is there once the models are loaded.
+    openAtChosen(this.content, () =>
+      this.models.hasValue() ? this.value() : undefined,
+    );
     effect(() => {
       this.host.nativeElement
         .closest('ion-modal')

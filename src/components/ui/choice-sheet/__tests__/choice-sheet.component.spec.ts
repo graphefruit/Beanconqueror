@@ -173,6 +173,69 @@ describe('ChoiceSheetComponent', () => {
   });
 });
 
+describe('ChoiceSheetComponent with more values than fit', () => {
+  async function frames(count: number): Promise<void> {
+    for (let i = 0; i < count; i++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+
+  /** Opens it with the row chosen; tells how far it is from the middle and how far it scrolled. */
+  async function opened(chosen: number) {
+    const page = document.createElement('div');
+    page.style.cssText =
+      'position: fixed; inset: 0; height: 400px; display: none; flex-direction: column';
+    document.body.append(page);
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(ChoiceSheetComponent<number>);
+    fixture.componentRef.setInput('title', 'Currency');
+    fixture.componentRef.setInput(
+      'options',
+      Array.from({ length: 187 }, (_, value) => ({
+        value,
+        label: `Currency ${value}`,
+      })),
+    );
+    fixture.componentRef.setInput('value', chosen);
+    const element = fixture.nativeElement as HTMLElement;
+    element.style.display = 'contents';
+    page.append(element);
+    await fixture.whenStable();
+    // Ionic shows a sheet some frames after it has rendered what is in it.
+    await frames(3);
+    page.style.display = 'flex';
+    const content = element.querySelector('ion-content');
+    const scroller = await content.getScrollElement();
+    await frames(20);
+    await fixture.whenStable();
+    const row = element
+      .querySelectorAll('ion-radio')
+      [chosen].getBoundingClientRect();
+    const shown = scroller.getBoundingClientRect();
+    const result = {
+      off: Math.abs((row.top + row.bottom - shown.top - shown.bottom) / 2),
+      scrolled: scroller.scrollTop,
+      isLined: element
+        .querySelector('app-sheet-edge span')
+        .classList.contains('more'),
+    };
+    page.remove();
+    return result;
+  }
+
+  it('opens at the chosen one', async () => {
+    const { off, scrolled, isLined } = await opened(120);
+    expect(scrolled).toBeGreaterThan(0);
+    expect(off).toBeLessThan(2);
+    // Rows lie above it from the first moment on.
+    expect(isLined).toBeTrue();
+  });
+
+  it('opens at its start where the chosen one is in sight there', async () => {
+    expect((await opened(1)).scrolled).toBe(0);
+  });
+});
+
 describe('choiceLabel', () => {
   it('names the chosen value, or shows the value without an option', () => {
     expect(choiceLabel(OPTIONS, 'DARK')).toBe('DARK_KEY');

@@ -6,6 +6,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import english from '../../../../assets/i18n/en.json';
 import { accessibleName } from '../../../../test-utils/accessible-name';
+import { hardwareBack } from '../../../../test-utils/hardware-back';
 import {
   FilterSheetComponent,
   FilterSheetModel,
@@ -42,6 +43,8 @@ const MODEL: FilterSheetModel = {
 describe('the head and the pages of FilterSheetComponent', () => {
   let fixture: ComponentFixture<FilterSheetComponent>;
 
+  let back: ReturnType<typeof hardwareBack>;
+
   const element = () => fixture.nativeElement as HTMLElement;
   const find = (selector: string) =>
     element().querySelector<HTMLElement>(selector);
@@ -77,6 +80,7 @@ describe('the head and the pages of FilterSheetComponent', () => {
     });
     TestBed.inject(TranslateService).setTranslation('en', english);
     TestBed.inject(TranslateService).use('en');
+    back = hardwareBack();
     fixture = TestBed.createComponent(FilterSheetComponent);
     fixture.componentRef.setInput('model', MODEL);
     fixture.componentRef.setInput('state', START);
@@ -113,6 +117,34 @@ describe('the head and the pages of FilterSheetComponent', () => {
     await tap(find('app-sheet-head .back'));
     expect(head()).toEqual(['Sort and filter', 'Close']);
   });
+
+  for (const way of ['Android back', 'Escape']) {
+    it(`leads one level up with ${way}, and then leaves the sheet to Ionic`, async () => {
+      // Ionic closes the sheet with a listener on the document.
+      const ionic = jasmine.createSpy('ionic');
+      document.addEventListener('keydown', ionic);
+      const press = () => {
+        if (way === 'Android back') {
+          return back.press();
+        }
+        ionic.calls.reset();
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        return ionic.calls.any() ? 'passed on' : 'taken';
+      };
+      try {
+        await tap(rowOf('Roaster'));
+        expect(press()).toBe('taken');
+        await fixture.whenStable();
+        expect(head()).toEqual(['Sort and filter', 'Close']);
+        expect(await isFocused(rowOf('Roaster'))).toBeTrue();
+        expect(press()).toBe('passed on');
+      } finally {
+        document.removeEventListener('keydown', ionic);
+      }
+    });
+  }
 
   it('says in words what is chosen of a property whose values are no options', async () => {
     const chosen = () =>
