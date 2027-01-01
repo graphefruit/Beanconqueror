@@ -116,7 +116,7 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
           </ion-item>
         </ion-list>
         @for (group of groups(); track group.maker) {
-          <h2 class="bq-section-title" [id]="headIds + $index">
+          <h2 class="bq-section-title maker" [id]="headIds + $index">
             {{ group.maker }}
           </h2>
           <div role="group" [attr.aria-labelledby]="headIds + $index">
@@ -147,6 +147,13 @@ function groups(models: readonly MillModel[], language: string): MakerGroup[] {
     </ion-content>
   `,
   styles: `
+    /* A line ends the group before it, as wide as the lines between the rows. */
+    .maker {
+      margin-inline: calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);
+      padding-inline: calc(var(--bq-space-1) * 2.5);
+      border-block-start: 1px solid var(--bq-border-subtle);
+    }
+
     .empty {
       margin: var(--bq-space-4) var(--bq-gutter);
       font-size: var(--bq-type-caption);

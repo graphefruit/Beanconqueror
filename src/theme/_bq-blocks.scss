@@ -2101,9 +2101,16 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-weight: 400;
       }
 
+      // 12 above and below the words, 2 between name and hint.
       &.bq-choice-rows {
         ion-item {
-          --min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-1));
+          --min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-3));
+          --padding-top: var(--bq-space-3);
+          --padding-bottom: var(--bq-space-3);
+        }
+
+        .hint {
+          margin-block-start: calc(var(--bq-space-1) / 2);
         }
 
         .label {
