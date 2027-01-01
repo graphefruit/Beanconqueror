@@ -147,7 +147,11 @@ export class MachineTestSheetComponent {
             : []),
         ],
       },
-    ].map((step) => ({ ...step, stateKey: STATE_KEYS[step.state] })),
+    ].map((step) => ({
+      ...step,
+      stateKey: STATE_KEYS[step.state],
+      stateKeys: Object.values(STATE_KEYS),
+    })),
   );
 
   private bluetooth?: Subscription;

@@ -30,6 +30,8 @@ export interface StepRow {
   readonly state: StepState;
   /** The key of the word for the state; empty for none. */
   readonly stateKey: string;
+  /** The keys of all it may say there: the longest has its room from the start. */
+  readonly stateKeys?: readonly string[];
   /** A value the step found, below its name. */
   readonly detail?: string;
   /** What it may find: the highest of them has its room from the start, so nothing moves. */
@@ -76,9 +78,22 @@ const ICONS: Readonly<Record<Exclude<StepState, 'running'>, string>> = {
           }
           <!-- The spaces keep its parts words of their own for screen readers. -->
           <span class="words">
-            <span class="step">{{ step.key | translate }}</span>&ngsp;
+            <span
+              class="step"
+              [attr.data-text]="step.stateKeys ? (step.key | translate) : null"
+              ><span>{{ step.key | translate }}</span></span
+            >&ngsp;
             @if (step.stateKey) {
-              <span class="state">{{ step.stateKey | translate }}</span>&ngsp;
+              <span class="state"
+                ><span>{{ step.stateKey | translate }}</span>
+                @for (key of step.stateKeys; track key) {
+                  <span
+                    class="room"
+                    aria-hidden="true"
+                    [attr.data-text]="key | translate"
+                  ></span>
+                }</span
+              >&ngsp;
             }
           </span>
           @if (step.count; as count) {

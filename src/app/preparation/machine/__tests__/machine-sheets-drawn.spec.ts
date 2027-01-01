@@ -208,7 +208,7 @@ describe('MachineStopSheetComponent as it is drawn', () => {
     @if (isOpen()) {
       <app-machine-test-sheet
         name="Sanremo YOU"
-        reading="values"
+        [reading]="reading()"
         [preparation]="preparation"
       />
     }
@@ -216,6 +216,7 @@ describe('MachineStopSheetComponent as it is drawn', () => {
 })
 class TestHostComponent {
   public readonly width = signal(320);
+  public readonly reading = signal<'values' | 'shot'>('values');
   /** It reads as soon as it is there. */
   public readonly isOpen = signal(false);
   public readonly preparation: IPreparation;
@@ -241,6 +242,7 @@ describe('MachineTestSheetComponent as it is drawn', () => {
         useValue: {
           reachable: () => new Promise((resolve) => (answer = resolve)),
           readValues: () => new Promise((resolve) => (report = resolve)),
+          lastShotReadable: () => new Promise((resolve) => (report = resolve)),
         },
       },
     ]),
@@ -255,32 +257,57 @@ describe('MachineTestSheetComponent as it is drawn', () => {
     await part.drawn();
   }
 
-  const ENDS: [string, string, unknown][] = [
-    ['values', 'ok', { pressure: 10.4, temperature: 117 }],
-    ['no values', 'ok', undefined],
-    ['a machine that is off', 'no', undefined],
-    ['no access to the Wi-Fi', 'blocked', undefined],
+  const ENDS: ['values' | 'shot', string, string, unknown][] = [
+    ['values', 'values', 'ok', { pressure: 10.4, temperature: 117 }],
+    ['values', 'no values', 'ok', undefined],
+    ['values', 'a machine that is off', 'no', undefined],
+    ['values', 'no access to the Wi-Fi', 'blocked', undefined],
+    ['shot', 'a last shot', 'ok', true],
+    ['shot', 'no last shot', 'ok', false],
   ];
-  for (const [width, textSize] of SIZES) {
-    for (const [name, reachable, values] of ENDS) {
+  const TEST_SIZES = [
+    ...SIZES,
+    [320, 110],
+    [320, 115],
+    [320, 125],
+    [360, 115],
+    [360, 125],
+    [375, 150],
+    [390, 125],
+  ] as const;
+  /** Where the names of the steps and the key below them stand. */
+  const places = () =>
+    [...part.all('.step'), part.find('.again')].map(
+      (each) => part.place(each).top,
+    );
+
+  for (const [width, textSize] of TEST_SIZES) {
+    for (const [reading, name, reachable, values] of ENDS) {
       it(`is as high from the start as with ${name}, at ${width} and ${textSize} %`, async () => {
         await part.resize(width, textSize);
         refreshTextScale(document);
+        part.host.reading.set(reading);
         part.host.isOpen.set(true);
         await settle();
-        const before = part.place('.again').top;
+        const before = places();
+        const expectSamePlaces = (when: string) => {
+          for (const [at, place] of places().entries()) {
+            expect(Math.abs(place - before[at]))
+              .withContext(`${when}, place ${at}`)
+              .toBeLessThanOrEqual(1);
+          }
+        };
 
         answer(reachable);
         await settle();
+        expectSamePlaces('once it is reached or not');
         if (reachable === 'ok') {
           report(values);
           await settle();
+          expectSamePlaces('once it has reported or not');
         }
 
-        expect(part.find('.detail')).toBeTruthy();
-        expect(Math.abs(part.place('.again').top - before)).toBeLessThanOrEqual(
-          1,
-        );
+        expect(part.find('.done, .failed')).toBeTruthy();
       });
     }
   }

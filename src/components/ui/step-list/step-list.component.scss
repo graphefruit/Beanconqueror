@@ -1,5 +1,4 @@
 :host {
-  container-type: inline-size;
   display: block;
 }
 
@@ -50,14 +49,52 @@ app-busy-mark {
   line-height: 1.3;
   overflow-wrap: break-word;
   hyphens: manual;
+
+  // It is strong while the step runs, and may need a line more then: as long as its state may
+  // change, it has that room.
+  &[data-text] {
+    display: grid;
+
+    &::after {
+      content: attr(data-text);
+      font-weight: 650;
+      visibility: hidden;
+    }
+
+    > span,
+    &::after {
+      grid-area: 1 / 1;
+      min-inline-size: 0;
+    }
+  }
 }
 
 .state {
+  display: grid;
   max-inline-size: 100%;
   color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   overflow-wrap: break-word;
+
+  // At the end of the line, also where the longest word takes the next one.
+  &:has(.room) {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  > span {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+
+  .room {
+    font-weight: 600;
+
+    &::after {
+      content: attr(data-text);
+    }
+  }
 }
 
 .count,
@@ -127,19 +164,8 @@ app-busy-mark {
   }
 }
 
-// On a narrow screen the longest state still fits beside the name, so its row keeps its height.
-@container (max-width: 330px) {
-  .failed .state {
-    font-size: var(--bq-type-label);
-  }
-}
-
 // The sign stays beside the name, the state takes the next line.
 :host(.large-text) {
-  .state {
-    min-block-size: calc(var(--bq-leading-caption) * var(--bq-type-caption));
-  }
-
   .words {
     display: contents;
   }
@@ -148,14 +174,12 @@ app-busy-mark {
   .state {
     grid-column: 2;
     inline-size: auto;
+    margin-inline-start: 0;
+    text-align: start;
     // Only a word that is wider than its line is parted.
     hyphens: auto;
     hyphenate-limit-chars: 12 4 4;
     -webkit-hyphenate-limit-before: 4;
     -webkit-hyphenate-limit-after: 4;
-  }
-
-  .failed .state {
-    font-size: var(--bq-type-label);
   }
 }
