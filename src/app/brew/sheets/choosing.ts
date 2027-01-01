@@ -1,4 +1,4 @@
-import { computed, ElementRef, inject, signal } from '@angular/core';
+import { computed, inject, signal } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -16,11 +16,9 @@ import type { ChangedOf } from '../../../stores/brews/changed-value-rules';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
 import { BrewFormChange } from '../brew-form/brew-form-change';
 import { BurrInstalling } from '../brew-form/burr-installing';
-import { FormFocus } from '../brew-form/form-focus';
 import { APPLY_ROLE, ChangeSheetComponent } from './change-sheet.component';
 
-/** Resolves to true where the focus has gone to the line that tells of it. */
-export type Choose = (choice: Choice) => Promise<boolean>;
+export type Choose = (choice: Choice) => Promise<void>;
 
 /** A rule, and then others for the values that somebody takes in the place of their own. */
 function ruleOf(choice: Choice, taken: readonly ChangedOf[]): HeldRule {
@@ -41,17 +39,15 @@ function ruleOf(choice: Choice, taken: readonly ChangedOf[]): HeldRule {
 /**
  * Makes a choice for the brew. One that moves something else shows that first, and only "Apply"
  * changes the brew and its machine; whatever else closes the sheet leaves both as they are, also
- * a brew that begins meanwhile. To be called in the injection context of the form.
+ * a brew that begins meanwhile. What has changed is said, as the focus goes back to the row. To be called in the injection context of the form.
  */
 export function injectChoose(above?: HTMLElement): Choose {
   const brew = inject(BrewEntryState);
   const change = inject(BrewFormChange);
   const burrs = inject(BurrInstalling);
   const announcer = inject(Announcer);
-  const focus = inject(FormFocus);
   const modals = inject(ModalController);
   const tablet = inject(TabletLayoutService).tablet;
-  const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   return async (choice) => {
     const taken = signal<readonly ChangedOf[]>([]);
@@ -76,7 +72,7 @@ export function injectChoose(above?: HTMLElement): Choose {
         ...(above && { above }),
       });
       if (role !== APPLY_ROLE) {
-        return false;
+        return;
       }
     }
     // Without a sheet somebody is still at what was tapped.
@@ -84,14 +80,9 @@ export function injectChoose(above?: HTMLElement): Choose {
     if (isDone && choice.of === 'mill') {
       void burrs.tell();
     }
-    const isToldOf = isDone && asks && change.told() !== undefined;
-    if (isToldOf) {
-      focus.leadTo(
-        () =>
-          page.querySelector<HTMLElement>('app-note-line button.words') ??
-          focus.title(),
-      );
+    const line = isDone ? change.told()?.line : undefined;
+    if (line) {
+      announcer.announce(`${line.title}. ${line.more}`);
     }
-    return isToldOf;
   };
 }

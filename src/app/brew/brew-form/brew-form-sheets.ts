@@ -15,6 +15,7 @@ import { leaveField } from '../../../services/a11y/leave-field';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
 import { BREW_SESSION } from './brew-form-session';
+import { BurrInstalling } from './burr-installing';
 import { choiceKey } from './choice-key';
 import { FormFocus } from './form-focus';
 import { injectBarInUse } from './form-foot';
@@ -74,6 +75,7 @@ export class BrewFormSheets {
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(BREW_SESSION);
   private readonly focus = inject(FormFocus);
+  private readonly burrs = inject(BurrInstalling);
   private readonly modals = inject(ModalController);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -120,6 +122,7 @@ export class BrewFormSheets {
       if (!loaded || shown.isOver || this.destroyRef.destroyed) {
         return false;
       }
+      this.burrs.hush();
       const above = this.barInUse();
       const isLedElsewhere = await runInInjectionContext(this.injector, () =>
         loaded.open({

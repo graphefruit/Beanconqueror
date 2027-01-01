@@ -16,6 +16,7 @@ import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import {
   activeBurrs,
   burrOfBrew,
+  burrText,
   installedBurr,
 } from '../../../stores/mills/burr-rules';
 import { MillCommands } from '../../../stores/mills/mill-commands';
@@ -78,7 +79,7 @@ export class BurrInstalling {
       ? {
           mill: mill.config.uuid,
           burr: burr.config.uuid,
-          name: burr.name?.trim() || this.text('MILL_BURR_UNNAMED'),
+          name: burrText(burr, this.text),
           before,
         }
       : undefined;
@@ -87,13 +88,13 @@ export class BurrInstalling {
   /** The name of the burrs that were installed with the last choice; '' for none. */
   public readonly installed = computed(() => {
     const done = this.done();
-    return done && done.with === this.lastChoice() ? done.offer.name : '';
+    return done?.with && done.with === this.millChoice() ? done.offer.name : '';
   });
 
   constructor() {
     effect(() => {
-      if (isUnderWay(this.session.state())) {
-        untracked(() => this.toasts.closeToast(BURR_OFFER));
+      if (!this.offer()) {
+        untracked(() => this.hush());
       }
     });
   }
@@ -102,7 +103,6 @@ export class BurrInstalling {
   public async tell(): Promise<void> {
     const offer = this.offer();
     if (!offer) {
-      this.toasts.closeToast(BURR_OFFER);
       return;
     }
     const isWanted = await this.toasts.showActionToast(
@@ -121,7 +121,7 @@ export class BurrInstalling {
     }
   }
 
-  /** The message would lie over the list of the grinders, which offers the same. */
+  /** The message would lie over a sheet; the list of the grinders offers the same. */
   public hush(): void {
     this.toasts.closeToast(BURR_OFFER);
   }
@@ -129,8 +129,8 @@ export class BurrInstalling {
   public async install(): Promise<void> {
     const offer = this.offer();
     if (offer && (await this.mills.installBurr(offer.mill, offer.burr))) {
-      this.done.set({ offer, with: this.lastChoice() });
-      this.toasts.closeToast(BURR_OFFER);
+      this.done.set({ offer, with: this.millChoice() });
+      this.hush();
       this.announcer.announce(
         this.text('MILL_BURR_NOW_INSTALLED', { name: offer.name }),
       );
@@ -140,15 +140,19 @@ export class BurrInstalling {
   /** To be asked before the last choice is taken back; the burrs before go back in with it. */
   public takeBack(): void {
     const done = this.done();
-    this.toasts.closeToast(BURR_OFFER);
+    this.hush();
     if (this.installed() && done) {
       this.done.set(undefined);
       void this.mills.installBurr(done.offer.mill, done.offer.before);
     }
   }
 
-  /** What it found stays the same object, whatever is typed since. */
-  private lastChoice(): object | undefined {
-    return this.brew.entry().draft.change?.before;
+  /**
+   * The last choice, if it was of a grinder or its burrs. What it has found stays the same object,
+   * whatever is typed since.
+   */
+  private millChoice(): object | undefined {
+    const { change } = this.brew.entry().draft;
+    return change?.of === 'mill' ? change.before : undefined;
   }
 }

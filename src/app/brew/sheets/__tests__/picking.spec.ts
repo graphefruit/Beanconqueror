@@ -12,6 +12,7 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
+import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
 import { BrewNewPage } from '../../brew-form/brew-new.page';
 // In the app they load with the first tap, and no case is to wait for that.
 import '../method';
@@ -142,6 +143,23 @@ describe('the list of a method or a grinder for a brew', () => {
     sheets.open.forEach((sheet) => sheet.tap('Apply'));
     await settled();
     expect(values().mill).toBe('added');
+  });
+
+  it('has the archive open where the chosen one is in there', async () => {
+    await open('mill');
+    sheets.top.find('app-sheet-head button').click();
+    await settled();
+    form.get(BrewEntryEditor).chooseMill('comandante');
+    form.setUp({
+      mills: [mill('comandante', { finished: true }), mill('niche')] as never,
+    });
+    await settled();
+    form.find('app-brew-choice button.mill').click();
+    await settled(() => sheets.open.length > 0);
+
+    const chosen = rows().find((row) => row.ariaChecked === 'true');
+    expect(chosen?.textContent).toContain('comandante');
+    expect(chosen?.closest('app-fold-section')).not.toBeNull();
   });
 
   it('can be searched once it is long, and says where nothing is found', async () => {

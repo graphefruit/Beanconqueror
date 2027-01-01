@@ -16,6 +16,7 @@ import {
   bean,
   brewAt,
   kitchen,
+  mill,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
@@ -25,6 +26,7 @@ import {
   provideQuietChoices,
 } from '../../brew-form/__tests__/held-brew';
 import { BrewFormFacts } from '../../brew-form/brew-form-facts';
+import { BREW_SESSION } from '../../brew-form/brew-form-session';
 import { FormFocus } from '../../brew-form/form-focus';
 import { open as openAnotherBean } from '../another-bean';
 import { open as openBean } from '../bean';
@@ -32,7 +34,11 @@ import type { SheetAsked } from '../sheet-opener';
 
 describe('the beans of a brew in their sheet', () => {
   const BEANS = [bean('brazil'), bean('kenya'), bean('sidamo', true)];
-  let asked: { inputs: ChooserInputs['bean']; above?: HTMLElement }[];
+  let asked: {
+    inputs: ChooserInputs['bean'];
+    above?: HTMLElement;
+    end?: AbortSignal;
+  }[];
   /** What somebody answers, one sheet after the other. */
   let answers: (
     EntityChoice | undefined | ((blend: Blend) => EntityChoice | undefined)
@@ -60,6 +66,7 @@ describe('the beans of a brew in their sheet', () => {
         provideQuietChoices(),
         { provide: ElementRef, useValue: new ElementRef(page) },
         { provide: FormFocus, useValue: { leadTo } },
+        { provide: BREW_SESSION, useFactory: () => brew.session },
         {
           provide: Announcer,
           useValue: { announce: (text: string) => said.push(text) },
@@ -69,6 +76,8 @@ describe('the beans of a brew in their sheet', () => {
           useFactory: () => ({
             beans: () => inBrew().map((name) => lineOf(name)),
             words: () => ({ t: fileTranslator(german), language: 'de' }),
+            mill: () => mill('niche'),
+            lastGrindOn: () => '14,5',
           }),
         },
         {
@@ -78,9 +87,10 @@ describe('the beans of a brew in their sheet', () => {
               kind: string,
               inputs: ChooserInputs['bean'],
               above?: HTMLElement,
+              end?: AbortSignal,
             ) => {
               expect(kind).toBe('bean');
-              asked.push({ inputs, above });
+              asked.push({ inputs, above, end });
               const answer = answers.shift();
               return Promise.resolve(
                 typeof answer === 'function' ? answer(inputs.blend) : answer,
@@ -129,6 +139,7 @@ describe('the beans of a brew in their sheet', () => {
     expect(asked[0].inputs).toEqual({
       selectedValues: ['brazil'],
       showFinished: false,
+      last: '14,5',
       keys: [
         {
           press: 'another',
@@ -190,6 +201,21 @@ describe('the beans of a brew in their sheet', () => {
     expect(leadTo).toHaveBeenCalledTimes(1);
   });
 
+  it('names the dose, and not what went into the grinder', async () => {
+    hold();
+    brew.editor.addBean('kenya');
+    brew.editor.weighBean(0, 'bean_weight_in', 13.3);
+    brew.editor.weighBean(0, 'grind_weight', 12);
+    answers = [
+      (blend) => {
+        expect(blend.beans()[0].facts[0]).toBe('Dosis 12\u00a0g');
+        return undefined;
+      },
+    ];
+    await chooseBean();
+    expect(asked.length).toBe(1);
+  });
+
   it('takes one out of several, which is said', async () => {
     hold();
     brew.editor.addBean('kenya');
@@ -218,14 +244,12 @@ describe('the beans of a brew in their sheet', () => {
       // Back to all of them.
       { uuids: [], pressed: 'back' },
       swaps,
-      undefined,
-      swaps,
       { uuids: ['sidamo'] },
     ];
 
     await chooseBean();
 
-    expect(asked.length).toBe(6);
+    expect(asked.length).toBe(4);
     const { title, lead, excluded } = asked[1].inputs;
     expect(title).toBe('Bohne tauschen');
     expect(sentenceText(lead)).toBe('Statt kenya. Die Mengen bleiben stehen.');
@@ -233,9 +257,34 @@ describe('the beans of a brew in their sheet', () => {
     expect(inBrew()).toEqual(['brazil', 'sidamo']);
     expect(doses()).toEqual([16, 6]);
 
+    // What was typed since stays, for both of them.
+    brew.editor.type('grind_weight', '17', 0);
+    brew.editor.type('grind_weight', '7', 1);
     brew.editor.undoChoice();
     expect(inBrew()).toEqual(['brazil', 'kenya']);
-    expect(doses()).toEqual([16, 6]);
+    expect(doses()).toEqual([17, 7]);
+    expect(brew.text('grind_weight')).toBe('24');
+  });
+
+  it('closes with the ✕ of the sheet for another one, and with the start of the brew', async () => {
+    hold();
+    brew.editor.addBean('kenya');
+    answers = [{ uuids: [], pressed: swapKey(1) }, undefined];
+    await chooseBean();
+    expect(asked.length).toBe(2);
+
+    answers = [
+      (blend) => {
+        brew.session.start();
+        TestBed.tick();
+        blend.remove(1);
+        return undefined;
+      },
+    ];
+    await chooseBean();
+    expect(asked[2].end.aborted).toBeTrue();
+    expect(inBrew()).toEqual(['brazil', 'kenya']);
+    expect(said).toEqual([]);
   });
 
   it('offers no other bean where every one is in the brew', async () => {

@@ -87,6 +87,11 @@ app-thumb {
   }
 }
 
+.live {
+  font-weight: 600;
+  color: var(--bq-text-primary);
+}
+
 .end {
   flex: none;
   max-width: 45%;
@@ -124,10 +129,16 @@ app-thumb {
   }
 
   .words {
-    flex-basis: 70%;
+    flex-basis: calc(100% - 3rem);
+  }
+
+  .tick {
+    order: 1;
   }
 
   .end {
+    order: 2;
+    flex-basis: 100%;
     max-width: none;
     text-align: start;
   }

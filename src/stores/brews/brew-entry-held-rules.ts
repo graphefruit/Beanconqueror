@@ -392,7 +392,8 @@ function withValuesBack(held: HeldEntry, step: UndoStep): NextHeld {
   return {
     held: {
       ...held,
-      entry: undone(held.entry, step),
+      // The choice before them was not the last step any more.
+      entry: withoutChange(undone(held.entry, step)),
       undos: omit(held.undos, 'emptied'),
     },
   };

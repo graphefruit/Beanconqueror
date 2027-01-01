@@ -50,9 +50,15 @@ describe('the methods to choose from', () => {
 
   it('say how the machine of the brew stands, and of another that it will connect', () => {
     const machineOf = () => 'Sanremo YOU';
-    const [chosen, other] = notes({ machineOf, stands: 'connected' });
+    const stands = (isThere: boolean) => ({ text: 'connected', isThere });
+    const [chosen, other] = notes({ machineOf, stands: stands(false) });
     expect(chosen.at(-1)).toBe('Sanremo YOU connected');
     expect(other.at(-1)).toBe('BREW_PICK.CONNECTS Sanremo YOU');
+    const [live] = methodPicks(
+      facts({ machineOf, stands: stands(true) }),
+    ).blocks;
+    expect(live.rows[0].live).toBe('Sanremo YOU connected');
+    expect(live.rows[0].notes.length).toBe(1);
     // Of a shot that is over nobody asks.
     expect(notes({ machineOf })[0].length).toBe(1);
   });

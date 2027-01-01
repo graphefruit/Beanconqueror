@@ -31,6 +31,8 @@ export interface ChooserInputs {
     readonly lead?: Sentence;
     /** The beans of a brew, to which each tap adds one. */
     readonly blend?: Blend;
+    /** The last grind size of the chosen one. */
+    readonly last?: string;
     /** What else can be done, at the foot of the sheet. */
     readonly keys?: readonly SheetKey[];
   };
@@ -139,12 +141,13 @@ export class EntityChooser {
    * In the form of a brew: as a sheet, whose code comes with the first tap. `above` is the bar of
    * a brew that runs, which stays in use. Gives what was chosen; undefined when the sheet was
    * closed without a choice, or could not be loaded, which the user is told. A second tap before
-   * the sheet covers what was tapped opens no second one.
+   * the sheet covers what was tapped opens no second one. `end` closes it without a choice.
    */
   public async choose<K extends ChooserKind>(
     kind: K,
     inputs: ChooserInputs[K],
     above?: HTMLElement,
+    end?: AbortSignal,
   ): Promise<EntityChoice | undefined> {
     if (this.isChoosing) {
       return undefined;

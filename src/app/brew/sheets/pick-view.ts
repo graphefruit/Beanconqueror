@@ -10,6 +10,8 @@ export interface PickRow {
   readonly picture?: ListPicture;
   /** Each a line below the name. */
   readonly notes: readonly string[];
+  /** A machine that is connected, led by a dot. */
+  readonly live?: string;
   /** It is what is in the grinder now, said by a sign and this word. */
   readonly mark?: string;
   /** At the end: "last", and below that a value or none. */

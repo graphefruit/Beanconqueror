@@ -5,7 +5,6 @@ import type { BeanLine } from '../../../stores/brews/bean-line-rules';
 import { titleText } from '../../../stores/brews/brew-bean-names';
 import {
   beanPartsOfBrew,
-  doseOfPart,
   type BrewBeanPart,
 } from '../../../stores/brews/brew-bean-rules';
 import { amountText } from '../../../stores/core/value-text';
@@ -20,7 +19,7 @@ function blendBean(
   part: BrewBeanPart | undefined,
   { t, language }: ReturnType<BrewFormFacts['words']>,
 ): BlendBean {
-  const dose = part ? doseOfPart(part) : 0;
+  const dose = part?.grind_weight ?? 0;
   const stock = [line.rest?.short, line.ageShort ?? line.age]
     .filter((text) => !!text)
     .join(' · ');
@@ -53,19 +52,21 @@ export function blendOfOpenBrew(): Blend {
       .beans()
       .map((line, at) => blendBean(line, parts()[at], facts.words())),
   );
-  const say = (key: string, at: number) =>
-    announcer.announce(facts.words().t(key, { bean: beans()[at]?.name ?? '' }));
+  const say = (key: string, bean: string) =>
+    announcer.announce(facts.words().t(key, { bean }));
   return {
     beans,
     inBrew,
     add: (uuid) => {
       if (editor.addBean(uuid)) {
-        say('BEAN_BLEND.ADDED', inBrew().length - 1);
+        say('BEAN_BLEND.ADDED', beans().at(-1)?.name ?? '');
       }
     },
     remove: (at) => {
-      say('BEAN_BLEND.REMOVED', at);
-      editor.removeBean(at);
+      const name = beans()[at]?.name ?? '';
+      if (editor.removeBean(at)) {
+        say('BEAN_BLEND.REMOVED', name);
+      }
     },
   };
 }

@@ -9,6 +9,7 @@ import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import {
   burrOfBrew,
   burrsOf,
+  burrText,
   installedBurr,
   shownBurrName,
 } from '../../../stores/mills/burr-rules';
@@ -29,19 +30,25 @@ import {
   GrindHistorySheetComponent,
 } from './grind-history-sheet.component';
 import type { SheetOpener } from './sheet-opener';
+import { untilBegun, type SheetEnd } from './until-begun';
 
 /** The grind sizes that this bean was brewed with, and what each has brought; a tap takes it. */
 export const open: SheetOpener = async ({ above }) => {
   const takes = inject(ValueTakes);
   const choose = injectChoose(above);
   const { mill } = inject(BrewEntryState).entry().draft.values;
+  // In a brew that runs it can be opened as well, to read and to take one of its own.
+  const isRunning = isUnderWay(inject(BREW_SESSION).state());
+  const { end, stop }: Partial<SheetEnd> = isRunning ? {} : untilBegun();
   const { data, role } = await openSheet<string>(inject(ModalController), {
     component: GrindHistorySheetComponent,
     props: { history: historyNow() },
     tablet: inject(TabletLayoutService).tablet(),
     focus: 'title',
+    ...(end && { end }),
     ...(above && { above }),
   });
+  stop?.();
   if (data === undefined) {
     return false;
   }
@@ -90,17 +97,18 @@ function burrsOfBrew(): Pick<GrindHistoryFacts, 'burrs' | 'others'> {
   if (!mill || !own || burrsOf(mill).length < 2) {
     return {};
   }
+  const { t } = facts.words();
   const installed = installedBurr(mill)?.config.uuid;
   return {
     burrs: {
-      name: own.name,
+      name: burrText(own, t),
       isInstalled: own.config.uuid === installed,
     },
     others: burrsOf(mill)
       .filter((burr) => burr !== own)
       .map(({ config: { uuid }, name, archived }) => ({
         burr: uuid,
-        name,
+        name: burrText({ name }, t),
         isInstalled: uuid === installed,
         isFree: archived !== true && !isLocked,
         brews: facts.grindHistory(uuid),

@@ -71,6 +71,12 @@ import type { PickBlock } from './pick-view';
               @for (note of row.notes; track $index) {
                 &ngsp;<span class="note">{{ note }}</span>
               }
+              @if (row.live; as live) {
+                &ngsp;<span class="note live"
+                  ><span class="bq-dot" aria-hidden="true"></span
+                  >{{ live }}</span
+                >
+              }
               @if (row.mark; as mark) {
                 &ngsp;<span class="note"
                   ><ion-icon

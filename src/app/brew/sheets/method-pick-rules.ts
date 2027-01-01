@@ -21,7 +21,7 @@ export interface MethodPickFacts {
   /** The name of the machine of a method; '' for none. */
   readonly machineOf: (method: Method) => string;
   /** How the machine of the chosen one stands. */
-  readonly stands?: string;
+  readonly stands?: { readonly text: string; readonly isThere: boolean };
   readonly words: SourceWords;
 }
 
@@ -39,22 +39,26 @@ export function methodPicks(facts: MethodPickFacts): PickView {
   };
 }
 
+function lastUseOf(brew: unknown): number | undefined {
+  const last = brew as
+    { readonly config?: { readonly unix_timestamp?: number } } | undefined;
+  return last?.config?.unix_timestamp;
+}
+
 function blockOf(
   method: Method,
   { chosen, usage, machineOf, stands, words }: MethodPickFacts,
 ): PickBlock {
   const { t, formats, now } = words;
   const { uuid } = method.config;
-  const last = usage.get(uuid)?.lastBrew as
-    { readonly config?: { readonly unix_timestamp?: number } } | undefined;
-  const at = last?.config?.unix_timestamp;
+  const at = lastUseOf(usage.get(uuid)?.lastBrew);
   const when = at ? preparationLastUsed(at, t, formats, now) : '';
   const machine = machineOf(method);
   const style = method.style_type ? t(styleKey(method.style_type)) : '';
-  const ofMachine =
-    uuid === chosen
-      ? stands && `${machine} ${stands}`
-      : t('BREW_PICK.CONNECTS', { machine });
+  const isChosen = uuid === chosen;
+  const standing = stands && `${machine} ${stands.text}`;
+  const ofMachine = isChosen ? standing : t('BREW_PICK.CONNECTS', { machine });
+  const isLive = isChosen && stands?.isThere === true;
   return {
     rows: [
       {
@@ -65,8 +69,9 @@ function blockOf(
           [style, when && t('PREPARATION_DETAIL_LAST', { when })]
             .filter((text) => text)
             .join(' · '),
-          ...(machine && ofMachine ? [ofMachine] : []),
+          ...(machine && ofMachine && !isLive ? [ofMachine] : []),
         ].filter((text) => text),
+        ...(machine && isLive && { live: standing }),
       },
     ],
   };

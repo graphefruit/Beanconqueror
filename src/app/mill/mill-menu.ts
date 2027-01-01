@@ -39,6 +39,7 @@ import { DeleteChoice } from '../../stores/delete-flow';
 import { EquipmentRef } from '../../stores/equipment-action-runner';
 import {
   activeBurrs,
+  burrText,
   burrUses,
   installedBurr,
   showsBurrChoice,
@@ -199,7 +200,7 @@ export class MillMenu {
     const installed = installedBurr(mill)?.config.uuid;
     const options = activeBurrs(mill).map((burr) => ({
       value: burr.config.uuid,
-      label: burr.name?.trim() || this.t('MILL_BURR_UNNAMED'),
+      label: burrText(burr, (key) => this.t(key)),
     }));
     const chosen = await this.chooseBurrs(
       this.t('MILL_BURR_CHANGE'),

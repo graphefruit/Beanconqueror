@@ -14,6 +14,7 @@ import { MillCommands } from '../../../../stores/mills/mill-commands';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { tap } from '../../../../test-utils/tap';
 import { DrawnSheets } from '../../sheets/__tests__/drawn-sheets';
+import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormSources } from '../brew-form-sources';
 import { BrewNewPage } from '../brew-new.page';
 import { BURR_OFFER } from '../burr-installing';
@@ -142,6 +143,24 @@ describe('other burrs for a brew', () => {
     expect(form.find('app-note-line').innerText).not.toContain('installed');
 
     tap(form.find('app-note-line'), 'Undo: Grinder changed');
+    await settled();
+    expect(burrOfBrew()).toBe('nitro');
+    expect(row()).toContain('Nitro Blade · installed');
+  });
+
+  it('stay in the grinder where they were installed after another choice', async () => {
+    await chooses('Nitro Blade');
+    answer(false);
+    form.get(BrewEntryEditor).chooseBean('kenya');
+    await settled();
+    await opens();
+    sheets.top.tap('Install Nitro Blade');
+    await settled();
+    await sheets.top.close();
+    await settled();
+    expect(form.find('app-note-line').innerText).not.toContain('installed');
+
+    tap(form.find('app-note-line'), 'Undo: Bean changed');
     await settled();
     expect(burrOfBrew()).toBe('nitro');
     expect(row()).toContain('Nitro Blade · installed');

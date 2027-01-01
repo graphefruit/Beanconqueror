@@ -535,6 +535,61 @@ describe('a choice in the form of a brew', () => {
     expect(brew.text('brew_quantity')).toBe('250');
   });
 
+  it('leaves after any other one exactly what the first has left, before the shot and after it', () => {
+    const CHOICES: Record<string, (brew: HeldBrew) => void> = {
+      bean: ({ editor }) => editor.chooseBean('brazil'),
+      method: ({ editor }) => editor.chooseMethod('v60'),
+      mill: ({ editor }) => editor.chooseMill('comandante'),
+      source: ({ editor }) => editor.chooseSource(BREWS[2]),
+    };
+    for (const isOver of [false, true]) {
+      for (const [first, choose] of Object.entries(CHOICES)) {
+        for (const [second, chooseNext] of Object.entries(CHOICES)) {
+          const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+          if (isOver) {
+            brew.brews({ water: 36 });
+          }
+          choose(brew);
+          const { draft, machine } = brew.state.entry();
+          chooseNext(brew);
+          const context = `${first}, then ${second}, ${isOver ? 'after' : 'before'} the shot`;
+          // One that was there already is no other choice.
+          if (brew.state.entry().draft.change?.before === draft) {
+            brew.editor.undoChoice();
+            const now = brew.state.entry();
+            expect(now.draft.values).withContext(context).toEqual(draft.values);
+            expect(now.machine).withContext(context).toEqual(machine);
+            expect(changed(brew)).withContext(context).toBeUndefined();
+          }
+          TestBed.resetTestingModule();
+        }
+      }
+    }
+  });
+
+  it('of one bean can be taken back after one more was added, and only that', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.addBean('brazil');
+    brew.editor.chooseBean('peru', 1);
+    brew.editor.addBean('sidamo');
+    brew.editor.type('grind_weight', '3', 2);
+    brew.editor.undoChoice();
+    expect(
+      brew.state.entry().draft.values.bean_parts?.map(({ bean }) => bean),
+    ).toEqual(['kenya', 'brazil', 'sidamo']);
+  });
+
+  it('does not come back with values that were emptied, and never costs a shot that was thrown away', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.chooseMill('comandante');
+    brew.editor.emptyPrefilled();
+    expect(brew.editor.takeBack('emptied')).toBeTrue();
+    expect(changed(brew)).toBeUndefined();
+
+    brew.brews({ water: 36 });
+    brew.editor.beginAnew();
+  });
+
   it('of several beans changes the first one, or only the one of its place', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
 

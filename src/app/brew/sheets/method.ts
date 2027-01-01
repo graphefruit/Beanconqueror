@@ -31,6 +31,7 @@ export const open: SheetOpener = async ({ above }) => {
     const { methods, methodUsage, settings } = choice();
     const words = facts.dayWords();
     const usage = methodUsage();
+    const standing = machineStanding();
     return methodPicks({
       open: inListOrder(methods, usage, settings.preparation_sort.OPEN),
       archive:
@@ -40,7 +41,7 @@ export const open: SheetOpener = async ({ above }) => {
       chosen,
       usage,
       machineOf: (method) => machineNameOf(method, words.t),
-      stands: machineStanding()?.state,
+      stands: standing && { text: standing.state, isThere: standing.isThere },
       words,
     });
   });

@@ -1649,7 +1649,6 @@
         "ADD_SAID": "add",
         "ADDED": "{{bean}} added",
         "REMOVED": "{{bean}} removed",
-        "NEW": "New bean",
         "SWAP": "Swap",
         "SWAP_SAID": "Swap {{bean}}",
         "SWAP_TITLE": "Swap bean",
@@ -1659,7 +1658,7 @@
         "ROASTED": "roasted {{date}}",
         "ALL_IN_BREW": "All your beans are in this brew already.",
         "NONE_IN_STOCK": "No other bean in stock.",
-        "NEW": "Create a new bean"
+        "NEW": "New bean"
     },
     "BREW_HEAD": {
         "BEAN_OF": "Bean {{index}} of {{count}}",

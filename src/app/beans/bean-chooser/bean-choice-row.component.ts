@@ -14,6 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import type { IBean } from '../../../interfaces/bean/iBean';
+import { appText } from '../../../services/i18n/app-language';
 import {
   beanChoiceRow,
   type ChoiceWords,
@@ -33,7 +34,7 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
   host: {
     '[attr.role]': "adds() ? 'button' : isMultiple() ? 'checkbox' : 'radio'",
     '[attr.aria-checked]': 'adds() ? null : isPicked()',
-    '[attr.aria-label]': 'adds() ? null : row().said',
+    '[attr.aria-label]': 'adds() ? null : said()',
     '[attr.data-bean]': 'row().uuid',
   },
   template: `
@@ -54,6 +55,12 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
       <span class="name">{{ row().name }}</span>
       &ngsp;<app-pieces class="facts" [pieces]="facts()" [accentAt]="lowAt()" />
     </span>
+    @if (last(); as grind) {
+      &ngsp;<span class="last" aria-hidden="true">
+        {{ 'BREW_GRIND.LAST' | translate }}
+        <b class="bq-figure">{{ grind }}</b>
+      </span>
+    }
     @if (adds()) {
       &ngsp;<span class="visually-hidden">{{
         'BEAN_BLEND.ADD_SAID' | translate
@@ -73,6 +80,18 @@ export class BeanChoiceRowComponent {
 
   /** A tap takes one more, in the place of a choice between them. */
   public readonly adds = input(false);
+
+  /** The last grind size of the one that the brew has; '' for none. */
+  public readonly last = input('');
+  protected readonly said = computed(() =>
+    [
+      this.row().said,
+      this.last() && `${this.t('BREW_GRIND.LAST')} ${this.last()}`,
+    ]
+      .filter(Boolean)
+      .join(', '),
+  );
+  private readonly t = appText();
 
   protected readonly row = computed(() =>
     beanChoiceRow(this.bean(), this.usage(), this.words(), this.isApart()),

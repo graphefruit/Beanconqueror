@@ -229,6 +229,11 @@ export function toldChange(
         asked.isOver && kind !== 'source' ? t('BREW_CHANGE.SHOT_STAYS') : '',
     },
     line: changedView(title, names, rows, asked, words),
-    isNews: seen.isNews || hasOtherProgram === true,
+    // Of a machine as well: nothing is disconnected without asking.
+    isNews:
+      seen.isNews ||
+      hasOtherProgram === true ||
+      !!asked.machines?.goes ||
+      !!asked.machines?.comes,
   };
 }

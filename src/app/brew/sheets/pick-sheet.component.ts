@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   signal,
   type Signal,
 } from '@angular/core';
@@ -144,7 +145,14 @@ export class PickSheetComponent {
   public readonly act = input<() => Promise<void>>();
 
   protected readonly query = signal('');
-  protected readonly isUnfolded = signal(false);
+  /** From the start where the chosen one is in there, and for a search that finds something. */
+  protected readonly isUnfolded = linkedSignal(
+    () =>
+      this.query().trim() !== '' ||
+      this.view()().archive.some(({ rows }) =>
+        rows.some(({ key }) => key === this.picked()),
+      ),
+  );
   protected readonly isSearchable = computed(() => {
     const { blocks, archive } = this.view()();
     return blocks.length + archive.length >= SEARCH_FROM;
@@ -178,7 +186,10 @@ export class PickSheetComponent {
     }
     await this.act()?.();
     // Its key has gone.
-    this.host.querySelector<HTMLElement>('.row[aria-checked="true"]')?.focus();
+    const row =
+      this.host.querySelector<HTMLElement>('.row[aria-checked="true"]') ??
+      this.host.querySelector<HTMLElement>('app-sheet-keys button');
+    row?.focus();
   }
 
   private async addNew(): Promise<void> {

@@ -1,9 +1,10 @@
-import { isEqual, pick } from 'lodash';
+import { isEqual, omit } from 'lodash';
 
 import {
   inMilliseconds,
   type ClockTime,
 } from '../../brew-session/rules/timer-status';
+import { keepsSwap } from './brew-beans-undo-rules';
 import {
   chooseBean,
   chooseMill,
@@ -85,7 +86,13 @@ export function addedBean(
   const { draft } = held.entry;
   const shown = fieldsWith(draft.values, sources.choice);
   const next = withAnotherBean(draft, bean, shown.includes('bean_weight_in'));
-  return withOther(held, next, sources);
+  const { change, values } = draft;
+  // The swap of another bean before it can still be taken back, and nothing but that.
+  return change?.of === 'bean_type' &&
+    !isUnderWay(sources.now) &&
+    keepsSwap(change.before.values, values, bean)
+    ? { held: { ...held, entry: { ...held.entry, draft: next } } }
+    : withOther(held, next, sources);
 }
 
 export function removedBean(
@@ -141,8 +148,8 @@ function hasOther({ values }: BrewDraft, before: BrewDraft): boolean {
 }
 
 /**
- * What is chosen again as it was is no choice. Nothing moves with one more bean, so there is nothing to take back, and the choice before it is not the last
- * one any more.
+ * What is chosen again as it was is no choice. Nothing moves with one more bean, so there is
+ * nothing to take back, and the choice before it is not the last one any more.
  */
 function withOther(
   held: HeldEntry,
@@ -172,8 +179,9 @@ function withOther(
   return {
     held: {
       ...held,
-      // Only the last step can be taken back.
-      undos: pick(held.undos, 'imported'),
+      // Only the last step can be taken back; but a shot or a whole brew that was given up
+      // would be lost for good.
+      undos: omit(held.undos, 'emptied'),
       entry:
         changed && dropsTime
           ? { ...after, changed: { ...changed, time } }

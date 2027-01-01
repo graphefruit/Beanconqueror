@@ -65,6 +65,7 @@ type BeanEntry = DeepReadonly<IBean>;
           [isPicked]="picked().includes(uuid)"
           [isMultiple]="isMultiple()"
           [adds]="adds()"
+          [last]="picked().includes(uuid) ? last() : ''"
           [attr.tabindex]="
             isMultiple() || adds() || uuid === tabStop() ? 0 : -1
           "
@@ -87,6 +88,8 @@ export class BeanChoiceListComponent {
   public readonly isMultiple = input(false);
   /** Each tap takes one more, in the place of a choice between them. */
   public readonly adds = input(false);
+  /** The last grind size of the one that is picked. */
+  public readonly last = input('');
   public readonly usage = input.required<ReadonlyMap<string, BeanUsage>>();
   public readonly words = input.required<ChoiceWords>();
   /** One from the archive says so, as it is not in the group of these. */

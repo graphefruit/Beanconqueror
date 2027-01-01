@@ -89,6 +89,21 @@
   }
 }
 
+.last {
+  flex: none;
+  max-width: 40%;
+  font-size: var(--bq-type-caption);
+  text-align: end;
+  color: var(--bq-text-secondary);
+
+  b {
+    display: block;
+    font-size: var(--bq-type-subhead);
+    overflow-wrap: anywhere;
+    color: var(--bq-text-primary);
+  }
+}
+
 // A tap takes one more.
 .plus {
   flex: none;

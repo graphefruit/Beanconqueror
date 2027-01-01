@@ -101,6 +101,8 @@ export class BeanChooserComponent {
   public readonly multiple = input(false);
   /** A sentence below the title. */
   public readonly lead = input<Sentence>();
+  /** The last grind size of the chosen one. */
+  public readonly last = input('');
   /** The beans of a brew, to which each tap adds one. */
   public readonly blend = input<Blend>();
   /** What else can be done, at the foot of the sheet. */

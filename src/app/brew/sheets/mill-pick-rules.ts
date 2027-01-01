@@ -6,6 +6,7 @@ import {
   activeBurrs,
   burrOfBrew,
   burrsOf,
+  burrText,
   installedBurr,
 } from '../../../stores/mills/burr-rules';
 import { writtenGrind } from '../../../stores/mills/grind-scale';
@@ -106,7 +107,7 @@ function blockOf(mill: Mill, facts: MillPickFacts): PickBlock {
     head: { name, picture, note: t('BREW_PICK.CHOOSE_BURRS') },
     rows: burrs.map((burr): PickRow => ({
       key: millKeyOf(uuid, burr.config.uuid),
-      name: burr.name,
+      name: burrText(burr, t),
       notes: burr.archived === true ? [t('TAB_ARCHIVE')] : [],
       ...(burr.config.uuid === builtIn && { mark: t('MILL_BURR_INSTALLED') }),
       end: endOf(burr.config.uuid),

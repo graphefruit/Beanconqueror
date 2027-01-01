@@ -173,13 +173,32 @@ describe('what a choice has changed in the form of a brew', () => {
     expect(text(sheets.top.find('.machine'))).toContain('will be disconnected');
   });
 
+  it('asks also where only a machine is let go of', async () => {
+    const connectedPreparationDevice = {
+      type: PreparationDeviceType.METICULOUS,
+      url: 'http://local',
+      customParams: {},
+    };
+    await opened({
+      brews: [],
+      methods: [espresso({ connectedPreparationDevice } as never), v60()],
+    });
+    await asks(V60);
+
+    expect(values().method_of_preparation).toBe('espresso');
+    expect(text(sheets.top.find('.machine'))).toContain('will be disconnected');
+  });
+
   it('stays in a line that opens it again, and is marked', async () => {
     await opened();
     await chooses(V60);
 
     expect(sheets.open).toEqual([]);
     expect(marked()).toEqual([true, true]);
-    expect(document.activeElement).toBe(line());
+    expect(said.at(-1)).toMatch(/^Preparation changed\. before: espresso/);
+    expect(document.activeElement).toBe(
+      form.find('app-brew-choice button.method'),
+    );
     expect(text(line())).toBe(
       'Preparation changed before: espresso, also changed: Grinder, Grind Setting and 3 more',
     );
@@ -224,7 +243,7 @@ describe('what a choice has changed in the form of a brew', () => {
       jasmine.objectContaining({ grind_size: '14', brew_quantity: 0 }),
     );
     expect(form.all('app-note-line')).toEqual([]);
-    expect([said, form.messages.texts]).toEqual([['Change undone.'], []]);
+    expect([said.at(-1), form.messages.texts]).toEqual(['Change undone.', []]);
     expect(document.activeElement).toBe(
       form.find('app-brew-choice button.method'),
     );

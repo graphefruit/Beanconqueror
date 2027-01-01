@@ -30,7 +30,10 @@ export interface BeansOfBrew {
 }
 
 /** To be called in the injection context of the form. */
-export function beansOfOpenBrew(above?: HTMLElement): BeansOfBrew {
+export function beansOfOpenBrew(
+  end: AbortSignal,
+  above?: HTMLElement,
+): BeansOfBrew {
   const brew = inject(BrewEntryState);
   const chooser = inject(EntityChooser);
   const { choice } = inject(BrewFormSources);
@@ -44,13 +47,13 @@ export function beansOfOpenBrew(above?: HTMLElement): BeansOfBrew {
   const keys: readonly SheetKey[] = [
     {
       press: ADD_PRESS,
-      text: t('BEAN_BLEND.NEW'),
+      text: t('BEAN_CHOICE.NEW'),
       icon: 'add-outline',
       isAlone: true,
     },
     { press: 'done', text: t('BEAN_BLEND.DONE'), isMain: true },
   ];
-  const swap = swapOfOpenBrew(blend, withArchive, above);
+  const swap = swapOfOpenBrew(blend, { withArchive, end, above });
 
   return {
     inBrew,
@@ -68,31 +71,40 @@ export function beansOfOpenBrew(above?: HTMLElement): BeansOfBrew {
           'bean',
           { selectedValues: [], showFinished: withArchive(), blend, keys },
           above,
+          end,
         );
         const at = swapAt(answer?.pressed);
         if (at === undefined) {
           break;
         }
-        const isLed = await swap(at);
-        if (isLed !== undefined) {
-          return isLed;
+        if ((await swap(at)) === 'done') {
+          return false;
         }
       }
       const added = inBrew().findIndex((bean) => !before.includes(bean));
-      if (added >= 0) {
-        focus.leadTo(() => weightKey(page, added));
+      // Nobody is led to a weight while the brew runs.
+      if (added < 0 || end.aborted) {
+        return false;
       }
-      return added >= 0;
+      focus.leadTo(() => weightKey(page, added));
+      return true;
     },
   };
 }
 
-/** Asks what takes the place of a bean; undefined where somebody has gone back. */
+/** Asks what takes the place of a bean; 'back' leads to all of them again. */
 function swapOfOpenBrew(
   { inBrew, beans }: Blend,
-  withArchive: () => boolean,
-  above?: HTMLElement,
-): (at: number) => Promise<boolean | undefined> {
+  {
+    withArchive,
+    end,
+    above,
+  }: {
+    readonly withArchive: () => boolean;
+    readonly end: AbortSignal;
+    readonly above?: HTMLElement;
+  },
+): (at: number) => Promise<'back' | 'done'> {
   const chooser = inject(EntityChooser);
   const choose = injectChoose(above);
   const t = appText();
@@ -110,9 +122,14 @@ function swapOfOpenBrew(
         keys: [{ press: 'back', text: t('BACK') }],
       },
       above,
+      end,
     );
-    return chosen && !chosen.pressed
-      ? choose({ of: 'bean', uuid: chosen.uuids[0], at })
-      : undefined;
+    if (chosen?.pressed) {
+      return 'back';
+    }
+    if (chosen) {
+      await choose({ of: 'bean', uuid: chosen.uuids[0], at });
+    }
+    return 'done';
   };
 }

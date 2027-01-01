@@ -143,7 +143,11 @@ export class BrewFormChoices {
     const state = stands.isOn
       ? t('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')
       : stands.state;
-    return { state: isBusy ? t('BREW_HEAD.CONNECTING') : state, isBusy };
+    return {
+      state: isBusy ? t('BREW_HEAD.CONNECTING') : state,
+      isBusy,
+      isThere: !isBusy && stands.isOn,
+    };
   };
 
   /** Some brew was made with this bean, method and grinder, also if nobody noted down how fine. */
