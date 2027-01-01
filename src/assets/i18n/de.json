@@ -5328,6 +5328,7 @@
         "SAVED_TEXT": "{{url}} hat nicht geantwortet. Die App versucht es in der Brühung wieder.",
         "SCALE_HINT": "Deine Waage. Auch wenn du beim Brühen kurz die App wechselst.",
         "WAITS_FOR_IT": "wartet, ob sich die Maschine meldet",
+        "WIFI_PROGRESS_SCREEN_READER": "Suche im WLAN, {{checkedAddresses}} von {{allAddresses}} Adressen geprüft",
         "WIFI_AGAIN": "Nochmal im WLAN suchen",
         "SET_UP": "{{name}} eingerichtet"
     },

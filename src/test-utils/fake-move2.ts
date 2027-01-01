@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Provider } from '@angular/core';
 
 import { Preparation } from '../classes/preparation/preparation';
@@ -11,7 +12,6 @@ import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { CoffeeBluetoothDevicesService } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { MachineLink } from '../services/machine-link.service';
 import { UILog } from '../services/uiLog';
-import { UIPreparationHelper } from '../services/uiPreparationHelper';
 import { FakeBle } from './fake-ble';
 
 /** The driver remembers a machine it has seen, so each one has its own id. */
@@ -55,13 +55,7 @@ export class FakeMove2 {
     return [
       MachineLink,
       { provide: CoffeeBluetoothDevicesService, useValue: bluetooth },
-      {
-        provide: UIPreparationHelper,
-        useValue: {
-          getConnectedDevice: (method: Preparation) =>
-            deviceOfMethod(undefined, method),
-        },
-      },
+      { provide: HttpClient, useValue: {} },
       { provide: UILog, useValue: { error: () => undefined } },
     ];
   }

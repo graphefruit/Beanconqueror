@@ -1,8 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
 import { Observable, of } from 'rxjs';
 
 import { BluetoothTypes } from '../classes/devices';
+import { deviceOfMethod } from '../classes/preparationDevice';
 import { BluetoothPreparationDevice } from '../classes/preparationDevice/bluetoothPreparationDevice';
 import { ConnectedPreparationDevice } from '../classes/preparationDevice/connectedPreparationDevice';
 import { GaggimateDevice } from '../classes/preparationDevice/gaggimate/gaggimateDevice';
@@ -28,7 +30,6 @@ import {
 } from './local-network-access.service';
 import { MachineReading, readMove2 } from './move2-reading';
 import { UILog } from './uiLog';
-import { UIPreparationHelper } from './uiPreparationHelper';
 
 /** How long a machine may take to answer before it counts as unreachable. */
 export const MACHINE_ANSWER_MS = 5000;
@@ -59,7 +60,7 @@ const TIMED_OUT = Symbol('timed out');
  */
 @Injectable({ providedIn: 'root' })
 export class MachineLink {
-  private readonly helper = inject(UIPreparationHelper);
+  private readonly http = inject(HttpClient);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
   private readonly uiLog = inject(UILog);
   private readonly network = inject(LocalNetworkAccess);
@@ -81,7 +82,7 @@ export class MachineLink {
       );
     }
     try {
-      return this.helper.getConnectedDevice(legacy);
+      return deviceOfMethod(this.http, legacy);
     } catch (error) {
       this.uiLog.error('Machine - could not create the device', error);
       return null;

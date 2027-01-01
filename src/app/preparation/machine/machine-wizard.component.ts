@@ -192,6 +192,7 @@ export class MachineWizardComponent {
   private readonly index = signal(0);
   protected readonly step = computed(() => this.steps()[this.index()]);
   protected readonly stepNumber = computed(() => this.index() + 1);
+  protected readonly isFirst = computed(() => this.index() === 0);
 
   protected readonly choices = computed(() =>
     machineChoices(environment.FEATURES_ACTIVE).map((type) => ({

@@ -34,7 +34,7 @@ import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.co
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
-import { sentenceOf, sentenceText } from '../../../interfaces/i18n/sentence';
+import { sentenceOf } from '../../../interfaces/i18n/sentence';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import {
@@ -256,9 +256,11 @@ export class MachineWifiSearchComponent implements OnInit {
       total: { number: String(this.total()), unit: '' },
     }),
   );
-  protected readonly progressName = computed(
-    () =>
-      `${this.text('SANREMO_MACHINE_SEARCH_WIFI')}, ${sentenceText(this.progress())}`,
+  protected readonly progressName = computed(() =>
+    this.text('MACHINE_CONNECT.WIFI_PROGRESS_SCREEN_READER', {
+      checkedAddresses: this.done(),
+      allAddresses: this.total(),
+    }),
   );
   protected readonly foundTitle = computed(() =>
     this.searching()

@@ -10,10 +10,10 @@
   >
     <app-header-button
       header-slot="start"
-      [icon]="stepNumber() === 1 ? 'close-outline' : 'chevron-back-outline'"
+      [icon]="isFirst() ? 'close-outline' : 'chevron-back-outline'"
       buttonClass="back"
       [ariaLabel]="
-        (stepNumber() === 1 ? 'PREPARATION_MACHINE_WIZARD_CLOSE' : 'BACK')
+        (isFirst() ? 'PREPARATION_MACHINE_WIZARD_CLOSE' : 'BACK')
           | translate
       "
       (clicked)="back()"

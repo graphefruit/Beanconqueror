@@ -5328,6 +5328,7 @@
         "SAVED_TEXT": "{{url}} did not answer. The app tries again in the brew.",
         "SCALE_HINT": "Your scale. Even if you switch apps for a moment while brewing.",
         "WAITS_FOR_IT": "waiting for the machine to report",
+        "WIFI_PROGRESS_SCREEN_READER": "Searching the Wi-Fi, {{checkedAddresses}} of {{allAddresses}} addresses checked",
         "WIFI_AGAIN": "Search the Wi-Fi again",
         "SET_UP": "{{name}} set up"
     },

@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
@@ -18,7 +19,6 @@ import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-
 import { LocalNetworkAccess } from '../local-network-access.service';
 import { MACHINE_ANSWER_MS, MachineLink } from '../machine-link.service';
 import { UILog } from '../uiLog';
-import { UIPreparationHelper } from '../uiPreparationHelper';
 
 /** A device of class `type` without its constructor, with the given methods. */
 function fake<T extends object>(
@@ -39,16 +39,13 @@ function method(): IPreparation {
 
 describe('MachineLink', () => {
   let device: PreparationDevice | null;
-  let getConnectedDevice: jasmine.Spy;
   let bluetooth: jasmine.SpyObj<CoffeeBluetoothDevicesService>;
   let link: MachineLink;
+  let makes: jasmine.Spy<MachineLink['device']>;
   let allowed: jasmine.Spy;
 
   beforeEach(() => {
     device = null;
-    getConnectedDevice = jasmine
-      .createSpy('getConnectedDevice')
-      .and.callFake(() => device);
     bluetooth = jasmine.createSpyObj<CoffeeBluetoothDevicesService>(
       'CoffeeBluetoothDevicesService',
       [
@@ -68,17 +65,19 @@ describe('MachineLink', () => {
           provide: LocalNetworkAccess,
           useValue: { allowed, allowedOrTold: allowed },
         },
-        { provide: UIPreparationHelper, useValue: { getConnectedDevice } },
+        { provide: HttpClient, useValue: {} },
         { provide: CoffeeBluetoothDevicesService, useValue: bluetooth },
         { provide: Platform, useValue: { is: () => false } },
         { provide: UILog, useValue: { error: () => undefined } },
       ],
     });
     link = TestBed.inject(MachineLink);
+    makes = spyOn(link, 'device').and.callFake(() => device);
   });
 
   it('builds the device of the connection the wizard is about to store', () => {
-    link.device(method(), {
+    makes.and.callThrough();
+    const built = link.device(method(), {
       type: PreparationDeviceType.XENIA,
       url: 'http://xenia.local',
       bluetoothId: '',
@@ -86,11 +85,8 @@ describe('MachineLink', () => {
       customParams: {},
     });
 
-    const legacy = getConnectedDevice.calls.mostRecent().args[0] as Preparation;
-    expect(legacy.connectedPreparationDevice.type).toBe(
-      PreparationDeviceType.XENIA,
-    );
-    expect(legacy.connectedPreparationDevice.url).toBe('http://xenia.local');
+    expect(built).toBeInstanceOf(XeniaDevice);
+    expect(built.getAddress()).toBe('http://xenia.local');
   });
 
   it('asks no machine the phone keeps the app away from', async () => {
