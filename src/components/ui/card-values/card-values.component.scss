@@ -340,3 +340,24 @@
   color: var(--bq-text-secondary);
   cursor: pointer;
 }
+
+// One value as wide as its words, behind its label.
+:host(.inline) {
+  container-type: normal;
+
+  .bq-card-values {
+    display: block;
+  }
+
+  .bq-card-value {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--bq-space-2);
+
+    > * {
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+}

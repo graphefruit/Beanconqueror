@@ -118,8 +118,8 @@ export function detailBarButton(
     : bar.getByRole('button', { name, exact: true });
 }
 
-/** The main button in the footer of the details. */
+/** The main button in the footer of the details, the last one there. */
 export function detailMainButton(page: Page): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
-  return details(page).locator('ion-footer').getByRole('button');
+  return details(page).locator('ion-footer').getByRole('button').last();
 }

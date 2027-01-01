@@ -85,6 +85,7 @@ import {
   costPerKgText,
   costValue,
   countFigure,
+  dateFormatsOf,
   dayText,
   figureText,
   ratingText,
@@ -436,10 +437,7 @@ export class BeanCardComponent {
     beanKeys(this.bean(), this.freezing(), this.portions().length > 1),
   );
 
-  private readonly dateFormats = computed(() => ({
-    date: this.t('PREPARATION_LIST_DATE'),
-    withYear: this.t('PREPARATION_LIST_DATE_YEAR'),
-  }));
+  private readonly dateFormats = computed(() => dateFormatsOf(this.t));
 
   /** The age of the bean, read on the day of the clock; none where it has none to show. */
   private readonly ageDays = computed(() =>

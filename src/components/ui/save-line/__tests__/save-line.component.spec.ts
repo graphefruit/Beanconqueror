@@ -42,6 +42,38 @@ describe('SaveLineComponent', () => {
     expect(sign().slot).toBe('start');
   });
 
+  it('has a second action before its own only where it is given one', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SaveLineComponent);
+    const buttons = () => [
+      ...(
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLIonButtonElement>('ion-button'),
+    ];
+    const told: string[] = [];
+    fixture.componentInstance.save.subscribe(() => told.push('save'));
+    fixture.componentInstance.besideChosen.subscribe(() => told.push('beside'));
+    fixture.componentRef.setInput('label', 'BREW');
+    fixture.detectChanges();
+    expect(buttons().length).toBe(1);
+
+    fixture.componentRef.setInput('beside', 'REBUY');
+    fixture.componentRef.setInput('besideIcon', 'bag-outline');
+    fixture.detectChanges();
+    expect(buttons().map((button) => button.textContent?.trim())).toEqual([
+      'REBUY',
+      'BREW',
+    ]);
+    expect(buttons()[0].querySelector('ion-icon')).not.toBeNull();
+    buttons()[0].click();
+    buttons()[1].click();
+    expect(told).toEqual(['beside', 'save']);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    expect(buttons().every((button) => button.disabled)).toBeTrue();
+  });
+
   it('is a pill of 48 in 600 as the main action of a detail', () => {
     // The tokens of the app (bq-tokens.scss), which tests do not load.
     const tokens = { '--bq-space-12': '48px', '--bq-radius-pill': '9999px' };

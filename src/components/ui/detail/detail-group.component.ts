@@ -15,13 +15,18 @@ let nextId = 0;
  * A group of the values of a detail as a card of its own (`.bq-section-card`) under its
  * heading, "Rezept" or "Mahlen", with a sign before the words if given: a region named by
  * the heading, so a screen reader can jump from group to group. What it holds as `rows`
- * goes from edge to edge below a line and brings its own padding.
+ * goes from edge to edge below a line and brings its own padding. A `single` value stands at
+ * the end of the line of the heading, or below it where both do not fit.
  */
 @Component({
   selector: 'app-detail-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
-  host: { '[class.bq-large]': 'large()', '[class.rows]': 'rows()' },
+  host: {
+    '[class.bq-large]': 'large()',
+    '[class.rows]': 'rows()',
+    '[class.single]': 'single()',
+  },
   styles: `
     /* The values it holds stand 14 below each other, a text 16/600, a number 19/600 and
        its unit 13/500, so none reads as its label. */
@@ -43,6 +48,25 @@ let nextId = 0;
       h3 {
         padding-block-end: var(--bq-space-3);
         border-block-end: 1px solid var(--bq-card-line);
+      }
+    }
+
+    :host(.single) section {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 var(--bq-space-3);
+      min-height: 52px;
+      padding: var(--bq-space-2) var(--bq-section-pad);
+
+      h3 {
+        flex: 1 0 auto;
+        max-width: 100%;
+      }
+
+      h3,
+      .bq-section-body {
+        padding: 0;
       }
     }
 
@@ -76,6 +100,7 @@ export class DetailGroupComponent {
   /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
   public readonly rows = input(false, { transform: booleanAttribute });
+  public readonly single = input(false, { transform: booleanAttribute });
 
   protected readonly large = largeTextOfApp();
 

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -137,6 +138,7 @@ const NONE: ReadonlySet<string> = new Set();
   styleUrl: './card-values.component.scss',
   host: {
     '[class.list]': 'listed()',
+    '[class.inline]': 'inline()',
     '[class.places]': 'places() !== undefined && !listed()',
     '[class.before]': "places() !== undefined && labels() === 'before'",
     '[style.--places]': 'places()',
@@ -204,6 +206,9 @@ const NONE: ReadonlySet<string> = new Set();
   `,
 })
 export class CardValuesComponent {
+  /** Its one value behind the label, for a place beside a heading. */
+  public readonly inline = input(false, { transform: booleanAttribute });
+
   public readonly values = input.required<readonly CardValue[]>();
   /**
    * Two or three fixed places, one for each of `values`: every card of a list has a value

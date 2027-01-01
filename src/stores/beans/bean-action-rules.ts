@@ -91,6 +91,22 @@ export function mainAction(
   return freezeEnabled && isFrozen(bean) ? UNFREEZE : BREW;
 }
 
+/**
+ * The keys at the foot of the details: the main action, and beside it buying the bean again,
+ * or for a frozen one brewing with it straight away. An archived bean is only taken back,
+ * and a frozen one only brewed with where nothing is thawed.
+ */
+export function detailKeys(
+  bean: MenuBean,
+  freezeEnabled: boolean,
+): { readonly main: BeanActionEntry; readonly beside?: BeanActionEntry } {
+  const main = mainAction(bean, freezeEnabled);
+  if (main === UNFREEZE) {
+    return { main, beside: BREW };
+  }
+  return main === BREW && !isFrozen(bean) ? { main, beside: REBUY } : { main };
+}
+
 /** A key of an opened card, as `app-card-actions` takes it. */
 export interface BeanKey {
   readonly id: BeanRole;

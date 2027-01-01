@@ -33,9 +33,9 @@ export interface DetailHeadPart {
  * nach Röstung"), the rating (`[bqRating]`) and the marks at the end (`[bqMarks]`: heart,
  * trophy); what follows (`[bqBelow]`, the rest of a bag) spans it. It stands before the
  * column of the page, from edge to edge. The name is never cut: it wraps between words, and
- * where one word does not fit beside the picture, or at large text, the picture goes. Only
- * while it is typed (`typing`) it keeps one line, so the page does not move under the
- * finger.
+ * where one word does not fit beside the picture, or at large text, the picture goes, and what
+ * stands in for it (`[bqBare]`) comes. Only while it is typed (`typing`) it keeps one line,
+ * so the page does not move under the finger.
  */
 @Component({
   selector: 'app-detail-head',
@@ -49,9 +49,7 @@ export interface DetailHeadPart {
   },
   template: `
     <div #head class="head">
-      <span class="lead" aria-hidden="true"
-        ><ng-content select="[bqLead]"
-      /></span>
+      <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
         <h2 class="name" [attr.id]="titleId()">
           <!-- prettier-ignore -->
@@ -67,6 +65,9 @@ export interface DetailHeadPart {
           </p>
         }
         <span class="rating"><ng-content select="[bqRating]" /></span>
+        @if (bare()) {
+          <ng-content select="[bqBare]" />
+        }
       </div>
       <span class="marks"><ng-content select="[bqMarks]" /></span>
     </div>

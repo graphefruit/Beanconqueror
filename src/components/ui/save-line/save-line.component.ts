@@ -14,7 +14,8 @@ import { TranslatePipe } from '@ngx-translate/core';
  * "Save", or the main action of a detail (`label`), across the width of a
  * footer. It stays off while `busy`, so a second tap cannot store the same
  * entry twice. In a detail (`detail`) it is a pill of 48 in 600, at most
- * 480 wide, 10 below the line above it and 14 above the edge.
+ * 480 wide, 8 below the line above it and 12 above the edge. A second action
+ * may stand before it (`beside`), below each other where the words need it.
  */
 @Component({
   selector: 'app-save-line',
@@ -34,8 +35,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     :host(.detail) {
       position: relative;
       justify-content: center;
-      padding: calc(var(--bq-space-2) + var(--bq-space-1) / 2) var(--bq-space-4)
-        calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+      padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-3);
     }
 
     /* From edge to edge of the page, which clips it. */
@@ -53,10 +53,23 @@ import { TranslatePipe } from '@ngx-translate/core';
       max-width: 30rem;
       min-height: var(--bq-space-12);
       margin: 0;
-      font-size: 0.9375rem;
+      font-size: var(--bq-type-body);
       font-weight: 600;
       letter-spacing: normal;
       text-transform: none;
+    }
+
+    /* Both in the width of one, 8 apart. */
+    :host(.detail.two) {
+      flex-wrap: wrap;
+      gap: var(--bq-space-2);
+      padding-inline: max(var(--bq-space-4), calc(50% - 15rem));
+    }
+
+    /* The quiet edge of an outline, not the ink of its words. */
+    .beside {
+      --border-width: 1px;
+      --border-color: var(--bq-border-field);
     }
 
     /* 20, and 8 before the word. */
@@ -65,8 +78,21 @@ import { TranslatePipe } from '@ngx-translate/core';
       font-size: calc(var(--bq-space-4) + var(--bq-space-1));
     }
   `,
-  host: { '[class.detail]': 'detail()' },
+  host: { '[class.detail]': 'detail()', '[class.two]': '!!beside()' },
   template: `
+    @if (beside(); as words) {
+      <ion-button
+        class="bq-secondary beside"
+        fill="outline"
+        [disabled]="busy()"
+        (click)="besideChosen.emit()"
+      >
+        @if (besideIcon(); as name) {
+          <ion-icon slot="start" [name]="name" aria-hidden="true" />
+        }
+        {{ words | translate }}
+      </ion-button>
+    }
     <ion-button
       class="bq-primary"
       color="accent"
@@ -88,5 +114,9 @@ export class SaveLineComponent {
   public readonly label = input('SAVE');
   /** A sign before its text. */
   public readonly icon = input<string>();
+  /** Translation key of a second action before it; none without. */
+  public readonly beside = input<string>();
+  public readonly besideIcon = input<string>();
   public readonly save = output();
+  public readonly besideChosen = output();
 }

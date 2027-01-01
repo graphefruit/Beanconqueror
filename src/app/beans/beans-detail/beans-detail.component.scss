@@ -7,49 +7,105 @@
   margin-block-start: var(--bq-space-2);
 }
 
-// "Brews of this bean · 12 · last 13.12.2026 ›" as a card of its own, one
-// button over its width.
-.brews {
+// The picture opens the gallery; where the head has no room for it, its words do.
+.photo,
+.photos {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.photo {
+  display: block;
+  border-radius: var(--bq-radius-tile);
+}
+
+.photos {
+  display: block;
+  min-height: var(--bq-touch-target);
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+// A word below the values of a group: a date ahead, where the bean came from.
+.quiet {
+  margin: var(--bq-space-3) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  &:only-child {
+    margin-block-start: 0;
+  }
+}
+
+// The ways on from the bean, a card of rows: "Brews of this bean 12 ›".
+.ways {
+  overflow: hidden;
+}
+
+.way {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--bq-space-1) var(--bq-space-2);
+  gap: var(--bq-space-1) var(--bq-space-3);
   width: 100%;
-  min-height: var(--bq-row-height);
-  margin-block-start: var(--bq-card-gap);
-  padding: var(--bq-space-3) var(--bq-section-pad);
+  min-height: 52px;
+  padding: var(--bq-space-2) var(--bq-section-pad);
   border: 0;
-  border-radius: var(--bq-radius-card);
-  background: var(--bq-surface-card);
-  box-shadow:
-    var(--bq-shadow-card),
-    inset 0 0 0 1px var(--bq-list-card-edge);
+  background: none;
   color: var(--bq-text-primary);
   font: inherit;
   font-size: var(--bq-type-body);
   text-align: start;
   cursor: pointer;
 
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: var(--bq-focus-ring-offset);
+  & + & {
+    border-block-start: 1px solid var(--bq-card-line);
   }
+
+  ion-icon {
+    flex: none;
+    font-size: 1.25rem;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: min-content;
+  font-weight: 600;
 }
 
 .count {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--bq-space-1);
-  margin-inline-start: auto;
+  align-items: baseline;
+  gap: 0 var(--bq-space-2);
   font-size: var(--bq-type-caption);
   color: var(--bq-text-secondary);
 
-  ion-icon {
-    font-size: var(--bq-type-body);
+  .bq-figure {
+    font-size: var(--bq-type-lead);
+    color: var(--bq-text-primary);
   }
 }
 
 .part {
   white-space: nowrap;
+}
+
+.photo,
+.photos,
+.way {
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
 }
