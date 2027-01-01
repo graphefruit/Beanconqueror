@@ -10,13 +10,17 @@ import { hardwareBack } from '../../../../test-utils/hardware-back';
 import { BrewImportSheetComponent } from '../brew-import-sheet.component';
 import { ShotEntry, ShotLoader, ShotPage } from '../shot-loaders';
 
-const NOW = Date.now() / 1000;
+/**
+ * Noon of the day a test runs, in seconds: asked for when needed, as a full run
+ * can go on over midnight.
+ */
+const noon = (): number => new Date().setHours(12, 0, 0, 0) / 1000;
 
 function shot(id: number, extra: Partial<ShotImport> = {}): ShotImport {
   return {
     source: 'GAGGIMATE',
     id,
-    timestamp: NOW - id,
+    timestamp: noon() - id,
     profile: `Profile ${id}`,
     flow: new BrewFlow(),
     ms: 31_000,
