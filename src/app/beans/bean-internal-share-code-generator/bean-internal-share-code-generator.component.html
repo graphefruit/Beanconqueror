@@ -1,83 +1,76 @@
-<ion-header translucent />
+<app-sheet-head [title]="'POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE' | translate" (closed)="dismiss()" />
 <ion-content>
+  <app-sheet-edge />
   @if (code()) {
-    <ion-card>
-      <!-- The outcome of "Write NFC tag" heads the sheet, in view after writing. -->
-      @if (written(); as outcome) {
-        <div #outcome class="nfc-result" [class.failed]="!outcome.ok">
-          @if (outcome.ok) {
-            <p class="nfc-title">
-              <ion-icon name="checkmark" aria-hidden="true" />
-              {{ 'NFC_WRITTEN' | translate }}
-            </p>
-          }
-          <p>{{ outcome.text | translate }}</p>
-          @if (outcome.ok) {
-            <p class="nfc-help">{{ 'NFC_WRITTEN_HELP' | translate }}</p>
-          }
-        </div>
-      }
-      <ion-item>
-        <ion-select label-placement="stacked" label='{{"BEAN_CODE_ACTION.TITLE" | translate}}*' [(ngModel)]="action" cancelText="{{'CANCEL'| translate }}"
-                    name="style_type" okText="{{'CHOOSE'| translate }}">
-          <ion-select-option value="{{BEAN_CODE_ACTION.START_BREW}}">{{"BEAN_CODE_ACTION.START_BREW" | translate}}</ion-select-option>
-          <ion-select-option value="{{BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION}}">{{"BEAN_CODE_ACTION.START_BREW_CHOOSE_PREPARATION" | translate}}</ion-select-option>
-          <ion-select-option value="{{BEAN_CODE_ACTION.REPEAT_LAST_BREW}}">{{"BEAN_CODE_ACTION.REPEAT_LAST_BREW" | translate}}</ion-select-option>
-          <ion-select-option value="{{BEAN_CODE_ACTION.DETAIL}}">{{"BEAN_CODE_ACTION.DETAIL" | translate}}</ion-select-option>
-          <ion-select-option value="{{BEAN_CODE_ACTION.EDIT}}">{{"BEAN_CODE_ACTION.EDIT" | translate}}</ion-select-option>
-          <ion-select-option value="{{BEAN_CODE_ACTION.CHOOSE_ACTION}}">{{"BEAN_CODE_ACTION.CHOOSE_ACTION" | translate}}</ion-select-option>
-        </ion-select>
-      </ion-item>
-
-      @if (imageSrc()) {
-        <div class="qrcodeImage center">
-          <img [src]="imageSrc()" [alt]="'A11Y.BEAN_QR_CODE' | translate: {name: bean().name, action: ('BEAN_CODE_ACTION.' + action() | translate)}" />
-        </div>
-      }
-
-      @if (qrData()) {
-        <ion-item (click)="download()">
-          <ion-label>
-            {{ 'DOWNLOAD_QR_CODE' | translate}}
-          </ion-label>
-          <ion-button [attr.aria-label]="'DOWNLOAD_QR_CODE' | translate"
-                      class="big-icon-only" fill="clear" slot="end" tappable>
-            <ion-icon aria-hidden="true" class="ion-color-accent" name="download" slot="icon-only" />
-          </ion-button>
-        </ion-item>
-      }
-      @if (qrData() && nfcState() !== 'none') {
-        <ion-item (click)="writeNFC()" [disabled]="writing()">
-          <ion-label>
-            {{ 'NFC.WRITE_NFC_TAG' | translate}}
-          </ion-label>
-          <ion-button [attr.aria-label]="'NFC.WRITE_NFC_TAG' | translate"
-            class="nfc-write" fill="clear" slot="end" tappable>NFC</ion-button>
-        </ion-item>
-        @if (writing() && android) {
-          <p class="nfc-result">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+    <!-- The outcome of "Write NFC tag" heads the sheet, in view after writing. -->
+    @if (written(); as outcome) {
+      <div #outcome class="nfc-result" [class.failed]="!outcome.ok">
+        @if (outcome.ok) {
+          <p class="nfc-title">
+            <ion-icon name="checkmark-outline" aria-hidden="true" />
+            {{ 'NFC_WRITTEN' | translate }}
+          </p>
         }
+        <p>
+          @if (!outcome.ok) {
+            <ion-icon name="warning-outline" aria-hidden="true" />
+          }
+          {{ outcome.text | translate }}
+        </p>
+        @if (outcome.ok) {
+          <p class="nfc-help">{{ 'NFC_WRITTEN_HELP' | translate }}</p>
+        }
+      </div>
+    }
+    <div class="field">
+      <button type="button" class="bq-pick" aria-haspopup="dialog" (click)="chooseAction()">
+        <span class="bq-pick-label">{{ 'BEAN_CODE_ACTION.TITLE' | translate }}</span>
+        <span class="bq-pick-line">
+          <span class="bq-pick-value">{{ actionKey() | translate }}</span>
+        </span>
+        <ion-icon name="chevron-down-outline" aria-hidden="true" />
+      </button>
+    </div>
+    <div class="code">
+      @if (imageSrc()) {
+        <img [src]="imageSrc()" [alt]="'A11Y.BEAN_QR_CODE' | translate: { name: bean().name, action: (actionKey() | translate) }" />
       }
-      @if (qrData()) {
-        <ion-item (click)='copyNotesToClipboard()'>
-        <ion-label>
-          {{qrData()}}
-        </ion-label>
-        <ion-button [attr.aria-label]="'A11Y.COPY_TO_CLIPBOARD' | translate" class="big-icon-only" fill="clear" slot="end" tappable>
-          <ion-icon aria-hidden="true" class="ion-color-accent" name="clipboard-outline" slot="icon-only" />
-        </ion-button>
+    </div>
+    <ion-list class="bq-rows" inset>
+      <ion-item button [detail]="false" (click)="download()">
+        <ion-icon class="sign" slot="start" name="download-outline" aria-hidden="true" />
+        <ion-label><span class="name">{{ 'DOWNLOAD_QR_CODE' | translate }}</span></ion-label>
+      </ion-item>
+      @if (nfcState() !== 'none') {
+        <!-- Not disabled while it waits for a tag, which would take the focus from it. -->
+        <ion-item #nfcRow class="nfc-row" button [detail]="false" (click)="writeNFC()">
+          <!-- There is no sign for NFC but its word. -->
+          <span class="sign" slot="start" aria-hidden="true">NFC</span>
+          <ion-label>
+            <div>
+              <span class="name">{{ 'NFC.WRITE_NFC_TAG' | translate }}</span>
+              @if (writing() && android) {
+                <p class="bq-state bq-state--value nfc-hold">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+              }
+            </div>
+            @if (android) {
+              <!-- Keeps the room of the hint, so the row does not grow under the finger. -->
+              <div class="room" aria-hidden="true">
+                <span class="name">{{ 'NFC.WRITE_NFC_TAG' | translate }}</span>
+                <p class="bq-state bq-state--value">{{ 'NFC_WRITE_HOLD' | translate }}</p>
+              </div>
+            }
+          </ion-label>
         </ion-item>
       }
-    </ion-card>
+      <ion-item button [detail]="false" (click)="copyNotesToClipboard()">
+        <ion-icon class="sign" slot="start" name="copy-outline" aria-hidden="true" />
+        <ion-label>
+          <span class="name">{{ 'BEAN_CODE_LINK_COPY' | translate }}</span>
+          <!-- Spelled out letter by letter it would only hold up who listens. -->
+          <p class="bq-state bq-state--value link" aria-hidden="true" dir="ltr">@for (part of linkParts(); track $index) {{{ part }}<wbr />}</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
   }
 </ion-content>
-<ion-footer class='ion-no-border'>
-  <ion-row>
-    <ion-col size='12'>
-      <ion-button (click)='dismiss()' color='accent' expand='block' fill='outline'
-                  tappable>{{"CANCEL" | translate}}</ion-button>
-    </ion-col>
-
-
-  </ion-row>
-</ion-footer>

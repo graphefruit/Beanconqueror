@@ -1,67 +1,115 @@
-:host {
-  .qrcodeImage {
-    display: flex;
-    flex: 1;
+// Room at the end of the sheet, above the home bar.
+ion-content {
+  --padding-bottom: calc(var(--bq-space-4) + var(--bq-sheet-inset));
+}
+
+.field {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
+// As high as the largest of the codes, so it moves nothing when it is drawn or
+// when another action makes it larger. A longer name or link of an action may
+// still take one more line.
+.code {
+  display: grid;
+  place-items: center;
+  min-height: 164px;
+  margin: var(--bq-space-3) var(--bq-gutter) var(--bq-space-1);
+
+  // Black on white in both modes, so every camera reads it.
+  img {
+    display: block;
+    border-radius: var(--bq-radius-card);
+    image-rendering: pixelated;
   }
+}
 
-  /* Add custom styles here */
-  .center {
-    display: flex;
-    flex: 1;
-    justify-content: center;
-  }
+// The signs before the names of the rows, all as wide as an icon; the word
+// reaches a little into the gap.
+.sign {
+  flex: none;
+  width: 1.375rem;
+  margin-block: 0;
+  margin-inline: 0 var(--bq-space-3);
+  font-size: 1.375rem;
+  white-space: nowrap;
+  color: var(--bq-text-secondary);
+}
 
-  ion-item {
-    --border-width: 0px;
-    margin-left: 16px;
-    margin-right: 16px;
-  }
+span.sign {
+  font-size: var(--bq-type-micro);
+  font-weight: 700;
+}
 
-  // In ink: the primary colour of Ionic is close to the card in dark mode.
-  .nfc-write {
-    --color: var(--bq-text-primary);
-    min-width: var(--bq-touch-target);
-    min-height: var(--bq-touch-target);
-  }
+ion-label {
+  white-space: normal;
+}
 
-  // After "Write NFC tag": written with the sentence for this phone, or why not.
-  .nfc-result {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bq-space-2);
-    margin: var(--bq-space-2) var(--bq-space-4);
+// The row with and without its hint in the same place; the higher one counts.
+.nfc-row {
+  // Clear of the home bar when it is scrolled into view.
+  scroll-margin-block-end: var(--bq-sheet-inset);
 
-    p {
-      margin: 0;
-      font-size: var(--bq-type-body);
-      line-height: var(--bq-leading-body);
-    }
-
-    &.failed p {
-      color: var(--bq-text-accent);
-      font-weight: 600;
-    }
-  }
-
-  // ✓ "NFC tag written" heads the outcome, as after scanning a pack.
-  .nfc-title {
-    display: flex;
+  ion-label {
+    display: grid;
     align-items: center;
-    gap: var(--bq-space-2);
+  }
+
+  ion-label > div {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .room {
+    visibility: hidden;
+  }
+}
+
+// A hyphen would read as a part of the link: it breaks between its parts.
+.link {
+  hyphens: none;
+  overflow-wrap: anywhere;
+}
+
+// After "Write NFC tag": written with the sentence for this phone, or why not.
+.nfc-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-2);
+  margin: var(--bq-space-2) var(--bq-gutter);
+
+  p {
+    margin: 0;
     font-size: var(--bq-type-body);
-    font-weight: 700;
-
-    ion-icon {
-      flex: none;
-      width: 20px;
-      height: 20px;
-      color: var(--bq-text-primary);
-    }
+    line-height: var(--bq-leading-body);
   }
 
-  .nfc-result .nfc-help {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
+  ion-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    // In the middle of the first line, also where the text takes two.
+    margin-block: calc((1rem * var(--bq-leading-body) - 1.25rem) / 2);
+    color: inherit;
   }
+
+  &.failed p {
+    display: flex;
+    gap: var(--bq-space-2);
+    color: var(--bq-text-accent);
+    font-weight: 600;
+  }
+}
+
+// ✓ "NFC tag written" heads the outcome, as after scanning a pack.
+.nfc-result .nfc-title {
+  display: flex;
+  gap: var(--bq-space-2);
+  font-weight: 700;
+}
+
+.nfc-result .nfc-help {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
 }

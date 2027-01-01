@@ -2085,7 +2085,7 @@
     "BLUETOOTH_SWITCH_DEVICE": "Switch device",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "QR code and NFC",
     "BEAN_CODE_ACTION": {
-        "TITLE": "Bean qr\/nfc code action",
+        "TITLE": "When scanned",
         "START_BREW": "Start brew",
         "START_BREW_CHOOSE_PREPARATION": "Start brew and choose preparation",
         "DETAIL": "Detail view",
@@ -2093,7 +2093,9 @@
         "CHOOSE_ACTION": "Choose action on scan",
         "REPEAT_LAST_BREW": "Repeat last brew"
     },
+    "BEAN_CODE_LINK_COPY": "Copy link",
     "DOWNLOAD_QR_CODE": "Download QR code",
+    "BEAN_QR_CODE_NOT_SHARED": "The QR code could not be shared. Please try again.",
     "NFC": {
         "WRITE_NFC_TAG": "Write NFC tag"
     },
@@ -4668,7 +4670,6 @@
         "PAUSE_TIMER": "Pause timer",
         "RESUME_TIMER": "Resume timer",
         "RESET_TIMER": "Reset timer",
-        "COPY_TO_CLIPBOARD": "Copy to clipboard",
         "ADD_AROMA": "Add aroma",
         "REMOVE_AROMA": "Remove aroma: {{aroma}}",
         "UNFROZEN": "Unfrozen",

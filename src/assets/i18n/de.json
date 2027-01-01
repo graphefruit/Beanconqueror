@@ -2085,7 +2085,7 @@
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
     "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "QR-Code und NFC",
     "BEAN_CODE_ACTION": {
-        "TITLE": "Bohne QR\/NFC-Code-Aktion",
+        "TITLE": "Beim Scannen",
         "START_BREW": "Brühung starten",
         "START_BREW_CHOOSE_PREPARATION": "Brühung starten und Zubereitung auswählen",
         "DETAIL": "Detailansicht",
@@ -2093,9 +2093,11 @@
         "CHOOSE_ACTION": "Aktion beim Scannen wählen",
         "REPEAT_LAST_BREW": "Letzte Brühung wiederholen"
     },
+    "BEAN_CODE_LINK_COPY": "Link kopieren",
     "DOWNLOAD_QR_CODE": "QR-Code herunterladen",
+    "BEAN_QR_CODE_NOT_SHARED": "Der QR-Code konnte nicht geteilt werden. Bitte versuche es noch einmal.",
     "NFC": {
-        "WRITE_NFC_TAG": "NFC-Tag schreiben"
+        "WRITE_NFC_TAG": "NFC-Tag beschreiben"
     },
     "BREW_FLOW_WEIGHT_REALTIME_SECOND": "Fluss (Echtzeit, raus)",
     "BREW_FLOW_WEIGHT_SECOND": "Gewicht (raus)",
@@ -4668,7 +4670,6 @@
         "PAUSE_TIMER": "Timer anhalten",
         "RESUME_TIMER": "Timer fortsetzen",
         "RESET_TIMER": "Timer zurücksetzen",
-        "COPY_TO_CLIPBOARD": "In die Zwischenablage kopieren",
         "ADD_AROMA": "Aroma hinzufügen",
         "REMOVE_AROMA": "Aroma entfernen: {{aroma}}",
         "UNFROZEN": "Aufgetaut",
