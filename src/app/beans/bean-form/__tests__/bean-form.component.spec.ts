@@ -835,9 +835,13 @@ describe('BeanFormComponent', () => {
       const { page } = await harness.open({ quickStart: true });
       const closed = jasmine.createSpy('closed');
       page.closed.subscribe(closed);
+      // Beside a list no dialog tells by its role what follows.
+      const startedFrom = jasmine.createSpy('startedFrom');
+      page.startedFrom.subscribe(startedFrom);
 
       await page['startFrom']('scan');
       expect(closed).toHaveBeenCalledOnceWith(false);
+      expect(startedFrom).toHaveBeenCalledOnceWith('scan');
     });
   });
 
