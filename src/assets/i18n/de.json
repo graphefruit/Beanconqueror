@@ -3327,6 +3327,8 @@
     "MILL_SPLIT_GO": "Sichern und abtrennen",
     "MILL_SPLIT_DONE": "Abgetrennt: Die Brühungen gehören zu „{{name}}“. Sicherung angelegt.",
     "MILL_SPLIT_DONE_INSTALLED": "Abgetrennt: Die Brühungen gehören zu „{{name}}“. Sicherung angelegt. Eingebaut ist jetzt „{{installed}}“.",
+    "MILL_SPLIT_DONE_NO_BREWS": "Abgetrennt: „{{name}}“ ist jetzt eine eigene Mühle. Sicherung angelegt.",
+    "MILL_SPLIT_DONE_INSTALLED_NO_BREWS": "Abgetrennt: „{{name}}“ ist jetzt eine eigene Mühle. Sicherung angelegt. Eingebaut ist jetzt „{{installed}}“.",
     "MILL_SPLIT_BACKUP_FAILED": "Die Daten konnten nicht gesichert werden, deshalb wurde nichts geändert.",
     "BREW_ORDER_BACKUP_FAILED": "Die Reihenfolge wurde nicht gespeichert: Deine Daten konnten vorher nicht gesichert werden. Es wurde nichts geändert.",
     "BREWS_FILTER_REMOVE": "Filter entfernen: {{filter}}",
