@@ -399,7 +399,11 @@ export class MachineSanremoSectionComponent {
     this.language();
     const waiting = careLock(this.state(), this.reach());
     const care = careState(this.telemetry());
-    const busy = waiting || (care === 'ready' ? '' : CARE_HINTS[care]);
+    // Nothing is known of its firmware before it has answered.
+    const isAsked = this.reach() === 'reading' && care === 'unknown';
+    const busy = isAsked
+      ? CARE_HINTS.unknown
+      : waiting || (care === 'ready' ? '' : CARE_HINTS[care]);
     const light = SANREMO_DECK_LIGHT.findIndex(
       (percent) => percent === this.deckLight(),
     );
