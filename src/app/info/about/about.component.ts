@@ -29,7 +29,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { AppVersion, readAppVersion } from '../app-version';
 
 /** About BeanConqueror: version, licence, the analytics id and thanks. */
@@ -49,7 +49,7 @@ import { AppVersion, readAppVersion } from '../app-version';
     IonLabel,
     IonIcon,
     HeaderComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
   ],
 })
 export class AboutComponent implements OnInit {

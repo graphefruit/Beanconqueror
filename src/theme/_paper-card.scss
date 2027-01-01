@@ -46,6 +46,30 @@
   }
 }
 
+// Rows on it, from edge to edge, a line between each two of them. A row may come from a
+// component that wraps it.
+@mixin rows {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+
+  ion-item {
+    --background: transparent;
+    --padding-start: var(--bq-section-pad);
+    --inner-padding-end: var(--bq-section-pad);
+    --border-color: var(--bq-card-line);
+    --border-width: 0 0 1px;
+    --inner-border-width: 0;
+  }
+
+  > ion-item:last-child,
+  > :last-child > ion-item:last-child {
+    --border-width: 0;
+  }
+}
+
 // The boxes of its fields, below the heading, 8 apart.
 @mixin boxes {
   --bq-field-gap: var(--bq-space-2);

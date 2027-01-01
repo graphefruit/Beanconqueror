@@ -143,6 +143,36 @@ test('the hub and the hits stay whole at 200 % text size', async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
+test('a setting higher than the page is jumped to with its name below the head', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await startWithSkippedFirstRun(page);
+  await showProfileHub(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const name = 'Reduce motion';
+  await searchField(page).fill(name);
+  await hub(page)
+    .getByRole('button', { name: `Open ${name} in the settings` })
+    .click();
+  const control = settingSwitch(page, name);
+  await expect(control).toBeFocused();
+  const head = await page
+    .getByRole('banner')
+    .filter({ hasText: 'Appearance' })
+    .boundingBox();
+  await expect
+    .poll(
+      async () =>
+        (await settingsPage(page)
+          .getByText(name, { exact: true })
+          .boundingBox())!.y,
+    )
+    .toBeGreaterThanOrEqual(head!.y + head!.height);
+});
+
 test.describe('wide tablet', () => {
   test.use({
     viewport: { width: 1024, height: 768 },

@@ -71,9 +71,10 @@ describe('settings of the Bluetooth devices', () => {
         harness.element.querySelector('[id="scale.resetTimerOnOpen"]'),
       ).not.toBeNull();
       const toggle = harness.element.querySelector('[id="scale.timerOnOpen"]');
-      expect((toggle as HTMLElement & { helperText?: string }).helperText).toBe(
-        harness.t('SMART_SCALE_TIMER_ON_BREW_MIXED'),
-      );
+      expect(
+        document.getElementById(toggle.getAttribute('aria-describedby'))
+          ?.textContent,
+      ).toBe(harness.t('SMART_SCALE_TIMER_ON_BREW_MIXED'));
     });
 
     it('no longer shows the filters of negative and anomaly values, which were fixed off', () => {

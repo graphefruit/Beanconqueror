@@ -31,10 +31,8 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
-import {
-  SectionHeadingsDirective,
-  SectionTitleComponent,
-} from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
+import { SectionHeadingsDirective } from '../../settings/group/section-title.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import { CompatibleDevicesLinkComponent } from './compatible-devices-link.component';
@@ -52,7 +50,7 @@ import { DEVICES_PATH, liveGraphStateKey } from './devices';
   imports: [
     CompatibleDevicesLinkComponent,
     SaveOnReleaseDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     SectionHeadingsDirective,
     DeviceConnectionComponent,
     DeviceLogLinkComponent,

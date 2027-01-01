@@ -46,7 +46,7 @@ import {
   webhookUrlWithScheme,
 } from '../../../stores/settings/settings-rules';
 import { announceStep, openChoice } from '../group/open-choice';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** Where the stepper starts when switched on: a double espresso. */
@@ -83,7 +83,7 @@ const AUTH_TYPES: readonly ChoiceOption<WEBHOOK_AUTH_TYPE_ENUM>[] = [
     ChoiceRowComponent,
     LagCardComponent,
     StepperComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
     IonItem,
     IonLabel,

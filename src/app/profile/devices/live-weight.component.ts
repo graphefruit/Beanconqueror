@@ -84,7 +84,7 @@ const START = 'DEVICES.LIVE.START_REACHED';
   styles: `
     :host {
       display: block;
-      padding: var(--bq-space-2) var(--bq-space-4);
+      padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
     }
     .weight-row {
       display: flex;

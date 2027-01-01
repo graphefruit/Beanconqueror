@@ -34,7 +34,7 @@ import { DEVICE_KIND_TITLE } from './devices';
     <ion-item button detail="false" lines="none" (click)="reset()">
       <ion-label class="ion-text-wrap">
         {{ 'DEVICES.RESET' | translate }}
-        <p>{{ 'DEVICES.RESET_DESCRIPTION' | translate }}</p>
+        <p class="bq-state">{{ 'DEVICES.RESET_DESCRIPTION' | translate }}</p>
       </ion-label>
     </ion-item>
   `,

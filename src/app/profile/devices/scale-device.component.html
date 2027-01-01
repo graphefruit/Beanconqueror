@@ -1,6 +1,6 @@
-<app-section-title>{{ "DEVICES.SECTION.CONNECTION" | translate }}</app-section-title>
 @if (scaleRows().length) {
 <!-- Each scale opens its own page with what differs per scale, renaming and forgetting there too. Its role shows only beside a second one. -->
+<app-section-card icon="bluetooth-outline" [heading]="'DEVICES.SECTION.CONNECTION' | translate">
 <ion-list class="bq-rows" inset>
   @for (row of scaleRows(); track row.id) {
   <ion-item detail="true" [attr.data-pane-page]="row.page" [attr.aria-label]="row.said" [rowLink]="pane ? null : row.link" (click)="pane?.open(row.page)">
@@ -16,18 +16,17 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>
 } @else {
 <!-- Not set up: keeping it connected shows on the page of the scale once there is one. -->
 <app-device-connection [kind]="kind">
-  <div class="live-card" afterButtons>
-    <ion-list class="bq-rows" inset>
-      <app-live-weight role="listitem" />
-    </ion-list>
-  </div>
+  <app-section-card afterButtons>
+    <app-live-weight />
+  </app-section-card>
 </app-device-connection>
 }
 
-<app-section-title>{{ "DEVICES.SECTION.ON_OPEN" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-coffee" [heading]="'DEVICES.SECTION.ON_OPEN' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.tareOnOpen" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_brew"
@@ -36,15 +35,18 @@
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle id="scale.timerOnOpen" justify="space-between" [checked]="timerOnOpen() === 'on'"
-      [helperText]="timerOnOpen() === 'mixed' ? ('SMART_SCALE_TIMER_ON_BREW_MIXED' | translate) : undefined"
+    <ion-toggle id="scale.timerOnOpen" justify="space-between" [attr.alignment]="timerOnOpen() === 'mixed' ? 'start' : null" [checked]="timerOnOpen() === 'on'"
       (ionChange)="editor.change(timerOnOpenPatch($event.detail.checked))">
-      {{ "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW" | translate }}
+      <span class="field-label">{{ "SMART_SCALE_STOP_AND_RESET_TIMER_ON_BREW" | translate }}</span>
+      @if (timerOnOpen() === 'mixed') {
+      <p class="bq-state">{{ 'SMART_SCALE_TIMER_ON_BREW_MIXED' | translate }}</p>
+      }
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "DEVICES.SECTION.ON_TIMER_START" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-timer-play" [heading]="'DEVICES.SECTION.ON_TIMER_START' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="scale.tareOnTimerStart" justify="space-between" [checked]="settings().bluetooth_scale_tare_on_start_timer"
@@ -68,7 +70,7 @@
       min="0.1" max="2" step="0.1" snaps="true"
       #firstDripRange="bqRange" [appSaveOnRelease]="settings().bluetooth_scale_first_drip_threshold"
       (released)="editor.change({ bluetooth_scale_first_drip_threshold: $event })">
-      <span slot="end" aria-hidden="true">≥ {{ firstDripRange.shown() | toFixed: 1 }} g</span>
+      <span slot="end" class="bq-figure" aria-hidden="true">≥ {{ firstDripRange.shown() | toFixed: 1 }}<small> g</small></span>
     </ion-range>
   </ion-item>
   <ion-item detail="true" data-pane-page="live-graph" [rowLink]="pane ? null : liveGraphLink" (click)="pane?.open('live-graph')">
@@ -78,8 +80,9 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "DEVICES.SECTION.ESPRESSO" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-coffee-maker" [heading]="'DEVICES.SECTION.ESPRESSO' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <div class="bq-stepper-row">
@@ -92,24 +95,26 @@
     </div>
   </ion-item>
   <ion-item>
-    <ion-toggle id="scale.espressoOneCup" justify="space-between" [checked]="settings().bluetooth_scale_espresso_just_one_cup"
-      [helperText]="'SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION' | translate"
+    <ion-toggle id="scale.espressoOneCup" justify="space-between" alignment="start" [checked]="settings().bluetooth_scale_espresso_just_one_cup"
       (ionChange)="editor.change({ bluetooth_scale_espresso_just_one_cup: $event.detail.checked })">
-      {{ "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_TITLE" | translate }}
+      <span class="field-label">{{ "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_TITLE" | translate }}</span>
+      <p class="bq-state">{{ 'SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION' | translate }}</p>
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "DEVICES.SECTION.READINGS" | translate }}</app-section-title>
+<app-section-card icon="speedometer-outline" [heading]="'DEVICES.SECTION.READINGS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="scale.ignoreWeightButton" justify="space-between" [checked]="settings().bluetooth_scale_ignore_weight_button_active"
-      [helperText]="'SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP' | translate"
+    <ion-toggle id="scale.ignoreWeightButton" justify="space-between" alignment="start" [checked]="settings().bluetooth_scale_ignore_weight_button_active"
       (ionChange)="editor.change({ bluetooth_scale_ignore_weight_button_active: $event.detail.checked })">
-      {{ "SMART_SCALE_IGNORE_INCOMING_WEIGHT" | translate }}
+      <span class="field-label">{{ "SMART_SCALE_IGNORE_INCOMING_WEIGHT" | translate }}</span>
+      <p class="bq-state">{{ 'SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP' | translate }}</p>
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 
 <ion-accordion-group class="bq-fold" appSectionHeadings>
   <ion-accordion value="expert">
@@ -137,42 +142,34 @@
       <!-- Once a scale is set up these values are on its page. -->
       @if (!scaleRows().length) {
       <ion-item>
+        <div class="bq-range-row">
         <ion-range id="scale.commandDelay" labelPlacement="stacked" [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
           [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate" rangeUnit="ms" [disabled]="scrolling()"
           min="50" max="1000" step="1" snaps="true"
           #commandDelayRange="bqRange" [appSaveOnRelease]="settings().bluetooth_command_delay"
           (released)="editor.change({ bluetooth_command_delay: $event })">
-          <span slot="end" aria-hidden="true">{{ commandDelayRange.shown() }} ms</span>
+          <span slot="end" class="bq-figure" aria-hidden="true">{{ commandDelayRange.shown() }}<small> ms</small></span>
         </ion-range>
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label class="ion-text-wrap">
-          <p>{{ "SMART_SCALE_COMMAND_DELAY_TOOLTIP" | translate }}</p>
-        </ion-label>
+          <p class="bq-state">{{ "SMART_SCALE_COMMAND_DELAY_TOOLTIP" | translate }}</p>
+        </div>
       </ion-item>
       <ion-item>
         <app-choice-row controlId="scale.acaiaConnectionMode" [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
-          [valueLabel]="acaiaModeLabel() | translate" (opened)="chooseAcaiaMode()" />
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label class="ion-text-wrap">
-          <p>{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_HINT" | translate }}</p>
-        </ion-label>
+          [valueLabel]="acaiaModeLabel() | translate" [description]="'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate"
+          (opened)="chooseAcaiaMode()" />
       </ion-item>
       @if (showAcaiaHeartbeat()) {
       <ion-item>
+        <div class="bq-range-row">
         <ion-range id="scale.acaiaHeartbeat" labelPlacement="stacked" [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
           [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
           min="200" max="1000" step="1" snaps="true"
           #acaiaHeartbeatRange="bqRange" [appSaveOnRelease]="settings().acaia_heartbeat_command_delay"
           (released)="editor.change({ acaia_heartbeat_command_delay: $event })">
-          <span slot="end" aria-hidden="true">{{ acaiaHeartbeatRange.shown() }} ms</span>
+          <span slot="end" class="bq-figure" aria-hidden="true">{{ acaiaHeartbeatRange.shown() }}<small> ms</small></span>
         </ion-range>
-      </ion-item>
-      <ion-item lines="none">
-        <ion-label class="ion-text-wrap">
-          <p>{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate }}</p>
-        </ion-label>
+          <p class="bq-state">{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate }}</p>
+        </div>
       </ion-item>
       }
       }

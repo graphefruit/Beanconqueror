@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 
 import {
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
@@ -29,7 +30,7 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep } from '../group/open-choice';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 @Component({
@@ -44,8 +45,9 @@ import { SettingsEditor } from '../settings-editor';
     ControlDescriptionDirective,
     RangeNameDirective,
     StepperComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
+    IonIcon,
     IonItem,
     IonLabel,
     IonRange,

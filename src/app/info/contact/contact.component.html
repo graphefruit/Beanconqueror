@@ -5,6 +5,7 @@
 </ion-header>
 <ion-content>
   <p class="bq-lead bq-measure">{{ 'INFO_HELP.CONTACT_LEAD' | translate }}</p>
+  <app-section-card>
   <ion-list class="bq-rows" inset>
     <ion-item (click)="shareLogs()" button detail="false">
       <ion-label>
@@ -25,7 +26,8 @@
       </ion-label>
     </ion-item>
   </ion-list>
-  <app-section-title>{{ 'INFO_HELP.SECTION_MORE_WAYS' | translate }}</app-section-title>
+  </app-section-card>
+  <app-section-card icon="chatbubbles-outline" [heading]="'INFO_HELP.SECTION_MORE_WAYS' | translate">
   <ion-list class="bq-rows" inset>
     <ion-item (click)="openWebsite()" button detail="false">
       <ion-label class="bq-action">{{ 'INFO_HELP.HELP_WEBSITE' | translate }}</ion-label>
@@ -34,4 +36,5 @@
       <ion-label class="bq-action">{{ 'INFO_HELP.REPORT_GITHUB' | translate }}</ion-label>
     </ion-item>
   </ion-list>
+  </app-section-card>
 </ion-content>

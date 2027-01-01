@@ -414,7 +414,8 @@ export async function expectSteppersApart(page: Page): Promise<void> {
 
 /**
  * The rows of `card`, in order, round their corners like it: only the first at the top, only the
- * last at the bottom, also where a component of its own holds several rows.
+ * last at the bottom, also where a component of its own holds several rows. Below the title of a
+ * section no row starts the card.
  */
 export async function expectRowsRoundedLikeCard(card: Locator): Promise<void> {
   const rows: RowCorners[] = await card.evaluate((root) =>
@@ -436,7 +437,12 @@ export async function expectRowsRoundedLikeCard(card: Locator): Promise<void> {
       }),
   );
   expect(rows.length, 'rows in the card').toBeGreaterThan(1);
-  expect(misrounded(rows), 'rows rounded unlike their card').toEqual([]);
+  const headed = await card.evaluate(
+    (root) => root.previousElementSibling?.localName === 'app-section-title',
+  );
+  expect(misrounded(rows, headed), 'rows rounded unlike their card').toEqual(
+    [],
+  );
 }
 
 /**

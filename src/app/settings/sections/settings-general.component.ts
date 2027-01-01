@@ -68,7 +68,7 @@ import {
 } from '../../../stores/settings/settings-view-rules';
 import { announceStep, openChoice } from '../group/open-choice';
 import { SaveOnReleaseDirective } from '../group/save-on-release.directive';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 import { RatingScaleComponent } from './rating-scale.component';
 import { SettingsAiComponent } from './settings-ai.component';
@@ -139,7 +139,7 @@ export type GeneralSettingsGroup = Exclude<SettingsGroup, 'geraete' | 'info'>;
     SegmentComponent,
     StepperComponent,
     RatingScaleComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     SettingsVisualizerComponent,
     SettingsAiComponent,
     ControlDescriptionDirective,

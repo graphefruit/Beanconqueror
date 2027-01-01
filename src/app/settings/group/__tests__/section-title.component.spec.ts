@@ -11,6 +11,7 @@ import { defineCustomElement as defineAccordionGroup } from '@ionic/core/compone
 import { defineCustomElement as defineAccordion } from '@ionic/core/components/ion-accordion.js';
 
 import { until } from '../../../../test-utils/settings-section-harness';
+import { SectionCardComponent } from '../section-card.component';
 import {
   HEADING_OFFSET,
   SectionHeadingsDirective,
@@ -101,6 +102,59 @@ describe('SectionTitleComponent', () => {
       ['H3', 'Connection'],
       ['H4', 'Saved scales'],
     ]);
+  });
+});
+
+@Component({
+  imports: [SectionCardComponent],
+  template: `
+    <app-section-card
+      heading="Timer"
+      icon="star-outline"
+      headingId="timer-heading"
+    >
+      <div class="bq-rows"></div>
+    </app-section-card>
+    <app-section-card><div class="bq-rows"></div></app-section-card>
+  `,
+})
+class CardHost {}
+
+describe('SectionCardComponent', () => {
+  async function cards(offset?: number): Promise<HTMLElement[]> {
+    configure(offset);
+    const fixture = TestBed.createComponent(CardHost);
+    await fixture.whenStable();
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '.bq-section-card',
+      ),
+    ];
+  }
+
+  it('heads its rows with a title that can take the focus, after a sign nobody hears', async () => {
+    const [card] = await cards();
+    const heading = card.querySelector<HTMLElement>('.bq-section-head');
+
+    expect(heading.tagName).toBe('H2');
+    expect(heading.textContent.trim()).toBe('Timer');
+    expect(heading.id).toBe('timer-heading');
+    expect(heading.tabIndex).toBe(-1);
+    expect(
+      heading.querySelector('ion-icon[aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(card.lastElementChild.className).toBe('bq-rows');
+  });
+
+  it('goes one level down below another title', async () => {
+    const [card] = await cards(1);
+    expect(card.querySelector('.bq-section-head').tagName).toBe('H3');
+  });
+
+  it('starts with its rows where it has no title', async () => {
+    const [, card] = await cards();
+    expect(card.querySelector('app-section-title')).toBeNull();
+    expect(card.children.length).toBe(1);
   });
 });
 

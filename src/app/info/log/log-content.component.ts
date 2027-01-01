@@ -13,10 +13,11 @@ import { shareOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 
 /**
@@ -28,8 +29,9 @@ import { SettingsEditor } from '../../settings/settings-editor';
   templateUrl: './log-content.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ControlDescriptionDirective,
     RowLinkDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     TranslatePipe,
     IonList,
     IonItem,

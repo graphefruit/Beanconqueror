@@ -127,7 +127,7 @@ const SCREENS: {
  * heading.
  */
 const LIST_CARDS: Record<string, string> = {
-  '/home/profile/info/licences': 'licences ion-card',
+  '/home/profile/info/licences': 'licences app-section-card',
 };
 
 async function start(page: Page, language: Language): Promise<void> {
