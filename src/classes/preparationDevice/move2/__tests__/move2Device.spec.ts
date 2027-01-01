@@ -330,6 +330,21 @@ describe('Move2Device on the wire', () => {
       expect(await device.deviceConnected()).toBeFalse();
     });
 
+    it('stays with the driver that has taken it over when the one before lets go', async () => {
+      await connected();
+      const next = deviceOf(`wire-${machines}`);
+      void next.connect();
+      await advance(500);
+      device.destroy();
+      await advance(20_000);
+
+      expect(written).not.toContain([SHOT_TIME, 0]);
+      expect(ble.hears(PRESSURE)).toBeTrue();
+      expect(await next.deviceConnected()).toBeTrue();
+      next.destroy();
+      expect(await next.deviceConnected()).toBeFalse();
+    });
+
     it('is reported once when it is lost, and once when it is there again', async () => {
       await connected();
       ble.goOutOfReach();

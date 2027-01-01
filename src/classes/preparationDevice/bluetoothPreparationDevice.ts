@@ -405,8 +405,14 @@ export class BluetoothPreparationDevice extends PreparationDevice {
     }
   }
 
+  /** Another driver has taken over the machine: the connection is its own now. */
+  private isTakenOver(): boolean {
+    const holder = BluetoothPreparationDevice.inUse.get(this.deviceId);
+    return !!holder && holder !== this;
+  }
+
   /**
-   * Intentionally disconnects from the BLE device.
+   * Intentionally disconnects from the BLE device, unless another driver has it now.
    */
   public async disconnect(): Promise<void> {
     return new Promise((resolve) => {
@@ -421,6 +427,10 @@ export class BluetoothPreparationDevice extends PreparationDevice {
       this.isConnected = false;
       this.connectionSettled = false;
       this.activeConnectId++;
+      if (this.isTakenOver()) {
+        resolve();
+        return;
+      }
       ble.disconnect(
         this.deviceId,
         () => {
@@ -464,7 +474,10 @@ export class BluetoothPreparationDevice extends PreparationDevice {
     this.connectionSettled = false;
     this.activeConnectId++;
     this.bleLogger.log('destroy() called');
-    this.onDestroy();
+    // It would also end what the other one listens to.
+    if (!this.isTakenOver()) {
+      this.onDestroy();
+    }
     this.disconnect();
   }
 }
