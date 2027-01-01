@@ -28,7 +28,7 @@
           <app-empty-state
             icon="beanconqueror-nodo-water-jug"
             [text]="(searching() ? 'VESSEL.SEARCH_NONE' : segment() === 'open' ? 'VESSEL.LIST_EMPTY' : 'VESSEL.NO_ARCHIVED') | translate: { query: query() }"
-            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('VESSEL.ADD' | translate) : ''"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('VESSEL.ADD' | translate) : ''"
             [live]="searching()"
             (acted)="searching() ? resetSearch() : add()"
           />

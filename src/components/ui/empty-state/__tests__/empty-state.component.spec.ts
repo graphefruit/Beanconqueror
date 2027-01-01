@@ -1,14 +1,20 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
+
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { EmptyStateComponent } from '../empty-state.component';
 
 @Component({
   imports: [EmptyStateComponent],
   encapsulation: ViewEncapsulation.None,
-  styleUrl: '../../../../theme/bq-tokens.scss',
-  template: `<div style="width: 390px">
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../app/app.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<div [style.width.px]="width()">
     <app-empty-state
       icon="beanconqueror-mill-hand"
       titleId="pane-title"
@@ -20,6 +26,7 @@ import { EmptyStateComponent } from '../empty-state.component';
       [hint]="hint()"
       [live]="live()"
       [quiet]="quiet()"
+      [unheaded]="unheaded()"
       (acted)="taps.push('first')"
       (secondActed)="taps.push('second')"
     />
@@ -34,6 +41,8 @@ class HostComponent {
   public readonly hint = signal('');
   public readonly live = signal(false);
   public readonly quiet = signal(false);
+  public readonly unheaded = signal(false);
+  public readonly width = signal(390);
   public readonly taps: string[] = [];
 }
 
@@ -63,8 +72,23 @@ describe('EmptyStateComponent', () => {
   afterEach(() => {
     (fixture.nativeElement as HTMLElement).remove();
     document.documentElement.style.fontSize = '';
+    document.documentElement.classList.remove('md', 'bq-tablet');
     refreshTextScale(document);
   });
+
+  /** The button as Ionic draws it. */
+  async function drawnButton(): Promise<HTMLElement> {
+    document.documentElement.classList.add('md');
+    defineButton();
+    const button = find('ion-button.main');
+    for (let frame = 0; frame < 60; frame++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      if (button.classList.contains('hydrated')) {
+        break;
+      }
+    }
+    return button;
+  }
 
   it('is a card with the picture of 116 over its width, the sentence as a heading and the main button', () => {
     const card = find('.card').getBoundingClientRect();
@@ -93,18 +117,64 @@ describe('EmptyStateComponent', () => {
     await draw();
 
     expect(find('h2').id).toBe('pane-title');
-    expect(texts('h2, p, ion-button')).toEqual([
+    expect(texts('h2, p, ion-button, .hint')).toEqual([
       'Keine vorrätig',
       '12 Bohnen liegen im Archiv.',
       'Mühle hinzufügen',
       'Archiv zeigen',
       'Fehlt noch: Mühle',
     ]);
-    expect(find('ion-button.main').getAttribute('aria-describedby')).toBe(
-      find('.hint').id,
-    );
     find('ion-button.second').click();
     expect(host.taps).toEqual(['second']);
+  });
+
+  it('says the hint with the button itself, also once it changes, and not a second time', async () => {
+    host.hint.set('Fehlt noch: Mühle');
+    await draw();
+    const button = await drawnButton();
+    const said = () =>
+      button.shadowRoot
+        .querySelector('button')
+        .getAttribute('aria-description');
+
+    expect(said()).toBe('Fehlt noch: Mühle');
+    expect(find('.hint').getAttribute('aria-hidden')).toBe('true');
+
+    host.hint.set('Fehlt noch: Bohne');
+    await draw();
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(said()).toBe('Fehlt noch: Bohne');
+  });
+
+  it('has the round button of the app on every page', async () => {
+    const button = getComputedStyle(await drawnButton());
+
+    expect(button.getPropertyValue('--border-radius').trim()).toBe('9999px');
+    expect([button.fontSize, button.fontWeight]).toEqual(['16px', '600']);
+  });
+
+  it('starts its button with the words on a tablet, up to 480 wide', async () => {
+    document.documentElement.classList.add('bq-tablet');
+    host.width.set(700);
+    await draw();
+    const button = (await drawnButton()).getBoundingClientRect();
+
+    expect(button.width).toBe(480);
+    expect(button.left).toBe(find('h2').getBoundingClientRect().left);
+  });
+
+  it('has no heading of its own where the page names the list right above', async () => {
+    const look = () => {
+      const style = getComputedStyle(find('.lead'));
+      return `${style.fontSize}/${style.fontWeight}/${style.color}`;
+    };
+    const headed = look();
+    host.unheaded.set(true);
+    await draw();
+
+    expect(find('h1, h2, h3, [role=heading]')).toBeNull();
+    expect(find('p.lead').textContent).toBe('Noch keine Mühle.');
+    expect(look()).toBe(headed);
   });
 
   it('says once that nothing was found, and offers the way back outlined', async () => {

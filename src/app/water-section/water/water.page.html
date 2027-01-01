@@ -28,7 +28,7 @@
           <app-empty-state
             icon="beanconqueror-nodo-droplet"
             [text]="(searching() ? 'WATER_SEARCH_NONE' : segment() === 'open' ? 'WATER_LIST_EMPTY' : 'WATER_SECTION.YOU_GOT_NO_ARCHIVED_WATER') | translate: { query: query() }"
-            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('ADD_WATER' | translate) : ''"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ADD_WATER' | translate) : ''"
             [live]="searching()"
             (acted)="searching() ? resetSearch() : add()"
           />

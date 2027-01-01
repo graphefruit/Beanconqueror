@@ -606,8 +606,10 @@ export class BrewPage {
     await this.uiBrewHelper.addBrew();
   }
 
-  /** A long press on "+": brew with a preset (a quiet shortcut). */
-  /** Also on the card of the empty list, which adds instead of the "+"; not on that of no hits. */
+  /**
+   * A long press on "+": brew with a preset (a quiet shortcut). Also on the card of the
+   * empty list, which adds instead of the "+"; not on that of no hits.
+   */
   public async longPressAdd(event: Event): Promise<void> {
     event.preventDefault();
     event.stopPropagation();

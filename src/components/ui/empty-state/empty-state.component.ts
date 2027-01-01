@@ -12,6 +12,7 @@ import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { searchOutline } from 'ionicons/icons';
 
+import { ButtonHintComponent } from '../button-hint/button-hint.component';
 import { largeTextOfApp } from '../cell-grid/large-text';
 import { ThumbComponent } from '../thumb/thumb.component';
 
@@ -21,7 +22,8 @@ let nextId = 0;
  * What a list shows without entries, as a card: its picture over the whole width, a
  * heading, a sentence, the main button, such as "Add grinder", a second one, "Show
  * archive", and a quiet hint on what the button leads through. Without a `title` the
- * sentence is the heading. At large text there is no picture.
+ * sentence is the heading, or looks like one (`unheaded`). At large text there is no
+ * picture. Its buttons look as those of a `bq-page` wherever it stands.
  *
  * Where nothing is found (`live`) it is a magnifier, the sentence, which is said once as
  * it appears, and an outlined button, "Reset search". `quiet` is the sentence alone, for
@@ -30,9 +32,16 @@ let nextId = 0;
 @Component({
   selector: 'app-empty-state',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, IonButton, NgTemplateOutlet, ThumbComponent],
+  imports: [
+    ButtonHintComponent,
+    IonIcon,
+    IonButton,
+    NgTemplateOutlet,
+    ThumbComponent,
+  ],
   styleUrl: './empty-state.component.scss',
   host: {
+    class: 'bq-page',
     '[class.found-none]': 'live()',
     '[class.quiet]': 'quiet()',
     '[class.bq-large]': 'large()',
@@ -65,8 +74,10 @@ let nextId = 0;
         @if (icon() && !large() && !quiet()) {
           <div class="picture"><app-thumb fill [icon]="icon()" /></div>
         }
-        @if (heading()) {
-          <h2 [id]="titleId()">{{ heading() }}</h2>
+        @if (heading() && unheaded()) {
+          <p class="lead">{{ heading() }}</p>
+        } @else if (heading()) {
+          <h2 class="lead" [id]="titleId()">{{ heading() }}</h2>
         }
         <ng-container [ngTemplateOutlet]="sentences" />
         @if (action() || second()) {
@@ -76,7 +87,7 @@ let nextId = 0;
                 class="bq-primary main"
                 color="accent"
                 expand="block"
-                [attr.aria-describedby]="hint() ? hintId : null"
+                [id]="mainId"
                 (click)="acted.emit()"
                 >{{ action() }}</ion-button
               >
@@ -93,7 +104,7 @@ let nextId = 0;
           </div>
         }
         @if (hint()) {
-          <p class="hint" [id]="hintId">{{ hint() }}</p>
+          <app-button-hint class="hint" [button]="mainId" [text]="hint()" />
         }
       }
     </div>
@@ -117,6 +128,8 @@ export class EmptyStateComponent {
   /** A quiet line under the buttons that says what the first leads through. */
   public readonly hint = input('');
   public readonly quiet = input(false, { transform: booleanAttribute });
+  /** The sentence is no heading: the title of the page right above names the list. */
+  public readonly unheaded = input(false, { transform: booleanAttribute });
   public readonly acted = output<void>();
   public readonly secondActed = output<void>();
 
@@ -127,7 +140,7 @@ export class EmptyStateComponent {
   protected readonly sentence = computed(() =>
     this.title() || this.live() ? this.text() : '',
   );
-  protected readonly hintId = `bq-empty-${nextId++}-hint`;
+  protected readonly mainId = `bq-empty-${nextId++}-main`;
 
   public constructor() {
     addIcons({ searchOutline });

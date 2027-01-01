@@ -525,6 +525,25 @@ describe('MillPage', () => {
     ).toBe(1);
   });
 
+  it('offers no second way to add in the empty list while the form of the first one is open beside it', async () => {
+    TestBed.overrideComponent(MillPage, {
+      remove: { imports: [MillDetailComponent, MillFormComponent] },
+      add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+    });
+    split.set(true);
+    const fixture = TestBed.createComponent(MillPage);
+    await fixture.whenStable();
+    await fixture.componentInstance.add();
+    fixture.detectChanges();
+    const empty = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-empty-state',
+    );
+
+    expect(fixture.componentInstance.paneForming()).toBeTrue();
+    expect(empty.textContent).toContain('MILL_LIST_EMPTY');
+    expect(empty.querySelector('ion-button')).toBeNull();
+  });
+
   describe('the menu of a card', () => {
     let pick: jasmine.Spy;
 

@@ -46,7 +46,7 @@
     <ng-template [appVirtualRow]="shown" let-row>
       @if (row.head; as head) {
         @let words = stateHeads()[head.state];
-        <app-group-head [label]="words.label" [count]="head.count" [say]="words.say" />
+        <app-group-head [label]="words.label" [count]="head.count" [say]="words.say" [dense]="cardLevel.level() === 'compact'" />
       }
       <app-bean-card
         [bean]="row.bean"

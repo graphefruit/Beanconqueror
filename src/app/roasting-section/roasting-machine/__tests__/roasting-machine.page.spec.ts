@@ -86,7 +86,7 @@ describe('RoastingMachinePage', () => {
     try {
       await fixture.whenStable();
       const head = element.querySelector('app-list-head');
-      expect(head.classList).not.toContain('searchable');
+      expect(head.querySelector('app-list-search')).toBeNull();
       expect(getComputedStyle(head).marginBottom).toBe('14px');
 
       // The card of the empty list as well.

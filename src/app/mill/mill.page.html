@@ -28,7 +28,7 @@
           <app-empty-state
             icon="beanconqueror-mill"
             [text]="(searching() ? 'MILL_SEARCH_NONE' : segment() === 'open' ? 'MILL_LIST_EMPTY' : 'PAGE_MILL_LIST_NO_ARCHIVED_MILL_EXISTING') | translate: { query: query() }"
-            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('ADD_MILL' | translate) : ''"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ADD_MILL' | translate) : ''"
             [live]="searching()"
             (acted)="searching() ? resetSearch() : add()"
           />

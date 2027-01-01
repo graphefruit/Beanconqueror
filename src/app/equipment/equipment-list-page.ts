@@ -377,14 +377,18 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       t,
     );
   });
-  /** The entries shown, by name. */
-  /** The list is empty and its card has the button to add: no "+" beside it. */
+  /**
+   * The list is empty and its card has the button to add: no "+" beside it. Neither
+   * while the form of the first one is open in the right column.
+   */
   public readonly offersFirst = computed(
     () =>
+      !this.paneForming() &&
       this.shownEntries().length === 0 &&
       !this.searching() &&
       this.segment() === 'open',
   );
+  /** The entries shown, by name. */
   public readonly shownEntries = computed(() =>
     this.rows().flatMap((row) => (row.kind === 'card' ? [row.entry] : [])),
   );

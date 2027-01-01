@@ -14,6 +14,11 @@ app-list-row::before {
   background: var(--bq-card-line);
 }
 
+// The rows above it keep no gap of their own.
+app-group-head {
+  --bq-group-above: 0px;
+}
+
 app-group-head + app-list-row::before {
   content: none;
 }

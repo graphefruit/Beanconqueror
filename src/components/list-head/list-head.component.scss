@@ -1,12 +1,9 @@
 @use '../../theme/head-band';
 
 // The search row of 54 with its red line; the list starts 14 below, also while the
-// bar holds the search.
+// bar holds the search or there is none.
 :host {
   display: block;
-}
-
-:host(.searchable) {
   margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
 }
 

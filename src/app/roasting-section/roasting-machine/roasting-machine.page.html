@@ -28,7 +28,7 @@
           <app-empty-state
             icon="beanconqueror-nodo-flame"
             [text]="(searching() ? 'ROASTING_MACHINE_SEARCH_NONE' : 'ROASTING_MACHINE_LIST_EMPTY') | translate: { query: query() }"
-            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : segment() === 'open' ? ('ROASTING_MACHINE_ADD' | translate) : ''"
+            [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : offersFirst() ? ('ROASTING_MACHINE_ADD' | translate) : ''"
             [live]="searching()"
             (acted)="searching() ? resetSearch() : add()"
           />

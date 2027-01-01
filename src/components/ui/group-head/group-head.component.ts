@@ -8,16 +8,30 @@ import {
 /**
  * The head of a group of a list as a row of its own, with how many there are: "In the
  * archive 1". A group of cards or tiles (`strong`) has a larger one and a line from it to
- * the edge.
+ * the edge. As a row of a list it stands below a card, whose own gap is part of the 26
+ * above it; `--bq-group-above` names another one.
  */
 @Component({
   selector: 'app-group-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.strong]': 'strong()' },
+  host: { '[class.strong]': 'strong()', '[class.dense]': 'dense()' },
   styles: `
     :host {
       display: block;
-      padding: var(--bq-group-before) var(--bq-gutter) var(--bq-group-after);
+      padding: calc(
+          var(--bq-group-before) - var(--bq-group-above, var(--bq-card-gap))
+        )
+        var(--bq-gutter) var(--bq-group-after);
+    }
+
+    :host(.dense) {
+      --bq-group-above: var(--bq-space-2);
+    }
+
+    /* No card above it: the first row of a list, or a group of tiles. */
+    :host(.strong),
+    :host-context([data-index='0']) {
+      --bq-group-above: 0px;
     }
 
     h2 {
@@ -77,4 +91,6 @@ export class GroupHeadComponent {
   public readonly say = input.required<string>();
   /** Over a group of cards or tiles instead of the entries in one state. */
   public readonly strong = input(false, { transform: booleanAttribute });
+  /** Between the cards of the compact view, which are closer together. */
+  public readonly dense = input(false);
 }

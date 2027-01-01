@@ -22,7 +22,8 @@
     var(--bq-section-before);
 }
 
-h2 {
+.lead {
+  max-width: none;
   margin: 0;
   font-size: var(--bq-type-group-head);
   font-weight: 650;
@@ -32,7 +33,8 @@ h2 {
   overflow-wrap: break-word;
 }
 
-p {
+p:not(.lead),
+.hint {
   max-width: 34rem;
   margin: 0;
   font-size: var(--bq-type-body);
@@ -41,7 +43,8 @@ p {
   overflow-wrap: anywhere;
 }
 
-* + p {
+* + p,
+.hint {
   margin-block-start: calc(var(--bq-space-1) * 1.5);
 }
 
@@ -51,7 +54,9 @@ p {
   max-width: var(--bq-button-max-width);
   margin-block-start: var(--bq-space-4);
 
+  // Across their column, also where a tablet centres a button as wide as its words.
   ion-button {
+    width: 100%;
     min-height: var(--bq-button-height);
   }
 }
@@ -97,7 +102,7 @@ p {
     box-shadow: none;
   }
 
-  h2 {
+  .lead {
     font-size: var(--bq-type-body);
     font-weight: 400;
     color: var(--bq-text-secondary);
