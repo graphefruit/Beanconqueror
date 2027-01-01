@@ -1,3 +1,4 @@
+import { ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -16,6 +17,7 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { BrewWay } from '../../../../stores/brews/brew-entry-open-rules';
 import { HeldBrew } from '../../brew-form/__tests__/held-brew';
+import { FormFocus } from '../../brew-form/form-focus';
 import { open as openAnotherBean } from '../another-bean';
 import { open as openBean } from '../bean';
 import type { SheetAsked } from '../sheet-opener';
@@ -26,12 +28,16 @@ describe('the beans of a brew in their sheet', () => {
   /** What somebody answers, one sheet after the other. */
   let answers: (EntityChoice | undefined)[];
   let brew: HeldBrew;
+  const page = document.createElement('div');
+  const leadTo = jasmine.createSpy('leadTo');
 
   function hold(way: BrewWay = { by: 'bean', bean: 'brazil' }): void {
     asked = [];
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        { provide: ElementRef, useValue: new ElementRef(page) },
+        { provide: FormFocus, useValue: { leadTo } },
         {
           provide: EntityChooser,
           useValue: {
@@ -69,7 +75,10 @@ describe('the beans of a brew in their sheet', () => {
   const presses = (sheet: { inputs: ChooserInputs['bean'] }) =>
     (sheet.inputs.keys ?? []).map(({ press }) => press);
 
-  beforeEach(() => (answers = []));
+  beforeEach(() => {
+    answers = [];
+    leadTo.calls.reset();
+  });
 
   it('asks for the bean of the brew, and for one more beside it', async () => {
     hold();

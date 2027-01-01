@@ -19,3 +19,6 @@ export const baristaPage = () =>
 
 /** Whether the question about an emptied bag ends in "Keep", and one message takes back all. */
 export const asksToKeep: boolean = false;
+
+/** Whether a form opens only once there is a bean, a method and a grinder to choose. */
+export const needsSetup: boolean = true;

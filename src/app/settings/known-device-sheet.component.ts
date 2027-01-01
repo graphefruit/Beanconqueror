@@ -18,14 +18,12 @@ import { moveInMenu } from '../../components/ui/action-sheet/action-sheet.compon
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet, openSheet } from '../../components/ui/sheet/open-sheet';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import { DEVICE_LABEL_MAX } from '../../stores/settings/known-device-rules';
 
 /** What was chosen in the sheet of a known device. */
 export type KnownDeviceChoice =
   | { readonly action: 'rename'; readonly label: string }
   | { readonly action: 'forget' };
-
-/** The longest name of a device; longer ones are cut on saving. */
-export const DEVICE_LABEL_MAX = 40;
 
 const CHOSEN = 'chosen';
 

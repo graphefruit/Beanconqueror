@@ -169,15 +169,15 @@ export class EntityPickerDirective implements OnInit {
       typeof value === 'string' ? [value] : value ? [...value] : [];
     const { chooser } = pickerOf(this.appEntityPicker());
     const choice = await this.chooser.chooseOnPage(chooser, {
-      multiple: this.multiple(),
       selectedValues,
       showFinished: this.showFinished(),
+      // Of the tools there can always be several.
       ...(this.appEntityPicker() === 'preparation-tool'
         ? {
             preparationId: this.preparationId(),
             preparationIds: this.preparationIds(),
           }
-        : {}),
+        : { multiple: this.multiple() }),
       ...(this.burrsOffered()
         ? {
             withBurrs: true,

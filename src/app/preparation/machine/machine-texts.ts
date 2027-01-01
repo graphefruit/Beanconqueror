@@ -20,6 +20,7 @@ import {
   StopStart,
   volumeTooSmall,
 } from '../../../stores/preparations/stop-weight-rules';
+import type { NearbyTexts } from '../../equipment/nearby-devices.component';
 
 const STATE_KEYS: Record<LagState, string> = {
   learning: 'PREPARATION_MACHINE_LAG_LEARNING',
@@ -298,3 +299,28 @@ export function figureOf(
         },
       ];
 }
+
+/** The words for the search for a machine over Bluetooth. */
+export const MACHINE_NEARBY_TEXTS: NearbyTexts = {
+  searchHint: 'MACHINE_CONNECT.SEARCH_HINT',
+  severalHint: 'MACHINE_CONNECT.SEVERAL_HINT',
+  nothingTitle: 'PREPARATION_MACHINE_ERROR_NOTHING_TITLE',
+  nothingItems: [
+    'PREPARATION_MACHINE_ERROR_NOTHING_ON',
+    'PREPARATION_MACHINE_ERROR_NOTHING_NEAR',
+    'PREPARATION_MACHINE_ERROR_NOTHING_OTHER_APP',
+  ],
+  connecting: 'MACHINE_CONNECT.CONNECTING',
+  connectingAside: 'MACHINE_CONNECT.READS_ONLY',
+  failed: {
+    title: 'MACHINE_CONNECT.FAILED_TITLE',
+    text: 'MACHINE_CONNECT.FAILED_TEXT',
+  },
+  silent: {
+    title: 'MACHINE_CONNECT.SILENT_TITLE',
+    text: 'MACHINE_CONNECT.SILENT_TEXT',
+  },
+  other: 'MACHINE_CONNECT.OTHER',
+  found: (count, language) =>
+    pluralKey('PREPARATION_MACHINE_FOUND', count, language),
+};

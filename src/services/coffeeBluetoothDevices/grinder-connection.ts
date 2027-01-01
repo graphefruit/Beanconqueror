@@ -24,6 +24,7 @@ import { isArchived } from '../../stores/core/archive-rules';
 import {
   blockedSearch,
   DeviceState,
+  problemOf,
   ScaleSearch,
 } from '../../stores/devices/device-state';
 import {
@@ -72,8 +73,6 @@ export type GrinderUse = 'before' | 'running' | 'page';
 interface Target {
   readonly mill: string;
   readonly device: IConnectedMillDevice;
-  /** The user has asked for it, so he is told what keeps it from being searched. */
-  readonly isAsked: boolean;
 }
 
 /** One search for a grinder, and the connection that it led to. */
@@ -82,7 +81,10 @@ interface Attempt {
   /** Aborted once nobody wants it any more; what comes after that changes nothing. */
   readonly ended: AbortController;
   isSearching: boolean;
-  /** See Target. */
+  /**
+   * The user has asked for it, so he is told what keeps it from being searched, until it
+   * was found or not. What the app looks for by itself after that he has not asked for.
+   */
   isAsked: boolean;
   result: Promise<ScaleConnection>;
 }
@@ -192,12 +194,12 @@ export class GrinderConnection {
 
   /** The user asks for the grinder of `mill`; how it goes is in `grinderSearch`. */
   public connect(mill: string): Promise<ScaleConnection> {
-    const target = this.targetOf(mill, true);
+    const target = this.targetOf(mill);
     if (!target) {
       return Promise.resolve('not-found');
     }
     this.resting.delete(target.device.bluetoothId);
-    return this.look(target);
+    return this.look(target, { isAsked: true });
   }
 
   /**
@@ -220,8 +222,8 @@ export class GrinderConnection {
     }
     this.resting.delete(found.bluetoothId);
     const result = await this.look(
-      { mill, device: linkedGrinder(found, undefined), isAsked: true },
-      { seen: device },
+      { mill, device: linkedGrinder(found, undefined) },
+      { seen: device, isAsked: true },
     );
     if (result === 'connected') {
       this.track(BLUETOOTH_TRACKING.ACTIONS.GRINDER_CONNECTED, found.type);
@@ -270,7 +272,7 @@ export class GrinderConnection {
     const target = this.target();
     const needed = target && this.isNeeded(target) ? target : undefined;
     if (needed && this.state.grinder()) {
-      const { device } = this.targetOf(needed.mill, false) ?? needed;
+      const { device } = this.targetOf(needed.mill) ?? needed;
       if (device.stayConnected) {
         return;
       }
@@ -285,26 +287,24 @@ export class GrinderConnection {
     this.isInBackground = false;
     const target = this.target();
     if (target && this.isNeeded(target)) {
-      void this.look(target);
+      void this.look(target, { isAsked: this.attempt?.isAsked });
     }
   }
 
   private connectUnasked(mill: string): void {
-    const target = this.targetOf(mill, false);
+    const target = this.targetOf(mill);
     if (target && !this.resting.has(target.device.bluetoothId)) {
       void this.look(target);
     }
   }
 
   /** Undefined where the mill is archived or has no such device. */
-  private targetOf(mill: string, isAsked: boolean): Target | undefined {
+  private targetOf(mill: string): Target | undefined {
     const stored = this.mills()
       .entries()
       .find((one) => one.config.uuid === mill);
     const device = stored && storedGrinder(stored);
-    return device && !isArchived(stored)
-      ? { mill, device, isAsked }
-      : undefined;
+    return device && !isArchived(stored) ? { mill, device } : undefined;
   }
 
   /** Late, as the store reads all mills when it is made, which the start does not wait for. */
@@ -323,12 +323,16 @@ export class GrinderConnection {
   /** One that is looked for already is not looked for twice. */
   private look(
     target: Target,
-    { tries = 1, seen }: { tries?: number; seen?: GrinderDevice } = {},
+    {
+      tries = 1,
+      seen,
+      isAsked = false,
+    }: { tries?: number; seen?: GrinderDevice; isAsked?: boolean } = {},
   ): Promise<ScaleConnection> {
     const running = this.attempt;
     if (running?.isSearching && !running.ended.signal.aborted) {
       if (isSameDevice(running.target, target)) {
-        running.isAsked ||= target.isAsked;
+        running.isAsked ||= isAsked;
         return running.result;
       }
       running.ended.abort();
@@ -338,7 +342,7 @@ export class GrinderConnection {
       target,
       ended: new AbortController(),
       isSearching: true,
-      isAsked: target.isAsked,
+      isAsked,
       result: Promise.resolve('stale'),
     };
     this.attempt = attempt;
@@ -357,6 +361,7 @@ export class GrinderConnection {
           return 'stale';
         }
         this.showSearch(attempt, search);
+        attempt.isAsked &&= search !== undefined && !!problemOf(search);
         return search?.state === 'connected' ? 'connected' : 'not-found';
       });
     return attempt.result;

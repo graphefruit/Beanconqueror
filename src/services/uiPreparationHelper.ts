@@ -4,11 +4,9 @@ import { inject, Injector, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
-import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
 import { Brew } from '../classes/brew/brew';
 import { Preparation } from '../classes/preparation/preparation';
-import { PreparationTool } from '../classes/preparation/preparationTool';
 import {
   deviceOfMethod,
   PreparationDeviceType,
@@ -129,26 +127,6 @@ export class UIPreparationHelper {
       (connected && after?.connectedPreparationDevice.type) ||
       PreparationDeviceType.NONE
     );
-  }
-
-  /** Resolves whether the dialog has stored the preparation. */
-  public async editPreparationTool(
-    _preparation: Preparation,
-    _preparationTool: PreparationTool,
-  ): Promise<boolean> {
-    const modal = await this.modalController.create({
-      component: PreparationEditToolComponent,
-      componentProps: {
-        preparation: _preparation,
-        preparationTool: _preparationTool,
-      },
-      id: PreparationEditToolComponent.COMPONENT_ID,
-      cssClass: 'popover-actions',
-      breakpoints: [0, 0.5, 0.75, 1],
-      initialBreakpoint: 0.75,
-    });
-    await modal.present();
-    return (await modal.onWillDismiss()).role === 'saved';
   }
 
   /**

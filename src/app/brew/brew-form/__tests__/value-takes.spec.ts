@@ -64,22 +64,80 @@ describe('a weight taken from the scale', () => {
     ]);
   });
 
-  it('is not for one bean of several, which knows what the others have left there', async () => {
-    form.session.send({ onScale: 17.6 });
+  it('is for one bean of several what came since the one before', async () => {
+    const doses = () =>
+      form
+        .get(BrewFormView)
+        .choices()
+        .beans.map(({ amounts }) => amounts.at(-1));
+    form.session.send({ onScale: 12 });
+    await take({});
+    form.get(BrewEntryEditor).addBean('brazil');
+    form.session.send({ onScale: 20.5 });
     await take({ bean: 1 });
-    expect(form.number('Dose').value).toBe('16');
-    expect(said).not.toHaveBeenCalled();
+
+    expect(doses().map(({ text }) => text)).toEqual(['12', '8,5']);
+    expect(doses()[1].note).toContain('12');
+    expect(said.calls.mostRecent().args[0]).toContain('8,5');
+
+    // The first one lies below the other.
+    await take({ bean: 0 });
+    expect(doses().map(({ text }) => text)).toEqual(['12', '8,5']);
+
+    // The cup was emptied, or the scale tared.
+    form.session.send({ onScale: 0 });
+    form.session.send({ onScale: 11 });
+    await take({ bean: 0 });
+    expect(doses().map(({ text }) => text)).toEqual(['11', '8,5']);
+  });
+
+  it('goes on in the place of a bean that another one has taken, and of one that is back', async () => {
+    const editor = form.get(BrewEntryEditor);
+    const doses = () =>
+      form.brew.entry().draft.values.bean_parts?.map((one) => one.grind_weight);
+    form.session.send({ onScale: 10 });
+    await take({});
+    editor.addBean('brazil');
+    form.session.send({ onScale: 18 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 8]);
+
+    // It is poured out of the cup, and the other one in.
+    editor.chooseBean('sidamo', 1);
+    form.session.send({ onScale: 10 });
+    form.session.send({ onScale: 19 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 9]);
+
+    editor.removeBean(0);
+    editor.undoChoice();
+    form.session.send({ onScale: 20 });
+    await take({ bean: 1 });
+    expect(doses()).toEqual([10, 10]);
+  });
+
+  it('counts from nothing again once the scale was away', async () => {
+    form.session.send({ onScale: 12 });
+    await take({});
+    form.get(BrewEntryEditor).addBean('brazil');
+    form.session.send({ weight: 3 });
+    form.session.send({ onScale: 14 });
+    await take({ bean: 1 });
+
+    expect(
+      form.brew.entry().draft.values.bean_parts?.map((one) => one.grind_weight),
+    ).toEqual([12, 14]);
   });
 
   it('lets its number flash each time that one has come, and only then', async () => {
     TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
     await form.drawn();
     const taps = async () => {
-      form.find('.dose .scale').click();
+      form.all('.amounts .scale').at(-1).click();
       await form.drawn();
       return form
         .all('.taken')
-        .map((number) => number.closest('.dose') !== null);
+        .map((number) => number.closest('.amounts') !== null);
     };
     expect(await taps()).toEqual([]);
 
@@ -88,7 +146,8 @@ describe('a weight taken from the scale', () => {
 
     form.session.send({ onScale: 17.6 });
     expect(await taps()).toEqual([true]);
-    const times = () => form.get(BrewFormView).recipe().dose?.taken;
+    const times = () =>
+      form.get(BrewFormView).choices().beans[0].amounts.at(-1)?.taken;
     const before = times();
     await taps();
     expect(times()).toBeGreaterThan(before);
@@ -98,7 +157,8 @@ describe('a weight taken from the scale', () => {
     useFakeClock();
 
     it('changes nothing either as long as the scale sends no weight, and says so', async () => {
-      const shown = () => form.get(BrewFormView).recipe().dose?.scaleShows;
+      const shown = () =>
+        form.get(BrewFormView).choices().beans[0].amounts.at(-1)?.scaleShows;
       form.session.send({ weight: 12 });
       await take({});
       expect(form.number('Dose').value).toBe('16');
@@ -113,7 +173,8 @@ describe('a weight taken from the scale', () => {
     });
 
     it('changes nothing, and shows for a moment what the scale does', async () => {
-      const shown = () => form.get(BrewFormView).recipe().dose?.scaleShows;
+      const shown = () =>
+        form.get(BrewFormView).choices().beans[0].amounts.at(-1)?.scaleShows;
       for (const [onScale, reading] of [
         [0, '0 g'],
         [-0.3, '0 g'],

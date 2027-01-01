@@ -195,8 +195,6 @@ describe('the sheets of the form', () => {
       import('../../sheets/grinder-setup'),
       import('../../sheets/import-shot'),
       import('../../sheets/menu'),
-      import('../../sheets/method'),
-      import('../../sheets/mill'),
       import('../../sheets/reference'),
       import('../../sheets/time-of-day'),
       import('../../sheets/tools'),
@@ -242,16 +240,11 @@ describe('the sheets of the form', () => {
       await form.drawn();
       return document.activeElement;
     };
-    const key = form.find('app-brew-strip .choice.bean');
+    const key = form.find('app-brew-choice button.bean');
     // As WebKit does it, which gives a key no focus.
     key.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await form.drawn();
     expect(document.activeElement).not.toBe(key);
-    expect(await closed()).toBe(key);
-
-    // Its picture is none for a screen reader.
-    form.find('app-brew-strip .pictures button').click();
-    await form.drawn();
     expect(await closed()).toBe(key);
 
     key.click();
@@ -270,7 +263,7 @@ describe('the sheets of the form', () => {
     };
     spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
 
-    form.find('app-brew-strip button').click();
+    form.find('app-brew-choice button').click();
     await form.drawn();
 
     expect(document.activeElement).toBe(elsewhere);

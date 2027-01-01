@@ -102,6 +102,8 @@ describe('typeGroups', () => {
     expect(espresso.types).not.toContain(T.SANREMO_YOU);
     expect(espresso.types).not.toContain(T.MOVE2);
     expect(espresso.types).toContain(T.XENIA);
+    expect(espresso.types.length).toBe(10);
+    expect(typeGroups({}).flatMap((group) => group.types).length).toBe(46);
   });
 });
 
@@ -125,23 +127,52 @@ describe('typesMatching', () => {
     PORTAFILTER: 'Siebträger',
   };
   const nameOf = (type: string) => names[type] ?? type;
+  const groupNames: Record<string, string> = {
+    [S.POUR_OVER]: 'Handfilter',
+    [S.FULL_IMMERSION]: 'Immersion',
+    [S.ESPRESSO]: 'Espresso',
+    [S.PERCOLATION]: 'Kanne & Maschine',
+  };
+  const groupNameOf = (group: string) => groupNames[group];
+  const found = (query: string) =>
+    typesMatching(typeGroups(ALL_ON), query, nameOf, groupNameOf);
 
   it('keeps the groups with a type whose name has a word starting so', () => {
-    const groups = typesMatching(typeGroups(ALL_ON), 'wave', nameOf);
-
-    expect(groups).toEqual([{ group: S.POUR_OVER, types: [T.KALITA_WAVE] }]);
+    expect(found('wave')).toEqual([
+      { group: S.POUR_OVER, types: [T.KALITA_WAVE] },
+    ]);
   });
 
   it('ignores accents and case', () => {
-    const groups = typesMatching(typeGroups(ALL_ON), 'SIEBTRAGER', nameOf);
+    for (const query of ['SIEBTRAGER', 'siebtraeger']) {
+      expect(found(query)).toEqual([
+        { group: S.ESPRESSO, types: [T.PORTAFILTER] },
+      ]);
+    }
+  });
 
-    expect(groups.flatMap((group) => group.types)).toEqual([T.PORTAFILTER]);
+  it('keeps all types of a group whose name matches', () => {
+    const [pourOver, , , pots] = typeGroups(ALL_ON);
+
+    expect(found('Handfilter')).toEqual([pourOver]);
+    expect(pourOver.types.length).toBe(21);
+    for (const query of ['Kanne', 'maschine']) {
+      expect(found(query)).toContain(pots);
+    }
+    expect(pots.types.length).toBe(8);
+    expect(pots.types).toEqual(
+      jasmine.arrayContaining([
+        T.TURKISH,
+        T.KARLSBADER_KANNE,
+        T.CUSTOM_PREPARATION,
+      ]),
+    );
   });
 
   it('keeps all for an empty search', () => {
     const all = typeGroups(ALL_ON);
 
-    expect(typesMatching(all, '  ', nameOf)).toBe(all);
+    expect(typesMatching(all, '  ', nameOf, groupNameOf)).toBe(all);
   });
 });
 

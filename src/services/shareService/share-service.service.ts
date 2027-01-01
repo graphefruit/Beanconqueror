@@ -62,12 +62,6 @@ export class ShareService {
   private readonly uiMillStorage = inject(UIMillStorage);
   private readonly nativeLog = NativeLog;
 
-  public async shareImage(_dataUrl: string) {
-    try {
-      await this.shareFile('', _dataUrl);
-    } catch (ex) {}
-  }
-
   /**
    * Shares an element as a PNG `width` pixels wide, its height in proportion.
    * Resolves 'failed' when it could not be drawn, written or handed to the

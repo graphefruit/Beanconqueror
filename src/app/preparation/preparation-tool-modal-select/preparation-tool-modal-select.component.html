@@ -1,160 +1,63 @@
-<ion-header>
-  <app-header [title]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL' | translate">
-    <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
-  </app-header>
-</ion-header>
-@if (preparations().length > 0) {
-  <ion-content>
-    <ion-segment [(ngModel)]="segment">
-      <ion-segment-button value="open">
-        <ion-label>{{"CURRENT" | translate }}
-        </ion-label>
-      </ion-segment-button>
-      @if (showFinished() === true) {
-        <ion-segment-button value="archive">
-          <ion-label>{{"TAB_ARCHIVE" | translate }}
-          </ion-label>
-        </ion-segment-button>
+<app-sheet-head [title]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD_TOOL' | translate" (closed)="dismiss()" />
+<ion-searchbar
+  class="bq-search"
+  namePlaceholder
+  [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate"
+  [debounce]="0"
+  [value]="query()"
+  (ionInput)="query.set($event.detail.value ?? '')"
+/>
+<ion-content>
+  <app-sheet-edge />
+  @if (openTools().length + archivedTools().length === 0) {
+    <app-empty-state
+      unheaded
+      [text]="
+        searching()
+          ? ('PREPARATION_FORM_TOOLS_SEARCH_NONE' | translate: { query: query().trim() })
+          : ('NO_ENTRIES_FOUND' | translate)
+      "
+      [live]="searching()"
+      [action]="searching() ? ('LIST_SEARCH_RESET' | translate) : ''"
+      (acted)="resetSearch()"
+    />
+  }
+  @if (openTools().length > 0) {
+    <ng-container *ngTemplateOutlet="toolList; context: { $implicit: openTools() }" />
+  }
+  @if (archivedTools().length > 0) {
+    <app-fold-section
+      icon="archive-outline"
+      [heading]="'TAB_ARCHIVE' | translate"
+      [count]="archivedTools().length"
+      [said]="
+        'PREPARATION_TOOLS_ARCHIVE_FOLD_SCREEN_READER' | pluralKey: archivedTools().length
+          | translate: { count: archivedTools().length }
+      "
+      [expanded]="archive.expanded()"
+      (expandedChange)="archive.fold($event)"
+    >
+      @if (archive.expanded()) {
+        <ng-container *ngTemplateOutlet="toolList; context: { $implicit: archivedTools() }" />
       }
-    </ion-segment>
-    <div appTabPanel>
-    @if (multiple()) {
-      <div >
-        <div>
-          @switch (segment()) {
-            @case ('open') {
-              <div>
-                <ion-card>
-                  <div class="ion-justify-content-end container">
-                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="openSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" showCancelButton="never" />
-                  </div>
-                  <hr />
-                  @if (openTools().length > 0) {
-                    @for (prep of openTools(); track prep) {
-                      <ion-item lines="none" tappable>
-                        <ion-checkbox [ngModel]="multipleSelection()[prep.config.uuid]" (ngModelChange)="tick(prep.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
-                      </ion-item>
-                    }
-                  }
-                  @if (openTools().length === 0) {
-                    <div class="ion-padding ion-text-center">
-                      <div>
-                        <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
-                      </div>
-                      <div class="text-color-inactive ion-margin-top">
-                        {{"NO_ENTRIES_FOUND" | translate}}
-                      </div>
-                    </div>
-                  }
-                </ion-card>
-              </div>
-            }
-            @case ('archive') {
-              <div>
-                <ion-card>
-                  <div class="ion-justify-content-end container">
-                    <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="archiveSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" showCancelButton="never" />
-                  </div>
-                  <hr />
-                  @for (prep of archivedTools(); track prep) {
-                    <ion-item lines="none" tappable>
-                      <ion-checkbox [ngModel]="multipleSelection()[prep.config.uuid]" (ngModelChange)="tick(prep.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label">{{prep.name}}</div></ion-checkbox>
-                    </ion-item>
-                  }
-                  @if (archivedTools().length === 0) {
-                    <div class="ion-padding ion-text-center">
-                      <div>
-                        <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
-                      </div>
-                      <div class="text-color-inactive ion-margin-top">
-                        {{"NO_ENTRIES_FOUND" | translate}}
-                      </div>
-                    </div>
-                  }
-                </ion-card>
-              </div>
-            }
-          }
-        </div>
-      </div>
-    }
-    @if (!multiple()) {
-      <div >
-          <div>
-            @switch (segment()) {
-              @case ('open') {
-                <ion-radio-group [(ngModel)]="radioSelection">
-                <div>
-                  <ion-card>
-                    <div class="ion-justify-content-end container">
-                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="openSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" showCancelButton="never" />
-                    </div>
-                    <hr />
-                    @if (openTools().length > 0) {
-                      @for (prep of openTools(); track prep) {
-                        <ion-item lines="none" tappable>
-                          <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}"><div class="choice-label">{{prep.name}}</div></ion-radio>
-                        </ion-item>
-                      }
-                    }
-                    @if (openTools().length === 0) {
-                      <div class="ion-padding ion-text-center">
-                        <div>
-                          <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
-                        </div>
-                        <div class="text-color-inactive ion-margin-top">
-                          {{"NO_ENTRIES_FOUND" | translate}}
-                        </div>
-                      </div>
-                    }
-                  </ion-card>
-                </div>
-                </ion-radio-group>
-              }
-              @case ('archive') {
-                <ion-radio-group [(ngModel)]="radioSelection">
-                <div>
-                  <ion-card>
-                    <div class="ion-justify-content-end container">
-                      <ion-searchbar [searchName]="'A11Y.SEARCH_PREPARATION_TOOLS' | translate" [(ngModel)]="archiveSearch" class="ion-no-padding ion-no-margin" debounce="750" placeholder="{{'SEARCH' | translate}}" showCancelButton="never" />
-                    </div>
-                    <hr />
-                    @for (prep of archivedTools(); track prep) {
-                      <ion-item lines="none" tappable>
-                        <ion-radio justify="start" label-placement="end" value="{{prep.config.uuid}}"><div class="choice-label">{{prep.name}}</div></ion-radio>
-                      </ion-item>
-                    }
-                    @if (archivedTools().length === 0) {
-                      <div class="ion-padding ion-text-center">
-                        <div>
-                          <ion-icon aria-hidden="true" color="inactive" size='large' name="eye-off-outline" />
-                        </div>
-                        <div class="text-color-inactive ion-margin-top">
-                          {{"NO_ENTRIES_FOUND" | translate}}
-                        </div>
-                      </div>
-                    }
-                  </ion-card>
-                </div>
-                </ion-radio-group>
-              }
-            }
-          </div>
-      </div>
-    }
-    </div>
-  </ion-content>
-}
-<ion-footer class="ion-no-border">
-  <ion-row>
-    <ion-col size="6">
-      <ion-button (click)="dismiss()" color="accent" expand="block" fill="outline"
-      tappable>{{"CANCEL" | translate}}</ion-button>
-    </ion-col>
-    <ion-col size="6">
-      <ion-button (click)="choose()" color="accent" expand="block" tappable
-      type="submit">{{"CHOOSE" | translate}}</ion-button>
-    </ion-col>
+    </app-fold-section>
+  }
+  <span #end class="bq-sheet-end"></span>
+</ion-content>
+<app-sheet-keys [keys]="keys()" [below]="end" (pressed)="choose()" />
 
-  </ion-row>
-</ion-footer>
+<ng-template #toolList let-tools>
+  <ion-list class="bq-rows" inset>
+    @for (tool of tools; track tool.config.uuid) {
+      <ion-item>
+        <ion-checkbox
+          justify="start"
+          label-placement="end"
+          [checked]="multipleSelection()[tool.config.uuid] === true"
+          (ionChange)="tick(tool.config.uuid, $event.detail.checked)"
+          ><span class="choice-label">{{ tool.name }}</span></ion-checkbox
+        >
+      </ion-item>
+    }
+  </ion-list>
+</ng-template>

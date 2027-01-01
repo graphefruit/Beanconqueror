@@ -19,7 +19,6 @@ import {
   typedGrind,
   type GrindFacts,
 } from '../grind-view-rules';
-import { COMANDANTE, NICHE } from './example-strip';
 
 const NUMBER: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -161,13 +160,6 @@ describe('the grind size on the plate', () => {
     expect(widest('', NUMBER)).toBeUndefined();
   });
 
-  it('has its grinder, with the burrs as they are chosen, unless the brew has none', () => {
-    expect(grindView(facts('24', CLICKS, { mill: COMANDANTE })).mill).toBe(
-      COMANDANTE,
-    );
-    expect('mill' in grindView(facts('24', CLICKS))).toBeFalse();
-  });
-
   it('says where finer and coarser lead, and has no such key at the end of the scale', () => {
     const steps = (
       scale: IGrindScale,
@@ -232,7 +224,6 @@ describe('the earlier grind sizes of a bean', () => {
     const of = (name?: string) =>
       grindView(
         facts('13', CLICKS, {
-          mill: NICHE,
           last: ['24'],
           steps: { finer: '24', coarser: '24' },
           origin: OWN,

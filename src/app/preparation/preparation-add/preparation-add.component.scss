@@ -1,8 +1,21 @@
+// The strip has the 14 below the head itself, so that it keeps them while it stays there.
+app-filter-strip {
+  margin-block: calc(-1 * (var(--bq-space-3) + var(--bq-space-1) / 2))
+    calc(var(--bq-space-1) * 1.5);
+}
+
+// What takes the focus, or is scrolled to, stands below the strip.
+ion-content::part(scroll) {
+  scroll-padding-block-start: calc(
+    var(--bq-touch-target) + var(--bq-space-6) + var(--bq-space-1)
+  );
+}
+
 .intro {
   hyphens: manual;
   margin: 0;
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-caption);
+  padding: 0 var(--bq-gutter) var(--bq-space-3);
+  font-size: var(--bq-type-group);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }

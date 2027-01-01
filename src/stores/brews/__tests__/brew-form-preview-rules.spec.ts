@@ -38,8 +38,10 @@ describe('The preview of a form', () => {
   it('has on its head what a brew begins with, in rows', () => {
     expect(preview().head).toEqual([
       ['bean_type'],
-      ['method_of_preparation', 'mill'],
-      ['grind_size', 'grind_weight', 'target_weight', 'brew_quantity'],
+      ['bean_weight_in', 'grind_weight'],
+      ['method_of_preparation'],
+      ['mill'],
+      ['grind_size', 'target_weight', 'brew_quantity'],
       ['brew_ratio', 'brew_temperature'],
     ]);
   });
@@ -47,7 +49,7 @@ describe('The preview of a form', () => {
   it('has a row for every field that stands on the head', () => {
     const { head } = preview();
     const onHead = Object.entries(BREW_FIELDS)
-      .filter(([, { before }]) => before === 'plate')
+      .filter(([, { before }]) => before === 'plate' || before === 'beans')
       .map(([key]) => key);
 
     expect<string[]>([...head.flat()].sort()).toEqual(onHead.sort());
@@ -66,7 +68,7 @@ describe('The preview of a form', () => {
       { card: 'measuring', fields: [] },
       {
         card: 'grinding',
-        fields: ['bean_weight_in', 'mill_speed', 'mill_timer'],
+        fields: ['mill_speed', 'mill_timer'],
       },
       {
         card: 'equipment',
@@ -117,8 +119,8 @@ describe('The preview of a form', () => {
   it('has the ratio of an espresso where its result stands, as nothing says before what it is to weigh', () => {
     const espresso = method(BREW_ORDER_FIELDS, ESPRESSO);
 
-    expect(preview(espresso).head.slice(2)).toEqual([
-      ['grind_size', 'grind_weight', 'target_weight'],
+    expect(preview(espresso).head.slice(4)).toEqual([
+      ['grind_size', 'target_weight'],
       ['brew_temperature'],
     ]);
     expect(fieldsIn('result', espresso)).toContain('brew_ratio');

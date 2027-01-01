@@ -75,6 +75,11 @@ button {
   color: var(--bq-text-accent);
 }
 
+.quiet {
+  border-color: transparent;
+  color: var(--bq-text-accent);
+}
+
 .alone {
   flex-basis: 100%;
 }

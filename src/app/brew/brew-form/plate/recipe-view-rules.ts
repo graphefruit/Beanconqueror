@@ -127,16 +127,12 @@ function ratioOf(
 }
 
 /**
- * Whether the row asks for grind size, dose and target side by side: at the first brew of all until
+ * Whether the row asks for grind size and target side by side: at the first brew of all until
  * it has them. Its boxes stay as long as somebody goes on typing, `wasAsked` for them.
  */
 export function asksForAll(facts: RecipeFacts, wasAsked = false): boolean {
   const { phase, isFirstBrew, isTyping = false } = facts;
-  const asked = [
-    plateNumber('grind_size', facts),
-    plateNumber('grind_weight', facts),
-    targetNumber(facts),
-  ];
+  const asked = [plateNumber('grind_size', facts), targetNumber(facts)];
   const isAnyMissing = asked.some((number) => number && isMissing(number));
   return (
     isFirstBrew &&
@@ -159,7 +155,8 @@ export function recipeView(facts: RecipeFacts, isAsked = false): RecipeView {
   const grind = isAsked ? plateNumber('grind_size', facts) : undefined;
   const ratio = ratioOf(facts, dose, target);
   return {
-    ...(dose && { dose }),
+    // Until then it stands with its bean.
+    ...(dose && isOver && { dose }),
     ...(target && { target }),
     ...(beside && !grind && { beside }),
     ...(ratio && { ratio }),

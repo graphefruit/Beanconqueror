@@ -60,17 +60,8 @@ describe('PreparationSortToolsComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const labels = () =>
-      [...element.querySelectorAll('ion-label')].map((label) =>
-        // Without what the label element renders of its own.
-        [...label.childNodes]
-          .filter(
-            (node) =>
-              node.nodeType === Node.TEXT_NODE || node.nodeName === 'SPAN',
-          )
-          .map((node) => node.textContent)
-          .join('')
-          .replace(/\s+/g, ' ')
-          .trim(),
+      [...element.querySelectorAll('ion-item .text')].map((text) =>
+        [...text.children].map((part) => part.textContent?.trim()).join(', '),
       );
     return { fixture, form, labels, sheet: fixture.componentInstance };
   }
@@ -83,7 +74,7 @@ describe('PreparationSortToolsComponent', () => {
         .querySelector('h1')
         ?.textContent?.trim(),
     ).toBe(en.SORT_PREPARATION_TOOLS);
-    expect(labels()).toEqual(['Paper', 'Metal', `(${en.ARCHIVED}) - Cloth`]);
+    expect(labels()).toEqual(['Paper', 'Metal', `Cloth, ${en.ARCHIVED}`]);
   });
 
   it('moves a tool with the buttons, shows the new order and closes with it', async () => {
@@ -93,7 +84,7 @@ describe('PreparationSortToolsComponent', () => {
     await fixture.whenStable();
     sheet.dismiss();
 
-    expect(labels()[0]).toBe(`(${en.ARCHIVED}) - Cloth`);
+    expect(labels()[0]).toBe(`Cloth, ${en.ARCHIVED}`);
     expect(
       (dismiss.calls.mostRecent().args[0] as IPreparationTool[]).map(
         (_tool) => _tool.name,

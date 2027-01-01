@@ -58,6 +58,7 @@ export interface ISettings {
   startup_view: STARTUP_VIEW_ENUM;
   date_format: string;
   theme_mode: THEME_MODE_ENUM;
+  black_and_white: boolean;
   reduce_motion: boolean;
   statistics: IStatisticsSettings;
   user: IUserProfile;

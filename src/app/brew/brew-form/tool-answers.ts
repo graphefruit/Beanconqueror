@@ -5,6 +5,8 @@ import type { FieldView } from '../../../stores/brews/field-view';
 /** What has come of a tap on the tool of a field. */
 export interface ToolAnswer {
   readonly field: DraftField;
+  /** Which of several beans, from 0 on. */
+  readonly bean?: number;
   /** How many values this form has got from tools by now, so that the same one is another answer. */
   readonly taken?: number;
   /** What the scale shows in the place of a weight, "0 g", or "–" while it sends none. */
@@ -21,7 +23,14 @@ export interface Remark {
   readonly hint?: string;
 }
 
-export type Remarks = Readonly<Partial<Record<BrewFieldKey, Remark>>>;
+/** A field of the brew, or a weight of one of its beans. */
+export type Remarked = BrewFieldKey | `${BrewFieldKey} ${number}`;
+
+export type Remarks = Readonly<Partial<Record<Remarked, Remark>>>;
+
+export function remarkedField(field: BrewFieldKey, bean?: number): Remarked {
+  return bean === undefined ? field : `${field} ${bean}`;
+}
 
 export interface ToolAnswers {
   readonly last?: ToolAnswer;
@@ -33,13 +42,15 @@ export interface ToolAnswers {
 const NO_ANSWER: Omit<ToolAnswer, 'field'> = {};
 const NO_REMARK: Omit<Remark, 'number'> = {};
 
-/** A field with what its tools have to say there now. */
+/** A field, or that of one of several beans, with what its tools have to say there now. */
 export function withAnswers(
   view: FieldView,
   { last, remarks, isReading }: ToolAnswers,
+  bean?: number,
 ): FieldView {
-  const { taken, shows } = last?.field === view.key ? last : NO_ANSWER;
-  const remark = remarks[view.key];
+  const isIts = last?.field === view.key && last.bean === bean;
+  const { taken, shows } = isIts ? last : NO_ANSWER;
+  const remark = remarks[remarkedField(view.key, bean)];
   const isStillSo = remark !== undefined && remark.number === view.number;
   const { note, hint } = isStillSo ? remark : NO_REMARK;
   return {
