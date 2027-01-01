@@ -16,9 +16,9 @@ import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { AutomaticSave } from '../automatic-save';
 import { BrewDrafts } from '../brew-drafts';
-import { BrewDuties } from '../brew-duties';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewFormSave } from '../brew-form-save';
+import { BrewLeaving } from '../brew-leaving';
 import { BrewNewPage } from '../brew-new.page';
 import { BrewStoredPage } from '../brew-stored.page';
 import { KeptDraft } from '../kept-draft';
@@ -384,7 +384,7 @@ describe('leaving the form of a brew', () => {
       await openNew(draft);
       form.brew.entry().photos.attachments = [];
 
-      expect(await form.get(BrewDuties).leaveFor(() => undefined)).toBeTrue();
+      expect(await form.get(BrewLeaving).leaveFor(() => undefined)).toBeTrue();
 
       expect(waiting()).toBeUndefined();
       expect(form.messages.texts).toEqual([]);
@@ -630,7 +630,7 @@ describe('leaving the form of a brew', () => {
     });
 
     const goOn = () =>
-      form.get(BrewDuties).leaveFor(() => {
+      form.get(BrewLeaving).leaveFor(() => {
         opened++;
         closedBy = form.closed;
       });

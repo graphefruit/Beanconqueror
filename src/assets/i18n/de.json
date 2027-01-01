@@ -1701,6 +1701,7 @@
         "RECORDS": "Läuft"
     },
     "BREW_MACHINE": {
+        "AWAY": "Nicht erreichbar",
         "AWAY_CHECK": "Ist sie eingeschaltet und im selben WLAN wie dieses Gerät?",
         "BY_HAND": "Start und Stopp von Hand",
         "AT_MACHINE": "Start und Stopp an der Maschine",

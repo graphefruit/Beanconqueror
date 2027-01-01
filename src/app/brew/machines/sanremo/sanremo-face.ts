@@ -93,15 +93,3 @@ function partsOf(
     stopPart(weightOf(params), at, words),
   ];
 }
-
-/** Another program, or none: a brew that is only recorded keeps no weight to stop at. */
-export function withSanremoMode(
-  params: ISanremoYOUParams,
-  selectedMode: SanremoYOUMode,
-): ISanremoYOUParams {
-  return {
-    ...params,
-    selectedMode,
-    ...(!sanremoControls(selectedMode) && { stopAtWeight: 0 }),
-  };
-}

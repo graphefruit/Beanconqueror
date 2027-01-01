@@ -1,4 +1,11 @@
-import { effect, ElementRef, inject, Injector, untracked } from '@angular/core';
+import {
+  effect,
+  ElementRef,
+  inject,
+  Injectable,
+  Injector,
+  untracked,
+} from '@angular/core';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
 
@@ -37,8 +44,9 @@ const CLOSES: ReadonlySet<Leaving> = new Set<Leaving>(['closes', 'drops']);
 /**
  * The ways out of the form of a brew that is not saved: ✕, back, Escape, and on to a page that
  * would open below it. What becomes of the brew says `leavingOf()`; here it is asked, put aside or
- * given up, and the form closes. Made in the injection context of the page.
+ * given up, and the form closes.
  */
+@Injectable()
 export class BrewLeaving {
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

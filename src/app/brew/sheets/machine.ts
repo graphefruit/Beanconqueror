@@ -1,4 +1,4 @@
-import { computed, inject } from '@angular/core';
+import { computed, inject, Injector } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -24,6 +24,7 @@ import {
 } from '../machines/machine-sheet.component';
 import { machineErrands } from './machine-errands';
 import type { SheetOpener } from './sheet-opener';
+import { endOnce } from './until-begun';
 
 /**
  * What is chosen at the machine. Each change goes into the brew at once, as the row of the
@@ -34,9 +35,18 @@ export const open: SheetOpener = async ({ above }) => {
   const { words } = inject(BrewFormDevices);
   const editor = inject(BrewEntryEditor);
   const loader = inject(ScreenLoader);
-  const over = sheetsOver(above);
-  const ask = machineErrands(over);
+  const injector = inject(Injector);
   const view = computed(() => machineSheetView(shown(), words()));
+  const sheet = sheetsOver(above);
+  // What lies over it sets the machine as well, so it goes with the choice.
+  const over: OpenOver = async <T>(...asked: Parameters<OpenOver>) => {
+    const [component, props, options] = asked;
+    const { end, stop } = endOnce(() => !view()?.choice, injector);
+    const answer = await sheet<T>(component, props, { ...options, end });
+    stop();
+    return answer;
+  };
+  const ask = machineErrands(over);
 
   const load = shown().face?.sheet;
   const part = load && (await loader.load(load));
@@ -50,14 +60,14 @@ export const open: SheetOpener = async ({ above }) => {
       editor.setParams(params as MachineParams[keyof MachineParams]),
     ask,
   };
-  await over(MachineSheetComponent, { view, by });
+  await sheet(MachineSheetComponent, { view, by });
 };
 
 /** Opens a sheet of the form, also one over another. */
 export type OpenOver = <T>(
   component: SheetOptions['component'],
   props: SheetOptions['props'],
-  options?: Pick<SheetOptions, 'tall'>,
+  options?: Pick<SheetOptions, 'tall' | 'end'>,
 ) => Promise<SheetResult<T>>;
 
 function sheetsOver(above: HTMLElement | undefined): OpenOver {

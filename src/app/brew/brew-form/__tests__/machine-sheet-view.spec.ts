@@ -70,10 +70,7 @@ describe('the sheet of a machine', () => {
   it('says what to look at while the machine cannot be reached, and what is chosen', () => {
     expect(viewOf({ stands: AWAY }, { connected: false })).toEqual({
       title: 'Sanremo YOU',
-      away: [
-        { strong: 'SANREMO_MACHINE_AWAY_TITLE.' },
-        ' BREW_MACHINE.AWAY_CHECK',
-      ],
+      away: [{ strong: 'BREW_MACHINE.AWAY.' }, ' BREW_MACHINE.AWAY_CHECK'],
       parts: [{ name: 'Program', value: 'P1 before' }],
     });
   });
@@ -82,15 +79,19 @@ describe('the sheet of a machine', () => {
     const face = { ...FACE, awayCheck: 'IS_BLUETOOTH_ON' };
 
     expect(viewOf({ stands: AWAY, face })?.away).toEqual([
-      { strong: 'SANREMO_MACHINE_AWAY_TITLE.' },
+      { strong: 'BREW_MACHINE.AWAY.' },
       ' IS_BLUETOOTH_ON',
     ]);
   });
 
-  it('does not ask to look for a machine that is not needed any more', () => {
-    for (const phase of ['running', 'done'] as const) {
-      expect(viewOf({ stands: AWAY }, { phase })?.away).toBeUndefined();
+  it('says in the shot that it is stopped by hand, and nothing once nobody needs the machine', () => {
+    for (const phase of ['waiting', 'running'] as const) {
+      expect(viewOf({ stands: AWAY }, { phase })?.away).toEqual([
+        { strong: 'BREW_MACHINE.AWAY.' },
+        ' BREW_MACHINE.BY_HAND',
+      ]);
     }
+    expect(viewOf({ stands: AWAY }, { phase: 'done' })?.away).toBeUndefined();
   });
 
   it('lets the choice of a stored brew be put right, until that is recorded anew', () => {

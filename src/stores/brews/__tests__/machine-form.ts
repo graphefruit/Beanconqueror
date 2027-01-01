@@ -3,7 +3,7 @@ import type {
   MachineTold,
 } from '../../../app/brew/machines/machine-face';
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
-import { withSanremoMode } from '../../../app/brew/machines/sanremo/sanremo-face';
+import { withSanremoMode } from '../../../app/brew/machines/sanremo/sanremo-mode';
 import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { IBrew } from '../../../interfaces/brew/iBrew';

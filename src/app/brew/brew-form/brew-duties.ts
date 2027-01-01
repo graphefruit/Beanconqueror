@@ -23,7 +23,7 @@ export class BrewDuties {
   private readonly modal = inject(IonModalToken, { optional: true });
   private readonly mode = inject(BREW_FORM_MODE);
   private readonly place = inject(BrewPlace);
-  private readonly leaving = new BrewLeaving();
+  private readonly leaving = inject(BrewLeaving);
   private readonly doubleTap = new DoubleTap();
 
   constructor() {
@@ -52,14 +52,5 @@ export class BrewDuties {
   /** ✕, back and Escape. */
   public leave(): void {
     void this.leaving.leave();
-  }
-
-  /**
-   * For a sheet that leads to a page with a route, which would open below the form: `open` shows
-   * it once the form has closed, whose brew waits for the next "+". False where the form stays.
-   * Not to be offered while a brew is under way.
-   */
-  public leaveFor(open: () => unknown): Promise<boolean> {
-    return this.leaving.leaveFor(open);
   }
 }

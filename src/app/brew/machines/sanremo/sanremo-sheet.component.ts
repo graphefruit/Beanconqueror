@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -46,7 +47,7 @@ import type {
 } from '../machine-face';
 import { StopAtWeightComponent } from '../stop-at-weight/stop-at-weight.component';
 import { stopSource } from '../stop-words';
-import { withSanremoMode } from './sanremo-face';
+import { withSanremoMode } from './sanremo-mode';
 import { placeChoice, placeView, sanremoPlaces } from './sanremo-places';
 import { programOf, programText } from './sanremo-words';
 
@@ -91,6 +92,8 @@ export class SanremoSheetComponent implements MachineSheet<ISanremoYOUParams> {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** It goes with the machine, or as the brew begins, also while a place is chosen. */
+  private readonly destroyRef = inject(DestroyRef);
   private readonly t = appText();
   private readonly places = sanremoPlaces(() => this.at().method);
   private readonly segment =
@@ -166,6 +169,9 @@ export class SanremoSheetComponent implements MachineSheet<ISanremoYOUParams> {
       return;
     }
     const slot = await this.askForPlace();
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     if (slot === undefined) {
       // It has marked the place with the tap.
       this.segment()?.value.set(this.mode());
@@ -177,6 +183,9 @@ export class SanremoSheetComponent implements MachineSheet<ISanremoYOUParams> {
 
   protected async choosePlace(): Promise<void> {
     const slot = await this.askForPlace();
+    if (this.destroyRef.destroyed) {
+      return;
+    }
     if (slot !== undefined) {
       this.changed.emit({ ...this.params(), slot });
     }

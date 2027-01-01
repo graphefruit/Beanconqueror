@@ -16,6 +16,7 @@ import { IonContent } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { SheetEdgeComponent } from '../../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../../components/ui/sheet/open-sheet';
 import { focusWhenShown } from '../../../../services/a11y/focus-when-shown';
@@ -47,6 +48,7 @@ import {
   imports: [
     IonContent,
     SanremoTempSheetComponent,
+    SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
   ],
@@ -63,6 +65,7 @@ import {
         (closed)="close($event)"
       />
       <ion-content>
+        <app-sheet-edge />
         <p role="status">
           {{
             (isAway() ? 'SANREMO_MACHINE_AWAY' : 'SANREMO_MACHINE_READING')

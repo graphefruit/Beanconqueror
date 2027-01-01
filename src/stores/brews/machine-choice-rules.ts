@@ -474,15 +474,18 @@ export function withStopOn(
 ): BrewEntry {
   const { faces } = sources;
   const stopped = withStop(entry, SWITCHED_ON_GRAMS, faces);
-  const { weight = 0, from } =
-    stopped === entry ? {} : (startOf(stopped, sources) ?? {});
-  return weight > 0
-    ? {
-        ...stopped,
-        machine: stoppedAt(stopped.machine, { weight }, faces),
-        stopFrom: from,
-      }
-    : stopped;
+  if (stopped === entry) {
+    return entry;
+  }
+  // The default is from nobody, so it gives way to the weight of the next bean or program.
+  const { weight = 0, from } = startOf(stopped, sources) ?? {};
+  return {
+    ...stopped,
+    ...(weight > 0 && {
+      machine: stoppedAt(stopped.machine, { weight }, faces),
+    }),
+    stopFrom: weight > 0 ? from : undefined,
+  };
 }
 
 /**

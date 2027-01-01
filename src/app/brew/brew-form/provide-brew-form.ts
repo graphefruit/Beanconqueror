@@ -20,6 +20,7 @@ import { BREW_SESSION, openedSession } from './brew-form-session';
 import { BrewFormSheets } from './brew-form-sheets';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
+import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
@@ -60,6 +61,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewFormSheets,
     BrewFormSources,
     BrewFormView,
+    BrewLeaving,
     BrewPlace,
     ChoiceUndo,
     DeviceKeys,

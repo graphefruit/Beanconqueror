@@ -1,12 +1,12 @@
 import type { Sentence } from '../../../interfaces/i18n/sentence';
 import type { DeviceWords } from '../../../stores/brews/device-text';
 import type { MachineFacts, MachinePart } from '../machines/machine-face';
-import type { ShownMachine } from './shown-machine';
+import { isAway, type ShownMachine } from './shown-machine';
 
 /** What the sheet of a machine shows of it right now. */
 export interface MachineSheetView {
   readonly title: string;
-  /** What to look at while the machine cannot be reached. */
+  /** What to do while the machine cannot be reached. */
   readonly away?: Sentence;
   /** What is chosen, to read. */
   readonly parts: readonly MachinePart[];
@@ -27,21 +27,17 @@ export function machineSheetView(
   if (!face) {
     return undefined;
   }
-  const isAway = isAwayBeforeShot(shown);
-  const choice = isAway ? undefined : choiceOf(shown);
+  const away = isAway(shown) ? awayText(shown, words) : undefined;
+  const choice = away ? undefined : choiceOf(shown);
   const parts = choice ? [] : partsOf(shown, words);
-  return choice || isAway || parts.length > 0
+  return choice || away || parts.length > 0
     ? {
         title: name,
-        ...(isAway && { away: awayText(face.awayCheck, words) }),
+        ...(away && { away }),
         parts,
         ...(choice && { choice }),
       }
     : undefined;
-}
-
-function isAwayBeforeShot({ stands, facts }: ShownMachine): boolean {
-  return facts.phase === 'before' && stands?.warn === true;
 }
 
 function choiceOf({
@@ -69,9 +65,9 @@ function partsOf(
   return (chosen && face.parts?.(chosen.params, facts, words)) ?? [];
 }
 
-function awayText(
-  check = 'BREW_MACHINE.AWAY_CHECK',
-  { t }: DeviceWords,
-): Sentence {
-  return [{ strong: `${t('SANREMO_MACHINE_AWAY_TITLE')}.` }, ` ${t(check)}`];
+/** What to look at, or in the shot, when that helps no more, who has to stop it. */
+function awayText({ face, facts }: ShownMachine, { t }: DeviceWords): Sentence {
+  const check = face.awayCheck ?? 'BREW_MACHINE.AWAY_CHECK';
+  const next = facts.phase === 'before' ? check : 'BREW_MACHINE.BY_HAND';
+  return [{ strong: `${t('BREW_MACHINE.AWAY')}.` }, ` ${t(next)}`];
 }

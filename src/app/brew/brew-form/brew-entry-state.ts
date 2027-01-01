@@ -97,7 +97,8 @@ export class BrewEntryState {
     storedOne(this.stored.choice().methods, this.method()),
   );
   public readonly style = computed(() => this.storedMethod()?.style_type);
-  private readonly told = toldBy(
+  /** What its machine has told of itself. */
+  public readonly told = toldBy(
     computed(() => this.at().machine),
     computed(() => this.storedMethod()?.connectedPreparationDevice?.type),
   );

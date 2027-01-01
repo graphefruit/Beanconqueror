@@ -21,7 +21,7 @@ import { until } from '../../../../test-utils/settings-section-harness';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
-import { BrewDuties } from '../../brew-form/brew-duties';
+import { BrewLeaving } from '../../brew-form/brew-leaving';
 import { BrewNewPage } from '../../brew-form/brew-new.page';
 import { MACHINE_OF_BREW } from '../../brew-form/form-machine';
 import { open as openMachine } from '../machine';
@@ -254,9 +254,59 @@ describe('the sheet of the machine in the form of a brew', () => {
     expect(chosen()?.selectedMode).toBe(P1);
   });
 
+  it('closes the places with the machine they are of, so none is chosen that is lost', async () => {
+    await brewAtSanremo({}, YOUMOD);
+    await open();
+    await tap('Place');
+
+    machine.goesOutOfReach();
+    await settled();
+    expect(sheets.open.length).toBe(1);
+    expect(sheets.top.find('.away').textContent).toContain('Not reachable.');
+    expect(chosen()?.selectedMode).toBe(P1);
+
+    machine.answers(SANREMO_YOU, YOUMOD);
+    await settled();
+    await tap('Place');
+    await sheets.top.close(14, 'choose');
+    await settled();
+    expect(chosen()?.slot).toBe(14);
+  });
+
+  for (const [words, at] of [
+    ['Place', 'places'],
+    ['Temperatures and steam', 'temperatures'],
+  ]) {
+    it(`offers its ${at} no more once the brew begins`, async () => {
+      await brewAtSanremo({}, YOUMOD);
+      await open();
+      await tap(words);
+      await areOpen(2);
+
+      form.session.start();
+      await settled();
+
+      expect(sheets.open.length).toBe(1);
+      expect(sheets.top.find('h1').textContent).toBe('Sanremo YOU');
+    });
+  }
+
+  it('says as its row does that a shot is stopped by hand where the machine is lost in it', async () => {
+    await brewAtSanremo();
+    form.session.start();
+    machine.goesOutOfReach();
+    await form.drawn();
+    await open();
+
+    expect(row()).toContain('Start and stop by hand');
+    expect(sheets.top.find('.away').textContent.trim()).toBe(
+      'Not reachable. Start and stop by hand',
+    );
+  });
+
   it('leads to the profiles of the machine as soon as the form is left for them', async () => {
     await brewAtSanremo({}, YOUMOD);
-    const leaving = spyOn(form.get(BrewDuties), 'leaveFor').and.callThrough();
+    const leaving = spyOn(form.get(BrewLeaving), 'leaveFor').and.callThrough();
     await open();
     await tap('View and edit profiles');
 
@@ -270,7 +320,7 @@ describe('the sheet of the machine in the form of a brew', () => {
 
   it('stays where the form is not left after all', async () => {
     await brewAtSanremo({}, YOUMOD);
-    spyOn(form.get(BrewDuties), 'leaveFor').and.resolveTo(false);
+    spyOn(form.get(BrewLeaving), 'leaveFor').and.resolveTo(false);
     await open();
     await tap('View and edit profiles');
 

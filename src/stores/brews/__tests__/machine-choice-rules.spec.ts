@@ -1263,9 +1263,208 @@ describe('the weight that the app stops the machine at', () => {
           ...(type === SANREMO_YOU && { selectedMode: P1 }),
         });
 
-        expect(form.stopsAgain().stop).toEqual([36, 'own']);
+        expect(form.stopsAgain().stop).toEqual([36, undefined]);
       });
     }
+
+    it('gives way to that of the next bean where nobody has typed it', () => {
+      const brews = [
+        brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 42), {
+          uuid: 'b',
+          at: 100,
+          bean: 'brazil',
+        }),
+        brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 0), { uuid: 'k', at: 200 }),
+      ];
+      const form = sanremo(PER_BEAN, brews).opens('espresso').answers();
+      expect(form.stopsAgain().stop).toEqual([36, undefined]);
+
+      expect(form.choosesBean('brazil').stop).toEqual([42, 'bean']);
+    });
+
+    it('is none where the app stops nothing', () => {
+      const recorded = sanremo().opens('espresso').choosesMode(LISTENING);
+      const meticulous = new MachineForm(kitchen(METICULOUS)).opens('espresso');
+      const without = new MachineForm(kitchen(XENIA)).opens('v60');
+
+      for (const form of [recorded, meticulous, without]) {
+        const { entry } = form;
+        expect(form.types(38).entry).toEqual(entry);
+      }
+    });
+
+    describe('can be given up', () => {
+      it('for the one that the page of the machine has, which goes with the bean again', () => {
+        const form = sanremo().opens('espresso').types(38);
+        expect(form.choosesBean('brazil').offered).toEqual([42, 'bean']);
+
+        form.takesOffered();
+
+        expect(form.params).toEqual(stoppedAt(SANREMO_YOU, 42));
+        expect(form.stop).toEqual([42, 'bean']);
+        expect(form.choosesBean('kenya').stop).toEqual([36, 'bean']);
+      });
+
+      for (const type of [SANREMO_YOU, MOVE2, XENIA] as const) {
+        it(`for that of the last brew where nothing was ever set on the page: ${type}`, () => {
+          const [there] = at(type);
+          const form = new MachineForm(kitchen(type, [there]));
+          form.opens('espresso').answers(EVERYTHING);
+          expect(form.stop).toEqual([40, 'last']);
+
+          expect(form.types(38).offered).toEqual([40, 'last']);
+          expect(form.choosesBean('brazil').offered).toEqual([40, 'last']);
+          expect(form.takesOffered().params).toEqual(stoppedAt(type, 40));
+        });
+      }
+
+      it('for that of the last brew from the same place', () => {
+        const place = { selectedMode: PLACE, slot: 12, stopAtWeight: 40 };
+        const form = sanremo(PER_BEAN, [
+          ...at(SANREMO_YOU),
+          brewAt(SANREMO_YOU, place, { uuid: 'p', at: 400, method: 'a bar' }),
+        ]);
+
+        form.opens('espresso').types(38);
+        expect(form.offered).toEqual([40, 'last']);
+
+        const params =
+          form.params as object as MachineParams[typeof SANREMO_YOU];
+        expect(form.sets({ ...params, slot: 3 }).offered).toBeUndefined();
+        expect(form.sets({ ...params, slot: 12 }).offered).toBeDefined();
+      });
+
+      it('for that of the brew that is repeated, whatever bean or program followed', () => {
+        const repeats = brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 33));
+        const form = sanremo().opens('espresso', { repeats }).types(38);
+
+        expect(form.offered).toEqual([33, 'form']);
+        form.choosesBean('brazil').choosesMode(P2);
+        expect(form.offered).toEqual([33, 'form']);
+        expect(form.takesOffered().choosesMode(P1).stop).toEqual([33, 'form']);
+
+        // Another method has only its page to go by, as in a new brew.
+        form.types(38).choosesMethod('same machine');
+        expect(form.offered).toEqual([42, 'bean']);
+      });
+
+      it('without a word on the tick of a Xenia, as typing one leaves that, too', () => {
+        const form = new MachineForm(kitchen(XENIA, at(XENIA)));
+        form.opens('espresso').answers(EVERYTHING).types(38);
+        form.sets({
+          ...(form.params as object as XeniaChoice),
+          brew_by_weight_active: false,
+        });
+
+        expect(form.offered).toEqual([42, 'last']);
+        expect(form.takesOffered().params).toEqual({
+          ...stoppedAt(XENIA, 42),
+          brew_by_weight_active: false,
+        });
+      });
+
+      it('for that of the page in a repeated brew that was only recorded', () => {
+        const recorded = { selectedMode: LISTENING, stopAtWeight: 0 };
+        const repeats = brewAt(SANREMO_YOU, recorded);
+        const form = sanremo().opens('espresso', { repeats }).choosesMode(P1);
+
+        expect(form.types(38).offered).toEqual([36, 'bean']);
+      });
+    });
+
+    it('alone can be given up, not one that has followed or stayed', () => {
+      const place = { selectedMode: PLACE, slot: 12, stopAtWeight: 40 };
+      const form = sanremo(PER_BEAN, [
+        ...at(SANREMO_YOU),
+        brewAt(SANREMO_YOU, place, { uuid: 'p', at: 400, method: 'a bar' }),
+      ]);
+
+      for (const does of [
+        () => form.opens('espresso'),
+        () => form.choosesMode(P1),
+        () => form.choosesMode(PLACE),
+        () => form.choosesMode(LISTENING),
+      ]) {
+        expect(does().offered).toBeUndefined();
+      }
+    });
+
+    it('stays the own one where nobody knows another', () => {
+      const at3 = (page: Record<string, unknown>, brews: Kitchen['brews']) =>
+        sanremo(page, brews).opens('espresso').choosesMode(P3);
+      for (const [form, typed] of [
+        // The last brew ran another program, there was none, or the page says "off".
+        [at3({}, [last]), 38],
+        [at3({}, []), 38],
+        [at3({ stopWeightStart: 'fixed' }, at(SANREMO_YOU)), 38],
+        // It is the same as the one that was typed.
+        [sanremo().opens('espresso'), 36],
+      ] as const) {
+        const { entry } = form.types(typed);
+
+        expect(form.offered).toBeUndefined();
+        expect(form.takesOffered().entry).toBe(entry);
+        expect(form.choosesBean('brazil').stop).toEqual([typed, 'own']);
+      }
+    });
+
+    it('stays where the app stops nothing with it', () => {
+      const form = new MachineForm(kitchen(XENIA, at(XENIA)));
+      form.opens('espresso').answers(EVERYTHING).types(38);
+
+      form.sets(withStartScript(form.params as object as XeniaChoice, 0));
+
+      expect(form.entry.stopFrom).toBe('own');
+      expect(form.offered).toBeUndefined();
+    });
+
+    it('stays that of a stored brew', () => {
+      const edits = brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 33));
+      const form = sanremo().opens('espresso', { edits }).types(38);
+      expect(form.offered).toBeUndefined();
+
+      expect(form.recordsAnew().answers().offered).toBeUndefined();
+      expect(form.stop).toEqual([38, 'own']);
+    });
+  });
+
+  describe('that is switched on again', () => {
+    it('is the one that a new brew begins with, and follows as that does', () => {
+      const form = sanremo().opens('espresso').types(0);
+      expect(form.stop).toEqual([0, 'own']);
+
+      expect(form.stopsAgain().stop).toEqual([36, 'bean']);
+      expect(form.choosesBean('brazil').stop).toEqual([42, 'bean']);
+    });
+
+    it('is that of the brew that is repeated', () => {
+      const repeats = brewAt(SANREMO_YOU, stoppedAt(SANREMO_YOU, 33));
+      const form = sanremo().opens('espresso', { repeats }).types(0);
+
+      expect(form.stopsAgain().stop).toEqual([33, 'form']);
+    });
+
+    for (const type of [SANREMO_YOU, MOVE2, XENIA] as const) {
+      it(`is that of a double espresso where nobody knows one: ${type}`, () => {
+        const form = new MachineForm(kitchen(type)).opens('espresso');
+        form.answers(EVERYTHING);
+        // Nothing is stopped that the app does not start.
+        form.sets({
+          ...(form.params as object as XeniaChoice),
+          ...(type === XENIA && { scriptStartId: 3 }),
+          ...(type === SANREMO_YOU && { selectedMode: P1 }),
+        });
+
+        expect(form.stopsAgain().stop).toEqual([36, undefined]);
+      });
+    }
+
+    it('is no weight of somebody where the app has given it, so the next one comes', () => {
+      const form = new MachineForm(kitchen(SANREMO_YOU)).opens('espresso');
+      form.answers(EVERYTHING).choosesMode(P1).stopsAgain();
+
+      expect(form.types(38).choosesBean('brazil').stop).toEqual([38, 'own']);
+    });
 
     it('is none where the app stops nothing', () => {
       const form = sanremo().opens('espresso').choosesMode(LISTENING);

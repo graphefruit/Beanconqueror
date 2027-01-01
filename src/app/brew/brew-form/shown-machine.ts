@@ -1,4 +1,4 @@
-import { computed, inject, signal, type Signal } from '@angular/core';
+import { computed, inject, type Signal } from '@angular/core';
 
 import { appText } from '../../../services/i18n/app-language';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
@@ -10,7 +10,6 @@ import { faceOf } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
-import { MACHINE_OF_BREW, toldBy } from './form-machine';
 
 /** What the row and the sheet of a machine go by. */
 export interface ShownMachine {
@@ -31,16 +30,17 @@ export interface ShownMachine {
   readonly facts: MachineFacts;
 }
 
+/** Out of reach for a shot that is still to come, or runs: afterwards nothing depends on it. */
+export function isAway({ stands, facts }: ShownMachine): boolean {
+  return stands?.warn === true && facts.phase !== 'done';
+}
+
 /** To be called in the injection context of the form. */
 export function shownMachine(): Signal<ShownMachine> {
   const brew = inject(BrewEntryState);
   const form = inject(BrewFormFacts);
   const devices = inject(BrewFormDevices);
   const text = appText();
-  const told = toldBy(
-    signal(inject(MACHINE_OF_BREW)),
-    computed(() => form.method()?.connectedPreparationDevice?.type),
-  );
   return computed(() => {
     const entry = brew.entry();
     const { machine: chosen, stopFrom } = entry;
@@ -63,7 +63,7 @@ export function shownMachine(): Signal<ShownMachine> {
       facts: {
         method: entry.draft.values.method_of_preparation,
         connected: isItsOwn ? machine?.connected : undefined,
-        names: isItsOwn ? told().names : undefined,
+        names: isItsOwn ? brew.told().names : undefined,
         phase: state.phase,
         isGone: brew.isChoiceGone(),
         isWeighed: sources.weight !== null,

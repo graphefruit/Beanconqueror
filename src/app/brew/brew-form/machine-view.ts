@@ -2,7 +2,7 @@ import type { BrewBarLabel } from '../../../interfaces/brew/brew-bar';
 import { sentenceText, type Sentence } from '../../../interfaces/i18n/sentence';
 import type { DeviceWords } from '../../../stores/brews/device-text';
 import type { ChosenLine, MachineLine } from '../machines/machine-face';
-import type { ShownMachine } from './shown-machine';
+import { isAway, type ShownMachine } from './shown-machine';
 
 /** What the machine of a brew shows in the form, each left out where it shows nothing. */
 export interface MachineView {
@@ -32,11 +32,6 @@ export function machineView(at: ShownMachine, words: DeviceWords): MachineView {
     ...(program && { title: `${methodName} · ${program}` }),
     ...(startLabel && { startLabel }),
   };
-}
-
-/** Out of reach for a shot that is still to come, or runs: afterwards nothing depends on it. */
-function isAway({ stands, facts }: ShownMachine): boolean {
-  return stands?.warn === true && facts.phase !== 'done';
 }
 
 function lineOf(at: ShownMachine, words: DeviceWords): MachineLine {

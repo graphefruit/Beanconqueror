@@ -1701,6 +1701,7 @@
         "RECORDS": "Recording"
     },
     "BREW_MACHINE": {
+        "AWAY": "Not reachable",
         "AWAY_CHECK": "Is it switched on and in the same Wi-Fi as this device?",
         "BY_HAND": "Start and stop by hand",
         "AT_MACHINE": "Start and stop at the machine",

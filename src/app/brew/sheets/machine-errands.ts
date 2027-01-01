@@ -5,9 +5,9 @@ import { NavController } from '@ionic/angular';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import { sanremoProfilesPath } from '../../sanremo/sanremo-paths';
-import { BrewDuties } from '../brew-form/brew-duties';
 import { BrewEntryEditor } from '../brew-form/brew-entry-editor';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
+import { BrewLeaving } from '../brew-form/brew-leaving';
 import type { MachineErrand } from '../machines/machine-face';
 import type { OpenOver } from './machine';
 
@@ -22,7 +22,7 @@ export function machineErrands(
 ): (errand: MachineErrand, sheet: HTMLElement) => void {
   const brew = inject(BrewEntryState);
   const editor = inject(BrewEntryEditor);
-  const duties = inject(BrewDuties);
+  const leaving = inject(BrewLeaving);
   const loader = inject(ScreenLoader);
   const navigation = inject(NavController);
   const method = () => brew.entry().draft.values.method_of_preparation;
@@ -33,7 +33,7 @@ export function machineErrands(
     profiles: async (sheet) => {
       const path = sanremoProfilesPath(method());
       await closeSheet(sheet);
-      await duties.leaveFor(() => navigation.navigateForward(path));
+      await leaving.leaveFor(() => navigation.navigateForward(path));
     },
     temperatures: async () => {
       const loaded = await loader.load(
