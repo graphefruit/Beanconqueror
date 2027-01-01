@@ -28,7 +28,13 @@
 </ion-header>
 <ion-content>
   @if (shown(); as profile) {
-    <div class="sr-page">
+    <!-- One that is only shown has no button in it: the keys of a keyboard have to reach what there is to read. -->
+    <div
+      class="sr-page"
+      [attr.tabindex]="profile.own ? null : 0"
+      [attr.role]="profile.own ? null : 'region'"
+      [attr.aria-label]="profile.own ? null : profile.recipe.name"
+    >
       <section class="bq-section-card" [attr.aria-label]="'SANREMO_PROFILE_SHAPE' | translate">
         <app-sr-profile-curve [profile]="profile.recipe.profile" [language]="language()" />
         @if (placement(); as place) {
@@ -41,7 +47,7 @@
         }
       </section>
 
-      <app-detail-group rows icon="options-outline" [heading]="'SANREMO_PROFILE_SECTION_PROFILE' | translate">
+      <app-detail-group rows [level]="2" icon="options-outline" [heading]="'SANREMO_PROFILE_SECTION_PROFILE' | translate">
         @for (row of fields(); track row.field) {
           <app-open-row
             [controlId]="'sanremo-field-' + row.field"
@@ -55,7 +61,7 @@
         }
       </app-detail-group>
 
-      <app-detail-group rows icon="beanconqueror-nodo-layers" [heading]="'SANREMO_PROFILE_SECTION_STAGES' | translate">
+      <app-detail-group rows [level]="2" icon="beanconqueror-nodo-layers" [heading]="'SANREMO_PROFILE_SECTION_STAGES' | translate">
         @for (stage of stages(); track stage.index) {
           <app-open-row
             strong
@@ -80,6 +86,9 @@
       <p class="sr-note">
         {{ 'SANREMO_PROFILE_STAGES_NOTE' | translate }}
         {{ (profile.own ? 'SANREMO_PROFILE_SAVED_NOTE' : 'SANREMO_PROFILE_SHIPPED_PROFILE_NOTE') | translate }}
+        @if (profile.own && !detected()) {
+          {{ 'MACHINE_PAGE.LOADS_ONCE_DETECTED' | translate }}
+        }
       </p>
     </div>
   } @else if (damaged()) {
@@ -90,7 +99,7 @@
   @if (!profile.own || detected()) {
     <ion-footer class="ion-no-border">
       @if (profile.own) {
-        <app-save-line detail icon="arrow-up-outline" label="SANREMO_PROFILE_UPLOAD_TITLE" (save)="upload()" />
+        <app-save-line detail label="SANREMO_PROFILE_UPLOAD_TITLE" (save)="upload()" />
       } @else {
         <app-save-line detail label="SANREMO_PROFILE_SAVE_AS_OWN" (save)="saveAsOwn()" />
       }

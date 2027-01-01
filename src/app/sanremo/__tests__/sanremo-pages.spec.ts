@@ -90,12 +90,12 @@ describe('Sanremo profile pages', () => {
     it('shows own, built-in and library profiles with their places', async () => {
       const { element } = await render(SanremoProfilesPage);
 
-      expect(lines(element, 'h3 > [aria-hidden=true]:not(ion-icon)')).toEqual([
+      expect(lines(element, 'h2 > [aria-hidden=true]:not(ion-icon)')).toEqual([
         'Own · 2',
         'Built in · 11',
         'Library · 47',
       ]);
-      expect(lines(element, 'h3 .visually-hidden')).toEqual([
+      expect(lines(element, 'h2 .visually-hidden')).toEqual([
         'Own, 2 profiles',
         'Built in, 11 profiles',
         'Library, 47 profiles',
@@ -146,7 +146,7 @@ describe('Sanremo profile pages', () => {
           new CustomEvent('ionInput', { detail: { value: 'lever' } }),
         );
       await fixture.whenStable();
-      expect(textOf(element.querySelector('h3 .visually-hidden'))).toMatch(
+      expect(textOf(element.querySelector('h2 .visually-hidden'))).toMatch(
         /^Found, \d+ profiles$/,
       );
       expect(lines(element, 'app-open-row')).toContain('Lever 2026');
@@ -222,7 +222,7 @@ describe('Sanremo profile pages', () => {
   });
 
   describe('a group of the library', () => {
-    it('lists its profiles with their tags and a lowered ceiling', async () => {
+    it('lists its profiles with their tags', async () => {
       bed = setUpSanremo([route({ uuid: 'you', group: 'meticulous' })]);
       const { element, item } = await render(SanremoLibraryPage);
 
@@ -231,7 +231,7 @@ describe('Sanremo profile pages', () => {
         /^11 profiles from the YOUmod library/,
       );
       expect(lines(element, 'app-open-row .line')).toContain(
-        'Med-Dark · Lever · 1:2 · 8 stages · pressure ceiling 10 bar, saved as 9 bar',
+        'Med-Dark · Lever · 1:2 · 8 stages',
       );
       item('Substance').click();
       expect(lastPath().at(-1)).toBe('preset-0');
@@ -284,6 +284,10 @@ describe('Sanremo profile pages', () => {
         'Stage 1, Pressure 9.0 bar, linear 4 s · at most 4.0 ml/s · until 30 s or 36 ml',
         'Stage 2, Flow 2.0 ml/s, 93.0 °C · until below 1.0 ml/s',
       ]);
+      // What holds for each profile is said in the sheet of the value.
+      expect(textOf(element.querySelector('#sanremo-field-pmax .shown'))).toBe(
+        'Pressure ceiling 9.0 bar',
+      );
       expect(lines(element, 'app-open-row .adds .line')).toEqual(['2 of 12']);
 
       // "Profiles" leads to the list, also when the page was opened from elsewhere.
@@ -386,6 +390,9 @@ describe('Sanremo profile pages', () => {
     it('shares, loads onto the machine once detected, and hides loading before', async () => {
       const { fixture, element, settle } = await open('own');
       const foot = () => element.querySelector('ion-footer');
+      const note = () => textOf(element.querySelector('p.sr-note'));
+      const waits = 'That works once the machine has reported YOUmod.';
+      expect(note()).not.toContain(waits);
 
       element
         .querySelector<HTMLElement>('app-header ion-button:not(.back)')
@@ -408,6 +415,7 @@ describe('Sanremo profile pages', () => {
       bed.detected.set(false);
       await fixture.whenStable();
       expect(foot()).toBeNull();
+      expect(note()).toContain(waits);
     });
 
     it('duplicates and deletes from its menu, with the question and Undo', async () => {

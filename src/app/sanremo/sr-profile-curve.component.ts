@@ -17,7 +17,7 @@ const HEIGHT = 100;
 
 /**
  * The preview of a profile as the machine's own simulator computes it:
- * pressure dashed on 0–9 bar, flow solid on 0–8 ml/s. One image with a text
+ * pressure solid on 0–9 bar, flow dashed on 0–8 ml/s. One image with a text
  * alternative; the legend is for the eye only.
  */
 @Component({
@@ -89,11 +89,11 @@ const HEIGHT = 100;
 
     path.pressure {
       stroke: var(--bq-graph-pressure);
-      stroke-dasharray: 6 3;
     }
 
     path.flow {
       stroke: var(--bq-graph-flow);
+      stroke-dasharray: 6 5;
     }
 
     .legend {
@@ -115,11 +115,11 @@ const HEIGHT = 100;
     i {
       display: inline-block;
       width: var(--bq-space-6);
-      border-top: 3px solid var(--bq-graph-flow);
+      border-top: 3px dashed var(--bq-graph-flow);
     }
 
     i.pressure {
-      border-top: 3px dashed var(--bq-graph-pressure);
+      border-top: 3px solid var(--bq-graph-pressure);
     }
   `,
 })

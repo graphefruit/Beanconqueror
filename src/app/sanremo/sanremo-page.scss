@@ -13,6 +13,11 @@ ion-content {
 .sr-page {
   padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
     var(--bq-gutter) var(--bq-space-6);
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
 }
 
 .bq-section-card {

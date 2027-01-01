@@ -35,7 +35,7 @@
     </div>
 
     @for (group of shown(); track group.kind) {
-      <app-detail-group rows [icon]="group.icon" [heading]="group.heading" [said]="group.said">
+      <app-detail-group rows [level]="2" [icon]="group.icon" [heading]="group.heading" [said]="group.said">
         @for (row of group.rows; track row.id) {
           <app-open-row
             strong
@@ -60,7 +60,7 @@
       </app-detail-group>
     }
     @if (!query().trim()) {
-      <app-detail-group rows [heading]="'MACHINE_PAGE.PROFILES_BESIDES' | translate">
+      <app-detail-group rows [level]="2" [heading]="'MACHINE_PAGE.PROFILES_BESIDES' | translate">
         <app-open-row
           strong
           controlId="sanremo-profiles-import"

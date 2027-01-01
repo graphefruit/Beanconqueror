@@ -17,7 +17,6 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  arrowUpOutline,
   copyOutline,
   ellipsisHorizontal,
   optionsOutline,
@@ -298,15 +297,16 @@ export class SanremoProfilePage {
       },
       ...FIELDS.map(({ field, label, unit }) => {
         const shownValue = fieldText(profile, field, this.language());
+        const isLowered = field === 'pmax' && shown.ceilingLoweredFrom !== null;
         let text = srText(this.translate, shownValue);
-        if (field === 'pmax' && shown.ceilingLoweredFrom !== null) {
+        if (isLowered) {
           text = this.translate.instant('SANREMO_PROFILE_CEILING_LOWERED', {
             from: numberText(shown.ceilingLoweredFrom / 10, this.language(), {
               max: 1,
             }),
           }) as string;
         }
-        // What a dot parts from the number goes below the name.
+        // What a dot parts from the number goes below the name, where it is about this profile.
         const [word, ...more] = text.split(' · ');
         const number = shownValue.params?.['value'];
         return {
@@ -314,7 +314,7 @@ export class SanremoProfilePage {
           label: this.translate.instant(label) as string,
           value: typeof number === 'string' ? [{ number, unit }] : word,
           text,
-          hint: more.join(' · '),
+          hint: field === 'pmax' && !isLowered ? '' : more.join(' · '),
         };
       }),
     ];
@@ -365,7 +365,6 @@ export class SanremoProfilePage {
 
   public constructor() {
     addIcons({
-      arrowUpOutline,
       copyOutline,
       ellipsisHorizontal,
       optionsOutline,

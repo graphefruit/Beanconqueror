@@ -32,8 +32,8 @@ const GROUP_TITLES: Readonly<Record<string, string>> = {
 
 /**
  * One group of the shipped profiles, or all built-in ones.
- * A row opens the profile with curve and stages; a lowered pressure ceiling
- * is named in the row.
+ * A row opens the profile with curve and stages, which also names a pressure
+ * ceiling that was lowered.
  */
 @Component({
   selector: 'app-sanremo-library-page',

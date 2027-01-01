@@ -46,7 +46,8 @@ class HostComponent {
       said="Own, 3 profiles"
       [line]="false"
       ><span bqTag>Brew</span></app-detail-group
-    >`,
+    >
+    <app-detail-group [level]="2" heading="Time windows" />`,
 })
 class WordedHostComponent {}
 
@@ -143,5 +144,21 @@ describe('DetailGroupComponent with the tokens of the app', () => {
       .filter((part) => part.getAttribute('aria-hidden') !== 'true')
       .map((part) => part.textContent.trim());
     expect(heard).toEqual(['Own, 3 profiles', 'Brew']);
+  });
+
+  it('is a heading of the second level right below the bar of a page, with the same look', async () => {
+    refreshTextScale(document);
+    const fixture = TestBed.createComponent(WordedHostComponent);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const second = page.querySelector('h2');
+
+    expect(second.textContent.trim()).toBe('Time windows');
+    const look = (heading: Element) => {
+      const { fontSize, fontWeight, padding, margin } =
+        getComputedStyle(heading);
+      return [fontSize, fontWeight, padding, margin];
+    };
+    expect(look(second)).toEqual(look(page.querySelectorAll('h3')[1]));
   });
 });

@@ -106,6 +106,7 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
         @if (scheduler(); as current) {
           <app-detail-group
             rows
+            [level]="2"
             icon="power-outline"
             [heading]="'SANREMO_MACHINE_SCHEDULE' | translate"
           >
@@ -119,6 +120,7 @@ const OUTCOME_TEXT: Readonly<Record<SanremoWindowOutcome, string>> = {
           </app-detail-group>
           <app-detail-group
             rows
+            [level]="2"
             icon="time-outline"
             [heading]="'SANREMO_MACHINE_WINDOWS' | translate"
           >

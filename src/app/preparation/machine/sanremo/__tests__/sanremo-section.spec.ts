@@ -329,6 +329,18 @@ describe('MachineSanremoSectionComponent', () => {
     );
   });
 
+  it('lets the care that needs the machine wait for it until it has answered', async () => {
+    telemetry.set(undefined);
+    device.getApiTemperature.and.returnValue(new Promise(() => undefined));
+    const { element } = await render({ firmware: 'custom' });
+    const care = (id: string) =>
+      textOf(element.querySelector(`#machine-care-${id}`));
+
+    expect(care('backflush')).toContain('waiting for the machine');
+    expect(care('purge')).toContain('waiting for the machine');
+    expect(care('light')).toContain('waits for YOUmod');
+  });
+
   it('reads the machine again once Check again reached it', async () => {
     away();
     const { element, fixture } = await render({ firmware: 'custom' });
