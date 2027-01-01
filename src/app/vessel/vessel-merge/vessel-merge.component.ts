@@ -47,6 +47,12 @@ import { VesselWording } from '../vessel-wording';
 
 type Vessel = DeepReadonly<IVessel>;
 
+/** Why vessels were not merged. */
+const FAILURES = {
+  backup: 'MILL_MERGE_BACKUP_FAILED',
+  failed: 'VESSEL.MERGE_FAILED',
+} as const satisfies Record<Exclude<MergeResult, 'merged'>, string>;
+
 /** Role the sheet closes with once the vessels are merged. */
 export const MERGED_ROLE = 'merged';
 
@@ -109,9 +115,32 @@ interface Row {
       margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
     }
 
-    /* As high as the line with the bean, which comes in its place. */
-    .preview {
-      min-height: var(--bq-row-height);
+    /* What merging will do, that it is being done and why it was not stand in one place,
+       as high as the longest of them: nothing moves away under the finger. */
+    .outcome {
+      display: grid;
+      margin: var(--bq-space-1) var(--bq-gutter) var(--bq-space-2);
+
+      > :is(.lead, .room) {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+
+      .lead,
+      p {
+        margin: 0;
+      }
+    }
+
+    .room {
+      visibility: hidden;
+    }
+
+    /* The place of the turning bean. */
+    .mark {
+      flex: none;
+      inline-size: 1.375rem;
+      block-size: 1.375rem;
     }
 
     .lead.failure {
@@ -178,19 +207,27 @@ interface Row {
           </ion-item>
         }
       </ion-list>
-      <div class="lead preview" role="status">
-        @if (busy()) {
-          <p class="bq-busy-line busy">
-            <app-busy-mark />
-            {{ 'MILL_MERGE_BUSY' | translate }}
-          </p>
-        } @else {
-          {{ status() }}
+      <div class="outcome">
+        <div class="lead preview" role="status">
+          @if (busy()) {
+            <p class="bq-busy-line busy">
+              <app-busy-mark />
+              {{ 'MILL_MERGE_BUSY' | translate }}
+            </p>
+          } @else if (!failure()) {
+            {{ status() }}
+          }
+        </div>
+        @if (failure(); as key) {
+          <p class="lead failure" role="alert">{{ key | translate }}</p>
         }
+        <p class="bq-busy-line room">
+          <span class="mark"></span>{{ 'MILL_MERGE_BUSY' | translate }}
+        </p>
+        <p class="lead room">{{ longestStatus() }}</p>
+        <p class="lead room">{{ FAILURES.backup | translate }}</p>
+        <p class="lead room">{{ FAILURES.failed | translate }}</p>
       </div>
-      @if (failure(); as key) {
-        <p class="lead failure" role="alert">{{ key | translate }}</p>
-      }
       @if (large()) {
         <p class="lead note">{{ 'VESSEL.MERGE_NOTE' | translate }}</p>
       }
@@ -228,6 +265,7 @@ export class VesselMergeComponent {
   /** The vessel the sheet was opened from: it stays. */
   public readonly target = input.required<string>();
 
+  protected readonly FAILURES = FAILURES;
   protected readonly large = largeTextOfApp();
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly busy = signal(false);
@@ -280,21 +318,11 @@ export class VesselMergeComponent {
     ];
   });
 
-  /** "4 brews get “Carafe”." */
-  protected readonly status = computed(() => {
-    const picked = this.picked();
-    if (picked.size === 0) {
-      return '';
-    }
-    const brews = [...picked].reduce(
-      (sum, uuid) => sum + this.brewCount(uuid),
-      0,
-    );
-    return this.words.t(
-      pluralKey('VESSEL.MERGE_PREVIEW_BREWS', brews, this.words.language()),
-      { count: this.words.number(brews), name: this.main()?.name ?? '' },
-    );
-  });
+  protected readonly status = computed(() => this.statusOf([...this.picked()]));
+  /** Its room is there before anything is ticked. */
+  protected readonly longestStatus = computed(() =>
+    this.statusOf(this.rows().map((row) => row.uuid)),
+  );
 
   protected readonly goLabel = computed(() =>
     this.failure() ? 'MILL_MERGE_RETRY' : 'VESSEL.MERGE_GO',
@@ -332,6 +360,8 @@ export class VesselMergeComponent {
       picked.delete(uuid);
     }
     this.picked.set(picked);
+    // That was about what was ticked before.
+    this.failure.set(undefined);
   }
 
   protected async merge(): Promise<void> {
@@ -357,9 +387,7 @@ export class VesselMergeComponent {
       await this.dialog()?.dismiss(target, MERGED_ROLE);
       return;
     }
-    this.failure.set(
-      result === 'backup' ? 'MILL_MERGE_BACKUP_FAILED' : 'VESSEL.MERGE_FAILED',
-    );
+    this.failure.set(FAILURES[result]);
   }
 
   protected async close(): Promise<void> {
@@ -388,6 +416,18 @@ export class VesselMergeComponent {
         this.words.shownWords(),
       ).join(' · '),
     };
+  }
+
+  /** "4 brews get “Carafe”." */
+  private statusOf(picked: readonly string[]): string {
+    if (picked.length === 0) {
+      return '';
+    }
+    const brews = picked.reduce((sum, uuid) => sum + this.brewCount(uuid), 0);
+    return this.words.t(
+      pluralKey('VESSEL.MERGE_PREVIEW_BREWS', brews, this.words.language()),
+      { count: this.words.number(brews), name: this.main()?.name ?? '' },
+    );
   }
 
   private brewCount(uuid: string): number {

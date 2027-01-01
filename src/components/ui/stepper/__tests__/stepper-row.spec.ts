@@ -32,6 +32,7 @@ import { StepperComponent } from '../stepper.component';
         [max]="max()"
         [step]="step()"
         [longest]="longest()"
+        [decimals]="decimals()"
         [value]="value()"
         [off]="off()"
         (valueChange)="value.set($event ?? value())"
@@ -47,6 +48,7 @@ class RowComponent {
   public readonly max = signal(200);
   public readonly step = signal(1);
   public readonly longest = signal<number | null>(null);
+  public readonly decimals = signal<number | null>(null);
   public readonly value = signal(9);
   public readonly off = signal<boolean | null>(null);
 }
@@ -168,6 +170,46 @@ describe('a stepper in its row', () => {
         .withContext(setting.unit)
         .toEqual([before.join()]);
     }
+  });
+
+  for (const { screen, width, text } of SCREENS) {
+    it(`keeps its width and row while a number with a decimal is typed (${screen})`, async () => {
+      document.documentElement.style.fontSize = text;
+      host.width.set(width);
+      host.name.set('Gramm je Portion');
+      host.decimals.set(1);
+      host.value.set(20);
+      await render();
+      const before = size();
+      const field = element().querySelector('input');
+
+      for (const typed of ['1', '18', '18,', '18,5', '199,9']) {
+        field.value = typed;
+        field.dispatchEvent(new Event('input'));
+        await render();
+        expect(size()).withContext(typed).toEqual(before);
+        expect(field.scrollWidth)
+          .withContext(typed)
+          .toBeLessThanOrEqual(field.clientWidth);
+        expect(box('.number-line').width)
+          .withContext(typed)
+          .toBeLessThanOrEqual(box('.value').width);
+      }
+    });
+  }
+
+  it('has room from the start for the decimals that can be typed', async () => {
+    host.width.set(600);
+    host.step.set(0.1);
+    await render();
+    const before = size();
+
+    host.step.set(1);
+    await render();
+    expect(size()).not.toEqual(before);
+    host.decimals.set(1);
+    await render();
+    expect(size()).toEqual(before);
   });
 
   it('has room from the start for the largest value its end can become', async () => {

@@ -2,6 +2,11 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { startWithSkippedFirstRun } from './support/first-run';
+import {
+  createPreparationDataSet,
+  PREPARATIONS,
+  startAppWith,
+} from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import { mainTabName } from './support/texts';
 
@@ -59,4 +64,39 @@ test('the way from the beans opens the fields at those of a bean, with focus the
   const beanForm = page.getByRole('button', { name: /^In the form/ });
   await expect(beanForm).toBeFocused();
   await expect(beanForm).toBeInViewport();
+});
+
+test('the fields list the template first, then the methods by whose fields they have', async ({
+  page,
+}) => {
+  await startAppWith(page, createPreparationDataSet());
+  await openFromProfile(page, 'Brew fields');
+
+  await expect(page.getByRole('heading').filter({ visible: true })).toHaveText([
+    'Fields',
+    'Brew',
+    /^As the template\s+2$/,
+    /^Own fields\s+1$/,
+    'Bean',
+  ]);
+  await expect(
+    page.getByRole('button', { name: /^Template / }),
+  ).toHaveAccessibleName(/^Template \d+ of 25 in the form · /);
+  for (const [name, heading] of [
+    [PREPARATIONS.v60, PREPARATIONS.v60],
+    ['Template', 'Template'],
+  ]) {
+    await page.getByRole('button', { name: new RegExp(`^${name} `) }).click();
+    await expect(
+      page.getByRole('heading', { name: heading, exact: true, level: 2 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('radio', { name: 'Form', exact: true }),
+    ).toBeChecked();
+    await page
+      .getByRole('button', { name: 'Back', exact: true })
+      .last()
+      .click();
+    await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  }
 });

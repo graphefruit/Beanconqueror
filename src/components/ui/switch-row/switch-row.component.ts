@@ -12,6 +12,7 @@ import {
 
 import { IonToggle } from '@ionic/angular';
 
+import { largeTextOfApp } from '../cell-grid/large-text';
 import { EitherTextComponent } from '../either-text/either-text.component';
 
 type LoadedToggle = HTMLElement & {
@@ -27,6 +28,7 @@ type LoadedToggle = HTMLElement & {
   selector: 'app-switch-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonToggle, EitherTextComponent],
+  host: { '[class.large]': 'large()' },
   template: `
     <ion-toggle
       #toggle
@@ -65,7 +67,7 @@ type LoadedToggle = HTMLElement & {
 
       &::part(label) {
         margin-block: 0;
-        margin-inline-end: var(--bq-space-3);
+        margin-inline-end: var(--bq-space-2);
       }
     }
 
@@ -89,6 +91,11 @@ type LoadedToggle = HTMLElement & {
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
+
+    /* Large words need the width, and stand well below the switch. */
+    :host(.large) .hint {
+      padding-inline-end: 0;
+    }
   `,
 })
 export class SwitchRowComponent {
@@ -101,6 +108,7 @@ export class SwitchRowComponent {
   public readonly grey = input(false, { transform: booleanAttribute });
   public readonly switched = output<boolean>();
 
+  protected readonly large = largeTextOfApp();
   private readonly toggle = viewChild.required<
     unknown,
     ElementRef<LoadedToggle>

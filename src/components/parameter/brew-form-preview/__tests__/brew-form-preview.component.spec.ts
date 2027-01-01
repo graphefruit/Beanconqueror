@@ -157,7 +157,12 @@ describe('The preview of the form that is built anew', () => {
     expect(all('.head .boxes').map(boxesIn)).toEqual([
       ['Bohnensorte: Kiambu AA'],
       ['Zubereitung: V60 02', 'Mühle: Comandante C40'],
-      ['Mahlgrad: 24 Klicks', 'Dosis: 15 g', 'Wassermenge: 250 g'],
+      [
+        'Mahlgrad: 24 Klicks',
+        'Dosis: 15 g',
+        'Ziel: 250 g',
+        'Wassermenge: 250 g',
+      ],
       ['Brühverhältnis: 1 : 16,7', 'Brühtemperatur: 94 °C'],
     ]);
   });

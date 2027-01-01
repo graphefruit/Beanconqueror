@@ -1,4 +1,4 @@
-import { pick } from 'lodash';
+import { omit, pick } from 'lodash';
 
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -125,7 +125,8 @@ const MEASURED = [
 
 /** What a new brew has before anything is entered: the first of each list. */
 const NEW = {
-  ...EMPTY_VALUES,
+  // Nobody has a target for it, so none is stored.
+  ...omit(EMPTY_VALUES, 'target_weight', 'target_ratio'),
   bean: 'Brazil',
   mill: 'Conical grinder',
 };

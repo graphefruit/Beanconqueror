@@ -105,6 +105,10 @@ describe('bean-freeze-rules', () => {
         count: 1,
         grams: 25,
       });
+      expect(nextSize([{ count: 1, grams: 18.5 }], 19)).toEqual({
+        count: 1,
+        grams: 0.5,
+      });
     });
   });
 
@@ -181,6 +185,52 @@ describe('bean-freeze-rules', () => {
       expect(plan.update?.weight).toBe(108);
       expect(plan.update?.frozenGroupId).toBe('group');
       expect(plan.remove).toBeUndefined();
+    });
+
+    it('keeps half grams in the portions and in the bag', () => {
+      const plan = portionsFreezePlan(
+        stored({ weight: 200 }),
+        {
+          sizes: [
+            { count: 2, grams: 18.5 },
+            { count: 1, grams: 40 },
+          ],
+          fields: FIELDS,
+          brewedGrams: 0,
+          brews: 0,
+        },
+        IDS(),
+      );
+      expect(plan.add.map((portion) => portion.weight)).toEqual([
+        18.5, 18.5, 40,
+      ]);
+      expect(plan.update?.weight).toBe(123);
+    });
+
+    it('gives each portion the storage of its size, else that of all', () => {
+      const plan = portionsFreezePlan(
+        stored(),
+        {
+          sizes: [
+            { count: 2, grams: 25 },
+            {
+              count: 1,
+              grams: 40,
+              storage: BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK,
+            },
+          ],
+          fields: FIELDS,
+          brewedGrams: 0,
+          brews: 0,
+        },
+        IDS(),
+      );
+      expect(plan.add.map((portion) => portion.frozenStorageType)).toEqual([
+        BEAN_FREEZING_STORAGE_ENUM.VACUUM_SEALED,
+        BEAN_FREEZING_STORAGE_ENUM.VACUUM_SEALED,
+        BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK,
+      ]);
+      expect(plan.update?.frozenStorageType).toBe(stored().frozenStorageType);
     });
 
     it('loses no gram and no cent', () => {
@@ -353,6 +403,38 @@ describe('bean-freeze-rules', () => {
       );
       expect(plan.end).toBe('emptied');
       expect([plan.update?.weight, plan.update?.cost]).toEqual([0, 0]);
+    });
+
+    it('keeps no trace of a gram in a used up bag with photos', () => {
+      const plan = portionsFreezePlan(
+        stored({ weight: 18.24, cost: 10, attachments: ['bag.jpg'] }),
+        {
+          sizes: [{ count: 1, grams: 18.2 }],
+          fields: FIELDS,
+          brewedGrams: 0,
+          brews: 0,
+        },
+        IDS(),
+      );
+      expect(plan.end).toBe('emptied');
+      expect([plan.update?.weight, plan.update?.cost]).toEqual([0, 0]);
+      expect(plan.add[0].weight).toBe(18.24);
+    });
+
+    it('freezes no more than the brews left, to the hundredth', () => {
+      const plan = portionsFreezePlan(
+        stored(),
+        {
+          sizes: [{ count: 1, grams: 18.3 }],
+          fields: FIELDS,
+          brewedGrams: 231.75,
+          brews: 12,
+        },
+        IDS(),
+      );
+      expect(plan.end).toBe('archive');
+      expect(plan.add[0].weight).toBe(18.25);
+      expect(plan.update?.weight).toBe(231.75);
     });
 
     it('freezes nothing that is not in the bag', () => {

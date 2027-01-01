@@ -162,6 +162,7 @@ export const BREW_FORM_FIELDS: BrewFieldTable = [
   parameter('coffee_blooming_time'),
   COFFEE_FIRST_DRIP_TIME,
   BREW_QUANTITY,
+  parameter('target_weight'),
   parameter('coffee_type'),
   parameter('coffee_concentration'),
   parameter('rating'),

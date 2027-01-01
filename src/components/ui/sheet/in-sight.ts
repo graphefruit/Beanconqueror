@@ -2,7 +2,8 @@ import { afterRenderEffect, signal, type Signal } from '@angular/core';
 
 /**
  * Whether the element, first or last in the content of a sheet or a page or in a menu that
- * scrolls, is in sight in it; true until that is known. To be called in an injection context.
+ * scrolls, is in sight in it; true until that is known. At the end it needs a height
+ * (`.bq-sheet-end`). To be called in an injection context.
  */
 export function isInSight(
   element: () => HTMLElement | undefined,

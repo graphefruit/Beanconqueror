@@ -119,7 +119,7 @@ const NONE: ReadonlySet<string> = new Set();
  * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
  * their unit smaller, texts 16/400, labels 13 in the second ink. With `places` the values
- * stand large over their labels, a line between them.
+ * stand large over their labels, a line between them, or in one line behind them.
  */
 @Component({
   selector: 'app-card-values',
@@ -129,6 +129,7 @@ const NONE: ReadonlySet<string> = new Set();
   host: {
     '[class.list]': 'listed()',
     '[class.places]': 'places() !== undefined && !listed()',
+    '[class.before]': "places() !== undefined && labels() === 'before'",
     '[style.--places]': 'places()',
   },
   template: `
@@ -145,6 +146,7 @@ const NONE: ReadonlySet<string> = new Set();
           [class.hide-list]="cell.hidden.list"
           [class.clamp]="!!cell.clamp"
           [class.linked]="!!cell.link"
+          [class.later]="cell.place > 1"
           [class.text]="!cell.figure && !cell.parts"
           [style.grid-column]="cell.place"
           [attr.data-key]="cell.key"
@@ -199,6 +201,8 @@ export class CardValuesComponent {
    * in the same column. An empty one (`shown` is '') keeps its place free.
    */
   public readonly places = input<2 | 3 | undefined>(undefined);
+  /** Where the labels stand in such places: below the value, or before it in one line. */
+  public readonly labels = input<'below' | 'before'>('below');
   /** A value that is a link was tapped: its key. */
   public readonly opened = output<string>();
 

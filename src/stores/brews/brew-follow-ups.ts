@@ -33,6 +33,9 @@ export interface SavedBrew {
   readonly photos?: PhotoOwner;
 }
 
+/** The key of the message that it was, which is over once the next form is open. */
+export const BREW_SAVED = 'brew-saved';
+
 /** How a brew came to be stored. */
 export type SaveWay = 'byHand' | 'automatic' | 'quickRepeat' | 'edit';
 
@@ -51,6 +54,8 @@ type FollowUp =
 interface FollowUps {
   readonly steps: readonly FollowUp[];
   readonly toast: string;
+  /** What the form that is built anew says of it, where the user can go on to the brew. */
+  readonly said: string;
   /** Someone is there to answer for a package that the brew has emptied. */
   readonly asksAboutPackages: boolean;
 }
@@ -66,6 +71,7 @@ const AFTER_THE_FORM_OF_A_NEW_BREW: Omit<FollowUps, 'asksAboutPackages'> = {
     'counting the new brew',
   ],
   toast: 'TOAST_BREW_ADDED_SUCCESSFULLY',
+  said: 'BREW_AFTER.SAVED',
 };
 
 const FOLLOW_UPS: Readonly<Record<SaveWay, FollowUps>> = {
@@ -79,6 +85,7 @@ const FOLLOW_UPS: Readonly<Record<SaveWay, FollowUps>> = {
       'telling the roaster',
     ],
     toast: 'TOAST_BREW_REPEATED_SUCCESSFULLY',
+    said: 'TOAST_BREW_REPEATED_SUCCESSFULLY',
     asksAboutPackages: true,
   },
   // Its beans were used up when it was new.
@@ -91,6 +98,7 @@ const FOLLOW_UPS: Readonly<Record<SaveWay, FollowUps>> = {
       'counting the edited brew',
     ],
     toast: 'TOAST_BREW_EDITED_SUCCESSFULLY',
+    said: 'BREW_AFTER.CHANGES_SAVED',
     asksAboutPackages: false,
   },
 };
@@ -186,7 +194,7 @@ export class BrewFollowUps {
 
   private async follow(
     saved: SavedBrew,
-    { steps, toast, asksAboutPackages }: FollowUps,
+    { steps, toast, said, asksAboutPackages }: FollowUps,
     closed: Promise<unknown> | undefined,
   ): Promise<void> {
     for (const name of steps) {
@@ -196,7 +204,9 @@ export class BrewFollowUps {
       }
     }
     await closed;
-    void this.uiToast.showInfoToast(toast);
+    if (closed === undefined) {
+      void this.uiToast.showInfoToast(toast);
+    }
     if (saved.machineLogLost) {
       void this.uiToast.showErrorToast(
         'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
@@ -215,9 +225,37 @@ export class BrewFollowUps {
         true,
       );
     }
+    let isAsked = false;
     if (asksAboutPackages) {
-      await this.step('asking about empty packages', () =>
-        this.uiBrewHelper.askAboutEmptiedBags(saved.brew.getBeans()),
+      await this.step('asking about empty packages', async () => {
+        isAsked = await this.uiBrewHelper.askAboutEmptiedBags(
+          saved.brew.getBeans(),
+        );
+      });
+    }
+    // The question says enough, and the message would lie over the name of the bean.
+    if (closed !== undefined && !isAsked) {
+      void this.tellSaved(saved, said);
+    }
+  }
+
+  /** Over the list, once its form is gone. */
+  private async tellSaved(saved: SavedBrew, said: string): Promise<void> {
+    if (said !== 'BREW_AFTER.SAVED') {
+      void this.uiToast.showInfoToast(said, true, undefined, {
+        key: BREW_SAVED,
+      });
+      return;
+    }
+    const message = this.isUploaded(saved) ? 'BREW_AFTER.SAVED_UPLOADS' : said;
+    const isToBeSeen = await this.uiToast.showActionToast(
+      message,
+      'BREW_AFTER.LOOK',
+      { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
+    );
+    if (isToBeSeen) {
+      await this.step('opening it', () =>
+        this.uiBrewHelper.detailBrew(saved.brew),
       );
     }
   }
@@ -227,16 +265,20 @@ export class BrewFollowUps {
   }
 
   /** Not with the former graph, where the new one could not be kept. */
-  private async upload({ brew, flowProfileLost }: SavedBrew): Promise<void> {
+  private async upload(saved: SavedBrew): Promise<void> {
+    if (this.isUploaded(saved)) {
+      await this.visualizerService.uploadToVisualizer(saved.brew);
+    }
+  }
+
+  private isUploaded({ brew, flowProfileLost }: SavedBrew): boolean {
     const { visualizer_active, visualizer_upload_automatic } = this.settings();
-    if (
+    return (
       visualizer_active &&
       visualizer_upload_automatic &&
-      brew.flow_profile &&
+      !!brew.flow_profile &&
       !flowProfileLost
-    ) {
-      await this.visualizerService.uploadToVisualizer(brew);
-    }
+    );
   }
 
   private trackCaffeine({ brew }: SavedBrew): void {
