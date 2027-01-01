@@ -72,10 +72,10 @@ describe('machine sheets', () => {
     });
   });
 
-  function buttonNamed(element: HTMLElement, text: string): HTMLButtonElement {
-    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === text,
-    );
+  function buttonNamed(element: HTMLElement, text: string): HTMLElement {
+    return [
+      ...element.querySelectorAll<HTMLElement>('button, ion-button'),
+    ].find((button) => button.textContent?.trim() === text);
   }
 
   describe('MachineStopSheetComponent', () => {
@@ -377,6 +377,7 @@ describe('machine sheets', () => {
 
       const steps = stepTexts(fixture.nativeElement as HTMLElement);
       expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_FAILED');
+      expect(steps[0]).toContain('MACHINE_CONNECT.TEST_ON_AND_SAME_WIFI');
       expect(steps[1]).toContain('PREPARATION_MACHINE_STEP_WAITING');
       expect(link.lastShotReadable.calls.count()).toBe(0);
       expect(announce).toHaveBeenCalledWith(
@@ -430,7 +431,7 @@ describe('machine sheets', () => {
     it('takes an address that answers', async () => {
       link.reachable.and.resolveTo('ok');
       const { fixture, element, input } = open();
-      expect(input.value).toBe('http://10.0.0.2');
+      expect(input.value).toBe('10.0.0.2');
       type(input, '192.168.178.40');
 
       buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();

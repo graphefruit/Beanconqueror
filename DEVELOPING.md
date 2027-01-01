@@ -1335,7 +1335,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
 | The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
 | Up to three values large over their labels in that head                  | `app-value-row inHead` in its place `[bqBelow]`                                         | `src/components/ui/value-row/`                                |
-| A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group`                                | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
+| A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
 | The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`)                                                    | `src/components/ui/group-head/`                               |
 | A list without entries, nothing found, nothing chosen                    | `app-empty-state` (`live`, `quiet`, `unheaded`), `WAY_TO_ADD`                           | `src/components/ui/empty-state/`, `add-button/`               |
 | Name key of a method type or style (unknown type included)               | `typeNameKey()`, `styleKey()`                                                           | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
@@ -1517,6 +1517,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A line that does without one thing after the other as long as it is cut  | `fitLine()`                                                                             | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away  | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                                        | `src/components/brews/graph/`                                 |
 | A reference curve in the colours of the lines that it belongs to         | `matchedToLines()`                                                                      | `src/components/brews/graph/reference-look.ts`                |
+| Connect a machine over Bluetooth only to read it, and let go of it       | `MachineLink.connectToRead()`, `BluetoothPreparationDevice.holderOf()`                  | `src/services/move2-reading.ts`                               |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

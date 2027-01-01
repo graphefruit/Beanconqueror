@@ -42,6 +42,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   deviceRowView,
   machinePageSections,
+  machineReport,
   powerOutdated,
 } from '../../../stores/preparations/machine-rules';
 import { switchesMachinePower } from '../../../stores/preparations/preparation-device-rules';
@@ -59,10 +60,7 @@ import {
 import { MachineProblemComponent } from './machine-problem.component';
 import { MachineSearchSheetComponent } from './machine-search-sheet.component';
 import { openMachineSheet } from './machine-sheet';
-import {
-  MachineTestSheetComponent,
-  TestReading,
-} from './machine-test-sheet.component';
+import { MachineTestSheetComponent } from './machine-test-sheet.component';
 import { MachineWrites } from './machine-writes';
 import { MachineGaggimateSectionComponent } from './sections/gaggimate-section.component';
 import { MachineMeticulousSectionComponent } from './sections/meticulous-section.component';
@@ -75,19 +73,6 @@ const LINK_KEYS = {
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
   import: 'PREPARATION_MACHINE_LINK_IMPORT',
 } as const;
-
-/** What the second step of the test reads, by machine. */
-function testReading(type: PreparationDeviceType): TestReading {
-  switch (type) {
-    case PreparationDeviceType.METICULOUS:
-      return 'profiles';
-    case PreparationDeviceType.GAGGIMATE:
-    case PreparationDeviceType.GAGGIUINO:
-      return 'shot';
-    default:
-      return 'values';
-  }
-}
 
 /**
  * The machine of a method: its connection
@@ -303,7 +288,7 @@ export class MachinePage implements OnInit {
       this.modalController,
       this.tablet.tablet(),
       MachineTestSheetComponent,
-      { preparation, name, reading: testReading(this.type()) },
+      { preparation, name, reading: machineReport(this.type()) },
       this.text('PREPARATION_MACHINE_TEST_TITLE', { name }),
     );
     await this.readAccessAgain();

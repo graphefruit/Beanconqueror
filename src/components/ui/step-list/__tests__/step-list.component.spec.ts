@@ -21,12 +21,17 @@ import { StepListComponent, StepRow } from '../step-list.component';
     [style.width.px]="width()"
     style="font-family: var(--bq-font-family-brand); hyphens: auto"
   >
-    <app-step-list [steps]="steps()" [label]="label()" />
+    <app-step-list
+      [steps]="steps()"
+      [label]="label()"
+      [roomForDetails]="roomy()"
+    />
   </div>`,
 })
 class HostComponent {
   public readonly steps = signal<readonly StepRow[]>([]);
   public readonly label = signal<string | null>(null);
+  public readonly roomy = signal(false);
   public readonly width = signal(358);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
 }
@@ -247,5 +252,21 @@ describe('StepListComponent', () => {
     fixture.componentInstance.label.set('Schritte');
     await show(DONE);
     expect(list.getAttribute('aria-label')).toBe('Schritte');
+  });
+
+  it('keeps room for a detail, so nothing below moves as it comes', async () => {
+    const host = fixture.componentInstance;
+    const row = () =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('li')
+        .getBoundingClientRect().height;
+    host.roomy.set(true);
+    host.steps.set([RUNNING]);
+    await fixture.whenStable();
+    const before = row();
+    host.steps.set([{ ...DONE, detail: '0.0 bar' }]);
+    await fixture.whenStable();
+
+    expect(Math.abs(row() - before)).toBeLessThanOrEqual(1);
   });
 });
