@@ -22,6 +22,8 @@ describe('the place of a short message', () => {
   const fromBelow = (edge: number) => Math.round(window.innerHeight - edge);
 
   beforeEach(() => {
+    // Another test may have left its keyboard open, with the height of its page.
+    window.dispatchEvent(new Event('keyboardWillHide'));
     // What other tests have left on the page would count as a foot, or lie over it.
     document
       .querySelectorAll('ion-modal, ion-footer, ion-tab-bar, app-add-button')
