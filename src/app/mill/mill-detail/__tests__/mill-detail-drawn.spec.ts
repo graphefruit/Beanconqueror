@@ -1,6 +1,7 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { GrinderType } from '../../../../classes/devices/types';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
@@ -28,6 +29,13 @@ function grinder(): IMill {
   mill.config.uuid = 'mill';
   mill.grind_scale = { kind: 'micron', step: 5, min: 0, max: 1000 };
   mill.burrs = [burr('mill', LONG_NAME), burr('word', ONE_WORD)];
+  mill.connectedMillDevice = {
+    type: GrinderType.BOOKOO_MOTTO,
+    bluetoothId: 'AA:BB',
+    bluetoothName: 'BOOKOO MT80 1',
+    label: '',
+    stayConnected: true,
+  };
   return JSON.parse(JSON.stringify(mill)) as IMill;
 }
 
@@ -120,6 +128,20 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
     const card = element.closest('section').getBoundingClientRect();
     return range.getBoundingClientRect().right - card.right;
   }
+
+  it('sets its rows from edge to edge of their card', async () => {
+    await resize(390, 100);
+    for (const group of ['burrs', 'scale', 'connection']) {
+      const card = part.place(`[data-group=${group}] section`);
+      const row = part.place(`[data-group=${group}] ion-item`);
+      expect([row.from, row.to])
+        .withContext(group)
+        .toEqual([card.from, card.to]);
+    }
+    const lamp = part.place('[data-group=connection] .lamp');
+    expect(lamp.to - lamp.from).toBe(13);
+    expect(lamp.bottom - lamp.top).toBe(13);
+  });
 
   for (const [width, textSize] of [
     [320, 100],
