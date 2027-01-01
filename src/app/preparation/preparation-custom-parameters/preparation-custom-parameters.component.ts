@@ -19,6 +19,7 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonModalToken,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -145,6 +146,11 @@ export class PreparationCustomParametersComponent
 
   constructor() {
     addIcons({ refreshOutline });
+    // On every way out: Android back and Escape close it without `dismiss`.
+    inject(IonModalToken, { optional: true })?.addEventListener(
+      'ionModalWillDismiss',
+      () => this.leaveAsItWas(),
+    );
   }
 
   public ngOnInit(): void {
@@ -248,15 +254,18 @@ export class PreparationCustomParametersComponent
   }
 
   public dismiss(): void {
-    // A method being added keeps what it had when nothing was changed.
-    if (this.following() && this.followed) {
-      Object.assign(this.data, this.followed);
-    }
     void this.modalController.dismiss(
       { dismissed: true },
       undefined,
       PreparationCustomParametersComponent.COMPONENT_ID,
     );
+  }
+
+  /** A method being added keeps what it had when nothing was changed. */
+  private leaveAsItWas(): void {
+    if (this.following() && this.followed) {
+      Object.assign(this.data, this.followed);
+    }
   }
 
   /** Shows the template's fields; the method keeps its own until a change. */
