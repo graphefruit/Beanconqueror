@@ -44,6 +44,27 @@ describe('Settings', () => {
     ).not.toContain('card_view');
   });
 
+  it('shows the bean feed when the card was stored before the field, and leaves the stored set alone', () => {
+    const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+    const card = {
+      brew_time: false,
+    } as Settings['visible_list_view_parameters'];
+    stored.visible_list_view_parameters = card;
+    const settings = new Settings();
+
+    settings.initializeByObject(stored);
+
+    expect({ ...settings.visible_list_view_parameters } as object).toEqual({
+      brew_time: false,
+      mill_feed: true,
+    });
+    expect({ ...card } as object).toEqual({ brew_time: false });
+
+    card.mill_feed = false;
+    settings.initializeByObject(stored);
+    expect(settings.visible_list_view_parameters.mill_feed).toBeFalse();
+  });
+
   it('loads stored settings that still hold the removed safety question switch', () => {
     const stored = {
       ...JSON.parse(JSON.stringify(new Settings())),

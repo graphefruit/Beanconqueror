@@ -1,5 +1,6 @@
 import type { Measured } from '../../brew-session/brew-session';
 import type { IMill } from '../../interfaces/mill/iMill';
+import { hasAdjustableFeed } from '../mills/mill-rules';
 import type { BrewOrderField } from './brew-field-order-rules';
 
 /**
@@ -66,7 +67,10 @@ export interface FieldFacts {
   /** The method has fields of its own, so somebody has chosen each of them for it. */
   readonly ownFields: boolean;
   /** Undefined while none is chosen. */
-  readonly mill?: Pick<IMill, 'has_timer' | 'has_adjustable_speed'>;
+  readonly mill?: Pick<
+    IMill,
+    'has_timer' | 'has_adjustable_speed' | 'has_adjustable_feed'
+  >;
   /** Whether the brew has another field. */
   readonly shows: (field: BrewOrderField) => boolean;
 }
@@ -214,6 +218,14 @@ const FIELDS = {
     before: 'grinding',
     after: 'grinding',
     needs: ({ mill }) => !mill || mill.has_adjustable_speed,
+  },
+  mill_feed: {
+    kind: 'number',
+    decimals: 0,
+    before: 'grinding',
+    after: 'grinding',
+    // Few grinders have it, so it is not asked for while none is chosen.
+    needs: ({ mill }) => hasAdjustableFeed(mill),
   },
   mill_timer: {
     kind: 'clock',

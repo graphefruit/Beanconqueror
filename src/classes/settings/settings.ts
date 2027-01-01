@@ -44,6 +44,7 @@ import {
   TemperatureType,
 } from '../devices';
 import { Config } from '../objectConfig/objectConfig';
+import { withBeanFeedOn } from '../parameter/beanFeedDefault';
 import { BeanListViewParameter } from '../parameter/beanListViewParameter';
 import { BeanManageParameter } from '../parameter/beanManageParameter';
 import { DefaultBrewParameter } from '../parameter/defaultBrewParameter';
@@ -748,6 +749,10 @@ export class Settings implements ISettings {
     Object.assign(
       this.default_last_coffee_parameters,
       settingsObj.default_last_coffee_parameters,
+    );
+
+    this.visible_list_view_parameters = withBeanFeedOn(
+      this.visible_list_view_parameters,
     );
 
     this.repeat_coffee_parameters = new RepeatBrewParameter();

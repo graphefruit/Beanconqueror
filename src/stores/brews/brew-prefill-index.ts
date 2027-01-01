@@ -10,7 +10,8 @@ import type { StoredBrew } from './brew-overview-rules';
  * pass over the stored brews, then only looked up.
  */
 
-export type GrindField = 'grind_size' | 'mill_speed' | 'mill_timer';
+export type GrindField =
+  'grind_size' | 'mill_speed' | 'mill_feed' | 'mill_timer';
 
 export interface MillTimer {
   readonly mill_timer: number;
@@ -33,6 +34,7 @@ export interface Newest<T> extends BrewRef {
 export interface GrindValues {
   grind_size?: Newest<string>;
   mill_speed?: Newest<number>;
+  mill_feed?: Newest<number>;
   mill_timer?: Newest<MillTimer>;
 }
 
@@ -139,6 +141,7 @@ function keepNewer(
 class BeanGrinds implements BeanGrindValues {
   public grind_size?: Newest<string>;
   public mill_speed?: Newest<number>;
+  public mill_feed?: Newest<number>;
   public mill_timer?: Newest<MillTimer>;
   private readonly noted: StoredBrew[] = [];
   private newestFirst?: readonly DatedBrew[];
@@ -198,8 +201,14 @@ function addGrind(
 ): void {
   const grind = enteredGrind(brew);
   const speed = positive(brew, 'mill_speed') || undefined;
+  const feed = positive(brew, 'mill_feed') || undefined;
   const timer = timerOf(brew);
-  if (grind === undefined && speed === undefined && timer === undefined) {
+  if (
+    grind === undefined &&
+    speed === undefined &&
+    feed === undefined &&
+    timer === undefined
+  ) {
     return;
   }
   const key = millKey(mill, burr, preparation);
@@ -220,6 +229,7 @@ function addGrind(
   for (const values of targets) {
     keepNewer(values, 'grind_size', grind, made);
     keepNewer(values, 'mill_speed', speed, made);
+    keepNewer(values, 'mill_feed', feed, made);
     keepNewer(values, 'mill_timer', timer, made);
   }
 }

@@ -5,6 +5,7 @@ import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationD
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { jsonCopy } from '../core/read-only';
+import { hasAdjustableFeed } from '../mills/mill-rules';
 import { formBeansOfParts } from './brew-bean-form-rules';
 import { beansFromPreviousBrew, hasBeanParts } from './brew-bean-rules';
 import {
@@ -396,6 +397,7 @@ export function takenValue(
     }
     case 'grind_size':
     case 'mill_speed':
+    case 'mill_feed':
     case 'mill_timer':
       return takenGrind(field, from, start, brew);
     case 'vessel':
@@ -504,6 +506,7 @@ export interface SavedForm {
   readonly mill: {
     readonly has_timer: boolean;
     readonly has_adjustable_speed: boolean;
+    readonly has_adjustable_feed?: boolean;
   };
   /** What the timer or a device measured in this brew; it is kept. */
   readonly measured: ReadonlySet<DraftField>;
@@ -511,7 +514,7 @@ export interface SavedForm {
 
 /**
  * What saving a new brew empties: the values of fields its form does not show,
- * and speed and timer of a grinder without them.
+ * and speed, feed and timer of a grinder without them.
  */
 export function emptiedOnSave(
   brew: Readonly<DraftValues>,
@@ -520,7 +523,8 @@ export function emptiedOnSave(
   const shows = (field: DraftField) =>
     !!parameters[field] &&
     (field !== 'mill_timer' || mill.has_timer) &&
-    (field !== 'mill_speed' || mill.has_adjustable_speed);
+    (field !== 'mill_speed' || mill.has_adjustable_speed) &&
+    (field !== 'mill_feed' || hasAdjustableFeed(mill));
   return Object.assign(
     {},
     ...hiddenFields(brew, shows, (field) => measured.has(field)).map(emptied),

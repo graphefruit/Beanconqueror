@@ -84,6 +84,18 @@ describe('lastEnteredGrind', () => {
     expect(speed(null)).toBeUndefined();
   });
 
+  it('takes the bean feed of the same brew, never 0', () => {
+    const last = (mill_feed: unknown) =>
+      lastEnteredGrind([
+        brew(10, '13', { mill_feed: 40 }),
+        brew(20, '14', { mill_feed }),
+      ]);
+    expect(last(60)).toEqual({ text: '14', at: 20, feed: 60 });
+    expect(last('60')?.feed).toBe(60);
+    expect(last(0)).toEqual({ text: '14', at: 20 });
+    expect(last(undefined)?.feed).toBeUndefined();
+  });
+
   it('has none without brews or with empty ones only', () => {
     expect(lastEnteredGrind([])).toBeUndefined();
     expect(lastEnteredGrind([brew(1, ''), brew(2, '0')])).toBeUndefined();

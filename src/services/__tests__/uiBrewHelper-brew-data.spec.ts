@@ -140,6 +140,7 @@ function recordedBrew(): Brew {
     mill_timer: 21,
     mill_timer_milliseconds: 300,
     mill_speed: 900,
+    mill_feed: 60,
     pressure_profile: '9 bar',
     brew_temperature: 93,
     brew_temperature_time: 40,
@@ -225,6 +226,7 @@ describe('UIBrewHelper brew data', () => {
     bean = withUuid(new Bean(), 'bean-1');
     bean.internal_share_code = 'BEAN01';
     mill = withUuid(new Mill(), 'mill-1');
+    mill.has_adjustable_feed = true;
     preparation = withUuid(new Preparation(), 'preparation-1');
     preparation.name = 'V60';
     preparation.tools = [
@@ -314,6 +316,7 @@ describe('UIBrewHelper brew data', () => {
       grind_weight: { grind_weight: 0 },
       mill_timer: { mill_timer: 0, mill_timer_milliseconds: 0 },
       mill_speed: { mill_speed: 0 },
+      mill_feed: { mill_feed: 0 },
       pressure_profile: { pressure_profile: '' },
       brew_temperature: { brew_temperature: 0 },
       brew_temperature_time: {
@@ -487,6 +490,18 @@ describe('UIBrewHelper brew data', () => {
       expect(stored(brew)).toEqual({
         ...stored(recordedBrew()),
         ...clearedBy.mill_speed,
+      });
+    });
+
+    it('empties the bean feed of a mill that does not say that it has one', () => {
+      delete mill.has_adjustable_feed;
+      const brew = link(recordedBrew());
+
+      helper.cleanInvisibleBrewData(brew);
+
+      expect(stored(brew)).toEqual({
+        ...stored(recordedBrew()),
+        ...clearedBy.mill_feed,
       });
     });
 
@@ -812,6 +827,7 @@ describe('UIBrewHelper brew data', () => {
           expect('mill_burr' in repeat).toBeFalse();
           expect(repeat.grind_size).toBe('');
           expect(repeat.mill_speed).toBe(900);
+          expect(repeat.mill_feed).toBe(60);
         }
       });
     });

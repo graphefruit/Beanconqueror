@@ -12,6 +12,13 @@ import { Settings } from '../../../classes/settings/settings';
 import type { StorageAddOptions } from '../../../classes/storageClass';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import type { IHandoffEnvelope } from '../../../interfaces/brew/IHandoff';
+import type { IMill } from '../../../interfaces/mill/iMill';
+import {
+  CREATABLE,
+  defaultTakeover,
+  type NameRule,
+} from '../../../stores/brews/brew-handoff-default-rules';
+import type { HandoffChoice } from '../../../stores/brews/brew-handoff-rules';
 import { hasLegacyVessel } from '../../../stores/vessels/vessel-migration-rules';
 import { decodeHandoffPayload } from '../../intentHandler/brew-handoff.decoder';
 import { UIAlert } from '../../uiAlert';
@@ -22,7 +29,8 @@ import { UILog } from '../../uiLog';
 import { UIMillStorage } from '../../uiMillStorage';
 import { UIPreparationStorage } from '../../uiPreparationStorage';
 import { UISettingsStorage } from '../../uiSettingsStorage';
-import { BrewImportService } from '../brew-import.service';
+import { BrewImportService, type HandoffLinks } from '../brew-import.service';
+import { HandoffQuestions } from '../handoff-questions.service';
 
 function envelope(overrides: Partial<IHandoffEnvelope> = {}): IHandoffEnvelope {
   return {
@@ -168,6 +176,10 @@ class MemoryBrewStorage {
 
   public count(): number {
     return this.entries.length;
+  }
+
+  public last(): Brew | undefined {
+    return this.entries.at(-1);
   }
 }
 
@@ -340,8 +352,64 @@ describe('BrewImportService', () => {
     BrewInstanceHelper.setEntryAmountBackToZero();
   });
 
+  const stock = () => ({
+    beans: beanStorage.getAllEntries(),
+    preparations: preparationStorage.getAllEntries(),
+    mills: millStorage.getAllEntries() as IMill[],
+  });
+
+  function offers(
+    of: HandoffChoice['of'],
+    handoff: IHandoffEnvelope,
+    nameRule: NameRule = 'single',
+  ): boolean {
+    return CREATABLE[of](handoff, stock(), nameRule);
+  }
+
+  /** The brew and what it is linked to without asking for anything. */
+  function linked(handoff: IHandoffEnvelope): [IHandoffEnvelope, HandoffLinks] {
+    const { envelopes, choices } = defaultTakeover(
+      [handoff],
+      stock(),
+      new Map(),
+    );
+    const links: HandoffLinks = {};
+    for (const { of, to } of choices) {
+      if (to && 'uuid' in to) {
+        links[of] = to.uuid;
+        links.burr ??= to.burr;
+      }
+    }
+    return [envelopes[0], links];
+  }
+
+  const build = (handoff: IHandoffEnvelope) =>
+    service.build(...linked(handoff));
+
+  // Rejects as well when nothing can be linked.
+  const importBrew = async (handoff: IHandoffEnvelope) =>
+    service.import(...linked(handoff));
+
+  /** All that a link of one brew does, and the brew as it is stored. */
+  async function askAndTake(handoff: IHandoffEnvelope) {
+    const choose = await TestBed.inject(HandoffQuestions).ask(
+      [handoff],
+      'single',
+    );
+    const asked = choose();
+    const taken = await service.take(asked.envelopes, asked.choices);
+    if ('choose' in taken) {
+      throw new Error(`Nothing chosen for ${taken.choose.join()}`);
+    }
+    return {
+      brew: brewStorage.last(),
+      outcome: taken.brews[0],
+      left: taken.left,
+    };
+  }
+
   it('maps a full envelope onto brew fields and pins quantity types to host enum keys', () => {
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.grind_weight).toBe(18);
     expect(result.brew.brew_quantity).toBe(300);
@@ -361,7 +429,7 @@ describe('BrewImportService', () => {
   });
 
   it('gives the brew no vessel: a shared brew carries none', () => {
-    const { brew } = service.build(envelope());
+    const { brew } = build(envelope());
 
     expect(brew.vessel).toBe('');
     expect(hasLegacyVessel(JSON.parse(JSON.stringify(brew)))).toBeFalse();
@@ -369,10 +437,9 @@ describe('BrewImportService', () => {
 
   it('carries a rating across and leaves an unrated brew at zero', () => {
     expect(
-      service.build(envelope({ brew: { ...envelope().brew, rating: 4 } })).brew
-        .rating,
+      build(envelope({ brew: { ...envelope().brew, rating: 4 } })).brew.rating,
     ).toBe(4);
-    expect(service.build(envelope()).brew.rating).toBe(0);
+    expect(build(envelope()).brew.rating).toBe(0);
   });
 
   /**
@@ -383,13 +450,12 @@ describe('BrewImportService', () => {
     settings.brew_rating = 3;
 
     expect(
-      service.build(envelope({ brew: { ...envelope().brew, rating: 5 } })).brew
-        .rating,
+      build(envelope({ brew: { ...envelope().brew, rating: 5 } })).brew.rating,
     ).toBe(3);
   });
 
   it('splits fractional bloom and first-drip times into seconds and milliseconds', () => {
-    const result = service.build(
+    const result = build(
       envelope({
         brew: {
           ...envelope().brew,
@@ -406,7 +472,7 @@ describe('BrewImportService', () => {
   });
 
   it('carries rounded millisecond overflow into the seconds field', () => {
-    const result = service.build(
+    const result = build(
       envelope({
         brew: {
           ...envelope().brew,
@@ -420,7 +486,7 @@ describe('BrewImportService', () => {
   });
 
   it('reconstructs flow samples from deltas and converts decigrams to grams', () => {
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brewFlow.weight.map((sample) => sample.timestamp)).toEqual([
       '00:00:00.000',
@@ -457,7 +523,7 @@ describe('BrewImportService', () => {
 
   it('rejects flow deltas whose cumulative timestamp exceeds one day', () => {
     expect(() =>
-      service.build(
+      build(
         envelope({
           flow: {
             fidelity: 'full',
@@ -474,7 +540,7 @@ describe('BrewImportService', () => {
 
   it('rejects flow deltas whose cumulative water total overflows', () => {
     expect(() =>
-      service.build(
+      build(
         envelope({
           flow: {
             fidelity: 'full',
@@ -491,7 +557,7 @@ describe('BrewImportService', () => {
 
   it('rejects flow deltas whose cumulative weight total overflows', () => {
     expect(() =>
-      service.build(
+      build(
         envelope({
           flow: {
             fidelity: 'full',
@@ -507,7 +573,7 @@ describe('BrewImportService', () => {
   });
 
   it('accepts a single flow sample', () => {
-    const result = service.build(
+    const result = build(
       envelope({
         flow: {
           fidelity: 'downsampled',
@@ -531,7 +597,7 @@ describe('BrewImportService', () => {
   });
 
   it('accepts an empty flow array without inventing samples', () => {
-    const result = service.build(
+    const result = build(
       envelope({
         flow: {
           fidelity: 'full',
@@ -550,7 +616,7 @@ describe('BrewImportService', () => {
   });
 
   it('maps metrics to custom metric series and axes with translated prefixes deferred to render time', () => {
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(Object.keys(result.brewFlow.customMetrics)).toContain(
       'targetTemperature',
@@ -576,7 +642,7 @@ describe('BrewImportService', () => {
   });
 
   it('keeps target and measured metric claims distinguishable in axis metadata', () => {
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     const target = result.brewFlow.customAxes.find(
       (axis) => axis.key === 'targetTemperature',
@@ -592,7 +658,7 @@ describe('BrewImportService', () => {
   });
 
   it('links a bean whose name matches an existing entry without duplicating it', () => {
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.bean).toBe('bean-1');
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -611,11 +677,10 @@ describe('BrewImportService', () => {
       bean: { name: 'Pod coffee', origin: 'Ethiopia' },
     });
 
-    const created = await service.ensureBeanFromHandoff(handoff);
+    const { brew } = await askAndTake(handoff);
 
-    expect(created).toBeUndefined();
     expect(beanStorage.addAndConfirm.calls.count()).toBe(0);
-    expect(service.build(handoff).brew.bean).toBe('bean-concurrent');
+    expect(brew.bean).toBe('bean-concurrent');
   });
 
   it('creates a pod bean with full metadata before build links the brew by name', async () => {
@@ -641,8 +706,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
-    const result = service.build(handoff);
+    const result = await askAndTake(handoff);
     const created = beans.find((bean) => bean.config.uuid === 'bean-created');
 
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
@@ -683,7 +747,7 @@ describe('BrewImportService', () => {
       bean: { name: 'Pod coffee', roaster: 'Drop Coffee' },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
+    await askAndTake(handoff);
     const created = beans.find((bean) => bean.config.uuid === 'bean-created');
 
     expect(created.roaster).toBe('Drop Coffee');
@@ -698,7 +762,7 @@ describe('BrewImportService', () => {
       bean: { name: 'Pod coffee', origin: 'Ethiopia' },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
+    await askAndTake(handoff);
     const created = beans.find((bean) => bean.config.uuid === 'bean-created');
 
     expect(created.decaffeinated).toBe(false);
@@ -722,10 +786,13 @@ describe('BrewImportService', () => {
       },
     });
 
-    await expectAsync(
-      service.ensureBeanFromHandoff(handoff),
-    ).toBeRejectedWithError('Handoff bean creation failed: bean-created');
-    const result = service.build(handoff);
+    expect((await askAndTake(handoff)).outcome).toBe('failed');
+    expect(uiLog.error.calls.allArgs()).toEqual([
+      [
+        'Import brews from handoff link failed: Handoff bean creation failed: bean-created',
+      ],
+    ]);
+    const result = build(handoff);
 
     expect(beanStorage.addAndConfirm.calls.count()).toBe(1);
     expect(beanStorage.removeByUUID.calls.count()).toBe(0);
@@ -739,8 +806,7 @@ describe('BrewImportService', () => {
     expect(brewStorage.update.calls.count()).toBe(0);
   });
 
-  it('does not hand the caller a uuid when a handoff bean save fails', async () => {
-    let returnedUuid: string | undefined;
+  it('names no bean as left behind when its save fails', async () => {
     beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
     uiAlert.showConfirm.and.resolveTo('YES');
     beanStorage.addAndConfirm.and.callFake(
@@ -750,24 +816,21 @@ describe('BrewImportService', () => {
       },
     );
 
-    try {
-      returnedUuid = await service.ensureBeanFromHandoff(
-        envelope({
-          bean: {
-            name: 'Pod coffee',
-            origin: 'Ethiopia',
-          },
-        }),
-      );
-    } catch (ex) {
-      expect(ex.message).toBe('Handoff bean creation failed: bean-created');
-    }
+    const { outcome, left } = await askAndTake(
+      envelope({
+        bean: {
+          name: 'Pod coffee',
+          origin: 'Ethiopia',
+        },
+      }),
+    );
 
-    expect(returnedUuid).toBeUndefined();
+    expect(outcome).toBe('failed');
+    expect(left).toEqual([]);
   });
 
   it('does not prompt when pod metadata names an existing bean', async () => {
-    await service.ensureBeanFromHandoff(
+    await askAndTake(
       envelope({
         bean: {
           name: 'Any coffee',
@@ -794,7 +857,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    expect(service.canCreateBeanFromHandoff(handoff, 'exact')).toBe(true);
+    expect(offers('bean', handoff, 'exact')).toBe(true);
   });
 
   it('still treats an active coffee of the same name as already present', () => {
@@ -807,7 +870,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    expect(service.canCreateBeanFromHandoff(handoff, 'exact')).toBe(false);
+    expect(offers('bean', handoff, 'exact')).toBe(false);
   });
 
   it('does not offer to create a coffee the user already has twice over', async () => {
@@ -823,7 +886,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
+    await askAndTake(handoff);
 
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -839,8 +902,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
-    const result = service.build(handoff);
+    const result = await askAndTake(handoff);
 
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -863,8 +925,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
-    const result = await service.import(handoff);
+    const result = await askAndTake(handoff);
 
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -878,9 +939,7 @@ describe('BrewImportService', () => {
   it('does not prompt when the bean hint only contains a name', async () => {
     beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
 
-    await service.ensureBeanFromHandoff(
-      envelope({ bean: { name: 'Pod coffee' } }),
-    );
+    await askAndTake(envelope({ bean: { name: 'Pod coffee' } }));
 
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -900,8 +959,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensureBeanFromHandoff(handoff);
-    const result = service.build(handoff);
+    const result = await askAndTake(handoff);
 
     expect(uiAlert.showConfirm.calls.count()).toBe(1);
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -915,7 +973,7 @@ describe('BrewImportService', () => {
     beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
     uiAlert.showConfirm.and.resolveTo('NO');
 
-    await service.ensureBeanFromHandoff(
+    await askAndTake(
       envelope({
         bean: {
           name: 'Pod coffee',
@@ -938,7 +996,7 @@ describe('BrewImportService', () => {
     beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
     uiAlert.showConfirm.and.resolveTo('NO');
 
-    await service.ensureBeanFromHandoff(
+    await askAndTake(
       envelope({
         bean: {
           name: 'x'.repeat(512),
@@ -968,7 +1026,7 @@ describe('BrewImportService', () => {
     for (const [index, testCase] of cases.entries()) {
       beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
 
-      await service.ensureBeanFromHandoff(
+      await askAndTake(
         envelope({
           bean: {
             name: `Pod coffee ${index}`,
@@ -1005,7 +1063,7 @@ describe('BrewImportService', () => {
       beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
       uiAlert.showConfirm.and.resolveTo('YES');
 
-      await service.ensureBeanFromHandoff(
+      await askAndTake(
         envelope({
           bean: {
             name: 'Pod coffee',
@@ -1035,7 +1093,7 @@ describe('BrewImportService', () => {
     for (const [index, testCase] of cases.entries()) {
       beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
 
-      await service.ensureBeanFromHandoff(
+      await askAndTake(
         envelope({
           bean: {
             name: `Pod coffee ${index}`,
@@ -1054,7 +1112,7 @@ describe('BrewImportService', () => {
     beans = [entry(new Bean(), 'Fallback coffee', 'bean-fallback')];
     uiAlert.showConfirm.and.resolveTo('YES');
 
-    await service.ensureBeanFromHandoff(
+    await askAndTake(
       envelope({
         bean: {
           name: 'Pod coffee',
@@ -1075,9 +1133,7 @@ describe('BrewImportService', () => {
       entry(new Bean(), 'Alpha coffee', 'bean-a'),
     ];
 
-    const result = service.build(
-      envelope({ bean: { name: 'Unknown coffee' } }),
-    );
+    const result = build(envelope({ bean: { name: 'Unknown coffee' } }));
 
     expect(result.brew.bean).toBe('bean-a');
     expect(result.brew.note).toBe(
@@ -1097,7 +1153,7 @@ describe('BrewImportService', () => {
       beans.find((bean) => bean.config.uuid === uuid),
     );
 
-    const result = service.build(envelope({ bean: { name: 'Ethiopia Guji' } }));
+    const result = build(envelope({ bean: { name: 'Ethiopia Guji' } }));
 
     expect(result.brew.bean).toBe('bean-a');
     expect(beanStorage.add.calls.count()).toBe(0);
@@ -1114,14 +1170,14 @@ describe('BrewImportService', () => {
       beans.find((bean) => bean.config.uuid === uuid),
     );
 
-    const result = service.build(envelope({ bean: { name: 'Ethiopia Guji' } }));
+    const result = build(envelope({ bean: { name: 'Ethiopia Guji' } }));
 
     expect(result.brew.bean).toBe('bean-a');
     expect(beanStorage.add.calls.count()).toBe(0);
   });
 
   it('ignores a non-string bean name from an opaque decoded bean and falls back safely', () => {
-    const result = service.build(
+    const result = build(
       envelope({ bean: { name: 42 } as unknown as IHandoffEnvelope['bean'] }),
     );
 
@@ -1135,9 +1191,7 @@ describe('BrewImportService', () => {
   it('normalizes composed and decomposed characters when matching names', () => {
     beans = [entry(new Bean(), 'Café Juno', 'bean-cafe')];
 
-    const result = service.build(
-      envelope({ bean: { name: 'Cafe\u0301 Juno' } }),
-    );
+    const result = build(envelope({ bean: { name: 'Cafe\u0301 Juno' } }));
 
     expect(result.brew.bean).toBe('bean-cafe');
     expect(result.brew.note).toBe('A completed brew');
@@ -1146,7 +1200,7 @@ describe('BrewImportService', () => {
   it('leaves a missing mill unset, records the hint in the note, and does not create one', () => {
     mills = [];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('');
     expect(result.brew.note).toContain('Any grinder');
@@ -1172,12 +1226,12 @@ describe('BrewImportService', () => {
     merged.finished = true;
     mills = [target, merged];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('mill-df64');
     expect(result.brew.mill_burr).toBe('mill-ssp');
     expect(result.brew.note).not.toContain('Grinder');
-    expect(service.canCreateMillFromHandoff(envelope())).toBeFalse();
+    expect(offers('mill', envelope())).toBeFalse();
   });
 
   it('prefers the merged grinder of that exact name over a longer active name', () => {
@@ -1201,7 +1255,7 @@ describe('BrewImportService', () => {
     merged.finished = true;
     mills = [target, merged];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('mill-studio');
     expect(result.brew.mill_burr).toBe('mill-any');
@@ -1215,7 +1269,7 @@ describe('BrewImportService', () => {
       entry(new Mill(), 'Any grinder Studio', 'mill-studio'),
     ]);
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('mill-studio');
     expect(result.brew.note).toContain(
@@ -1231,7 +1285,7 @@ describe('BrewImportService', () => {
       entry(new Mill(), 'Any', 'mill-short'),
     ]);
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('mill-short');
     expect(result.brew.note).toContain(
@@ -1246,7 +1300,7 @@ describe('BrewImportService', () => {
       entry(new Mill(), 'Any grinder Original', 'mill-original'),
     ]);
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('');
     expect(result.brew.note).toContain('Grinder not linked');
@@ -1256,10 +1310,9 @@ describe('BrewImportService', () => {
     mills = [];
     uiAlert.showConfirm.and.resolveTo('YES');
 
-    expect(service.canCreateMillFromHandoff(envelope())).toBeTrue();
-    const createdUuid = await service.ensureMillFromHandoff(envelope());
-    const result = service.build(envelope());
-    const created = mills.find((mill) => mill.config.uuid === createdUuid);
+    expect(offers('mill', envelope())).toBeTrue();
+    const result = await askAndTake(envelope());
+    const created = mills.find((mill) => mill.config.uuid === result.brew.mill);
 
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
       [
@@ -1269,7 +1322,6 @@ describe('BrewImportService', () => {
         { name: 'Any grinder' },
       ],
     ]);
-    expect(createdUuid).toBe('mill-created');
     expect(created?.name).toBe('Any grinder');
     expect(result.brew.mill).toBe('mill-created');
   });
@@ -1277,10 +1329,9 @@ describe('BrewImportService', () => {
   it('does not offer to create a mill when the grinder name matches exactly', async () => {
     mills = [entry(new Mill(), 'Any grinder', 'mill-existing')];
 
-    const createdUuid = await service.ensureMillFromHandoff(envelope());
+    await askAndTake(envelope());
 
-    expect(service.canCreateMillFromHandoff(envelope())).toBeFalse();
-    expect(createdUuid).toBeUndefined();
+    expect(offers('mill', envelope())).toBeFalse();
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(millStorage.addAndConfirm.calls.count()).toBe(0);
   });
@@ -1291,10 +1342,9 @@ describe('BrewImportService', () => {
       brew: { ...envelope().brew, grinderName: 'xBloom' },
     });
 
-    const createdUuid = await service.ensureMillFromHandoff(handoff);
+    await askAndTake(handoff);
 
-    expect(service.canCreateMillFromHandoff(handoff)).toBeFalse();
-    expect(createdUuid).toBeUndefined();
+    expect(offers('mill', handoff)).toBeFalse();
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(millStorage.addAndConfirm.calls.count()).toBe(0);
   });
@@ -1308,10 +1358,9 @@ describe('BrewImportService', () => {
       brew: { ...envelope().brew, grinderName: 'xBloom' },
     });
 
-    const createdUuid = await service.ensureMillFromHandoff(handoff);
+    await askAndTake(handoff);
 
-    expect(service.canCreateMillFromHandoff(handoff)).toBeFalse();
-    expect(createdUuid).toBeUndefined();
+    expect(offers('mill', handoff)).toBeFalse();
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(millStorage.addAndConfirm.calls.count()).toBe(0);
   });
@@ -1320,10 +1369,8 @@ describe('BrewImportService', () => {
     mills = [];
     uiAlert.showConfirm.and.resolveTo('NO');
 
-    const createdUuid = await service.ensureMillFromHandoff(envelope());
-    const result = await service.import(envelope());
+    const result = await askAndTake(envelope());
 
-    expect(createdUuid).toBeUndefined();
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
       [
         'BREW_IMPORT_CREATE_MILL_DESCRIPTION',
@@ -1343,7 +1390,7 @@ describe('BrewImportService', () => {
       entry(new Mill(), 'Any grinderr', 'mill-other'),
     ]);
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.mill).toBe('');
     expect(result.brew.note).toContain('Grinder not linked');
@@ -1356,7 +1403,7 @@ describe('BrewImportService', () => {
       widened.find((bean) => bean.config.uuid === uuid),
     );
 
-    const result = service.build(envelope({ bean: { name: 'Any coffee' } }));
+    const result = build(envelope({ bean: { name: 'Any coffee' } }));
 
     expect(result.brew.bean).toBe('bean-natural');
     expect(result.brew.note).toContain(
@@ -1370,7 +1417,7 @@ describe('BrewImportService', () => {
       entry(new Bean(), 'Pod coffee Natural', 'bean-natural'),
     ];
 
-    const result = service.build(envelope({ bean: { name: 'Pod coffee' } }));
+    const result = build(envelope({ bean: { name: 'Pod coffee' } }));
 
     expect(result.brew.bean).toBe('bean-natural');
     expect(result.brew.note).toContain(
@@ -1384,7 +1431,7 @@ describe('BrewImportService', () => {
       entry(new Preparation(), 'Aeropress', 'preparation-aero'),
     ];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.method_of_preparation).toBe('preparation-aero');
     expect(result.brew.note).toContain(
@@ -1408,7 +1455,7 @@ describe('BrewImportService', () => {
     renamedXBloom.type = PREPARATION_TYPES.XBLOOM;
     preparations = [fallback, renamedXBloom];
 
-    const result = service.build(
+    const result = build(
       envelope({
         brew: {
           ...envelope().brew,
@@ -1433,7 +1480,7 @@ describe('BrewImportService', () => {
     renamed.type = PREPARATION_TYPES.XBLOOM;
     preparations = [renamed, studio];
 
-    const result = service.build(
+    const result = build(
       envelope({
         brew: {
           ...envelope().brew,
@@ -1452,7 +1499,7 @@ describe('BrewImportService', () => {
       entry(new Preparation(), 'Any brewer', 'preparation-by-name'),
     ];
 
-    const result = service.build(
+    const result = build(
       envelope({
         brew: {
           ...envelope().brew,
@@ -1471,7 +1518,7 @@ describe('BrewImportService', () => {
       entry(new Preparation(), 'Any brewer', 'preparation-by-name'),
     ];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.method_of_preparation).toBe('preparation-by-name');
     expect(result.brew.note).toBe('A completed brew');
@@ -1491,8 +1538,7 @@ describe('BrewImportService', () => {
       },
     });
 
-    await service.ensurePreparationFromHandoff(handoff);
-    const result = service.build(handoff);
+    const result = await askAndTake(handoff);
 
     expect(uiAlert.showConfirm.calls.allArgs()).toEqual([
       [
@@ -1519,13 +1565,12 @@ describe('BrewImportService', () => {
       },
     });
 
-    const createdUuid = await service.ensurePreparationFromHandoff(handoff);
-    const result = service.build(handoff);
+    const result = await askAndTake(handoff);
     const created = preparations.find(
-      (preparation) => preparation.config.uuid === createdUuid,
+      (preparation) =>
+        preparation.config.uuid === result.brew.method_of_preparation,
     );
 
-    expect(createdUuid).toBe('preparation-created');
     expect(created.name).toBe('xBloom Studio');
     expect(created.type).toBe(PREPARATION_TYPES.XBLOOM);
     expect(result.brew.method_of_preparation).toBe('preparation-created');
@@ -1545,10 +1590,8 @@ describe('BrewImportService', () => {
       },
     });
 
-    const createdUuid = await service.ensurePreparationFromHandoff(handoff);
-    const result = await service.import(handoff);
+    const result = await askAndTake(handoff);
 
-    expect(createdUuid).toBeUndefined();
     expect(uiAlert.showConfirm.calls.count()).toBe(0);
     expect(preparationStorage.addAndConfirm.calls.count()).toBe(0);
     expect(result.brew.method_of_preparation).toBe('preparation-fallback');
@@ -1575,12 +1618,13 @@ describe('BrewImportService', () => {
       },
     });
 
-    await expectAsync(
-      service.ensurePreparationFromHandoff(handoff),
-    ).toBeRejectedWithError(
-      'Handoff preparation creation failed: preparation-created',
-    );
-    const result = service.build(handoff);
+    expect((await askAndTake(handoff)).outcome).toBe('failed');
+    expect(uiLog.error.calls.allArgs()).toEqual([
+      [
+        'Import brews from handoff link failed: Handoff preparation creation failed: preparation-created',
+      ],
+    ]);
+    const result = build(handoff);
 
     expect(preparationStorage.addAndConfirm.calls.count()).toBe(1);
     expect(preparationStorage.removeByUUID.calls.count()).toBe(0);
@@ -1596,8 +1640,7 @@ describe('BrewImportService', () => {
     expect(brewStorage.update.calls.count()).toBe(0);
   });
 
-  it('does not hand the caller a uuid when a handoff preparation save fails', async () => {
-    let returnedUuid: string | undefined;
+  it('names no preparation as left behind when its save fails', async () => {
     preparations = [
       entry(new Preparation(), 'Fallback brewer', 'preparation-fallback'),
     ];
@@ -1611,23 +1654,18 @@ describe('BrewImportService', () => {
       },
     );
 
-    try {
-      returnedUuid = await service.ensurePreparationFromHandoff(
-        envelope({
-          brew: {
-            ...envelope().brew,
-            preparationMethod: 'xBloom Studio',
-            preparationType: PREPARATION_TYPES.XBLOOM,
-          },
-        }),
-      );
-    } catch (ex) {
-      expect(ex.message).toBe(
-        'Handoff preparation creation failed: preparation-created',
-      );
-    }
+    const { outcome, left } = await askAndTake(
+      envelope({
+        brew: {
+          ...envelope().brew,
+          preparationMethod: 'xBloom Studio',
+          preparationType: PREPARATION_TYPES.XBLOOM,
+        },
+      }),
+    );
 
-    expect(returnedUuid).toBeUndefined();
+    expect(outcome).toBe('failed');
+    expect(left).toEqual([]);
   });
 
   it('does not persist an unmatched imported brew with empty bean or preparation UUIDs', () => {
@@ -1636,7 +1674,7 @@ describe('BrewImportService', () => {
       entry(new Preparation(), 'Fallback brewer', 'preparation-fallback'),
     ];
 
-    const result = service.build(
+    const result = build(
       envelope({
         bean: { name: 'Unknown coffee' },
         brew: { ...envelope().brew, preparationMethod: 'Unknown brewer' },
@@ -1653,7 +1691,7 @@ describe('BrewImportService', () => {
       entry(new Preparation(), 'Fallback brewer', 'preparation-fallback'),
     ];
 
-    const brew = service.build(
+    const brew = build(
       envelope({
         bean: { name: 'Unknown coffee' },
         brew: { ...envelope().brew, preparationMethod: 'Unknown brewer' },
@@ -1673,7 +1711,7 @@ describe('BrewImportService', () => {
       entry(new Bean(), 'Fallback coffee', 'bean-fallback'),
     ];
 
-    const result = service.build(envelope());
+    const result = build(envelope());
 
     expect(result.brew.bean).toBe('bean-1');
     expect(result.brew.note).toContain('Bean not linked');
@@ -1682,7 +1720,7 @@ describe('BrewImportService', () => {
   });
 
   it('imports a complete brew without a flow trace', () => {
-    const result = service.build(envelope({ flow: undefined }));
+    const result = build(envelope({ flow: undefined }));
 
     expect(result.brew.brew_quantity).toBe(300);
     expect(result.brewFlow.customMetrics.targetTemperature.length).toBe(2);
@@ -1690,22 +1728,20 @@ describe('BrewImportService', () => {
   });
 
   it('does not create empty axes when metrics are absent', () => {
-    const result = service.build(envelope({ metrics: undefined }));
+    const result = build(envelope({ metrics: undefined }));
 
     expect(result.brewFlow.customAxes).toEqual([]);
     expect(result.brewFlow.customMetrics).toEqual({});
   });
 
   it('keeps an empty note empty when no match hints are appended', () => {
-    const result = service.build(
-      envelope({ brew: { ...envelope().brew, note: '' } }),
-    );
+    const result = build(envelope({ brew: { ...envelope().brew, note: '' } }));
 
     expect(result.brew.note).toBe('');
   });
 
   it('persists imported provenance, timestamp, and flow path through save and load', async () => {
-    const result = await service.import(envelope());
+    const result = await importBrew(envelope());
 
     const { uuid } = result.brew.config;
     const loaded = brewStorage.getEntryByUUID(uuid);
@@ -1721,7 +1757,7 @@ describe('BrewImportService', () => {
   });
 
   it('stores the brew once, after its graph, as every save writes all brews', async () => {
-    await service.import(envelope());
+    await importBrew(envelope());
 
     expect(brewStorage.addAndConfirm).toHaveBeenCalledTimes(1);
     expect(brewStorage.update).not.toHaveBeenCalled();
@@ -1731,15 +1767,15 @@ describe('BrewImportService', () => {
   });
 
   it('gives each brew of several a uuid and a graph of its own', async () => {
-    const first = await service.import(envelope());
-    const second = await service.import(envelope());
+    const first = await importBrew(envelope());
+    const second = await importBrew(envelope());
 
     expect(first.brew.config.uuid).not.toBe(second.brew.config.uuid);
     expect(first.brew.flow_profile).not.toBe(second.brew.flow_profile);
   });
 
   it('does not write or assign a flow profile when neither flow nor metrics contain content', async () => {
-    const result = await service.import(
+    const result = await importBrew(
       envelope({ flow: undefined, metrics: undefined }),
     );
 
@@ -1754,7 +1790,7 @@ describe('BrewImportService', () => {
   it('names no graph in the browser, which has no files, and tells of no loss', async () => {
     capacitor = false;
 
-    const result = await service.import(envelope());
+    const result = await importBrew(envelope());
 
     expect(result.brew.flow_profile).toBe('');
     expect(result.flowProfileLost).toBeFalse();
@@ -1765,7 +1801,7 @@ describe('BrewImportService', () => {
     const full = new Error('disk full');
     fileHelper.replaceInternalFileFromText.and.rejectWith(full);
 
-    const result = await service.import(envelope());
+    const result = await importBrew(envelope());
 
     const loaded = brewStorage.getEntryByUUID(result.brew.config.uuid);
     expect(result.flowProfileLost).toBeTrue();
@@ -1781,7 +1817,7 @@ describe('BrewImportService', () => {
   it('rejects and leaves neither brew nor graph behind when the brew could not be stored', async () => {
     brewStorage.failAdd = true;
 
-    await expectAsync(service.import(envelope())).toBeRejectedWithError(
+    await expectAsync(importBrew(envelope())).toBeRejectedWithError(
       /^Imported brew not stored: [0-9a-f-]{36}$/,
     );
 
@@ -1794,7 +1830,7 @@ describe('BrewImportService', () => {
     brewStorage.failAdd = true;
     fileHelper.deleteInternalFile.and.rejectWith(new Error('delete failed'));
 
-    await expectAsync(service.import(envelope())).toBeRejectedWithError(
+    await expectAsync(importBrew(envelope())).toBeRejectedWithError(
       /^Imported brew not stored/,
     );
   });
@@ -1803,7 +1839,7 @@ describe('BrewImportService', () => {
     brewStorage.failAdd = true;
 
     await expectAsync(
-      service.import(envelope({ flow: undefined, metrics: undefined })),
+      importBrew(envelope({ flow: undefined, metrics: undefined })),
     ).toBeRejected();
 
     expect(fileHelper.deleteInternalFile.calls.count()).toBe(0);
@@ -1813,7 +1849,7 @@ describe('BrewImportService', () => {
     beans = [];
     preparations = [];
 
-    await expectAsync(service.import(envelope())).toBeRejectedWithError(
+    await expectAsync(importBrew(envelope())).toBeRejectedWithError(
       'Bean not linked: no available Bean.',
     );
 
@@ -1840,7 +1876,7 @@ describe('BrewImportService', () => {
 
     expect(decoded.bean).toEqual({ name: 'Any coffee' });
 
-    const result = service.build(decoded);
+    const result = build(decoded);
 
     expect(result.brew.bean).toBe('bean-1');
   });

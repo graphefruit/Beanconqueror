@@ -318,6 +318,7 @@ describe('what a new brew takes over', () => {
     grind_size: '14',
     grind_weight: 18,
     mill_speed: 900,
+    mill_feed: 60,
     mill_timer: 12,
     mill_timer_milliseconds: 340,
     bean_weight_in: 18.4,
@@ -391,14 +392,16 @@ describe('what a new brew takes over', () => {
       expect(ofV60(false)).toContain('brew_quantity');
     });
 
-    it(`is neither speed nor timer of a grinder that has none, in a ${kind} one`, () => {
+    it(`is no speed, feed or timer of a grinder that has none, in a ${kind} one`, () => {
       const plain = mill('niche', {
         has_timer: false,
         has_adjustable_speed: false,
+        has_adjustable_feed: undefined,
       });
       const { fields } = taken(way, FULL, kitchen({ mills: [plain] }));
 
       expect(fields).not.toContain('mill_speed');
+      expect(fields).not.toContain('mill_feed');
       expect(fields).not.toContain('mill_timer');
       expect(fields).toContain('grind_size');
     });

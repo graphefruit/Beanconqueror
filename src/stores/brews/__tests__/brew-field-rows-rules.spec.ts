@@ -47,8 +47,8 @@ describe('brew order', () => {
 
     const entries = brewOrderEntries(order);
 
-    expect(entries.length).toBe(26);
-    expect(entries.slice(13, 17)).toEqual([
+    expect(entries.length).toBe(27);
+    expect(entries.slice(14, 18)).toEqual([
       { key: 'brew_time', label: 'BREW_DATA_TIME' },
       { key: 'coffee_blooming_time', label: 'BREW_DATA_COFFEE_BLOOMING_TIME' },
       {
@@ -135,9 +135,10 @@ describe('brew order', () => {
       preparation.manage_parameters.brew_temperature_time = true;
       expect(keys().length).toBe(26);
       expect(keys().indexOf('brew_temperature_time')).toBe(
-        readBrewFieldOrder(preparation.brew_order).indexOf(
-          'brew_temperature_time',
-        ),
+        readBrewFieldOrder(preparation.brew_order)
+          // The one field that the list does not have.
+          .filter((key) => key !== 'mill_feed')
+          .indexOf('brew_temperature_time'),
       );
     });
 

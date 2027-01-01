@@ -404,6 +404,17 @@ describe('BrewDetailComponent', () => {
     expect(labelsOf('recipe')).not.toContain('BREW_DATA_BREW_TEMPERATURE');
   });
 
+  it('shows the bean feed behind the speed, of a grinder that has one', async () => {
+    const brew = fullBrew();
+    brew.mill_feed = 60;
+    mill.has_adjustable_feed = true;
+    await show(brew);
+
+    const labels = labelsOf('grind');
+    expect(labels[labels.indexOf('MILL_SPEED') + 1]).toBe('MILL_FEED');
+    expect(root().textContent).toMatch(/MILL_FEED\s*60/);
+  });
+
   it('leaves out speed and time of a grinder that has neither', async () => {
     mill.has_adjustable_speed = false;
     mill.has_timer = false;
