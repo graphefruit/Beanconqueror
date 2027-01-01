@@ -341,14 +341,11 @@ export class IntentHandlerService {
   }
 
   private showBrewImportFailure(error?: unknown): void {
-    this.uiAlert.showMessage(
+    const message =
       error instanceof HandoffTooMuchError && error.limit === 'bytes'
         ? 'BREW_IMPORT_TOO_LARGE'
-        : 'BREW_IMPORT_FAILED',
-      'ERROR_OCCURED',
-      undefined,
-      true,
-    );
+        : 'BREW_IMPORT_FAILED';
+    this.uiAlert.showMessage(message, 'ERROR_OCCURED', undefined, true);
   }
 
   /**

@@ -28,25 +28,49 @@ const MAX_PROMPT_NAME_LENGTH = 60;
 interface Question {
   /** What the brews that mean the same entry have in common. */
   readonly keyOf: (envelope: IHandoffEnvelope) => string;
-  readonly one: string;
+  readonly one: QuestionText;
   /** Without it every entry is asked for by itself. */
-  readonly several?: string;
+  readonly several?: QuestionText<(count: number, language: string) => string>;
+}
+
+interface QuestionText<Key = string> {
+  readonly title: Key;
+  readonly description: Key;
 }
 
 const QUESTIONS: Readonly<Record<HandoffChoice['of'], Question>> = {
   bean: {
     keyOf: ({ bean }) => nameKey(bean?.name),
-    one: 'BREW_IMPORT_CREATE_BEAN',
-    several: 'BREW_IMPORT_CREATE_BEANS',
+    one: {
+      title: 'BREW_IMPORT_CREATE_BEAN_TITLE',
+      description: 'BREW_IMPORT_CREATE_BEAN_DESCRIPTION',
+    },
+    several: {
+      title: (count, language) =>
+        pluralKey('BREW_IMPORT_CREATE_BEANS_TITLE', count, language),
+      description: (count, language) =>
+        pluralKey('BREW_IMPORT_CREATE_BEANS_DESCRIPTION', count, language),
+    },
   },
   preparation: {
     keyOf: ({ brew }) => knownPreparationType(brew.preparationType) ?? '',
-    one: 'BREW_IMPORT_CREATE_PREPARATION',
+    one: {
+      title: 'BREW_IMPORT_CREATE_PREPARATION_TITLE',
+      description: 'BREW_IMPORT_CREATE_PREPARATION_DESCRIPTION',
+    },
   },
   mill: {
     keyOf: ({ brew }) => nameKey(brew.grinderName),
-    one: 'BREW_IMPORT_CREATE_MILL',
-    several: 'BREW_IMPORT_CREATE_MILLS',
+    one: {
+      title: 'BREW_IMPORT_CREATE_MILL_TITLE',
+      description: 'BREW_IMPORT_CREATE_MILL_DESCRIPTION',
+    },
+    several: {
+      title: (count, language) =>
+        pluralKey('BREW_IMPORT_CREATE_MILLS_TITLE', count, language),
+      description: (count, language) =>
+        pluralKey('BREW_IMPORT_CREATE_MILLS_DESCRIPTION', count, language),
+    },
   },
 };
 
@@ -128,32 +152,29 @@ export class HandoffQuestions {
     };
   }
 
-  private async askForOne(key: string, name: string): Promise<boolean> {
-    const choice = await this.uiAlert.showConfirm(
-      `${key}_DESCRIPTION`,
-      `${key}_TITLE`,
-      true,
-      {
-        name:
-          name.length <= MAX_PROMPT_NAME_LENGTH
-            ? name
-            : `${name.slice(0, MAX_PROMPT_NAME_LENGTH - 3)}...`,
-      },
-    );
+  private async askForOne(
+    { title, description }: QuestionText,
+    name: string,
+  ): Promise<boolean> {
+    const choice = await this.uiAlert.showConfirm(description, title, true, {
+      name:
+        name.length <= MAX_PROMPT_NAME_LENGTH
+          ? name
+          : `${name.slice(0, MAX_PROMPT_NAME_LENGTH - 3)}...`,
+    });
     return choice === 'YES';
   }
 
-  private async askForSeveral(key: string, count: number): Promise<boolean> {
+  private async askForSeveral(
+    { title, description }: Question['several'],
+    count: number,
+  ): Promise<boolean> {
     const language = this.translate.getCurrentLang() ?? 'en';
-    const textOf = (part: string) =>
-      String(
-        this.translate.instant(pluralKey(`${key}_${part}`, count, language), {
-          count,
-        }),
-      );
+    const textOf = (keyOf: typeof title) =>
+      String(this.translate.instant(keyOf(count, language), { count }));
     const choice = await this.uiAlert.showConfirm(
-      textOf('DESCRIPTION'),
-      textOf('TITLE'),
+      textOf(description),
+      textOf(title),
       false,
     );
     return choice === 'YES';
