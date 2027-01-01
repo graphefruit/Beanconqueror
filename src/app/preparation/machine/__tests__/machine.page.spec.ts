@@ -80,7 +80,9 @@ describe('MachinePage', () => {
       'switchPower',
       'profileCount',
       'allowed',
+      'isHeld',
     ]);
+    link.isHeld.and.resolveTo(false);
     link.allowed.and.resolveTo(true);
     link.readPower.and.resolveTo('off');
     link.switchPower.and.resolveTo(true);
@@ -148,29 +150,46 @@ describe('MachinePage', () => {
     fixture.detectChanges();
   }
 
+  const words = (part: Element | null) =>
+    part?.textContent?.trim().replace(/\s+/g, ' ');
+
   function buttonNamed(element: HTMLElement, text: string): HTMLButtonElement {
     return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === text,
+      (button) => words(button) === text,
     );
   }
+
+  /** A row by its name, which its lines and its value follow. */
+  function rowNamed(element: HTMLElement, text: string): HTMLButtonElement {
+    return [
+      ...element.querySelectorAll<HTMLButtonElement>('app-open-row button'),
+    ].find((button) => words(button.querySelector('.name')) === text);
+  }
+
+  const state = (element: HTMLElement) =>
+    words(element.querySelector('app-detail-head .state'));
+  const isOn = (element: HTMLElement) =>
+    element.querySelector('app-detail-head .state.on') !== null;
+  const switchOf = (element: HTMLElement) =>
+    element.querySelector<HTMLButtonElement>('#machine-switch');
 
   it('heads the page with the machine, its method and the way back', async () => {
     const { fixture, element } = setup(method(PreparationDeviceType.XENIA));
     await settle(fixture);
 
     expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      'PREPARATION_DETAIL_MACHINE_SETTINGS',
+    );
+    expect(words(element.querySelector('app-detail-head h2'))).toBe(
       'PREPARATION_DEVICE.TYPE.XENIA',
     );
+    expect(
+      [...element.querySelectorAll('app-detail-head .lines')].map(words),
+    ).toEqual(['Espresso', 'PREPARATION_MACHINE_LINK_WIFI']);
     // The bar names the way back with the method, as every subpage does.
     const backButton = element.querySelector<HTMLElement>('app-header .back');
     expect(backButton.getAttribute('aria-label')).toBe(
       'SANREMO_PROFILE_BACK_TO',
-    );
-    expect(element.querySelector('.m-sub')?.textContent?.trim()).toBe(
-      'PREPARATION_MACHINE_SUBTITLE',
-    );
-    expect(element.querySelector('section')?.getAttribute('aria-label')).toBe(
-      'PREPARATION_MACHINE_DEVICES',
     );
     expect(element.querySelector('.last')?.textContent?.trim()).toBe(
       'PREPARATION_MACHINE_THIS_DEVICE',
@@ -213,7 +232,7 @@ describe('MachinePage', () => {
   });
 
   for (const [sheet, button] of [
-    ['test', 'PREPARATION_MACHINE_TEST'],
+    ['test', 'MACHINE_PAGE.CHECK'],
     ['cancelled address', 'PREPARATION_MACHINE_ADDRESS'],
   ]) {
     it(`goes on once the user allowed the Wi-Fi in the ${sheet} sheet`, async () => {
@@ -266,9 +285,7 @@ describe('MachinePage', () => {
       method(PreparationDeviceType.SANREMO_YOU),
     );
     await settle(fixture);
-    const act = element.querySelector<HTMLButtonElement>(
-      'app-device-row button',
-    );
+    const act = switchOf(element);
     expect(act.textContent?.trim()).toBe('MACHINE_POWER_ON');
 
     link.readPower.and.resolveTo('on');
@@ -279,9 +296,8 @@ describe('MachinePage', () => {
     expect(showInfoToast).toHaveBeenCalledWith(
       'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
     );
-    expect(
-      element.querySelector('app-device-row button')?.textContent?.trim(),
-    ).toBe('MACHINE_POWER_STANDBY');
+    expect(words(switchOf(element))).toBe('MACHINE_POWER_STANDBY');
+    expect(isOn(element)).toBeTrue();
   });
 
   it('says what to check when a Sanremo does not answer, and finds it again in the Wi-Fi', async () => {
@@ -290,20 +306,19 @@ describe('MachinePage', () => {
     );
     link.readPower.and.resolveTo('offline');
     await settle(fixture);
-    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    switchOf(element).click();
     await settle(fixture);
 
-    const problem = element.querySelector('app-machine-problem');
-    expect(problem?.querySelector('h3')?.textContent).toBe(
-      'SANREMO_MACHINE_AWAY_TITLE',
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_OFFLINE');
+    // In the row of the address, which asks what to check, so nothing below it moves.
+    expect(words(rowNamed(element, 'PREPARATION_MACHINE_ADDRESS'))).toContain(
+      'MACHINE_PAGE.ON_AND_WIFI',
     );
-    expect(problem?.querySelector('p')?.textContent).toBe(
-      'SANREMO_MACHINE_AWAY_CHECK',
-    );
+    const find = buttonNamed(element, 'SANREMO_MACHINE_FIND');
 
     sheetAnswer = { data: 'http://10.0.0.57', role: SHEET_DONE };
     link.readPower.and.resolveTo('on');
-    problem.querySelector<HTMLButtonElement>('button').click();
+    find.click();
     await settle(fixture);
 
     expect(create.calls.mostRecent().args[0].component).toBe(
@@ -315,23 +330,21 @@ describe('MachinePage', () => {
     expect(device.customParams).toEqual(
       jasmine.objectContaining({ residualLagTimeP1: 1.1 }),
     );
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
   });
 
   it('finds a Meticulous that does not answer again in the Wi-Fi', async () => {
     const known = method(PreparationDeviceType.METICULOUS);
     const { fixture, element } = setup(known);
     await settle(fixture);
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
     link.profileCount.and.resolveTo(undefined);
     element
       .querySelector<HTMLButtonElement>('app-machine-meticulous-section button')
       .click();
     await settle(fixture);
-    const problem = element.querySelector('app-machine-problem');
-    expect(problem?.querySelector('h3')?.textContent).toBe(
-      'SANREMO_MACHINE_AWAY_TITLE',
-    );
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_OFFLINE');
+    const find = buttonNamed(element, 'SANREMO_MACHINE_FIND');
 
     sheetAnswer = { data: 'http://10.0.0.57', role: SHEET_DONE };
     link.profileCount.and.resolveTo(40);
@@ -339,7 +352,7 @@ describe('MachinePage', () => {
       entries.set([{ ...known, connectedPreparationDevice: written(writes) }]);
       return Promise.resolve(true);
     });
-    problem.querySelector<HTMLButtonElement>('button').click();
+    find.click();
     await settle(fixture);
 
     expect(create.calls.mostRecent().args[0].component).toBe(
@@ -347,7 +360,7 @@ describe('MachinePage', () => {
     );
     expect(written(writes).url).toBe('http://10.0.0.57');
     expect(link.profileCount.calls.count()).toBe(3);
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
   });
 
   it('asks a Meticulous again that is found at the address it had', async () => {
@@ -363,13 +376,11 @@ describe('MachinePage', () => {
 
     sheetAnswer = { data: 'http://10.0.0.2', role: SHEET_DONE };
     link.profileCount.and.resolveTo(40);
-    element
-      .querySelector<HTMLButtonElement>('app-machine-problem button')
-      .click();
+    buttonNamed(element, 'SANREMO_MACHINE_FIND').click();
     await settle(fixture);
     await settle(fixture);
 
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
   });
 
   it('asks the machine again once the Sanremo part reaches it', async () => {
@@ -378,9 +389,9 @@ describe('MachinePage', () => {
     );
     link.readPower.and.resolveTo('offline');
     await settle(fixture);
-    element.querySelector<HTMLButtonElement>('app-device-row button').click();
+    switchOf(element).click();
     await settle(fixture);
-    expect(element.querySelector('app-machine-problem')).not.toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeDefined();
 
     link.readPower.and.resolveTo('on');
     fixture.debugElement
@@ -388,15 +399,88 @@ describe('MachinePage', () => {
       .componentInstance.reached.emit(true);
     await settle(fixture);
 
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
   });
+
+  it('says that a brew holds a Move 2, and asks only the phone for that', async () => {
+    const { fixture, element } = setup(method(PreparationDeviceType.MOVE2));
+    link.isHeld.and.resolveTo(true);
+    await fixture.componentInstance['askPhone']();
+    await settle(fixture);
+
+    expect(state(element)).toBe('MACHINE_PAGE.CONNECTED');
+    expect(isOn(element)).toBeTrue();
+    expect(words(element.querySelector('app-detail-head .note-below'))).toBe(
+      'MACHINE_PAGE.HELD_BY_BREW',
+    );
+    expect(link.switchPower.calls.any()).toBeFalse();
+  });
+
+  it('says that a Meticulous answers, and while it is asked that it is searched', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.METICULOUS),
+    );
+    fixture.detectChanges();
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_CHECKING');
+    await settle(fixture);
+    expect(state(element)).toBe('MACHINE_PAGE.REACHABLE');
+    expect(isOn(element)).toBeTrue();
+  });
+
+  it('never searches the Wi-Fi for a machine that only imports', async () => {
+    const { fixture, element } = setup(method(PreparationDeviceType.GAGGIMATE));
+    await settle(fixture);
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_SAVED');
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
+    expect(link.readPower.calls.any()).toBeFalse();
+  });
+
+  const connection = 'PREPARATION_MACHINE_CONNECTION';
+  const stop = 'MACHINE_STOP.TITLE';
+  for (const [type, headings] of [
+    [
+      PreparationDeviceType.SANREMO_YOU,
+      [
+        connection,
+        `${stop} MACHINE_STOP.TAG_BREW`,
+        'PREPARATION_MACHINE_STOP_BARISTA',
+        'SANREMO_MACHINE_FIRMWARE',
+        'SANREMO_MACHINE_TEMPERATURES',
+        'SANREMO_MACHINE_SCHEDULE',
+        'PREPARATION_MACHINE_PROFILES',
+        'SANREMO_MACHINE_CARE',
+      ],
+    ],
+    [PreparationDeviceType.MOVE2, [connection, stop]],
+    [
+      PreparationDeviceType.XENIA,
+      [connection, stop, 'PREPARATION_MACHINE_API_VERSION'],
+    ],
+    [
+      PreparationDeviceType.METICULOUS,
+      [connection, 'PREPARATION_MACHINE_PROFILES'],
+    ],
+    [
+      PreparationDeviceType.GAGGIMATE,
+      [connection, 'PREPARATION_MACHINE_IMPORT'],
+    ],
+    [PreparationDeviceType.GAGGIUINO, [connection]],
+  ] as const) {
+    it(`has these cards for a ${type}`, async () => {
+      const { fixture, element } = setup(method(type, { firmware: 'custom' }));
+      await settle(fixture);
+      expect(
+        [...element.querySelectorAll('app-detail-group h3')].map(words),
+      ).toEqual([...headings]);
+    });
+  }
 
   it('offers no Wi-Fi search for a machine that answers', async () => {
     const { fixture, element } = setup(
       method(PreparationDeviceType.SANREMO_YOU),
     );
     await settle(fixture);
-    expect(element.querySelector('app-machine-problem')).toBeNull();
+    expect(buttonNamed(element, 'SANREMO_MACHINE_FIND')).toBeUndefined();
   });
 
   it('shows a machine without power control as saved, without a button', async () => {
@@ -404,11 +488,52 @@ describe('MachinePage', () => {
     await settle(fixture);
 
     expect(link.readPower.calls.count()).toBe(0);
-    expect(element.querySelector('app-device-row button')).toBeNull();
+    expect(switchOf(element)).toBeNull();
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_SAVED');
+    expect(words(element.querySelector('app-detail-head .note-below'))).toBe(
+      'MACHINE_PAGE.CONNECTS_ITSELF',
+    );
     // A Move 2 is reached over Bluetooth: no address.
-    expect(buttonNamed(element, 'PREPARATION_MACHINE_ADDRESS')).toBeUndefined();
+    expect(rowNamed(element, 'PREPARATION_MACHINE_ADDRESS')).toBeUndefined();
     // All a Move 2 has besides its connection is "Stop at weight".
     expect(element.querySelector('app-machine-stop-section')).not.toBeNull();
+  });
+
+  it('asks a Xenia how it stands once it is set to the API that tells', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.XENIA, { apiVersion: 'V1' }),
+    );
+    await settle(fixture);
+    expect(link.readPower.calls.count()).toBe(0);
+    expect(switchOf(element)).toBeNull();
+
+    entries.set([method(PreparationDeviceType.XENIA, { apiVersion: 'V2' })]);
+    await settle(fixture);
+    await settle(fixture);
+    expect(link.readPower.calls.count()).toBe(1);
+    expect(state(element)).toBe('PREPARATION_MACHINE_STATE_STANDBY');
+    expect(switchOf(element).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('turns a ring in the button while the machine is asked', async () => {
+    const { fixture, element } = setup(method(PreparationDeviceType.XENIA));
+    await settle(fixture);
+    const ring = () => switchOf(element).querySelector('ion-spinner');
+    expect(ring()).toBeNull();
+
+    let answer: (power: 'on') => void;
+    link.readPower.and.returnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    switchOf(element).click();
+    await settle(fixture);
+    expect(words(switchOf(element))).toBe('SANREMO_MACHINE_READING');
+    expect(ring()).not.toBeNull();
+
+    answer('on');
+    await settle(fixture);
+    await settle(fixture);
+    expect(ring()).toBeNull();
   });
 
   it('stores an address the sheet took and reads the machine again', async () => {
@@ -416,7 +541,7 @@ describe('MachinePage', () => {
     await settle(fixture);
     sheetAnswer = { data: 'http://10.0.0.9', role: SHEET_DONE };
 
-    element.querySelector<HTMLButtonElement>('.m-navrow').click();
+    rowNamed(element, 'PREPARATION_MACHINE_ADDRESS').click();
     await settle(fixture);
 
     expect(create.calls.mostRecent().args[0].component).toBe(
@@ -434,7 +559,7 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    buttonNamed(element, 'PREPARATION_MACHINE_TEST').click();
+    rowNamed(element, 'MACHINE_PAGE.CHECK').click();
     await settle(fixture);
 
     const options = create.calls.mostRecent().args[0];
@@ -450,7 +575,7 @@ describe('MachinePage', () => {
     await settle(fixture);
     sheetAnswer = { data: 'forget', role: SHEET_DONE };
 
-    buttonNamed(element, 'DISCONNECT').click();
+    rowNamed(element, 'DISCONNECT').click();
     await settle(fixture);
 
     expect(create.calls.mostRecent().args[0].component).toBe(
@@ -488,7 +613,7 @@ describe('MachinePage', () => {
     const { fixture, element } = setup(method(PreparationDeviceType.XENIA));
     await settle(fixture);
 
-    buttonNamed(element, 'DISCONNECT').click();
+    rowNamed(element, 'DISCONNECT').click();
     await settle(fixture);
 
     expect(writes.disconnect.calls.count()).toBe(0);
@@ -503,21 +628,31 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    const section = element.querySelector('app-machine-stop-section');
-    expect(
-      [...section.querySelectorAll('h3')].map((title) => title.textContent),
-    ).toEqual([
+    const cards = ['brew', 'barista'].map((mode) =>
+      element.querySelector(`[data-stops=${mode}]`),
+    );
+    expect(cards.map((card) => words(card.querySelector('h3')))).toEqual([
+      'MACHINE_STOP.TITLE MACHINE_STOP.TAG_BREW',
       'PREPARATION_MACHINE_STOP_BARISTA',
-      'PREPARATION_MACHINE_STOP_BREW',
     ]);
-    const cards = section.querySelectorAll('h3 + .m-card');
-    const barista = cards[0].querySelectorAll<HTMLButtonElement>('.m-navrow');
-    // Four programs; new brews also say what they start from.
-    expect(barista.length).toBe(4);
-    expect(cards[1].querySelectorAll('.m-navrow').length).toBe(5);
-    expect(cards[1].querySelector('.m-value')?.textContent).toBe(
+    const names = cards.map((card) =>
+      [...card.querySelectorAll('.name')].map(words),
+    );
+    // Four programs each; brews also say what a new one starts from.
+    expect(names).toEqual([
+      [
+        'PREPARATION_MACHINE_STOP_START_SHORT',
+        'P1',
+        'P2',
+        'P3',
+        'PREPARATION_MACHINE_PROGRAM_M',
+      ],
+      ['P1', 'P2', 'P3', 'PREPARATION_MACHINE_PROGRAM_M', 'NAV_STATISTICS'],
+    ]);
+    expect(words(cards[0].querySelector('.value'))).toBe(
       'PREPARATION_MACHINE_STOP_START_LAST',
     );
+    const barista = cards[1].querySelectorAll<HTMLButtonElement>('button');
 
     sheetAnswer = {
       data: { weight: 40, lag: 0.9, reset: true },
@@ -533,7 +668,8 @@ describe('MachinePage', () => {
     const [, entry, values, undo] = writes.stop.calls.mostRecent().args;
     expect(entry.weightParam).toBe('stopAtWeightP2');
     expect(values).toEqual(jasmine.objectContaining({ weight: 40, lag: 0.9 }));
-    expect(undo.key).toBe('PREPARATION_MACHINE_LAG_RESET_UNDO');
+    expect(undo.key).toBe('MACHINE_STOP.BARISTA_RESET_DONE');
+    expect(undo.params.programName).toBe('P2');
   });
 
   it('stores what new brews start from', async () => {
@@ -541,9 +677,7 @@ describe('MachinePage', () => {
     await settle(fixture);
     sheetAnswer = { data: 'fixed', role: 'choose' };
 
-    element
-      .querySelector<HTMLButtonElement>('app-machine-stop-section .m-navrow')
-      .click();
+    element.querySelector<HTMLButtonElement>('#machine-stop-start').click();
     await settle(fixture);
 
     expect(writes.param.calls.mostRecent().args.slice(1)).toEqual([
@@ -558,10 +692,11 @@ describe('MachinePage', () => {
     );
     await settle(fixture);
 
-    buttonNamed(
-      element,
-      'NAV_STATISTICS , PREPARATION_MACHINE_STOP_BARISTA',
-    ).click();
+    const statistics = rowNamed(element, 'NAV_STATISTICS');
+    expect(words(statistics.querySelector('.visually-hidden'))).toBe(
+      'MACHINE_STOP.STATISTICS_SCREEN_READER',
+    );
+    statistics.click();
 
     expect(navigateForward).toHaveBeenCalledWith('/baristamode/statistics');
   });

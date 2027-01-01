@@ -6,12 +6,14 @@ import {
   input,
 } from '@angular/core';
 
-import { IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline } from 'ionicons/icons';
+import { downloadOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { DetailGroupComponent } from '../../../../components/ui/detail/detail-group.component';
+import { OpenRowComponent } from '../../../../components/ui/open-row/open-row.component';
+import { SwitchRowComponent } from '../../../../components/ui/switch-row/switch-row.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { openChoice } from '../../../settings/group/open-choice';
@@ -50,51 +52,34 @@ const SWITCHES = [
 @Component({
   selector: 'app-machine-gaggimate-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonIcon, IonToggle],
+  imports: [
+    TranslatePipe,
+    DetailGroupComponent,
+    OpenRowComponent,
+    SwitchRowComponent,
+  ],
   styleUrl: './machine-section.scss',
   template: `
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_MACHINE_IMPORT' | translate }}
-    </h2>
-    <div class="m-card">
-      <button
-        type="button"
-        class="m-navrow"
-        aria-haspopup="dialog"
-        (click)="chooseLatest()"
-      >
-        <span class="m-texts">
-          <span class="m-label">{{
-            'PREPARATION_MACHINE_LATEST_SHOTS' | translate
-          }}</span>
-        </span>
-        <span class="m-choice">{{ latest() }}</span>
-        <ion-icon
-          [flipRtl]="true"
-          name="chevron-forward-outline"
-          aria-hidden="true"
-        />
-      </button>
-    </div>
-    <div class="m-card m-gap">
+    <app-detail-group
+      rows
+      icon="download-outline"
+      [heading]="'PREPARATION_MACHINE_IMPORT' | translate"
+    >
+      <app-open-row
+        controlId="machine-latest-shots"
+        [name]="'PREPARATION_MACHINE_LATEST_SHOTS' | translate"
+        [value]="latest() + ''"
+        (opened)="chooseLatest()"
+      />
       @for (toggle of switches(); track toggle.param) {
-        <div class="m-row">
-          <ion-toggle
-            labelPlacement="start"
-            justify="space-between"
-            [checked]="toggle.on"
-            (ionChange)="set(toggle.param, $event.detail.checked)"
-          >
-            <span class="m-texts">
-              <span class="m-plain">{{ toggle.label | translate }}</span>
-              @if (toggle.hint) {
-                <span class="m-value">{{ toggle.hint | translate }}</span>
-              }
-            </span>
-          </ion-toggle>
-        </div>
+        <app-switch-row
+          [name]="toggle.label | translate"
+          [hint]="toggle.hint ? (toggle.hint | translate) : ''"
+          [on]="toggle.on"
+          (switched)="set(toggle.param, $event)"
+        />
       }
-    </div>
+    </app-detail-group>
   `,
 })
 export class MachineGaggimateSectionComponent {
@@ -122,7 +107,7 @@ export class MachineGaggimateSectionComponent {
   );
 
   public constructor() {
-    addIcons({ chevronForwardOutline });
+    addIcons({ downloadOutline });
   }
 
   protected async chooseLatest(): Promise<void> {

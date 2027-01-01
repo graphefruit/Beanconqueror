@@ -179,6 +179,9 @@ export interface SanremoScheduler {
 
 export function parseSanremoScheduler(data: unknown): SanremoScheduler {
   const answer = record(data);
+  if (answer.enabled === undefined && answer.slot1 === undefined) {
+    throw new SanremoApiError('BAD_ANSWER', 'scheduler');
+  }
   const slots: (SanremoSchedulerSlot | null)[] = [];
   for (let n = 1; n <= SANREMO_SCHEDULER_SLOTS; n++) {
     const raw = answer['slot' + n];

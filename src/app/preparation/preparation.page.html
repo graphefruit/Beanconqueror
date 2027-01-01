@@ -80,12 +80,17 @@
   <div bqDetail class="column">
     @if (split()) {
       @if (connecting(); as preparation) {
-        <app-machine-wizard
-          class="ion-page"
-          inPane
-          [preparation]="preparation"
-          (closed)="machineConnected(preparation, $event)"
-        />
+        <!-- Anew for each method, or the next one would get the machine found for the one before. -->
+        @for (method of [preparation]; track method.config.uuid) {
+          <app-machine-wizard
+            class="ion-page"
+            inPane
+            [preparation]="method"
+            (closed)="machineConnected(method, $event)"
+          />
+        }
+      } @else if (settingUp(); as preparation) {
+        <app-machine-column class="ion-page" [uuid]="preparation.config.uuid" (closed)="machineClosed()" />
       } @else if (pane(); as preparation) {
         <app-preparation-detail-pane
           [preparation]="preparation"

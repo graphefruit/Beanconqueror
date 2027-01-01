@@ -35,7 +35,7 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
     IonIcon,
     IonContent,
   ],
-  styleUrl: './machine-test-sheet.component.scss',
+  styleUrl: './machine-disconnect-sheet.component.scss',
   template: `
     <app-sheet-head
       [title]="
@@ -53,15 +53,26 @@ export type DisconnectAnswer = 'disconnect' | 'forget';
           </li>
         }
       </ul>
-      <div class="m-btnrow">
-        <button type="button" class="m-outline" (click)="answer('disconnect')">
+      <div class="keys">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="answer('disconnect')"
+        >
           {{ 'DISCONNECT' | translate }}
         </button>
-        <button type="button" class="m-text" (click)="answer('forget')">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key forget"
+          aria-describedby="machine-forget-hint"
+          (click)="answer('forget')"
+        >
           {{ 'PREPARATION_MACHINE_FORGET' | translate }}
         </button>
       </div>
-      <p class="m-intro">{{ forgetHint() | translate }}</p>
+      <p class="aside" id="machine-forget-hint">
+        {{ forgetHint() | translate }}
+      </p>
     </ion-content>
   `,
 })
@@ -70,25 +81,31 @@ export class MachineDisconnectSheetComponent {
 
   public readonly name = input.required<string>();
   public readonly link = input.required<Link>();
+  /** The app stops its shots; the lag for that is kept in any case. */
+  public readonly hasLag = input(false);
 
   private readonly bluetooth = computed(() => this.link() === 'bluetooth');
   protected readonly lines = computed(() =>
     this.bluetooth()
       ? [
-          'PREPARATION_MACHINE_DISCONNECT_CLOSE_BLUETOOTH',
+          'MACHINE_PAGE.STOPS_CONNECTING',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_ID',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_BREWS',
         ]
       : [
-          'PREPARATION_MACHINE_DISCONNECT_CLOSE_WIFI',
-          'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS',
+          'MACHINE_PAGE.STOPS_ASKING',
+          this.hasLag()
+            ? 'PREPARATION_MACHINE_DISCONNECT_KEEPS_ADDRESS'
+            : 'MACHINE_PAGE.DISCONNECT_KEEPS_ADDRESS_ALONE',
           'PREPARATION_MACHINE_DISCONNECT_KEEPS_BREWS',
         ],
   );
   protected readonly forgetHint = computed(() =>
     this.bluetooth()
       ? 'PREPARATION_MACHINE_FORGET_HINT_ID'
-      : 'PREPARATION_MACHINE_FORGET_HINT_ADDRESS',
+      : this.hasLag()
+        ? 'MACHINE_PAGE.FORGET_HINT_KEEPS_LAG'
+        : 'PREPARATION_MACHINE_FORGET_HINT_ADDRESS',
   );
 
   public constructor() {

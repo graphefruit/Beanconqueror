@@ -62,7 +62,9 @@ input {
   color: var(--bq-text-secondary);
 }
 
-// In a row: −, the value and + in one pill of 44.
+// In a row: −, the value and + in one pill of 44, or as high as its place says
+// (--bq-stepper-height, with a larger --bq-stepper-figure) and wider keys (--bq-stepper-key for
+// − and +, --bq-stepper-off-key for ✕) where it is set with wet fingers.
 :host(:not(.big)) {
   display: inline-flex;
   flex: none;
@@ -71,8 +73,11 @@ input {
   background: var(--bq-surface-card);
 
   button {
-    width: var(--bq-touch-target);
-    min-height: calc(var(--bq-touch-target) - 2 * var(--bq-field-border-width));
+    width: var(--bq-stepper-key, var(--bq-touch-target));
+    min-height: calc(
+      var(--bq-stepper-height, var(--bq-touch-target)) - 2 *
+        var(--bq-field-border-width)
+    );
     border-radius: var(--bq-radius-stack);
 
     // The target reaches over the edge of the pill.
@@ -82,6 +87,10 @@ input {
       inset-block: calc(-1 * var(--bq-field-border-width));
       inset-inline: 0;
     }
+  }
+
+  .switch-off {
+    width: var(--bq-stepper-off-key, var(--bq-touch-target));
   }
 
   ion-icon {
@@ -117,8 +126,12 @@ input {
     flex: 0 1 auto;
     width: calc(var(--bq-stepper-chars) * 0.56em + var(--bq-space-1) * 1.5);
     min-width: 0;
-    font: 600 max(var(--bq-type-subhead), var(--bq-type-input)) / 1.6
-      var(--bq-font-family-digits);
+    font: 600
+      var(
+        --bq-stepper-figure,
+        max(var(--bq-type-subhead), var(--bq-type-input))
+      ) /
+      1.6 var(--bq-font-family-digits);
     text-align: center;
 
     &:focus {
@@ -130,7 +143,7 @@ input {
 // Off, the value takes the place of the ✕ as well, so − and + stay where they are.
 :host(.is-off:not(.big)) {
   .value {
-    --switch-off-room: var(--bq-touch-target);
+    --switch-off-room: var(--bq-stepper-off-key, var(--bq-touch-target));
   }
 
   input {
@@ -150,6 +163,8 @@ input {
 // keeps the height while it is off.
 @container bq-stepper-row (max-width: 13em) {
   :host(:not(.big)) {
+    --bq-stepper-key: var(--bq-touch-target);
+    --bq-stepper-off-key: var(--bq-touch-target);
     width: 100%;
   }
 
