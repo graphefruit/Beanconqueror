@@ -435,6 +435,24 @@ export function isOther(now: BrewThen, before: BrewThen): boolean {
   );
 }
 
+/** What somebody has marked a brew as, or it has been since it was stored. */
+export function marksOf({
+  favourite,
+  best,
+  stored,
+}: Pick<BrewEntry, 'favourite' | 'best' | 'stored'>): BrewMarks {
+  return {
+    favourite: favourite ?? stored?.favourite === true,
+    best: best ?? stored?.best_brew === true,
+  };
+}
+
+export interface BrewMarks {
+  readonly favourite: boolean;
+  /** Of its bean, where the others lose this to it. */
+  readonly best: boolean;
+}
+
 /** What the session was given of a stored brew as it was opened. */
 function measuredIn(stored: IBrew | undefined): Measured {
   return stored ? storedLayers(stored).measured : {};
@@ -448,6 +466,7 @@ function aroundValues(entry: BrewEntry) {
     oneOfTwoCups,
     at,
     reference,
+    marks: marksOf(entry),
     photos: entry.photos.attachments,
     // A new shot can have measured the same, and its curve lies in the session.
     hasShot: entry.draft.brewed === true,

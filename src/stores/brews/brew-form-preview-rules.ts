@@ -20,7 +20,7 @@ export interface PreviewFacts extends Pick<CardFacts, 'hasValue'> {
 const ROWS_OF_HEAD: readonly (readonly BrewFieldKey[])[] = [
   ['bean_type'],
   ['method_of_preparation', 'mill'],
-  ['grind_size', 'grind_weight', 'brew_quantity'],
+  ['grind_size', 'grind_weight', 'target_weight', 'brew_quantity'],
   ['brew_ratio', 'brew_temperature'],
 ];
 

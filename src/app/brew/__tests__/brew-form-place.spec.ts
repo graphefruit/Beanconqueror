@@ -7,6 +7,7 @@ import {
   BrewFormHarness,
   StoredForBrewing,
 } from '../../../test-utils/brew-form-harness';
+import { BrewForm } from '../../../test-utils/brew-screen-drivers';
 import { createMockUILog } from '../../../test-utils/mock-services';
 import { STORED_BREW } from '../../../test-utils/stored-entries';
 
@@ -107,7 +108,7 @@ describe('The place of a brew', () => {
     expect((await form.save()).coordinates).toEqual(NOWHERE);
     expect(asked()).toEqual(['exactly', 'roughly']);
     expect(log.errors).toEqual([NOT_FOUND, ONCE_MORE, NOT_FOUND]);
-    expect(form.messages).toEqual(['TOAST_BREW_ADDED_SUCCESSFULLY']);
+    expect(form.messages).toEqual(BrewForm.told({ isNew: true }));
   });
 
   it('stays where the brew was made when somebody changes it elsewhere', async () => {

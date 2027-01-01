@@ -823,6 +823,21 @@ describe('UIToast', () => {
       expect(await another).toBeTrue();
     });
 
+    it('stays where only a hint is to go', async () => {
+      const uiToast = createService();
+      void uiToast.showNoteToast('Hint', false);
+      await drainMicrotasks();
+      const dismiss = spyOn(toasts[0], 'dismiss').and.callThrough();
+      uiToast.closeHint();
+      expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+
+      const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET');
+      await drainMicrotasks();
+      uiToast.closeHint();
+      toasts[1].close('action');
+      expect(await kept).toBeTrue();
+    });
+
     it('closes by its key once what it is about is over', async () => {
       const uiToast = createService();
       const kept = uiToast.showActionToast('LINK_KEPT', 'FORGET', {

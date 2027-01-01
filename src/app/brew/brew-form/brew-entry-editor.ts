@@ -41,6 +41,7 @@ import {
   withTarget,
   withWebhookGrams,
 } from '../../../stores/brews/brew-entry-held-value-rules';
+import type { BrewMarks } from '../../../stores/brews/brew-entry-rules';
 import { withClocks } from '../../../stores/brews/brew-entry-save-rules';
 import {
   timeIn,
@@ -174,6 +175,10 @@ export class BrewEntryEditor {
 
   public setReference(reference: ChosenReference | undefined): void {
     this.edit((entry) => ({ ...entry, reference }));
+  }
+
+  public mark(as: keyof BrewMarks, isOn: boolean): void {
+    this.edit((entry) => ({ ...entry, [as]: isOn }));
   }
 
   /** Found while the form is open already; nobody has entered it. */

@@ -54,6 +54,7 @@ const CONTENT: Readonly<Record<DraftField, Partial<DraftValues>>> = {
   grind_weight: { grind_weight: 18 },
   mill_speed: { mill_speed: 900 },
   mill_feed: { mill_feed: 60 },
+  target_weight: { target_weight: 36, target_ratio: 2 },
   mill_timer: { mill_timer: 12, mill_timer_milliseconds: 300 },
   bean_weight_in: { bean_weight_in: 18.2 },
   pressure_profile: { pressure_profile: 'Blooming' },

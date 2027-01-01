@@ -19,6 +19,8 @@ export interface SheetKey<Press extends string = string> {
   readonly icon?: string;
   /** What the sheet is there for, in the colour of the app. */
   readonly isMain?: boolean;
+  /** Something is lost with it. */
+  readonly isDanger?: boolean;
   /** In a line of its own, as the first of three. */
   readonly isAlone?: boolean;
   /** It has nothing to do yet, as long as something is missing in the sheet. */
@@ -40,6 +42,7 @@ export interface SheetKey<Press extends string = string> {
       <button
         type="button"
         [class.main]="key.isMain"
+        [class.danger]="key.isDanger"
         [class.alone]="key.isAlone"
         [attr.aria-label]="key.said"
         [attr.aria-disabled]="key.isWaiting || null"

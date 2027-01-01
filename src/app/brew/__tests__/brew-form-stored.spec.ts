@@ -33,6 +33,13 @@ import { STORED_BREW, switchAll } from '../../../test-utils/stored-entries';
 
 /** A pour-over with something in every field, and what the form shows of it. */
 const FULL: Partial<Brew> = {
+  // No form shows these yet.
+  target_weight: 250,
+  target_ratio: 250 / 18,
+  reminders: {
+    target: { on: true, before: 3, sound: true, vibration: false },
+    own: [],
+  },
   bean: 'Kenya',
   method_of_preparation: 'V60',
   mill: 'Flat grinder',
