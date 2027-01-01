@@ -1126,11 +1126,20 @@ $black-and-white: "[data-pref-black-and-white='true']";
   }
 }
 
+// In dark mode on iOS Ionic gives every dialog greys of its own, on the dialog itself
+// (palettes/dark.class.css).
+:root.ion-palette-dark.ios#{$black-and-white} ion-modal {
+  --ion-background-color: #000000;
+  --ion-toolbar-background: #000000;
+  --ion-toolbar-border-color: #ffffff;
+}
+
 // In the high contrast of the system what is chosen takes the system's own pair. Who draws it keeps it with
 // `forced-color-adjust: none`. The id that never matches lifts the pair above black and white.
 @media (forced-colors: active) {
   :root:not(#\#),
-  :is(#{on-head.$ground}):not(#\#) {
+  :is(#{on-head.$ground}):not(#\#),
+  ion-modal.bq-always-dark:not(#\#) {
     --bq-selected-fill: SelectedItem;
     --bq-selected-text: SelectedItemText;
   }

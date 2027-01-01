@@ -59,14 +59,18 @@ const LOADED =
   stylesheet('src/theme/variables.scss') +
   CSS.replace(NARROW, '').replace(FORCED, '');
 
-const RULES = [...LOADED.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, selectors, body]) => ({
-    selectors: selectors.split(',').map((selector) => selector.trim()),
-    declarations: [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
-      ([, name, value]) => [name, value.trim()] as const,
-    ),
-  }),
-);
+function rulesOf(css: string) {
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+    ([, selectors, body]) => ({
+      selectors: selectors.split(',').map((selector) => selector.trim()),
+      declarations: [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
+        ([, name, value]) => [name, value.trim()] as const,
+      ),
+    }),
+  );
+}
+
+const RULES = rulesOf(LOADED);
 
 /** The custom properties that these selectors declare, the later one winning. */
 function declared(scopes: readonly string[]): Map<string, string> {
@@ -547,17 +551,32 @@ describe('what lies on the dark head', () => {
 });
 
 describe('black and white', () => {
+  // All that a value may say in words. Any other word counts as a colour.
+  const WORDS = [
+    'black',
+    'white',
+    'transparent',
+    'none',
+    'in',
+    'srgb',
+    'solid',
+    'dashed',
+  ];
+
+  /** Words in a value that are none of these; a font is named in words. */
+  function strangeWords(name: string, value: string): string[] {
+    if (name.includes('-font-family')) return [];
+    const words = value
+      .replace(/"[^"]*"|--[\w-]+|#[\da-f]+\b|env\([\w-]+|[\w-]+\(/gi, ' ')
+      .match(/(?<![\w.-])[a-z][\w-]*/gi);
+    return (words ?? []).filter((word) => !WORDS.includes(word.toLowerCase()));
+  }
+
   /** The colours in a value, a list of channels for `rgba()` too. */
   function coloursIn(name: string, value: string): Rgba[] {
     if (name.endsWith('-rgb')) return [parse(`rgb(${value})`)];
     const colour =
       /#[\da-f]+\b|\b(?:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch))\([^()]*\)/gi;
-    // A name alone is a colour unless it is one of these words.
-    if (/^[a-z]+$/i.test(value)) {
-      return ['transparent', 'solid', 'dashed'].includes(value)
-        ? []
-        : [parse(value)];
-    }
     return (value.match(colour) ?? []).map(parse);
   }
 
@@ -568,10 +587,12 @@ describe('black and white', () => {
   ): string[] {
     return [...names]
       .filter((name) => !name.startsWith('--bq-palette-'))
-      .filter((name) =>
-        coloursIn(name, valueOf(name)).some(
-          ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 0.01,
-        ),
+      .filter(
+        (name) =>
+          strangeWords(name, valueOf(name)).length > 0 ||
+          coloursIn(name, valueOf(name)).some(
+            ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 0.01,
+          ),
       );
   }
 
@@ -633,6 +654,39 @@ describe('black and white', () => {
     });
   }
 
+  // Ionic gives every dialog of dark mode on iOS greys of its own, on the dialog itself.
+  test('no dialog keeps the greys of Ionic', () => {
+    const palette = rulesOf(
+      stylesheet('node_modules/@ionic/angular/css/palettes/dark.class.css'),
+    );
+    const onElements = palette.flatMap(({ selectors, declarations }) =>
+      selectors
+        .filter((selector) => selector.includes(' '))
+        .flatMap((selector) => {
+          const [root, element] = selector.split(' ');
+          const own = declared([`:root${root}${ONLY_INK} ${element}`]);
+          return declarations.map(([name]) => [selector, name, own.get(name)]);
+        }),
+    );
+
+    const dialog = '.ion-palette-dark.ios ion-modal';
+    assert.deepEqual(onElements, [
+      [dialog, '--ion-background-color', '#000000'],
+      [dialog, '--ion-toolbar-background', '#000000'],
+      [dialog, '--ion-toolbar-border-color', '#ffffff'],
+    ]);
+  });
+
+  test('the high contrast of the system wins wherever black and white chooses', () => {
+    const forced = CSS.match(FORCED)?.[0] ?? '';
+    const places = ['.bq-on-head', 'ion-modal.bq-always-dark'];
+
+    assert.ok(forced.includes(':root:not('));
+    for (const place of places) {
+      assert.match(forced, new RegExp(`${place}\\)?:not\\(`), place);
+    }
+  });
+
   test('a colour that somebody adds is found, however it is written', () => {
     const added = new Map([
       ['--bq-added', '#c73545'],
@@ -641,11 +695,23 @@ describe('black and white', () => {
       ['--bq-added-mix', 'color-mix(in srgb, #ead9c4 60%, #ffffff)'],
       ['--bq-added-grey', 'rgba(20, 20, 20, 0.5)'],
       ['--bq-added-size', 'calc(1.25 * 1rem)'],
+      ['--bq-added-name', 'brown'],
+      ['--bq-added-name-shadow', '0 1px 2px brown'],
+      ['--bq-added-gradient', 'linear-gradient(red, white)'],
+      ['--bq-added-ink', '0 1px 2px black'],
     ]);
 
     assert.deepEqual(
       coloured(added.keys(), (name) => added.get(name) ?? ''),
-      ['--bq-added', '--bq-added-rgb', '--bq-added-shadow', '--bq-added-mix'],
+      [
+        '--bq-added',
+        '--bq-added-rgb',
+        '--bq-added-shadow',
+        '--bq-added-mix',
+        '--bq-added-name',
+        '--bq-added-name-shadow',
+        '--bq-added-gradient',
+      ],
     );
   });
 
