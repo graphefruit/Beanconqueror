@@ -796,6 +796,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     color: var(--bq-text-secondary);
   }
 
+  // The last thing in what scrolls in a sheet, which tells whether more lies below its
+  // foot (`isInSight`). It lies on the edge of it then, where WebKit does not see what
+  // has no height.
+  .bq-sheet-end {
+    display: block;
+    height: 1px;
+  }
+
   // The fixed foot of a sheet: its actions apart from the content by a
   // hairline, on the colour of the sheet (filter sheet, AI import problems).
   .bq-sheet-foot {

@@ -56,8 +56,3 @@ app-active-chips + app-empty-state {
     outline-offset: calc(-1 * var(--bq-focus-ring-width));
   }
 }
-
-.end {
-  display: block;
-  height: 1px;
-}
