@@ -1,5 +1,5 @@
 import { Component, input, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { Platform } from '@ionic/angular';
@@ -1075,6 +1075,55 @@ describe('ProfilePage', () => {
     );
     await fixture.whenStable();
     expect(settings.bluetooth_scale_tare_on_brew).toBeTrue();
+  });
+
+  /** The names of the switches among the hits, in their order. */
+  const switchHits = (fixture: ComponentFixture<ProfilePage>) =>
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-hub-search ion-toggle',
+      ),
+    ].map((toggle) => toggle.textContent?.trim());
+
+  it('keeps a switch in its place when turning it on shows the settings below it', async () => {
+    settings.haptic_feedback_active = false;
+    saved();
+    const fixture = open();
+    fixture.componentInstance.search('vibrate on scale tare');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(switchHits(fixture)).toEqual([en.HAPTIC_FEEDBACK.ACTIVATE]);
+
+    settings.haptic_feedback_active = true;
+    saved();
+    fixture.detectChanges();
+
+    expect(switchHits(fixture)).toEqual([en.HAPTIC_FEEDBACK.ACTIVATE]);
+    expect(
+      (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLIonToggleElement>('app-hub-search ion-toggle')
+        .checked,
+    ).toBeTrue();
+
+    // A new query finds what shows by now.
+    fixture.componentInstance.search('vibrate on scale tar');
+    fixture.detectChanges();
+    expect(switchHits(fixture)).toEqual([en.HAPTIC_FEEDBACK.TARE]);
+  });
+
+  it('opens the switch above a hit that was hidden since it was found', async () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(
+      true,
+    );
+    settings.haptic_feedback_active = false;
+    saved();
+    await open().componentInstance.openSetting('haptic.tare');
+
+    expect(navigate.calls.mostRecent().args[1]).toEqual({
+      queryParams: { focus: 'haptic.active' },
+    });
   });
 
   it('opens a community link in the browser and counts the click', () => {

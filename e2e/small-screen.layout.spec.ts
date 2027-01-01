@@ -125,7 +125,7 @@ const withLongPressureName = (data: FirstBrewData) => {
 };
 
 const fromDevices = (pane: string) => async (page: Page) => {
-  await fromProfile('settings/geraete', 'app-settings-group-page')(page);
+  await fromProfile('geraete', 'app-settings-group-page')(page);
   await page
     .locator(`app-settings-group-page [data-pane-page="${pane}"]`)
     .click();
@@ -160,23 +160,10 @@ const tab = (name: string) => async (page: Page) => {
   await expect(button).toHaveClass(/tab-selected/);
 };
 
-// A settings group by the icon of its hub row (GROUP_ICONS); the rows are buttons without a target.
-const GROUP_ICON: Readonly<Record<string, string>> = {
-  'settings/geraete': 'bluetooth-outline',
-  'settings/daten': 'save-outline',
-  'settings/allgemein': 'options-outline',
-  'settings/datenschutz': 'shield-checkmark-outline',
-  'settings/info': 'information-circle-outline',
-};
-
-const fromProfile = (path: string, page: string) => async (app: Page) => {
+const fromProfile = (group: string, page: string) => async (app: Page) => {
   await tab('profile')(app);
-  // eslint-disable-next-line playwright/no-raw-locators -- the row by its icon, not its text
-  await app
-    .locator('app-profile ion-item', {
-      has: app.locator(`ion-icon[name="${GROUP_ICON[path]}"]`),
-    })
-    .click();
+  // eslint-disable-next-line playwright/no-raw-locators -- the row by its group, not its text
+  await app.locator(`app-profile [data-row="${group}"]`).click();
   await expect(app.locator(`${page} ion-content`)).toBeVisible();
 };
 
@@ -208,17 +195,17 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'settings',
-    open: fromProfile('settings/allgemein', 'app-settings-group-page'),
+    open: fromProfile('allgemein', 'app-settings-group-page'),
   },
   {
     name: 'info',
-    open: fromProfile('settings/info', 'app-settings-group-page'),
+    open: fromProfile('info', 'app-settings-group-page'),
     rows: true,
   },
   {
     name: 'logs',
     open: async (page) => {
-      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      await fromProfile('info', 'app-settings-group-page')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
       await page.locator('app-info-help [data-pane-page="logs"]').click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
@@ -229,7 +216,7 @@ const SCREENS: Screen[] = [
   {
     name: 'log view',
     open: async (page) => {
-      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      await fromProfile('info', 'app-settings-group-page')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the row by its target, not its text
       await page.locator('app-info-help [data-pane-page="logs"]').click();
       // eslint-disable-next-line playwright/no-raw-locators -- the row by its place, not its text: the last row of the log page
@@ -242,7 +229,7 @@ const SCREENS: Screen[] = [
   {
     name: 'contact',
     open: async (page) => {
-      await fromProfile('settings/info', 'app-settings-group-page')(page);
+      await fromProfile('info', 'app-settings-group-page')(page);
       // eslint-disable-next-line playwright/no-raw-locators -- the first row, Support & contact, whatever its language
       await page.locator('app-info-help ion-item').first().click();
       // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
@@ -266,7 +253,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'devices',
-    open: fromProfile('settings/geraete', 'app-settings-group-page'),
+    open: fromProfile('geraete', 'app-settings-group-page'),
     rows: true,
     seed: withLongScaleName,
   },
@@ -330,7 +317,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'data',
-    open: fromProfile('settings/daten', 'app-settings-group-page'),
+    open: fromProfile('daten', 'app-settings-group-page'),
     rows: true,
   },
   {
@@ -376,7 +363,7 @@ const SCREENS: Screen[] = [
   },
   {
     name: 'privacy with AI fields',
-    open: fromProfile('settings/datenschutz', 'app-settings-group-page'),
+    open: fromProfile('datenschutz', 'app-settings-group-page'),
     rows: true,
     known: {
       overflow:

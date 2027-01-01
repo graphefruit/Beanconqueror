@@ -56,6 +56,8 @@ for (const width of [320, 412]) {
     const toggle = hub(page).getByRole('switch', { name: HIT });
     // On for a new installation.
     await expect(toggle).toBeChecked();
+    // Where the setting is, said with its switch.
+    await expect(toggle).toHaveAccessibleDescription(/^Devices › Scale/);
     await expectNoAxeViolations(page);
 
     // The switch in the hit stores at once.

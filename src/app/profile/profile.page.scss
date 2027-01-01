@@ -4,8 +4,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  // At the end room for the dots of a cut name, which lose the last one without it.
+  padding-inline: var(--bq-space-3) var(--bq-space-1);
   max-width: calc(100cqi - 2 * var(--bq-gutter) - 7rem);
-  margin-inline-end: var(--bq-head-outset);
+  margin-inline-end: calc(var(--bq-head-outset) - var(--bq-space-1));
   font-size: 0.9375rem;
   line-height: 1.2;
   text-align: end;
@@ -41,7 +43,7 @@ ion-list.bq-rows ion-item > ion-label {
   }
 }
 
-// Every picture and sign takes 40, so the names stand in line.
+// Every picture and sign takes 40 on a phone, so the names stand in line.
 app-thumb {
   --bq-thumb-sign: 24px;
 }
@@ -62,6 +64,10 @@ app-thumb {
   }
 }
 
+:host(.bq-split-page) .sign {
+  width: 28px;
+}
+
 app-standing {
   display: flex;
   margin-block-start: calc(var(--bq-space-1) / 2);
@@ -69,22 +75,28 @@ app-standing {
   line-height: 1.35;
 }
 
-// The group shown beside the hub says so in its state line, too.
-ion-list.bq-rows ion-item[aria-current='true'] {
-  --background: var(--bq-surface-icon);
+// The group shown beside the hub: the stripe marks it and its words say it, so the area stays
+// light and its state wraps as in the other rows.
+:host ion-list.bq-rows ion-item[aria-current='true'] {
+  --background: var(--bq-surface-fill);
 
-  .bq-state,
-  app-standing {
-    font-weight: 600;
+  .bq-state {
+    font-weight: 400;
   }
+}
+
+// A state that wraps stays beside its dot.
+.missing {
+  display: flex;
+  gap: var(--bq-space-2);
 }
 
 // Explains the dot on the profile tab: the section has no entry yet.
 .setup-dot {
-  display: inline-block;
+  flex: none;
   width: 9px;
   height: 9px;
-  margin-inline-end: var(--bq-space-2);
+  margin-block-start: calc((1lh - 9px) / 2);
   border-radius: 50%;
   background: var(--ion-color-danger);
 }
@@ -112,7 +124,8 @@ ion-button::part(native) {
   }
 }
 
-ion-item + .switch-hit {
+// Where no further item follows, the one above draws no line of its own.
+ion-item:last-of-type + .switch-hit {
   border-block-start: 1px solid var(--bq-card-line);
 }
 

@@ -45,7 +45,7 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
           [class.two-lines]="large()"
         >
           <div class="shown">
-            @if (isH2()) {
+            @if (inPane()) {
               <h2
                 tabindex="-1"
                 [attr.id]="titleId() || null"
@@ -55,7 +55,6 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
               <h1
                 tabindex="-1"
                 [attr.id]="titleId() || null"
-                [attr.aria-level]="inPane() ? 2 : null"
                 [textContent]="title()"
               ></h1>
             }
@@ -102,13 +101,8 @@ export class HeaderComponent {
   public readonly start = input(false, { transform: booleanAttribute });
   /** By it the page finds its title when that has to take the focus. */
   public readonly titleId = input<string>();
-  /** Beside a list, whose title is the heading of the page. */
+  /** Beside a list, whose title is the heading of the page: this one is a level below. */
   public readonly inPane = input(false, { transform: booleanAttribute });
-  /**
-   * The same as a real h2, as some browsers and tools take the level from the tag and not
-   * from aria-level.
-   */
-  public readonly isH2 = input(false, { transform: booleanAttribute });
   public readonly runningName = input('');
   /** A word behind that name, which would be out of sight with the head: "connected". */
   public readonly runningState = input('');

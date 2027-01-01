@@ -4,9 +4,13 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { homeFigures, startOnDashboard } from './support/dashboard';
-import { startWithSkippedFirstRun } from './support/first-run';
+import {
+  SKIPPED_FIRST_RUN_DATA,
+  startWithSkippedFirstRun,
+} from './support/first-run';
 import type { NativeBoundary } from './support/native';
 import { openFromProfile } from './support/profile';
+import { seedDatabase } from './support/seed';
 import { chooseLanguage, settingSwitch } from './support/settings';
 
 /**
@@ -440,14 +444,20 @@ test('long German profile entries break at a syllable at 200 % text size', async
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await startWithSkippedFirstRun(page);
+  await seedDatabase(page, {
+    ...SKIPPED_FIRST_RUN_DATA,
+    SETTINGS: [
+      { ...SKIPPED_FIRST_RUN_DATA.SETTINGS[0], show_graph_section: true },
+    ],
+  });
+  await page.goto('/');
   await openProfile(page);
   await switchToGermanFromProfile(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
 
-  const entry = page.getByRole('button', { name: /^Zubereitungen/ });
+  const entry = page.getByRole('button', { name: /^Referenzkurven/ });
   await expect(entry).toBeVisible();
   // The link role sits on Ionic's inner anchor; the label is slotted into the
   // item, so it is read from the host.

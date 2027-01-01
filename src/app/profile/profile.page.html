@@ -20,14 +20,14 @@
           <app-section-card>
             <ion-list class="bq-rows" inset>
               @for (row of equipment(); track row.link) {
-                <ion-item [rowLink]="row.link" detail="true">
+                <ion-item [rowLink]="row.link" detail="true" [attr.data-row]="row.link">
                   @if (!large()) {
                     <app-thumb slot="start" [icon]="row.icon" />
                   }
                   <ion-label>
                     {{ row.title | translate }}
-                    <p class="bq-state bq-state--value">
-                      @if (row.isMissing) {<span class="setup-dot" aria-hidden="true"></span>}{{ row.state.key | translate: row.state.params }}
+                    <p class="bq-state bq-state--value" [class.missing]="row.isMissing">
+                      @if (row.isMissing) {<span class="setup-dot" aria-hidden="true"></span>}<span>{{ row.state.key | translate: row.state.params }}</span>
                     </p>
                   </ion-label>
                 </ion-item>
@@ -63,7 +63,7 @@
                       [ngTemplateOutletContext]="{ $implicit: row, current: row.group === selected() }" />
                   </ion-item>
                 } @else {
-                  <ion-item [rowLink]="['/home/profile/settings', row.group]" detail="true">
+                  <ion-item [rowLink]="['/home/profile/settings', row.group]" detail="true" [attr.data-row]="row.group">
                     <ng-container [ngTemplateOutlet]="groupRow" [ngTemplateOutletContext]="{ $implicit: row }" />
                   </ion-item>
                 }
@@ -90,7 +90,7 @@
   <div bqDetail class="column group-pane">
     @if (split()) {
       <ion-header noLandmark>
-        <app-header isH2 [title]="paneTitle() | translate" titleId="profile-group-title"
+        <app-header inPane [title]="paneTitle() | translate" titleId="profile-group-title"
           [class.bq-head-goes-on]="deviceHead()?.rolled() === false" [rolled]="deviceHead()?.rolled()"
           [runningName]="deviceHead()?.block?.name() ?? ''"
           [runningState]="deviceHead()?.block?.isConnected() ? deviceHead()!.block.word() : ''"

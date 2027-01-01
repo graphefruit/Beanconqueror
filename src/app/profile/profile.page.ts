@@ -91,6 +91,7 @@ import {
   SETTINGS_PATH,
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
+import { shownEntry } from '../../stores/settings/settings-search';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { vesselsSectionShown } from '../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../stores/vessels/vessel.store';
@@ -495,14 +496,16 @@ export class ProfilePage {
   }
 
   /**
-   * Opens the control of setting `id` in its group: beside the hub on a wide
+   * Opens the control of the setting `found` in its group: beside the hub on a wide
    * tablet, else as the group's page, where focus goes to it.
    */
-  public async openSetting(id: string): Promise<void> {
-    const entry = settingEntry(id);
+  public async openSetting(found: string): Promise<void> {
+    // A hit stays listed after the switch that shows its setting was turned off.
+    const entry = shownEntry(settingEntry(found), this.settings());
     if (entry === undefined) {
       return;
     }
+    const { id } = entry;
     const scale = scaleSettingTarget(id, this.settings());
     const path = scale ? `${DEVICES_PATH}/${scale.page}` : settingPath(entry);
     const focus = scale?.control ?? id;

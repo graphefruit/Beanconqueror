@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
@@ -94,6 +95,27 @@ export class HubSearchComponent {
     ),
   );
 
+  /**
+   * Found again only as the query changes: a switch pressed in a hit can show or hide other
+   * settings, and then another switch would stand below the finger.
+   */
+  private readonly found = computed(() => {
+    const dictionaries = this.dictionaries();
+    const query = this.query();
+    const health = this.health();
+    return dictionaries === undefined
+      ? []
+      : untracked(() =>
+          searchSettings(
+            query,
+            dictionaries.dict,
+            dictionaries.en,
+            this.editor.settings(),
+            this.capabilities(health),
+          ),
+        );
+  });
+
   /** Undefined while the texts load. */
   public readonly groups = computed(() => {
     const dictionaries = this.dictionaries();
@@ -103,12 +125,7 @@ export class HubSearchComponent {
     const { dict, en } = dictionaries;
     const settings = this.editor.settings();
     const query = this.query();
-    return hitGroups(
-      searchSettings(query, dict, en, settings, this.capabilities()),
-      dict,
-      en,
-      settings,
-    ).map((group) => ({
+    return hitGroups(this.found(), dict, en, settings).map((group) => ({
       ...group,
       rows: group.rows.map((row) => ({
         ...row,
@@ -146,12 +163,12 @@ export class HubSearchComponent {
   }
 
   /** What this device can show; a row that needs more is never a hit. */
-  private capabilities(): ReadonlySet<SettingCapability> {
+  private capabilities(health: boolean): ReadonlySet<SettingCapability> {
     const ios = this.platform.is('ios');
     const app = this.platform.is('capacitor');
     return new Set<SettingCapability>([
       ...(this.speech.available ? (['speech'] as const) : []),
-      ...(this.health() ? (['health'] as const) : []),
+      ...(health ? (['health'] as const) : []),
       ...(ios ? (['ios'] as const) : []),
       ...(app && (ios || this.platform.is('android'))
         ? (['folders'] as const)
