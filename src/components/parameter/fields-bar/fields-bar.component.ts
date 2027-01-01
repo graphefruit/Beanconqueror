@@ -27,7 +27,7 @@ import { DetailHeadComponent } from '../../ui/detail/detail-head.component';
   imports: [HeaderComponent, IonButton, IonIcon, TranslatePipe],
   styles: `
     /* Where the bar ends between two pixels of the screen, the page would show as a line. */
-    app-header {
+    app-header.bq-head-goes-on {
       box-shadow: 0 1px 0 var(--bq-head);
     }
   `,

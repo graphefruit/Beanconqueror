@@ -439,14 +439,16 @@ test('fields: what the views store for a method is shown beside the overview and
   });
   const pane = page.getByRole('region', { name: PREPARATIONS.v60 });
   await row.click();
-  await expect(pane.getByText(/· As the template/)).toBeVisible();
+  await expect(
+    pane.getByText('As the template', { exact: true }),
+  ).toBeVisible();
 
   await openCardViews(page);
   await row.click();
   await pane
     .getByRole('button', { name: /^All of Standard one level down/ })
     .click();
-  await expect(pane.getByText(/· Own fields/)).toBeVisible();
+  await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
   const method = async () =>
     (await storedPreparation(page, PREPARATIONS.v60)) as unknown as Record<
       string,
@@ -458,7 +460,7 @@ test('fields: what the views store for a method is shown beside the overview and
   const { visible_list_view_parameters: before } = await method();
 
   await openTab(page, 'Profile');
-  await expect(pane.getByText(/· Own fields/)).toBeVisible();
+  await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
   await pane.getByRole('switch', { name: 'Rating in the form' }).click();
   await expect
     .poll(async () => (await method()).manage_parameters.rating)
@@ -471,7 +473,12 @@ for (const width of [951, 1024]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: width === 951 ? 669 : 768 });
-    await startWithPreparations(page);
+    // With a column for a new brew beside that for a repeated one.
+    const data = createPreparationDataSet();
+    Object.assign(data.SETTINGS[0], {
+      manage_parameters: { set_last_coffee_brew: true },
+    });
+    await startWithPreparations(page, data);
     await openFields(page);
     await page
       .getByRole('button', { name: new RegExp(`^${PREPARATIONS.v60} `) })
@@ -481,6 +488,7 @@ for (const width of [951, 1024]) {
     await showFieldsTab(page, 'Prefill');
     const table = pane.getByRole('table');
     await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader')).toHaveCount(2);
     expect(await brokenWords(table)).toEqual([]);
 
     await showFieldsTab(page, 'Form');
@@ -503,13 +511,13 @@ for (const width of [951, 1024]) {
             getComputedStyle(bar.closest('ion-header')!, '::after').display,
         ),
       );
+    expect(await line(pane)).toEqual(['none']);
     await pane.getByRole('switch', { name: 'Rating in the form' }).click();
-    await expect(pane.getByText(/· Own fields/)).toBeVisible();
+    await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
     await settle(page);
     expect(await places()).toEqual(before);
 
     // Once its head has rolled away, the bar ends in the line, as that of the list beside it.
-    expect(await line(pane)).toEqual(['none']);
     await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
     await expect.poll(() => line(pane)).toEqual(['block']);
   });

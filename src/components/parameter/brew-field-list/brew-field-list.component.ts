@@ -161,16 +161,18 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       data instanceof Preparation && data.use_custom_parameters,
     );
   });
-  /** The fields that were only for an espresso since the list is open: their rows keep the room. */
-  private readonly wereEspressoOnly = linkedSignal<
+  /** What the rows said of fields only for an espresso since the list is open: they keep the room. */
+  private readonly espressoHints = linkedSignal<
     readonly BrewFieldRow[],
-    ReadonlySet<string>
+    ReadonlyMap<string, string>
   >({
     source: this.read,
     computation: (rows, before) =>
-      new Set([
+      new Map([
         ...(before?.value ?? []),
-        ...rows.filter((row) => row.espressoOnly).map((row) => row.key),
+        ...rows
+          .filter((row) => row.espressoOnly)
+          .map((row) => [row.key, this.setFor(row).join(' · ')] as const),
       ]),
   });
   /** The shown rows: moved at once, read again once all moves are done. */
@@ -246,11 +248,9 @@ export class BrewFieldListComponent implements BrewFieldSheetHost {
       name,
       hint: set.join(' · '),
       ...(switched ? { hintOff } : {}),
-      ...(this.wereEspressoOnly().has(row.key) && !row.espressoOnly
-        ? {
-            hintRoom: this.setFor({ ...row, espressoOnly: true }).join(' · '),
-          }
-        : {}),
+      hintRoom: row.espressoOnly
+        ? undefined
+        : this.espressoHints().get(row.key),
       say: [name, ...(switched && !row.inForm ? [hintOff] : set)].join(', '),
     };
   }
