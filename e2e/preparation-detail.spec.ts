@@ -178,11 +178,11 @@ test('the start view Sanremo YOU opens the machine page after a restart', async 
   await startAppWith(page, data);
 
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+    page.getByRole('heading', { level: 1, name: 'Set up machine' }),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sanremo YOU' }),
+    page.getByRole('heading', { level: 1, name: 'Set up machine' }),
   ).toBeVisible();
 
   // Nothing came before the page, so the way back leads up to the method.

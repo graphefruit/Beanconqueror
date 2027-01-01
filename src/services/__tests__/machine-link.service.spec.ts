@@ -295,4 +295,48 @@ describe('MachineLink', () => {
     link.searchMachines().subscribe((machine) => (found = machine));
     expect(found).toEqual({ id: 'AA', name: 'MOVE2' });
   });
+
+  describe('a machine over Bluetooth on its page', () => {
+    const asks = (isConnected: jasmine.Spy | undefined) => {
+      const ble = jasmine.createSpyObj<Record<string, () => void>>('ble', [
+        'connect',
+        'write',
+        'disconnect',
+      ]);
+      Object.assign(window, {
+        ble: isConnected && Object.assign(ble, { isConnected }),
+      });
+      const move2 = method();
+      Object.assign(move2.connectedPreparationDevice, {
+        type: PreparationDeviceType.MOVE2,
+        bluetoothId: 'AA',
+      });
+      makes.and.callThrough();
+      return { ble, move2 };
+    };
+    const before = (window as { ble?: unknown }).ble;
+    afterEach(() => Object.assign(window, { ble: before }));
+
+    for (const isHeld of [true, false]) {
+      it(`asks the phone whether ${isHeld ? 'a' : 'no'} brew holds it, and neither connects nor sends`, async () => {
+        const { ble, move2 } = asks(
+          jasmine
+            .createSpy('isConnected')
+            .and.callFake((_id: string, yes: () => void, no: () => void) =>
+              isHeld ? yes() : no(),
+            ),
+        );
+
+        expect(await link.isHeld(move2)).toBe(isHeld);
+        expect(ble['connect']).not.toHaveBeenCalled();
+        expect(ble['write']).not.toHaveBeenCalled();
+        expect(ble['disconnect']).not.toHaveBeenCalled();
+      });
+    }
+
+    it('is held by nobody where there is no Bluetooth', async () => {
+      const { move2 } = asks(undefined);
+      expect(await link.isHeld(move2)).toBeFalse();
+    });
+  });
 });

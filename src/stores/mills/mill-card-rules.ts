@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { AppText } from '../../interfaces/i18n/appText';
+import type { SentencePart } from '../../interfaces/i18n/sentence';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
@@ -115,6 +116,11 @@ function lastGrindOf(
 /** A grind size in so many words needs a line of its own. */
 export function isLongGrind(grind: string): boolean {
   return grind.length > 9;
+}
+
+/** A grind size within a sentence: in the digits of values, or as words where it is long. */
+export function grindPart(grind: string): SentencePart {
+  return isLongGrind(grind) ? { strong: grind } : { number: grind, unit: '' };
 }
 
 const KIND_KEYS: Readonly<Record<MillKind, string>> = {

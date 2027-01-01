@@ -8,7 +8,6 @@ import {
   baristaStops,
   chosenMachineSettings,
   connectionFor,
-  deviceRowView,
   disconnectedConnection,
   forgottenConnection,
   lagEntries,
@@ -16,6 +15,7 @@ import {
   machineOfType,
   machinePageSections,
   machineSettingsOf,
+  machineStand,
   powerOutdated,
   sanremoLag,
   secondsText,
@@ -620,19 +620,16 @@ describe('withStop', () => {
     });
   });
 
-  it('switches off as 0 and writes a Xenia its "Brew by weight"', () => {
+  it('switches off as 0 and leaves the "Brew by weight" of a Xenia to its switch', () => {
     const xeniaDevice = device(PreparationDeviceType.XENIA, {
       brewStopAtWeight: 36,
+      brewByWeightActive: true,
     });
     const [xenia] = stopEntries(xeniaDevice, [], 'm1');
 
     expect(
-      withStop(
-        xeniaDevice,
-        xenia,
-        { weight: 0, lag: 1.35, brewByWeight: true },
-        1700,
-      )?.customParams,
+      withStop(xeniaDevice, xenia, { weight: 0, lag: 1.35 }, 1700)
+        ?.customParams,
     ).toEqual({ brewStopAtWeight: 0, brewByWeightActive: true });
   });
 
@@ -769,37 +766,100 @@ describe('powerOutdated', () => {
   });
 });
 
-describe('deviceRowView', () => {
-  it('offers to turn on a machine in standby', () => {
-    expect(deviceRowView('off', true)).toEqual({
+describe('machineStand', () => {
+  const stand = (
+    type: PreparationDeviceType,
+    known: Partial<Parameters<typeof machineStand>[1]> = {},
+    params = {},
+  ) =>
+    machineStand(device(type, params), {
+      power: 'checking',
+      isBlocked: false,
+      ...known,
+    });
+  const YOU = PreparationDeviceType.SANREMO_YOU;
+
+  it('offers what comes next for a machine that can be switched', () => {
+    expect(stand(YOU, { power: 'off' })).toEqual({
       state: 'PREPARATION_MACHINE_STATE_STANDBY',
-      warn: false,
-      action: 'on',
-      actionLabel: 'MACHINE_POWER_ON',
+      isOn: false,
+      button: { label: 'MACHINE_POWER_ON', action: 'on', isMain: true },
+    });
+    const on = stand(YOU, { power: 'on' });
+    expect(on.isOn).toBeTrue();
+    expect(on.button).toEqual({
+      label: 'MACHINE_POWER_STANDBY',
+      action: 'off',
+      isMain: false,
+    });
+    expect(stand(YOU, { power: 'offline' }).button?.action).toBe('retry');
+  });
+
+  it('keeps the place of the button while it asks', () => {
+    expect(stand(YOU).button).toEqual({
+      label: 'SANREMO_MACHINE_READING',
+      isMain: false,
     });
   });
 
-  it('keeps switching to standby for a machine that is on', () => {
-    expect(deviceRowView('on', true).action).toBe('off');
-    expect(deviceRowView('on', true).actionLabel).toBe('MACHINE_POWER_STANDBY');
-  });
-
-  it('warns about a machine that does not answer and asks again', () => {
-    expect(deviceRowView('offline', true)).toEqual(
-      jasmine.objectContaining({ warn: true, action: 'retry' }),
+  it('says that the phone refuses the Wi-Fi, whatever was known before', () => {
+    const blocked = stand(PreparationDeviceType.XENIA, {
+      power: 'on',
+      isBlocked: true,
+    });
+    expect(blocked.state).toBe('MACHINE_STOP.STATE_NO_ACCESS');
+    expect(blocked.isOn).toBeFalse();
+    expect(blocked.button?.action).toBe('retry');
+    expect(
+      stand(PreparationDeviceType.METICULOUS, {
+        answers: true,
+        isBlocked: true,
+      }),
+    ).toEqual(
+      jasmine.objectContaining({
+        state: 'MACHINE_STOP.STATE_NO_ACCESS',
+        isOn: false,
+      }),
     );
   });
 
-  it('offers nothing while it asks', () => {
-    expect(deviceRowView('checking', true).action).toBeUndefined();
+  it('says of a Move 2 whether a brew holds it, never that it is away', () => {
+    expect(stand(PreparationDeviceType.MOVE2)).toEqual({
+      state: 'PREPARATION_MACHINE_STATE_SAVED',
+      isOn: false,
+      note: 'MACHINE_PAGE.CONNECTS_ITSELF',
+    });
+    expect(stand(PreparationDeviceType.MOVE2, { isHeld: true })).toEqual({
+      state: 'MACHINE_PAGE.CONNECTED',
+      isOn: true,
+      note: 'MACHINE_PAGE.HELD_BY_BREW',
+    });
   });
 
-  it('shows a machine without power control as saved', () => {
-    expect(deviceRowView('on', false)).toEqual({
-      state: 'PREPARATION_MACHINE_STATE_SAVED',
-      warn: false,
-      action: undefined,
-      actionLabel: '',
-    });
+  it('follows the answer of a Meticulous', () => {
+    const states = [undefined, true, false].map(
+      (answers) => stand(PreparationDeviceType.METICULOUS, { answers }).state,
+    );
+    expect(states).toEqual([
+      'PREPARATION_MACHINE_STATE_CHECKING',
+      'MACHINE_PAGE.REACHABLE',
+      'PREPARATION_MACHINE_STATE_OFFLINE',
+    ]);
+  });
+
+  it('says when the app talks to a machine that it does not ask', () => {
+    for (const type of [
+      PreparationDeviceType.GAGGIMATE,
+      PreparationDeviceType.GAGGIUINO,
+    ]) {
+      expect(stand(type)).toEqual({
+        state: 'PREPARATION_MACHINE_STATE_SAVED',
+        isOn: false,
+        note: 'MACHINE_PAGE.IMPORTS_IN_BREW',
+      });
+    }
+    expect(
+      stand(PreparationDeviceType.XENIA, {}, { apiVersion: 'V1' }).note,
+    ).toBe('MACHINE_PAGE.NEEDS_V2');
   });
 });
