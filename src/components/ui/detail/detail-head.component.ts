@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -46,6 +47,7 @@ export interface DetailHeadPart {
     class: 'bq-on-head',
     '[class.bare]': 'bare()',
     '[class.typing]': 'typing()',
+    '[class.quiet]': 'quiet()',
   },
   template: `
     <div #head class="head">
@@ -53,7 +55,11 @@ export interface DetailHeadPart {
         ><ng-content select="[bqLead]"
       /></span>
       <div class="words">
-        <h2 class="name" [attr.id]="titleId()">
+        <h2
+          class="name"
+          [attr.id]="titleId()"
+          [attr.role]="ofForm() ? 'presentation' : null"
+        >
           <!-- prettier-ignore -->
           @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
         </h2>
@@ -81,6 +87,10 @@ export class DetailHeadComponent {
   >([]);
   /** The name follows what is typed: one line with "…". */
   public readonly typing = input(false);
+  /** The name stands in for one that is not there yet. */
+  public readonly quiet = input(false);
+  /** In a form, whose field has the name: it is no heading there. */
+  public readonly ofForm = input(false, { transform: booleanAttribute });
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 

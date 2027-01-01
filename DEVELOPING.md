@@ -1029,7 +1029,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   it with `form()` from `@angular/forms/signals`. Ionic fields (`ion-input`, `ion-textarea`,
   `ion-toggle`) take `[formField]` directly: their value accessors work through the interop in
   both directions. A blank check uses `validate` with `requiredError()`, so a name of spaces is
-  no name; `RequiredFields.report` still marks and announces the fields.
+  no name; `RequiredFields.report` still marks and announces the fields. A box (`app-cell`) takes
+  `[formField]` too; its form sets `error`, and `report` puts the cursor in it.
 - New building blocks hold their value as `model()` (the shape of `FormValueControl`), e.g.
   `app-chip-group`: a form binds them with `[formField]` or with `[value]` and `(valueChange)`
   updating the draft, and a screen that saves at once binds them the same way. The existing
@@ -1335,7 +1336,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Head, heart, arrow, rating and line of a brew or bean card               | `app-list-row objectCard`, `[bqMarks]`, `[bqRating]`, `[bqBelow]`                       | `src/components/ui/list-row/`                                 |
 | A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
 | A card whose lines flow beside its picture, nothing cut (a bean)         | `app-list-row flow`, `[bqBeside]`, `[bqBelow]`, `[bqValues]`                            | `src/components/ui/list-row/`                                 |
-| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (a form: `ofForm`, `typing`, `quiet`)                                 | `src/components/ui/detail/`                                   |
 | Up to three values large over their labels in that head                  | `app-value-row inHead` in its place `[bqBelow]`                                         | `src/components/ui/value-row/`                                |
 | A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group` (`rows` to its edges)          | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
 | The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`, `icon`)                                            | `src/components/ui/group-head/`                               |
@@ -1451,7 +1452,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What the camera of a phone on its side takes at either end of a line     | `--bq-edge-start`, `--bq-edge-end`                                                      | `src/theme/bq-tokens.scss`                                    |
 | Choose one or several values in a sheet                                  | `choice-sheet`, `choice-multi-sheet`                                                    | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")       | `app-choice-row` (`action`, `actionName`, `act`)                                        | `src/components/ui/choice-row/`                               |
-| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`; `icon`, `warn`                          | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands          | `app-choice-row strong`, below a title `flush`, in a form `.bq-rows`; `icon`            | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too    | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`                       | `src/components/ui/device-row/`                               |
 | Something to know in a line of a card, or a message, up to two keys      | `app-note-line` (`actions`, `acted`; `opens`; `inverted`, a message)                    | `src/components/brews/note-line/`                             |
 | The same in fewer words where its line has less room                     | `app-note-line` with `shorter`                                                          | `src/components/brews/note-line/`                             |

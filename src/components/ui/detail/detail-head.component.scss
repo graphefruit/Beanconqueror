@@ -71,6 +71,11 @@ p {
   margin-block-start: var(--bq-space-1);
 }
 
+:host(.quiet) h2 {
+  font-weight: 500;
+  color: var(--bq-text-secondary);
+}
+
 // Too narrow for a word of the name: the name takes the width.
 :host(.bare) {
   .lead {

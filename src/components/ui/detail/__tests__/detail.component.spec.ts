@@ -19,7 +19,13 @@ import { DetailHeadComponent } from '../detail-head.component';
       (edit)="edits = edits + 1"
     />
     <div [style.width.px]="width()">
-      <app-detail-head [name]="name()" [typing]="typing()" [lines]="lines">
+      <app-detail-head
+        [name]="name()"
+        [typing]="typing()"
+        [quiet]="quiet()"
+        [ofForm]="ofForm()"
+        [lines]="lines"
+      >
         <span bqLead class="tile" style="display: block; width: 40px"></span>
         <span bqRating class="stars">★ 4</span>
         <button bqMarks type="button" class="heart">Favourite</button>
@@ -33,6 +39,8 @@ class HostComponent {
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
   public readonly typing = signal(false);
+  public readonly quiet = signal(false);
+  public readonly ofForm = signal(false);
   public readonly lines = [
     ['The Barn', { text: 'Frozen', sign: 'frozen' as const }],
   ];
@@ -152,6 +160,26 @@ describe('detail building blocks', () => {
     expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
+  });
+
+  it('has no heading in a form, and a name that stands in for one is quiet', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    const name = (fixture.nativeElement as HTMLElement).querySelector('h2');
+    const head = name.closest<HTMLElement>('app-detail-head');
+    head.style.setProperty('--bq-text-primary', 'rgb(1, 2, 3)');
+    head.style.setProperty('--bq-text-secondary', 'rgb(4, 5, 6)');
+    const look = () => {
+      const { color, fontWeight } = getComputedStyle(name);
+      return [name.getAttribute('role'), color, fontWeight];
+    };
+    expect(look()).toEqual([null, 'rgb(1, 2, 3)', '600']);
+
+    fixture.componentInstance.ofForm.set(true);
+    fixture.componentInstance.quiet.set(true);
+    await fixture.whenStable();
+
+    expect(look()).toEqual(['presentation', 'rgb(4, 5, 6)', '500']);
   });
 
   it('keeps no place for marks that there are none of', async () => {

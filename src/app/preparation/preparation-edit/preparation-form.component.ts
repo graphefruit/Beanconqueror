@@ -13,11 +13,13 @@ import {
   OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   form,
   FormField,
   provideSignalFormsConfig,
+  required,
   requiredError,
   validate,
 } from '@angular/forms/signals';
@@ -28,14 +30,19 @@ import {
   IonHeader,
   IonIcon,
   IonItem,
-  IonList,
   IonRadio,
   IonRadioGroup,
   IonTextarea,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, flashOutline } from 'ionicons/icons';
+import {
+  basketOutline,
+  chevronDownOutline,
+  closeOutline,
+  documentTextOutline,
+  listOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -45,20 +52,26 @@ import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
+import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
 import {
   ChoiceMultiSheetComponent,
   MultiChoiceResult,
 } from '../../../components/ui/choice-multi-sheet/choice-multi-sheet.component';
+import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
 import {
   ChoiceOption,
   CHOSEN_ROLE,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
+import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
-import { OneLineDirective } from '../../../directive/one-line.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
@@ -86,6 +99,7 @@ import {
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
+  prefilledText,
   PreparationDraft,
   preparationDraft,
   presetFieldSummary,
@@ -97,7 +111,7 @@ import {
   toolLayout,
   toolSheet,
   toolSuggestions,
-  toolSummaryText,
+  toolSummaryTexts,
   withChosenTools,
   withOwnFields,
   withPreset,
@@ -142,6 +156,9 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   PREPARATION_STYLE_TYPE.PERCOLATION,
 ];
 
+/** Id of the title of the form, which names its column beside the list. */
+export const PREPARATION_FORM_TITLE = 'preparation-form-title';
+
 /** The names of the fields, as the brew form shows them. */
 const FIELD_LABELS = new OrderBrewParameter();
 
@@ -157,7 +174,7 @@ const FIELD_LABELS = new OrderBrewParameter();
 @Component({
   selector: 'app-preparation-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [
     provideSignalFormsConfig({
       classes: {
@@ -167,7 +184,6 @@ const FIELD_LABELS = new OrderBrewParameter();
     }),
   ],
   imports: [
-    OneLineDirective,
     NgTemplateOutlet,
     TranslatePipe,
     HeaderComponent,
@@ -175,12 +191,17 @@ const FIELD_LABELS = new OrderBrewParameter();
     FormField,
     PhotoAddComponent,
     MultiChipGroupComponent,
+    CellComponent,
+    CellGridComponent,
+    ChoiceRowComponent,
+    DetailHeadComponent,
+    NoteCardComponent,
+    ThumbComponent,
     IonButton,
     IonContent,
     IonHeader,
     IonIcon,
     IonItem,
-    IonList,
     IonRadio,
     IonRadioGroup,
     IonTextarea,
@@ -238,6 +259,7 @@ export class PreparationFormComponent implements OnInit {
   public readonly hideToastMessage = input(false);
   /** The form is done, `true` when it saved. */
   public readonly closed = output<boolean>();
+  protected readonly titleId = PREPARATION_FORM_TITLE;
 
   protected readonly mode = computed<'new' | 'edit' | 'copy'>(() =>
     this.copyOf() ? 'copy' : this.preparation() ? 'edit' : 'new',
@@ -273,6 +295,7 @@ export class PreparationFormComponent implements OnInit {
   );
   protected readonly draft = linkedSignal(() => this.initialDraft());
   protected readonly prepForm = form(this.draft, (path) => {
+    required(path.name);
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
     );
@@ -327,8 +350,11 @@ export class PreparationFormComponent implements OnInit {
   protected readonly toolsAsRow = computed(
     () => toolLayout(this.chips().length) === 'row',
   );
-  protected readonly toolsValue = computed(() =>
-    toolSummaryText(this.draft().tools, this.suggestions(), this.t),
+  protected readonly toolTexts = computed(() =>
+    toolSummaryTexts(this.draft().tools, this.suggestions(), this.t),
+  );
+  protected readonly noTools = computed(
+    () => !this.chips().some((chip) => chip.pressed),
   );
   /** By tool of the stored method, the brews made with it. */
   private readonly storedUses = computed(() => {
@@ -341,9 +367,31 @@ export class PreparationFormComponent implements OnInit {
       : new Map<string, number>();
   });
 
-  protected readonly picture = computed(() =>
-    preparationPicture(this.draft().type),
+  protected readonly large = largeTextOfApp();
+  protected readonly head = viewChild.required(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
+  /** A field of words has the focus: the name in the head keeps to one line. */
+  protected readonly typing = signal(false);
+  protected readonly name = computed(() => this.draft().name.trim());
+  /** The first photo, which the photo field tells of as it changes. */
+  protected readonly cover = linkedSignal<string | undefined>(
+    () => this.photos().attachments[0],
   );
+  protected readonly picture = computed(() => ({
+    ...preparationPicture(this.draft().type),
+    photo: this.cover(),
+  }));
+  /** "V60 · Pour-over", without the type where the name says it. */
+  protected readonly headLines = computed(() => [
+    [
+      ...(['', this.typeName()].includes(this.name()) ? [] : [this.typeName()]),
+      this.styleName(),
+    ],
+  ]);
+  protected readonly nameMissing = computed(() => {
+    const name = this.prepForm.name();
+    return name.touched() && name.invalid();
+  });
   protected readonly typeName = computed(
     () => this.translate.instant(typeNameKey(this.draft().type)) as string,
   );
@@ -377,51 +425,56 @@ export class PreparationFormComponent implements OnInit {
     return parts.join(', ');
   });
   protected readonly title = computed(() =>
-    this.mode() === 'new'
-      ? 'PREPARATION_FORM_NEW_TITLE'
-      : 'PREPARATION_FORM_EDIT_TITLE',
+    this.mode() === 'new' ? 'ADD_PREPARATION' : 'PREPARATION_FORM_EDIT_TITLE',
   );
 
   /** The rows of "What do you record?": each preset with its fields. */
   protected readonly presets = computed(() => {
-    const style = this.draft().style_type;
+    const { style_type, preset: chosen, fields } = this.draft();
     const template = this.settings.settings();
     return CAPTURE_PRESETS.map((preset) => {
-      const title = this.t(`PREPARATION_FORM_PRESET_${preset.toUpperCase()}`);
-      const count = this.t('PREPARATION_FORM_PRESET_COUNT', {
-        count: presetFieldSummary(preset, style, template).inForm,
-      });
-      return { value: preset, title, count, say: `${title}, ${count}` };
+      const name = this.t(`PREPARATION_FORM_PRESET_${preset.toUpperCase()}`);
+      const adjusted = preset === chosen && fields !== undefined;
+      const { inForm } = adjusted
+        ? this.ofDraft()
+        : presetFieldSummary(preset, style_type, template);
+      return {
+        value: preset,
+        title: adjusted
+          ? this.t('PREPARATION_FORM_PRESET_ADJUSTED', { preset: name })
+          : name,
+        count: this.t('PREPARATION_FORM_PRESET_COUNT', { count: inForm }),
+        say: this.t(
+          adjusted
+            ? 'PREPARATION_FORM_PRESET_ADJUSTED_SCREEN_READER'
+            : 'PREPARATION_FORM_PRESET_SCREEN_READER',
+          { presetName: name, fieldCount: inForm },
+        ),
+      };
     });
   });
 
-  /** "Fields and hints" below the chosen preset: its fields and the preset ones. */
-  protected readonly overview = computed(() => {
-    const summary = draftFieldSummary(this.draft(), this.settings.settings());
-    const prefilled = summary.prefilled.length;
-    const counts = this.t(
-      prefilled > 0
-        ? 'PREPARATION_FORM_FIELDS_SUMMARY'
-        : 'PREPARATION_FORM_FIELDS_SUMMARY_NONE',
-      { count: summary.inForm, prefilled },
-    );
-    const names = summary.prefilled
-      .map((key) => this.t(FIELD_LABELS.getLabel(key)))
-      .join(', ');
-    const title = this.t('PREPARATION_DETAIL_FIELDS_SECTION');
-    const opens = this.t('PREPARATION_FORM_FIELDS_OPENS', { name: title });
-    return {
-      counts,
-      names,
-      say: names
-        ? `${title}, ${counts}: ${names}. ${opens}`
-        : `${title}, ${counts}. ${opens}`,
-    };
-  });
+  /** What the new method records as it stands. */
+  private readonly ofDraft = computed(() =>
+    draftFieldSummary(this.draft(), this.settings.settings()),
+  );
+  /** Below the presets: what of it a new brew takes over. */
+  protected readonly prefilled = computed(() =>
+    prefilledText(
+      this.ofDraft().prefilled.map((key) => this.t(FIELD_LABELS.getLabel(key))),
+      this.t,
+    ),
+  );
 
   /** "14 of 25 in the form", or "As template". */
   protected readonly fieldsValue = computed(() => {
-    const method = this.stored() ?? this.base();
+    const { fields, style_type } = this.draft();
+    const method = {
+      ...(this.stored() ?? this.base()),
+      // Of a copy, as changed on their page.
+      ...fields,
+      style_type,
+    };
     const summary = ownFieldSummary(method, this.settings.settings());
     return summary === undefined
       ? (this.translate.instant('PREPARATION_FORM_FIELDS_TEMPLATE') as string)
@@ -478,22 +531,31 @@ export class PreparationFormComponent implements OnInit {
     closed: this.closed,
     photos: () => this.photos(),
   });
+  /** Beside the list: its title and headings are a level lower. */
+  protected readonly inPane = !this.equipment.hostModal;
+  protected readonly sectionLevel = this.inPane ? 3 : null;
   protected readonly saving = this.equipment.saving;
   protected readonly saved = this.equipment.saved;
 
   public constructor() {
-    addIcons({ closeOutline, flashOutline });
-    // Beside the type grid the form is no modal of its own, so nothing
-    // moves the focus to it.
+    addIcons({
+      basketOutline,
+      chevronDownOutline,
+      closeOutline,
+      documentTextOutline,
+      listOutline,
+    });
+    // In place of the type grid or beside the list the form is no modal of
+    // its own, so nothing moves the focus to it.
     afterNextRender(() => {
-      if (this.mode() === 'new') {
-        void this.focusStart();
+      if (this.mode() === 'new' || this.inPane) {
+        this.focusStart();
       }
     });
   }
 
   public ionViewDidEnter(): void {
-    void this.focusStart();
+    this.focusStart();
   }
 
   public ngOnInit(): void {
@@ -505,20 +567,19 @@ export class PreparationFormComponent implements OnInit {
   }
 
   /** The title; a copy selects its whole name, to be typed over. */
-  private async focusStart(): Promise<void> {
+  private focusStart(): void {
     if (this.mode() === 'copy') {
-      const field =
-        this.host.nativeElement.querySelector<HTMLIonTextareaElement>(
-          '#preparation-form-name',
-        );
-      await field?.setFocus();
-      (await field?.getInputElement())?.select();
+      const field = this.host.nativeElement.querySelector<HTMLTextAreaElement>(
+        '#preparation-form-name textarea',
+      );
+      field?.focus();
+      field?.select();
       return;
     }
     // In place of the type grid it is still hidden until Ionic has drawn its head.
     focusWhenShown(
       this.host.nativeElement.querySelector<HTMLElement>(
-        '#preparation-form-title',
+        `#${PREPARATION_FORM_TITLE}`,
       ),
     );
   }
@@ -526,6 +587,19 @@ export class PreparationFormComponent implements OnInit {
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
     return this.equipment.guard.confirmDismiss();
+  }
+
+  /** Beside the list: whether another method may replace the form. */
+  public confirmLeave(): Promise<boolean> {
+    return this.equipment.guard.confirmLeave();
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
+  }
+
+  protected followTyping({ target }: FocusEvent): void {
+    this.typing.set((target as Element).matches('textarea'));
   }
 
   protected toggleTool(name: string): void {
@@ -727,18 +801,22 @@ export class PreparationFormComponent implements OnInit {
 
   /**
    * The fields of a stored method, whose dialog saves them itself; while
-   * adding, those of the new method, which the dialog changes in place and
-   * "Save" stores.
+   * adding or copying, those of the new method, which the dialog changes in
+   * place and "Save" stores.
    */
   protected async editFields(): Promise<void> {
-    if (this.mode() === 'new') {
+    if (this.mode() !== 'edit') {
       const adding = toLegacyPreparation(
         savedPreparation(this.draft(), this.base(), this.settings.settings()),
       );
       const opened = ownFieldsOf(adding);
       await this.uiPreparationHelper.editCustomParameters(adding, adding);
       this.draft.update((draft) => withOwnFields(draft, adding, opened));
-      this.focusRow('preparation-form-overview');
+      this.focusRow(
+        this.mode() === 'new'
+          ? 'preparation-form-overview'
+          : 'preparation-form-fields',
+      );
       return;
     }
     const stored = this.stored();

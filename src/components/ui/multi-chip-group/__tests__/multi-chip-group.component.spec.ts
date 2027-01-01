@@ -13,10 +13,9 @@ describe('MultiChipGroupComponent', () => {
   ];
   const line = () =>
     host().querySelector<HTMLElement>('[aria-label="Suggestions for V60"]');
-  const shownSuggestions = () =>
-    [...(line()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-      .filter((button) => !button.hidden)
-      .map((button) => button.getAttribute('aria-label'));
+  const suggested = () => [
+    ...(line()?.querySelectorAll<HTMLButtonElement>('button') ?? []),
+  ];
 
   function suggest(names: string[], width: string): void {
     host().style.display = 'block';
@@ -43,25 +42,25 @@ describe('MultiChipGroupComponent', () => {
     fixture.detectChanges();
   });
 
-  it('has the add chip first and toggle chips after it, named by the heading of the page alone', () => {
+  it('has toggle chips and the add chip last, named by the heading of the page alone', () => {
     // A group of its own would say "Accessories" a second time.
     expect(host().querySelector('[role="group"]')).toBeNull();
     expect(host().querySelector('[aria-label]')).toBeNull();
     expect(buttons().map((chip) => chip.textContent?.trim())).toEqual([
-      'Add accessory',
       'Paper',
       'Melodrip',
+      'Add accessory',
     ]);
     expect(buttons().map((chip) => chip.getAttribute('aria-pressed'))).toEqual([
-      null,
       'true',
       'false',
+      null,
     ]);
   });
 
   it('marks a chosen chip with a tick as well as its pressed state', () => {
     expect(buttons().map((chip) => chip.querySelector('svg') !== null)).toEqual(
-      [true, true, false],
+      [true, false, true],
     );
   });
 
@@ -69,46 +68,48 @@ describe('MultiChipGroupComponent', () => {
     expect(host().querySelectorAll('[role="group"]').length).toBe(0);
   });
 
-  it('suggests up to three tools in one named line above the chips', () => {
+  it('suggests up to three tools under their label, between the chips and the one to add', () => {
     suggest(['Kettle', 'Cloth', 'Scale', 'Timer'], '600px');
 
-    expect(line()?.compareDocumentPosition(buttons()[0])).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(shownSuggestions()).toEqual([
+    expect(buttons().map((chip) => chip.textContent?.trim())).toEqual([
+      'Paper',
+      'Melodrip',
+      'Kettle',
+      'Cloth',
+      'Scale',
+      'Add accessory',
+    ]);
+    expect(suggested().map((chip) => chip.getAttribute('aria-label'))).toEqual([
       'Add Kettle',
       'Add Cloth',
       'Add Scale',
     ]);
-  });
-
-  // The label quietly above, so the line keeps its width for up to
-  // three suggestions; what runs past its end is clipped.
-  it('shows its label above the suggestions and fits two in a narrow line', () => {
-    suggest(['Paper filter', 'Metal filter'], '320px');
-    const label = line().querySelector<HTMLElement>('.suggest-label');
-
-    expect(shownSuggestions()).toEqual([
-      'Add Paper filter',
-      'Add Metal filter',
-    ]);
-    expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      line().querySelector('button').getBoundingClientRect().top,
+    const label = host()
+      .querySelector('.suggest-label')
+      .getBoundingClientRect();
+    expect(label.top).toBeGreaterThanOrEqual(
+      buttons()[1].getBoundingClientRect().bottom,
     );
-    expect(getComputedStyle(line()).overflow).toBe('hidden');
+    expect(label.bottom).toBeLessThanOrEqual(
+      suggested()[0].getBoundingClientRect().top,
+    );
+    // They share their lines with the chip to add.
+    expect(buttons()[5].getBoundingClientRect().top).toBe(
+      suggested()[2].getBoundingClientRect().top,
+    );
   });
 
-  it('leaves out the suggestions that do not fit into the line', () => {
-    suggest(['Kettle', 'A very long name of a pouring kettle'], '240px');
+  it('wraps what does not fit into a line, and a name longer than one', () => {
+    suggest(['Kettle', 'A very long name of a pouring kettle'], '200px');
 
-    expect(shownSuggestions()).toEqual(['Add Kettle']);
-    expect(line()?.hidden).toBeFalse();
-  });
-
-  it('leaves out the line when no suggestion fits', () => {
-    suggest(['A very long name of a pouring kettle'], '120px');
-
-    expect(line()?.hidden).toBeTrue();
+    const { right } = host().getBoundingClientRect();
+    for (const chip of suggested()) {
+      expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(right);
+      expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+    }
+    expect(suggested()[1].getBoundingClientRect().top).toBeGreaterThan(
+      suggested()[0].getBoundingClientRect().top,
+    );
   });
 
   it('reports a taken suggestion and moves the focus to its chip', () => {
@@ -130,8 +131,8 @@ describe('MultiChipGroupComponent', () => {
   });
 
   it('reports a tapped chip and the add chip', () => {
+    buttons()[1].click();
     buttons()[2].click();
-    buttons()[0].click();
 
     expect(toggled).toEqual(['Melodrip']);
     expect(added).toBe(1);

@@ -68,10 +68,12 @@ export class ThumbComponent {
   /** Path of the first photo of the entry. */
   public readonly photo = input<string | undefined>(undefined);
   /**
-   * 40, 48 in a row, 76 in the head of a page (a drawing 96), 84 at the edge of a
-   * card, which sets the measures there (`app-list-row leadFill`).
+   * 40, 48 in a row, 76 in the head of a page (a drawing 96) and always in that of a
+   * form, 84 at the edge of a card, which sets the measures there (`app-list-row leadFill`).
    */
-  public readonly size = input<'small' | 'row' | 'head' | 'edge'>('small');
+  public readonly size = input<'small' | 'row' | 'head' | 'form' | 'edge'>(
+    'small',
+  );
   /** As large as its place, which rounds its corners, e.g. in a strip of pictures. */
   public readonly fill = input(false, { transform: booleanAttribute });
   /** Among many pictures: `image` is loaded once it comes near the screen. */

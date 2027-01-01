@@ -10,6 +10,7 @@ import {
   draftFieldSummary,
   newPreparationDraft,
   ownFieldsOf,
+  prefilledText,
   PreparationDraft,
   preparationDraft,
   presetFields,
@@ -27,7 +28,7 @@ import {
   toolSheetSections,
   toolSuggestions,
   toolSummary,
-  toolSummaryText,
+  toolSummaryTexts,
   unstoredTools,
   withChosenTools,
   withOwnFields,
@@ -362,24 +363,42 @@ describe('toolLayout and toolSummary', () => {
   });
 });
 
-describe('toolSummaryText', () => {
-  it('names up to three chosen tools of the row', () => {
+describe('toolSummaryTexts', () => {
+  it('counts the chosen tools of the row, and names up to three', () => {
     const tools = [
       tool('Basket', 'a'),
       tool('Leveler', 'b', true),
       tool('WDT', 'c'),
     ];
 
-    expect(toolSummaryText(tools, ['Dosing cup'], t)).toBe(
-      'PREPARATION_FORM_TOOLS_SUMMARY {"chosen":2,"offered":4,"names":"Basket, WDT"}',
-    );
+    expect(toolSummaryTexts(tools, ['Dosing cup'], t)).toEqual({
+      count: 'PREPARATION_FORM_TOOLS_COUNT {"chosen":2,"offered":4}',
+      names: 'Basket, WDT',
+    });
   });
 
   it('ends with "…" after three names', () => {
     const tools = ['A', 'B', 'C', 'D'].map((name) => tool(name, name));
 
-    expect(toolSummaryText(tools, [], t)).toBe(
-      'PREPARATION_FORM_TOOLS_SUMMARY {"chosen":4,"offered":4,"names":"A, B, C …"}',
+    expect(toolSummaryTexts(tools, [], t).names).toBe('A, B, C …');
+  });
+
+  it('has no names where none is chosen', () => {
+    expect(toolSummaryTexts([tool('WDT', 'a', true)], [], t)).toEqual({
+      count: 'PREPARATION_FORM_TOOLS_COUNT {"chosen":0,"offered":1}',
+      names: '',
+    });
+  });
+});
+
+describe('prefilledText', () => {
+  it('names up to three fields and counts more', () => {
+    expect(prefilledText([], t)).toBe('PREPARATION_FORM_PREFILLED_NONE');
+    expect(prefilledText(['Grinder', 'Grind size', 'Dose'], t)).toBe(
+      'PREPARATION_FORM_PREFILLED_NAMES {"names":"Grinder, Grind size, Dose"}',
+    );
+    expect(prefilledText(['A', 'B', 'C', 'D'], t)).toBe(
+      'PREPARATION_FORM_PREFILLED_COUNT {"count":4}',
     );
   });
 });

@@ -5724,5 +5724,14 @@
         "WAITS_FOR_N_BOTH": "Stell die Mühle auf N, dann gehen Drehzahl und Bohnenzufuhr hin.",
         "WAITS_FOR_N_SPEED": "Stell die Mühle auf N, dann geht die Drehzahl hin.",
         "WAITS_FOR_N_FEED": "Stell die Mühle auf N, dann geht die Bohnenzufuhr hin."
-    }
+    },
+    "FORM_NAME_PLACEHOLDER": "Füge einen Namen hinzu",
+    "PREPARATION_FORM_TYPE_AND_STYLE": "Typ und Zubereitungsart",
+    "PREPARATION_FORM_PRESET_ADJUSTED": "{{preset}}, angepasst",
+    "PREPARATION_FORM_PRESET_SCREEN_READER": "{{presetName}}, {{fieldCount}} Felder",
+    "PREPARATION_FORM_PRESET_ADJUSTED_SCREEN_READER": "{{presetName}}, angepasst, {{fieldCount}} Felder",
+    "PREPARATION_FORM_PREFILLED_NONE": "Nichts vorbelegt",
+    "PREPARATION_FORM_PREFILLED_NAMES": "Vorbelegt: {{names}}",
+    "PREPARATION_FORM_PREFILLED_COUNT": "{{count}} davon vorbelegt",
+    "PREPARATION_FORM_TOOLS_COUNT": "{{chosen}} von {{offered}}"
 }

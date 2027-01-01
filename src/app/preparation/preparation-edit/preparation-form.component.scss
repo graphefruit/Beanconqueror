@@ -1,175 +1,95 @@
-// The rows open a dialog or a page: the button fills its row, which keeps
-// the card's inset; the line between rows runs across the card.
-.navrow {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-3);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--bq-space-2) 0;
-  border: 0;
-  background: none;
-  color: var(--bq-text-primary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+.picture {
+  animation: comes var(--motion-base) var(--motion-ease);
 }
 
-.navrow:focus-visible {
-  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-  outline-offset: calc(-1 * var(--bq-focus-ring-width));
-}
-
-.navrow.static {
-  cursor: default;
-}
-
-.tt {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--bq-text-gap);
-  min-width: 0;
-}
-
-.label {
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: var(--bq-leading-heading);
-}
-
-.value {
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.chev {
-  flex: none;
-  width: 1.25em;
-  height: 1.25em;
-  fill: none;
-  stroke: var(--bq-text-primary);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-:host-context([dir='rtl']) .chev {
-  transform: scaleX(-1);
-}
-
-.lead-icon {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--bq-text-primary);
-}
-
-// The first card keeps 12 off the head, like every card after a head.
-ion-content > ion-list.type-rows:first-child {
-  margin-top: var(--bq-space-3);
-}
-
-// Type and style read as fields: the name above in small, the value below,
-// both at one edge behind the picture of the type.
-.type-rows {
-  .label {
-    font-size: var(--bq-type-caption);
-    font-weight: 400;
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
+@keyframes comes {
+  from {
+    opacity: 0;
   }
-
-  .value {
-    font-size: var(--bq-type-body);
-    line-height: var(--bq-leading-body);
-    color: var(--bq-text-primary);
-  }
-
-  // A second line below the value, e.g. which scale the style connects.
-  .meta {
-    font-size: var(--bq-type-caption);
-    line-height: var(--bq-leading-caption);
-    color: var(--bq-text-secondary);
-  }
-}
-
-ion-list.bq-rows.type-rows ion-item.after-tile {
-  --padding-start: calc(var(--bq-card-pad) + 40px + var(--bq-space-3));
-}
-
-.gap {
-  height: var(--bq-space-3);
 }
 
 .intro {
-  hyphens: manual;
+  margin-block-start: var(--bq-card-gap);
+}
+
+.quiet,
+.scale {
   margin: 0;
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
-  font-size: var(--bq-type-caption);
+  hyphens: manual;
+  overflow-wrap: break-word;
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-// A field on the page gutter.
-.field {
-  padding: var(--bq-space-3) var(--bq-gutter) 0;
+.quiet {
+  font-size: var(--bq-type-group);
 }
 
-.tools {
-  padding: 0 var(--bq-gutter);
+// Below the style, whose scale it is.
+.scale {
+  margin-block-start: calc(var(--bq-space-1) * -2);
+  margin-inline-start: calc(50% + var(--bq-field-gap) / 2);
+  font-size: var(--bq-type-caption);
 }
 
-.tools-head {
-  display: flex;
-  // At large text the button moves below the heading instead of being cut off.
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--bq-space-3);
-
-  .bq-section-title {
-    padding-inline: 0;
-  }
+:host(.bq-large) .scale {
+  margin-inline-start: 0;
 }
 
-ion-list.tools-row,
-ion-list.fields-row {
-  margin-top: var(--bq-space-4);
+.quiet + .bq-rows {
+  margin-block-start: calc(var(--bq-space-1) * 1.5);
 }
 
-ion-list.fields-row {
-  margin-top: var(--bq-space-3);
-}
-
-// "What do you record?": asked once, its rows with their fields.
-.capture {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+// Lines between the presets only, from edge to edge of the fields; the one below them
+// runs across the card.
+.presets.bq-rows {
+  border-block-start: 0;
 
   ion-item {
-    --min-height: 56px;
+    --min-height: var(--bq-row-height);
   }
 
-  // Lines break between whole words: "10 fields" stays together.
-  ion-radio {
-    padding-block: var(--bq-space-1);
-    hyphens: manual;
-
-    &::part(label) {
-      margin-block: 0;
-      margin-inline-start: var(--bq-space-3);
-      white-space: normal;
-    }
+  ion-item:not(:last-child) {
+    --padding-end: var(--bq-section-pad);
+    --inner-padding-end: 0;
+    --border-width: 0;
+    --inner-border-width: 0 0 1px;
   }
+}
+
+// Name and number of fields at the two ends of the row, the number below where both
+// do not fit.
+ion-radio {
+  --border-width: var(--bq-control-border-width);
+  --color: var(--bq-border-field);
+  --color-checked: var(--bq-action-primary);
+  width: 100%;
+  padding-block: var(--bq-space-1);
+  hyphens: manual;
+
+  &::part(label) {
+    flex: 1;
+    margin-block: 0;
+    margin-inline: var(--bq-space-3) 0;
+    white-space: normal;
+  }
+
+  &::part(container) {
+    width: calc(var(--bq-space-1) * 5.5);
+    height: calc(var(--bq-space-1) * 5.5);
+  }
+}
+
+.preset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--bq-space-3);
 }
 
 .preset-title {
-  font-weight: 700;
+  flex: 1 1 auto;
+  font-weight: 600;
   line-height: var(--bq-leading-heading);
 }
 
@@ -178,47 +98,23 @@ ion-list.fields-row {
   color: var(--bq-text-secondary);
 }
 
-// Indented to the text of the presets: it belongs to the chosen one. Named
-// with the list, as the rows of bq-rows set their start as well.
-ion-list.bq-rows ion-item.overview {
-  --padding-start: calc(var(--bq-card-pad) + 1.25em + var(--bq-space-3));
-}
-
-.overview {
-  hyphens: manual;
-
-  .value {
-    overflow-wrap: break-word;
-  }
-
-  .navrow {
-    min-height: 56px;
-  }
-
-  .overview-label {
-    font-size: var(--bq-type-body);
-    line-height: var(--bq-leading-heading);
-  }
-
-  // Names are never split inside a word.
-  .names {
-    hyphens: manual;
-    overflow-wrap: break-word;
-  }
-}
-
-.machine-note {
+.machine {
   margin: 0;
-  padding: var(--bq-space-3) 0;
+  padding: var(--bq-space-3) var(--bq-section-pad);
 }
 
-// The photos fill their card, without a line below.
-.photo-row {
-  --border-width: 0;
-  --inner-border-width: 0;
+.machine-name,
+.machine-next {
+  display: block;
+}
 
-  photo-add {
-    width: 100%;
-    padding: var(--bq-space-3) 0 var(--bq-space-2);
-  }
+.machine-name {
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+}
+
+.machine-next {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
 }
