@@ -32,6 +32,7 @@
 
 .when {
   display: block;
+  margin-block-start: calc(var(--bq-space-1) / 2);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

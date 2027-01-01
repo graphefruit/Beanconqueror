@@ -34,16 +34,22 @@ export function preparationDetailTexts() {
   };
 
   /**
-   * A rating as stars, or as points on a scale that is none of five stars; `said` is
-   * the key of its sentence.
+   * A rating as stars, or as points on a scale that is none of five stars; `said` has
+   * the key of the sentence for each.
    */
-  const stars = (value: number, said: string): CardRating => {
+  const stars = (
+    value: number,
+    said: { readonly stars: string; readonly points: string },
+  ): CardRating => {
     const { brew_rating: max, brew_rating_steps: steps } = settings();
     const shown = ratingDisplay(value, max, steps, language());
     return {
       label: '',
       shown: shown.text,
-      spoken: t(said, { rating: shown.number, max }),
+      spoken: t(shown.stars ? said.stars : said.points, {
+        rating: shown.number,
+        max,
+      }),
       stars:
         shown.stars && !shown.over
           ? { share: value / max, number: shown.number }

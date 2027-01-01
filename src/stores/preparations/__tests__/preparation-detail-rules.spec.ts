@@ -345,9 +345,11 @@ describe('detailMachine', () => {
       type: PreparationDeviceType.SANREMO_YOU,
       bluetooth: false,
       state: 'standby',
+      switchable: true,
       switchOn: true,
     });
     expect(detailMachine(sanremo, 'on')?.switchOn).toBeFalse();
+    expect(detailMachine(sanremo, 'checking')?.switchable).toBeTrue();
     expect(detailMachine(sanremo, 'checking')?.state).toBeUndefined();
     expect(detailMachine(sanremo, 'offline')?.state).toBe('offline');
   });
@@ -357,10 +359,15 @@ describe('detailMachine', () => {
       detailMachine(machine(PreparationDeviceType.SANREMO_YOU, true), 'off')
         ?.switchOn,
     ).toBeFalse();
+    expect(
+      detailMachine(machine(PreparationDeviceType.SANREMO_YOU, true), 'off')
+        ?.switchable,
+    ).toBeFalse();
     expect(detailMachine(machine(PreparationDeviceType.MOVE2), 'off')).toEqual({
       type: PreparationDeviceType.MOVE2,
       bluetooth: true,
       state: undefined,
+      switchable: false,
       switchOn: false,
     });
   });

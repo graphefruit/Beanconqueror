@@ -54,8 +54,15 @@ app-value-row.values {
   vertical-align: -1px;
 }
 
-.switch-on {
+.switch-on,
+.switch-room {
   flex: none;
+}
+
+.switch-room {
+  display: inline-flex;
+  align-items: center;
+  visibility: hidden;
 }
 
 // At the end of the heading, its words nearly as far from the edge as the values below.

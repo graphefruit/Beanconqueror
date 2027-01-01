@@ -97,20 +97,30 @@
   }
 
   .bq-card-value {
+    grid-row: 1;
+  }
+
+  .bq-card-value + .bq-card-value {
+    padding-inline-start: calc(var(--bq-space-2) + var(--bq-space-1) / 4);
+    border-inline-start: 1px solid var(--bq-card-line);
+  }
+
+  .joint {
+    font-size: 0.8em;
+  }
+}
+
+// The name stays below its value where the places stand below each other, too.
+:host(.below) {
+  .bq-card-value {
     flex-direction: column-reverse;
     justify-content: flex-end;
-    grid-row: 1;
 
     &.text .bq-card-value-text {
       padding-block-start: 0.2rem;
       font-size: var(--bq-type-group);
       font-weight: 600;
     }
-  }
-
-  .bq-card-value + .bq-card-value {
-    padding-inline-start: calc(var(--bq-space-2) + var(--bq-space-1) / 4);
-    border-inline-start: 1px solid var(--bq-card-line);
   }
 
   .figure {
@@ -123,8 +133,32 @@
   }
 }
 
+// Numbers keep clear of the line that follows; words wrap.
+:host(.places.stackable) {
+  .bq-card-value:not(:last-child) {
+    padding-inline-end: var(--bq-space-1);
+  }
+
+  // Each has a column of its own, also while it is measured from below each other.
+  .bq-card-value.bq-card-value {
+    grid-column: auto;
+  }
+
+  .bq-card-value.bq-card-value > * {
+    overflow: visible;
+  }
+
+  .bq-card-value.bq-card-value > :not(.figure) {
+    white-space: normal;
+  }
+
+  .bq-card-value.bq-card-value > .figure {
+    white-space: nowrap;
+  }
+}
+
 @container (width < 17.5em) {
-  :host(.places) .figure {
+  :host(.places.below) .figure {
     font-size: var(--bq-type-lead);
   }
 }
@@ -232,6 +266,10 @@
 :host(.list) .bq-card-values {
   display: flex;
   flex-direction: column;
+}
+
+:host(.below.list) .bq-card-values {
+  gap: var(--bq-space-1);
 }
 
 :host(.brief.list) .bq-card-values {

@@ -81,6 +81,7 @@ import { preparationDetailTexts } from './preparation-detail-texts';
         </div>
         <app-card-values
           aria-hidden="true"
+          stackable
           [places]="3"
           [values]="card().values"
         />
@@ -116,10 +117,10 @@ export class PreparationSuccessComponent {
       this.preparation().name,
     ].filter((part) => part !== '');
     const values = [this.recipe(facts), this.time(facts), this.grind(facts)];
-    const rating = this.texts.stars(
-      facts.rating,
-      'PREPARATION_DETAIL_RATING_SAY',
-    );
+    const rating = this.texts.stars(facts.rating, {
+      stars: 'PREPARATION_DETAIL_RATING_SAY',
+      points: 'PREPARATION_DETAIL_SUCCESS_RATING_POINTS_SCREEN_READER',
+    });
     return {
       bean,
       when: when.join(' · '),

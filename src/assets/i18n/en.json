@@ -472,7 +472,6 @@
     "PREPARATION_DETAIL_MACHINE_SETTINGS_HINT": "Lag, address, test",
     "PREPARATION_DETAIL_TOOLS": "Accessories",
     "PREPARATION_DETAIL_TOOLS_MANAGE": "Manage",
-    "PREPARATION_DETAIL_TOOLS_MANAGE_SAY": "Manage accessories",
     "PREPARATION_DETAIL_PHOTO_SAY": "Photo 1 of {{count}} of the preparation {{name}}, show full screen",
     "PREPARATION_DETAIL_HEAD_BREWS_ONE": "brew",
     "PREPARATION_DETAIL_HEAD_BREWS_TWO": "brews",
@@ -5909,6 +5908,8 @@
     "PREPARATION_FORM_STYLE_SCALE_SCREEN_READER": "Preparation style, {{styleName}}, Scale {{scaleName}}",
     "PREPARATION_FORM_TOOLS_SCREEN_READER": "{{chosenCount}} of {{offeredCount}}, {{toolNames}}, choose accessories",
     "PREPARATION_FORM_TOOLS_NONE_SCREEN_READER": "{{chosenCount}} of {{offeredCount}}, choose accessories",
+    "PREPARATION_DETAIL_MEAN_POINTS_SCREEN_READER": "mean rating {{rating}} of {{max}}",
+    "PREPARATION_DETAIL_SUCCESS_RATING_POINTS_SCREEN_READER": "rated {{rating}} of {{max}}",
     "PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER": "Manage accessories",
     "WAIT": {
         "EXPORT": "Writing the export …",

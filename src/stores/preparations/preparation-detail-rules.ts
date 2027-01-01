@@ -238,6 +238,8 @@ export interface DetailMachine {
   readonly bluetooth: boolean;
   /** Only for a machine that can be switched, once its state is known. */
   readonly state: MachineState | undefined;
+  /** "Switch on" may come beside it; never for an archived method. */
+  readonly switchable: boolean;
   /** "Switch on" beside a machine in standby; never for an archived method. */
   readonly switchOn: boolean;
 }
@@ -257,13 +259,15 @@ export function detailMachine(
   if (!device?.type || device.type === PreparationDeviceType.NONE) {
     return undefined;
   }
-  const switchable = switchesMachinePower(device);
-  const state = switchable ? machineState(power) : undefined;
+  const hasState = switchesMachinePower(device);
+  const state = hasState ? machineState(power) : undefined;
+  const switchable = hasState && !preparation.finished;
   return {
     type: device.type,
     bluetooth: device.type === PreparationDeviceType.MOVE2,
     state,
-    switchOn: switchable && !preparation.finished && state === 'standby',
+    switchable,
+    switchOn: switchable && state === 'standby',
   };
 }
 

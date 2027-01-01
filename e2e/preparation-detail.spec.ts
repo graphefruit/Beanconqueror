@@ -142,6 +142,23 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   await expectBrewFormOpen(page);
 });
 
+test('an archived method has no foot and keeps the tab bar', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+  await openPreparationDetail(page, PREPARATIONS.archived);
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.archived }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole('contentinfo')
+      .getByRole('button', { name: 'Brew', exact: true }),
+  ).toHaveCount(0);
+  await expect(mainNavItem(page, 'Profile')).toBeVisible();
+});
+
 test('opened from the details of a brew, the method is a dialog that Back closes', async ({
   page,
 }) => {

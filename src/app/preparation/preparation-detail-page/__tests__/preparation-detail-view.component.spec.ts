@@ -242,7 +242,17 @@ describe('PreparationDetailViewComponent', () => {
     expect(root.querySelector('.mean .stars')).toBeNull();
     expect(seen(root.querySelector('.mean'))).toContain('3.8/10');
     expect(text(root.querySelector('.mean .visually-hidden'))).toBe(
-      'mean rating 3.8 of 10 stars',
+      'mean rating 3.8 of 10',
+    );
+  });
+
+  it('says the rating of the last success as points on such a scale', async () => {
+    settings.brew_rating = 10;
+    brews = [brew('b1', TODAY, { rating: 9 })];
+    const root = (await render(v60())).nativeElement as HTMLElement;
+
+    expect(text(group(root, 'success').querySelector('button.open'))).toMatch(
+      /Grind size 24, rated 9 of 10$/,
     );
   });
 

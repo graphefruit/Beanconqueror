@@ -189,6 +189,13 @@ function partsOf(line: string): string[] {
               >
                 {{ 'MACHINE_POWER_ON' | translate }}
               </button>
+            } @else if (row.switchable) {
+              <!-- Keeps the room of the button, so nothing moves as it comes and goes. -->
+              <span
+                class="switch-room bq-outline-pill bq-outline-pill-key"
+                aria-hidden="true"
+                >{{ 'MACHINE_POWER_ON' | translate }}</span
+              >
             }
           </div>
           <ion-list class="bq-rows" lines="full">
@@ -249,7 +256,7 @@ function partsOf(line: string): string[] {
             type="button"
             class="manage"
             [attr.aria-label]="
-              'PREPARATION_DETAIL_TOOLS_MANAGE_SAY' | translate
+              'PREPARATION_FORM_TOOLS_MANAGE_SCREEN_READER' | translate
             "
             (click)="manageTools.emit()"
           >
@@ -379,7 +386,10 @@ export class PreparationDetailViewComponent {
     const mean = this.parts().get('rating');
     return mean === undefined
       ? undefined
-      : this.texts.stars(mean, 'PREPARATION_DETAIL_MEAN_SAY');
+      : this.texts.stars(mean, {
+          stars: 'PREPARATION_DETAIL_MEAN_SAY',
+          points: 'PREPARATION_DETAIL_MEAN_POINTS_SCREEN_READER',
+        });
   });
 
   /** Brews, beans and what was ground for them; nothing for a method never used. */
