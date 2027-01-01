@@ -18,7 +18,7 @@ import type {
   BrewBarMark,
   SaveProgress,
 } from '../../../interfaces/brew/brew-bar';
-import { sentenceOf } from '../../../interfaces/i18n/sentence';
+import { sentenceOf, type Sentence } from '../../../interfaces/i18n/sentence';
 import { appText } from '../../../services/i18n/app-language';
 import { MARK_FIELDS } from './brew-form-bar';
 import { keyTold } from './key-told';
@@ -37,6 +37,7 @@ import type { Told } from './told';
         inverted
         tone="plain"
         [text]="countdownText()"
+        [shorter]="[countdownShort()]"
         [actions]="notYet()"
         (acted)="told.emit({ do: 'notYet' })"
       />
@@ -63,9 +64,10 @@ export class FormFootComponent {
 
   private readonly text = appText();
   protected readonly countdownText = computed(() =>
-    sentenceOf(this.text, 'BREW_SAVE.COUNTDOWN', {
-      seconds: { number: `${this.countdown()}`, unit: '' },
-    }),
+    this.counted('BREW_SAVE.COUNTDOWN'),
+  );
+  protected readonly countdownShort = computed(() =>
+    this.counted('BREW_SAVE.COUNTDOWN_SHORT'),
   );
   /** As many digits as it has begun with. */
   private readonly digits = linkedSignal<number | undefined, number>({
@@ -86,6 +88,11 @@ export class FormFootComponent {
       said: this.text('BREW_SAVE.NOT_YET_SAID'),
     },
   ]);
+
+  private counted(key: string): Sentence {
+    const number = `${this.countdown()}`;
+    return sentenceOf(this.text, key, { seconds: { number, unit: '' } });
+  }
 
   protected press(key: BrewBarAction): void {
     const told = keyTold(key);

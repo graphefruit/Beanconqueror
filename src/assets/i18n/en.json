@@ -1811,6 +1811,7 @@
     },
     "BREW_SAVE": {
         "COUNTDOWN": "Saving brew in {{seconds}}\u00a0s",
+        "COUNTDOWN_SHORT": "Saving in {{seconds}}\u00a0s",
         "COUNTDOWN_SAID_ONE": "The brew is saved in 1 second",
         "COUNTDOWN_SAID_TWO": "The brew is saved in {{count}} seconds",
         "COUNTDOWN_SAID_FEW": "The brew is saved in {{count}} seconds",

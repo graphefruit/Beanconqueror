@@ -115,7 +115,9 @@ describe('the line that counts down to a brew that saves itself', () => {
     document.body.append(element());
     await counts(10);
     const place = () => {
-      const words = [...line().querySelectorAll('app-sentence span')].at(-1);
+      // Behind it are the shorter words for a narrow line.
+      const sentence = line().querySelector('app-sentence');
+      const words = [...sentence.querySelectorAll('span')].at(-1);
       return words.getBoundingClientRect().left;
     };
     const before = place();

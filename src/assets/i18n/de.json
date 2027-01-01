@@ -1811,6 +1811,7 @@
     },
     "BREW_SAVE": {
         "COUNTDOWN": "Brühung wird in {{seconds}}\u00a0s gespeichert",
+        "COUNTDOWN_SHORT": "Speichert in {{seconds}}\u00a0s",
         "COUNTDOWN_SAID_ONE": "Brühung wird in einer Sekunde gespeichert",
         "COUNTDOWN_SAID_TWO": "Brühung wird in {{count}} Sekunden gespeichert",
         "COUNTDOWN_SAID_FEW": "Brühung wird in {{count}} Sekunden gespeichert",
