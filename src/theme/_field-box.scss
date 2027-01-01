@@ -49,7 +49,7 @@
 
 // A text of several lines is quieter than a value.
 @mixin note {
-  font-size: max(var(--bq-type-note), 16px);
+  font-size: var(--bq-type-note);
   font-weight: 400;
   line-height: var(--bq-leading-note);
 }

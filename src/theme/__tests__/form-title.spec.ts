@@ -10,7 +10,7 @@ import { IonToolbar } from '@ionic/angular';
   styleUrls: ['../bq-tokens.scss', '../_bq-blocks.scss'],
   template: `<ion-toolbar class="bq-head"
     ><div class="bq-form-title">
-      <span role="heading">{{ text }}</span>
+      <span role="heading" aria-level="1">{{ text }}</span>
     </div></ion-toolbar
   >`,
 })

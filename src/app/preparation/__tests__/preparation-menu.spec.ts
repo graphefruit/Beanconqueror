@@ -210,10 +210,10 @@ describe('PreparationMenu', () => {
 
     link.switchPower.and.resolveTo(false);
     await menu.run(sanremo, 'TURN_MACHINE_OFF', () => undefined);
-    expect(toast.showErrorToast).toHaveBeenCalledOnceWith(
-      'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
-    );
-    expect(toast.showInfoToast).toHaveBeenCalledTimes(1);
+    expect(toast.showErrorToast.calls.allArgs()).toEqual([
+      ['TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK'],
+    ]);
+    expect(toast.showInfoToast.calls.count()).toBe(1);
     expect(menu.powers().get('p1')).toBe('on');
   });
 

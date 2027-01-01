@@ -494,7 +494,7 @@ $bq-font-stack-base:
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);
   // A note of several lines in a form.
-  --bq-type-note: 1.0625rem;
+  --bq-type-note: max(1.0625rem, 16px);
   // The search in a head, whose row keeps its height.
   --bq-type-head-input: min(var(--bq-type-input), 20px);
   // Bar chrome has a fixed size: the tab bar does not grow and the header
