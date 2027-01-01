@@ -5,6 +5,7 @@ import {
   BrewSaveHarness,
   recordedFlow,
 } from '../../../../test-utils/brew-save-harness';
+import { BrewForm } from '../../../../test-utils/brew-screen-drivers';
 
 describe('An edited brew that is saved', () => {
   let world: BrewSaveHarness;
@@ -34,7 +35,7 @@ describe('An edited brew that is saved', () => {
         'EDIT_FINISH_PREPARATION_TYPE',
         'EDIT_FINISH_PREPARATION_STYLE',
       ],
-      toasts: ['TOAST_BREW_EDITED_SUCCESSFULLY'],
+      toasts: BrewForm.told({ isNew: false }),
       messages: [],
     });
     expect(world.formClosed()).toBeTrue();

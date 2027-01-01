@@ -39,7 +39,7 @@ describe('The preview of a form', () => {
     expect(preview().head).toEqual([
       ['bean_type'],
       ['method_of_preparation', 'mill'],
-      ['grind_size', 'grind_weight', 'brew_quantity'],
+      ['grind_size', 'grind_weight', 'target_weight', 'brew_quantity'],
       ['brew_ratio', 'brew_temperature'],
     ]);
   });
@@ -118,7 +118,7 @@ describe('The preview of a form', () => {
     const espresso = method(BREW_ORDER_FIELDS, ESPRESSO);
 
     expect(preview(espresso).head.slice(2)).toEqual([
-      ['grind_size', 'grind_weight'],
+      ['grind_size', 'grind_weight', 'target_weight'],
       ['brew_temperature'],
     ]);
     expect(fieldsIn('result', espresso)).toContain('brew_ratio');

@@ -187,6 +187,14 @@ const FIELDS = {
     needs: ({ espresso }) => !espresso,
     measuredAs: 'water',
   },
+  target_weight: {
+    kind: 'number',
+    unit: 'g',
+    decimals: 1,
+    before: 'plate',
+    after: 'recipe',
+    chosenUnder: 'brewing',
+  },
   brew_temperature: {
     kind: 'number',
     unit: '°C',

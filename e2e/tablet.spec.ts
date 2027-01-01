@@ -350,6 +350,8 @@ test('the keys of a warning stand beside each other from the edge of its text', 
     await openPreparationDetailRow(page, PREPARATIONS.jebena, /^Fields/);
   }
   await showFieldsTab(page, 'Prefill');
+  // Each place is read on its own, so the sheet must have come to rest.
+  await settle(page);
 
   const box = async (part: Locator) => (await part.boundingBox())!;
   const text = await box(page.getByText(/^The template switches it on/));

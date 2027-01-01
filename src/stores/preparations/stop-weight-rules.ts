@@ -20,8 +20,15 @@ export type StopMode = 'barista' | 'brew';
 export type StopProgram = 'P1' | 'P2' | 'P3' | 'M' | 'single';
 
 /** What a new brew starts from. */
-export type StopStart = 'fixed' | 'bean' | 'last';
+export type StopStart =
+  | 'fixed'
+  | 'bean'
+  /** As 'last', but somebody has chosen it. */
+  | 'general'
+  /** Nobody has chosen anything. */
+  | 'last';
 
+/** Those that can be chosen. */
 export const STOP_STARTS: readonly StopStart[] = ['fixed', 'bean', 'last'];
 
 /** The field of `customParams` with what a new brew starts from. */
@@ -91,7 +98,7 @@ export function stopStart(
   params: Readonly<Record<string, unknown>>,
 ): StopStart {
   const stored = params[STOP_START_PARAM];
-  return STOP_STARTS.includes(stored as StopStart)
+  return stored === 'general' || STOP_STARTS.includes(stored as StopStart)
     ? (stored as StopStart)
     : 'last';
 }
@@ -234,7 +241,7 @@ export function startStop(
   const config = field(newest, 'config', null) as { uuid?: unknown } | null;
   return {
     ...chosenStop(deviceBrewOf(newest)),
-    from: choice.start,
+    from: choice.start === 'bean' ? 'bean' : 'last',
     brew: typeof config?.uuid === 'string' ? config.uuid : '',
   };
 }

@@ -100,7 +100,7 @@ export async function chooseRoast(
         [format]="format()"
         (valueChange)="change({ to: $event })"
       />
-      <span #end class="end"></span>
+      <span #end class="bq-sheet-end"></span>
     </ion-content>
     <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />
   `,

@@ -40,6 +40,7 @@ const EXAMPLES: Readonly<
   pressure_profile: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_PROFILE' },
   grind_weight: `${EXAMPLE_GRAMS.grind_weight} g`,
   brew_quantity: `${EXAMPLE_GRAMS.brew_quantity} g`,
+  target_weight: `${EXAMPLE_GRAMS.brew_quantity} g`,
   brew_temperature: '94 °C',
   water: 'Volvic',
   vessel: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_VESSEL' },

@@ -54,9 +54,9 @@ test.describe('a brew that was begun', () => {
       // The field is not left yet.
       await dose(page).fill('19');
       await leave(page);
-      await expect(question(page, 'Keep as draft?')).toBeVisible();
-      await expect(answer(page, 'Keep')).toBeFocused();
-      await answer(page, 'Keep').click();
+      await expect(question(page, 'Leave this brew?')).toBeVisible();
+      await expect(answer(page, 'Keep draft')).toBeFocused();
+      await answer(page, 'Keep draft').click();
       await expect(forms(page)).toHaveCount(0);
       await expect(toast(page, 'Draft kept')).toBeVisible();
 
@@ -71,7 +71,7 @@ test.describe('a brew that was begun', () => {
   test('comes back with "Undo" once it was discarded', async ({ page }) => {
     await dose(page).fill('19');
     await leaveBrewForm(page);
-    await expect(answer(page, 'Keep')).toBeFocused();
+    await expect(answer(page, 'Keep draft')).toBeFocused();
     await expectNoFault(page);
     await answer(page, 'Discard').click();
     await expect(forms(page)).toHaveCount(0);
@@ -89,7 +89,7 @@ test.describe('a brew that was begun', () => {
     const newBrew = page.getByRole('button', { name: 'New brew' });
     await dose(page).fill('19');
     await leaveBrewForm(page);
-    await answer(page, 'Keep').click();
+    await answer(page, 'Keep draft').click();
     await expect(newBrew).toBeFocused();
     const edge = await toastEdge(page, 'Draft kept');
 
@@ -107,7 +107,7 @@ test.describe('a brew that was begun', () => {
     const before = await dose(page).inputValue();
     await dose(page).fill('19');
     await leaveBrewForm(page);
-    await answer(page, 'Keep').click();
+    await answer(page, 'Keep draft').click();
     await openAddBrew(page);
     await expect(draftLine(page)).toBeVisible();
 
@@ -134,11 +134,11 @@ test.describe('a brew that was recorded', () => {
       const goOn = answer(page, 'Keep recording');
       await expect(goOn).toBeFocused();
       await expect(goOn).toHaveAccessibleDescription(
-        'The brew is not saved yet.',
+        'Leaving ends the recording, and its curve is lost.',
       );
-      await expect(question(page, 'Recording')).toBeVisible();
+      await expect(question(page, 'Still recording')).toBeVisible();
       await goOn.click();
-      await expect(question(page, 'Recording')).toHaveCount(0);
+      await expect(question(page, 'Still recording')).toHaveCount(0);
       await expect(doneButton(page)).toBeVisible();
       await expect(forms(page)).toHaveCount(1);
     });
@@ -152,7 +152,7 @@ test.describe('a brew that was recorded', () => {
       await leaveBrewForm(page);
       await expect(answer(page, 'Keep recording')).toBeFocused();
       await close();
-      await expect(question(page, 'Recording')).toHaveCount(0);
+      await expect(question(page, 'Still recording')).toHaveCount(0);
       await expect(doneButton(page)).toBeVisible();
     }
   });
@@ -161,11 +161,11 @@ test.describe('a brew that was recorded', () => {
     page,
   }) => {
     await leaveBrewForm(page);
-    await expect(question(page, 'Recording')).toBeVisible();
+    await expect(question(page, 'Still recording')).toBeVisible();
 
     await doneButton(page).click();
 
-    await expect(question(page, 'Recording')).toHaveCount(0);
+    await expect(question(page, 'Still recording')).toHaveCount(0);
     await expect(resumeButton(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).toBeFocused();
   });
@@ -173,12 +173,12 @@ test.describe('a brew that was recorded', () => {
   test('is given up with "Discard" alone once it is over', async ({ page }) => {
     await doneButton(page).click();
     await leaveBrewForm(page);
-    await expect(question(page, 'Not saved yet')).toBeVisible();
-    await expect(answer(page, 'Back to the brew')).toBeFocused();
+    await expect(question(page, 'Brew not saved yet')).toBeVisible();
+    await expect(answer(page, 'Save')).toBeFocused();
     await expectNoFault(page);
 
     await answer(page, 'Back to the brew').click();
-    await expect(question(page, 'Not saved yet')).toHaveCount(0);
+    await expect(question(page, 'Brew not saved yet')).toHaveCount(0);
     await expect(resumeButton(page)).toBeVisible();
 
     await leaveBrewForm(page);

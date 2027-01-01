@@ -200,6 +200,55 @@ describe('VesselMergeComponent', () => {
     expect(modal.dismiss).toHaveBeenCalledWith('kept', MERGED_ROLE);
   });
 
+  it('keeps one height from the first tick to a failure, whatever the name', async () => {
+    const LONG = 'The glass carafe with the curved handle from the living room';
+    entries.update(([, ...others]) => [vessel('kept', LONG), ...others]);
+    let finish: (result: 'failed') => void = () => undefined;
+    merge.and.returnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    modal.style.cssText = 'display: block; position: static; width: 200px';
+    await show();
+    const room = () => {
+      const list = element().querySelector('ion-list');
+      const last = list.parentElement.lastElementChild;
+      return (
+        last.getBoundingClientRect().bottom -
+        list.getBoundingClientRect().bottom
+      );
+    };
+    const heights = [room()];
+    await tick(0);
+    heights.push(room());
+    goButton().click();
+    fixture.detectChanges();
+    heights.push(room());
+    finish('failed');
+    await render();
+    heights.push(room());
+
+    expect(text('[role="alert"]')).toBe('VESSEL.MERGE_FAILED');
+    expect(heights[0]).toBeGreaterThan(40);
+    expect(new Set(heights).size).withContext(heights.join()).toBe(1);
+  });
+
+  it('counts again once the boxes change after a failure', async () => {
+    merge.and.resolveTo('failed');
+    await show();
+    await tick(0);
+    await go();
+    // The reason stands where the count was.
+    expect(text('[role="status"]')).toBe('');
+
+    await tick(2);
+
+    expect(element().querySelector('[role="alert"]')).toBeNull();
+    expect(text('[role="status"]')).toBe('4 brews get Carafe.');
+    expect(goButton().textContent?.trim()).toBe('VESSEL.MERGE_GO');
+  });
+
   it('says the backup is being made while merging', async () => {
     let finish: (result: 'merged') => void = () => undefined;
     merge.and.returnValue(

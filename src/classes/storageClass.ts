@@ -49,6 +49,14 @@ export interface StorageWriteOptions extends StorageSaveOptions {
   touch?: boolean;
 }
 
+export interface StorageChangesOptions extends StorageAddOptions {
+  /**
+   * The write is about the first entry added, else the first one updated; the
+   * others only change along with it. The event names it in `uuid`.
+   */
+  aboutFirst?: boolean;
+}
+
 /** Changes to one collection that are saved together, see applyChanges(). */
 export interface StorageChanges<T = unknown> {
   /** New entries; uuid, time and change info are set as add() sets them. */
@@ -89,7 +97,8 @@ export interface StorageEvent {
   readonly uuids: readonly string[];
   /**
    * The one entry added or updated by itself, for the brew list, which still
-   * reads it; a write of several entries names them in `uuids` only.
+   * reads it; a write of several entries names them in `uuids` only, unless it
+   * says that it is about the first one, see applyChanges().
    */
   readonly uuid?: string;
 }
@@ -724,15 +733,19 @@ export abstract class StorageClass {
    * Events are sent and deletion notes written only after the save: one
    * event for the call, naming the replaced, added and removed entries in
    * `uuids`.
+   *
+   * With `_options` a uuid and a time are those of the one entry that is added.
    */
   public applyChanges<T>(
     _changes: StorageChanges<T>,
+    _options: StorageChangesOptions = {},
   ): Promise<StorageChangesResult<T>> {
-    return this.__inTurn(() => this.__applyChanges(_changes));
+    return this.__inTurn(() => this.__applyChanges(_changes, _options));
   }
 
   private async __applyChanges<T>(
     _changes: StorageChanges<T>,
+    _options: StorageChangesOptions,
   ): Promise<StorageChangesResult<T>> {
     const unsaved: StorageChangesResult<T> = { saved: false, added: [] };
     if (await this.__refusesWrite('Write')) {
@@ -779,7 +792,9 @@ export abstract class StorageClass {
           ),
         );
       }
-      added = (_changes.add ?? []).map((_entry) => this.createEntry(_entry));
+      added = (_changes.add ?? []).map((_entry) =>
+        this.createEntry(_entry, _options),
+      );
       restored = (_changes.restore ?? []).map((_entry) =>
         this.restoredEntry(_entry, data, _changes.remove ?? []),
       );
@@ -828,7 +843,7 @@ export abstract class StorageClass {
     }
     this.forgetUuidIndex();
 
-    if (!(await this.__save())) {
+    if (!(await this.__save(_options.failedMessage))) {
       this.uiLog.error(
         `Storage - Write - Unsuccessfully - ${this.DB_PATH} - ${changed} entries - save failed`,
       );
@@ -862,7 +877,9 @@ export abstract class StorageClass {
       this.__sendEvent('DELETE');
     } else {
       // The removed entries are named too, so caches of them are dropped.
+      const first = added[0] ?? replaced[0]?.entry;
       this.eventSubject.next({
+        ...(_options.aboutFirst && first && { uuid: first.config.uuid }),
         type: replaced.length + removed.length > 0 ? 'UPDATE' : 'ADD',
         uuids: [...kept, ...removed.map(({ entry }) => entry)].map(
           (_entry) => _entry.config.uuid,

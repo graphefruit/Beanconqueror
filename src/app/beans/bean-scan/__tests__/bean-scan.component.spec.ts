@@ -1,4 +1,9 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -6,6 +11,7 @@ import { ModalController, Platform } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
+import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import type { ServerBean } from '../../../../models/bean/serverBean';
@@ -28,6 +34,17 @@ import {
   SCAN_OPEN_CLASS,
 } from '../bean-scan.component';
 import { SCAN_PLUGINS, ScanPlugins } from '../scan-plugins';
+
+/** Brings the tokens and blocks of the app. */
+@Component({
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: '',
+})
+class AppStylesComponent {}
 
 const TAG_LINK = 'https://beanconqueror.com/app/nfc/#3E95E1/START_BREW';
 const ROASTER_LINK = 'https://beanconqueror.com/?qr=e7ada0a6';
@@ -1102,6 +1119,30 @@ describe('BeanScanComponent', () => {
     function scan(value: string): void {
       camera.emit('barcodeScanned', {
         barcodes: [{ value, format: 'qr_code' }],
+      });
+    }
+
+    for (const size of ['100%', '130%', '200%']) {
+      it(`shows the title of a foreign code whole on a narrow phone at ${size}`, async () => {
+        document.documentElement.style.fontSize = size;
+        refreshTextScale(document);
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('de', de);
+        translate.use('de');
+        TestBed.createComponent(AppStylesComponent);
+        await open();
+        await document.fonts.load('600 1rem Inter');
+        // 320 without the key to close, which takes its 58 only with the styles of Ionic.
+        element().style.cssText =
+          'display: block; width: 262px; font-family: Inter';
+
+        scan('https://roaster.example/shop');
+        await settle();
+
+        const title = element().querySelector<HTMLElement>('#bean-scan-title');
+        expect(title.textContent).toBe(de.SCAN_UNKNOWN_TITLE);
+        expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);
+        expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
       });
     }
 

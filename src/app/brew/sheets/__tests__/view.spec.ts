@@ -114,7 +114,10 @@ describe('the sheet "View" of a brew', () => {
       '0:00',
     );
     expect(form.changes).toEqual([
-      { maximize_hide_value_cards_on_maximize_screen: true },
+      {
+        live_view_parts: 'graph',
+        maximize_hide_value_cards_on_maximize_screen: true,
+      },
     ]);
   });
 

@@ -1,7 +1,7 @@
 .text {
   margin: 0;
-  padding: var(--bq-space-2) var(--bq-gutter);
-  color: var(--bq-text-secondary);
+  padding: var(--bq-space-2) var(--bq-gutter) calc(var(--bq-space-1) * 4.5);
+  color: var(--bq-text-primary);
   line-height: var(--bq-leading-caption);
   // Only a long word is hyphenated, as in the title above it.
   hyphenate-limit-chars: 16 6 6;

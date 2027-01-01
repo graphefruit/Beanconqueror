@@ -41,6 +41,12 @@ export interface BrewFormPage {
   save(): Promise<void>;
 }
 
+export interface SavedFacts {
+  readonly isNew: boolean;
+  readonly isUploaded?: boolean;
+  readonly isAsked?: boolean;
+}
+
 /** The class of a form, with what a harness has to know before one is open. */
 export interface BrewFormClass {
   new (page: ComponentRef<never>): BrewFormPage;
@@ -51,6 +57,11 @@ export interface BrewFormClass {
   readonly dialogs: readonly Type<unknown>[];
   /** The name of the button that leaves it. */
   readonly leaves: string;
+  /**
+   * What the user is told of a brew that it has stored: whether that is a new one, is uploaded, and
+   * whether a question about an empty package follows.
+   */
+  told(saved: SavedFacts): string[];
   /** What it asks of the app besides what `BrewSurroundings` has. */
   providers(around: BrewSurroundings): Provider[];
 }

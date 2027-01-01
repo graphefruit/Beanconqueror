@@ -1476,11 +1476,6 @@
       "count": 1
     }
   },
-  "src/classes/parameter/orderBrewParameter.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/classes/preparation/preparation.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1

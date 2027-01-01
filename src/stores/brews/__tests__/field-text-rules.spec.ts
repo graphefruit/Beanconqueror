@@ -585,6 +585,7 @@ describe('the keyboard that a field of a brew is typed on', () => {
     expect(numbers).toEqual([
       'grind_weight',
       'brew_quantity',
+      'target_weight',
       'brew_temperature',
       'bean_weight_in',
       'mill_speed',

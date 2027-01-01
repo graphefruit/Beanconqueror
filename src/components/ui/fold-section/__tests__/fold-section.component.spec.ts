@@ -1,6 +1,7 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { HEADING_OFFSET } from '../../../../app/settings/group/section-title.component';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { FoldSectionComponent } from '../fold-section.component';
 
@@ -79,5 +80,139 @@ describe('FoldSectionComponent', () => {
     expect(height).toBe(52);
     // Its words begin at the edge of the sheet, its ground reaches 10 beyond them.
     expect(width).toBe(page().clientWidth - 2 * 6);
+  });
+});
+
+/** A part of a page: a card of its own, with a level and a note. */
+@Component({
+  imports: [FoldSectionComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../../theme/bq-tokens.scss',
+  styles: '.visually-hidden { position: absolute; }',
+  template: `
+    <p class="before">Before</p>
+    <app-fold-section
+      heading="SSP High Uniformity"
+      said="SSP High Uniformity, 7 beans, installed"
+      [count]="7"
+      [form]="form()"
+      [headingLevel]="level()"
+      [note]="note()"
+      [(expanded)]="isOpen"
+    >
+      @if (isOpen()) {
+        <p class="bean" style="margin: 0">Kiambu AA</p>
+      }
+    </app-fold-section>
+  `,
+})
+class PartHostComponent {
+  public readonly form = signal<'sheet' | 'card'>('card');
+  public readonly level = signal<2 | 3 | 4>(2);
+  public readonly note = signal('');
+  public readonly isOpen = signal(false);
+}
+
+describe('FoldSectionComponent on a page', () => {
+  let fixture: ComponentFixture<PartHostComponent>;
+
+  const page = () => fixture.nativeElement as HTMLElement;
+  const key = () => page().querySelector('button');
+  const box = (selector: string) =>
+    page().querySelector(selector).getBoundingClientRect();
+
+  async function show(offset?: number): Promise<PartHostComponent> {
+    TestBed.configureTestingModule({
+      providers:
+        offset === undefined
+          ? []
+          : [{ provide: HEADING_OFFSET, useValue: offset }],
+    });
+    fixture = TestBed.createComponent(PartHostComponent);
+    page().style.cssText = 'display: block; width: 288px';
+    document.body.append(page());
+    await fixture.whenStable();
+    return fixture.componentInstance;
+  }
+
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+    page().remove();
+  });
+
+  it('has the level its page gives it, one lower below another title', async () => {
+    const host = await show();
+    expect(key().parentElement.tagName).toBe('H2');
+    host.level.set(3);
+    await fixture.whenStable();
+    expect(key().parentElement.tagName).toBe('H3');
+
+    page().remove();
+    TestBed.resetTestingModule();
+    const beside = await show(1);
+    for (const [level, tag] of [
+      [2, 'H3'],
+      [3, 'H4'],
+      [4, 'H5'],
+    ] as const) {
+      beside.level.set(level);
+      await fixture.whenStable();
+      expect(key().parentElement.tagName).withContext(`${level}`).toBe(tag);
+    }
+  });
+
+  it('keeps the focus on its key as it opens', async () => {
+    await show();
+    key().focus();
+    key().click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(key());
+    expect(key().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('is a card with room before it and before what it folds', async () => {
+    await show();
+    const look = getComputedStyle(key());
+
+    expect(key().getBoundingClientRect().width).toBe(288);
+    expect(look.borderRadius).toBe('12px');
+    expect(look.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(look.boxShadow).not.toBe('none');
+    expect(box('button').top - box('app-fold-section').top).toBe(0);
+    expect(
+      parseFloat(
+        getComputedStyle(page().querySelector('app-fold-section')).marginTop,
+      ),
+    ).toBe(12);
+    expect(box('app-fold-section').bottom).toBe(box('button').bottom);
+
+    key().click();
+    await fixture.whenStable();
+    expect(box('.bean').top - box('button').bottom).toBe(12);
+  });
+
+  it('shows a short word with a dot, which its spoken name says', async () => {
+    const host = await show();
+    expect(page().querySelector('.note')).toBeNull();
+    host.note.set('installed');
+    await fixture.whenStable();
+
+    const note = page().querySelector('.note');
+    expect(note.textContent.trim()).toBe('installed');
+    expect(getComputedStyle(note, '::before').borderRadius).not.toBe('0px');
+    expect(accessibleName(key())).toBe(
+      'SSP High Uniformity, 7 beans, installed',
+    );
+  });
+
+  it('stays within a narrow screen at text of 200 %', async () => {
+    document.documentElement.style.fontSize = '200%';
+    const host = await show();
+    host.note.set('installed');
+    await fixture.whenStable();
+
+    expect(key().scrollWidth).toBe(key().clientWidth);
+    expect(box('.note').right).toBeLessThanOrEqual(box('.arrow').left);
   });
 });

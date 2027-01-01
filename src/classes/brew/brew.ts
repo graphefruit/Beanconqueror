@@ -116,6 +116,10 @@ export class Brew implements IBrew {
   declare public mill_burr?: string;
   public mill_speed: number;
   public mill_feed: number;
+  // Only set when stored, so brews without a target keep none.
+  declare public target_weight?: number;
+  declare public target_ratio?: number;
+  declare public reminders?: IBrew['reminders'];
   public mill_timer: number;
   public mill_timer_milliseconds: number;
   public pressure_profile: string;

@@ -132,6 +132,9 @@ module.exports = function (config) {
     },
     reporters: ['progress', 'kjhtml'],
     port: 9876,
+    // A test that keeps the browser busy for some seconds on a loaded runner is no lost browser
+    // (the default gives up after 5 s). As long as browserNoActivityTimeout, which ends a hung test.
+    pingTimeout: 30000,
     colors: true,
     logLevel: config.LOG_INFO,
     autoWatch: true,
