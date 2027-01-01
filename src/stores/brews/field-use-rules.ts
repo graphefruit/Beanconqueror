@@ -113,10 +113,10 @@ const fromScale: Usable = (facts, { key }) => {
 /** When each tool can be used, at a field that can be changed or is worked out. */
 const USABLE: Readonly<Record<FieldTool, Usable>> = {
   scale: fromScale,
-  refractometer: ({ state, inReach }) =>
-    inReach.refractometer && state.phase === 'done',
+  refractometer: (facts, field) =>
+    facts.inReach.refractometer && forResult(facts, field),
   brixCalculator: forResult,
-  amountCalculator: forResult,
+  amounts: forResult,
   extractionChart: (_facts, { text }) => text !== '',
   lastGrinds: untilDone,
   grindHistory: untilDone,

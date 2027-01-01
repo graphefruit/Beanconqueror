@@ -203,7 +203,11 @@ const WITHOUT_A_PART: readonly Provider[] = [
   { provide: UIHealthKit, useValue: {} },
   {
     provide: UIImage,
-    useValue: { deleteAddedPhotos: nothing, deleteRemovedPhotos: done },
+    useValue: {
+      isPicking: () => false,
+      deleteAddedPhotos: nothing,
+      deleteRemovedPhotos: done,
+    },
   },
 ];
 

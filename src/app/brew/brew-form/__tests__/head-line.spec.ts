@@ -27,6 +27,7 @@ describe('the line below the title of a brew', () => {
         state: { phase: 'before' },
         fields: ['set_custom_brew_time'],
         isLiveOpen: false,
+        hasEarlier: true,
         ...changes,
       },
       WORDS,
@@ -55,10 +56,37 @@ describe('the line below the title of a brew', () => {
     expect(line({ entry: empty })).toEqual({});
   });
 
+  it('leads nowhere where there is no other brew to choose and nothing to clear', () => {
+    const old: BrewEntry = {
+      ...entry,
+      leftOut: [{ field: 'bean_type', name: 'old' }] as never,
+      draft: { ...entry.draft, origins: {} },
+    };
+
+    expect(line({ entry: old, hasEarlier: false }).leadsTo).toBeUndefined();
+    expect(line({ entry: old }).leadsTo).toBeDefined();
+  });
+
   it('says that a draft is one', () => {
     const keptAt = moment('2026-12-24T08:41:00').unix();
 
     expect(line({ keptAt }).text).toBe('Draft from 08:41');
+  });
+
+  it('says what the brew waits for as it is saved, before the shot and after it', () => {
+    const states: BrewState[] = [
+      { phase: 'before' },
+      { phase: 'done', shot: shotOf() },
+    ];
+    for (const state of states) {
+      expect(line({ state, waitsFor: 'log' })).toEqual({
+        text: 'Reading the machine logs\u00a0…',
+        short: 'Reading logs\u00a0…',
+      });
+      expect(line({ state, waitsFor: 'storage' })).toEqual({
+        text: 'Saving\u00a0…',
+      });
+    }
   });
 
   it('leads in the shot to the live view, as long as that is closed', () => {

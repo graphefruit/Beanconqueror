@@ -28,7 +28,7 @@ import { wideLoneCells } from '../../stores/brews/brew-share-card-rules';
 import { AppClock } from '../../stores/core/app-clock';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
-import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   initialSharePalette,

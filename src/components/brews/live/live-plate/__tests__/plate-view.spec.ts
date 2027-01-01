@@ -9,7 +9,10 @@ import type {
   ConnectedForBrew,
 } from '../../../../../brew-session/rules/measure-sources';
 import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
-import type { Sentence } from '../../../../../interfaces/i18n/sentence';
+import {
+  sentenceText,
+  type Sentence,
+} from '../../../../../interfaces/i18n/sentence';
 import type { DeviceWarning } from '../../../../../stores/brews/device-warning-rules';
 import {
   brewTarget,
@@ -93,17 +96,7 @@ function plateOf(brew: Brew, texts: object = de): PlateView {
 }
 
 const plain = (text: Sentence | undefined) =>
-  (typeof text === 'string' ? [text] : (text ?? []))
-    .map((part) => {
-      if (typeof part === 'string') {
-        return part;
-      }
-      return 'number' in part
-        ? `${part.number} ${part.unit}`.trim()
-        : part.strong;
-    })
-    .join('')
-    .replaceAll('\u00a0', ' ');
+  sentenceText(text ?? '').replaceAll('\u00a0', ' ');
 /** "Druck | bar, Bar | von Popsicle": what is said before the number, its unit, what comes after. */
 const spoken = ({ said, unit }: ReadingPlace) =>
   [said.before, unit && `${unit}, ${said.unit}`, said.after]

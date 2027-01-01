@@ -8,6 +8,7 @@ import {
 import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { useScreen } from '../../../../test-utils/screen-size';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { tap } from '../../../../test-utils/tap';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -58,7 +59,7 @@ describe('the form of a brew', () => {
 
     tap(form.find('app-measuring-card'), 'Live');
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeFalse();
+    expect(form.find('app-live-view').inert).toBeFalse();
     devices.setScale(null);
   });
 
@@ -115,7 +116,7 @@ describe('the form of a brew', () => {
       expect(changes).toBe(0);
       watch.disconnect();
 
-      tap(form.find('app-live-view'), '‹');
+      tap(form.find('app-live-view'), 'Back to the brew');
       await framed();
       expect(card().textContent).toContain('99.0');
     });
@@ -124,7 +125,7 @@ describe('the form of a brew', () => {
   it('plays a shot with its bar: what stands above changes with it', async () => {
     await form.filled();
     const before = cards();
-    expect(form.all('app-form-head .head-save').length).toBe(1);
+    expect(form.all('app-form-head app-head-save button').length).toBe(1);
 
     tap(bar(), 'Start timer');
     expect(form.session.pressed).toEqual(['start']);
@@ -132,7 +133,7 @@ describe('the form of a brew', () => {
     await form.drawn();
 
     // It cannot be saved while it runs, neither above nor below.
-    expect(form.all('app-form-head .head-save').length).toBe(0);
+    expect(form.all('app-form-head app-head-save button').length).toBe(0);
     tap(bar(), 'Done');
     form.session.stop();
     await form.drawn();
@@ -212,14 +213,15 @@ describe('the form of a brew', () => {
 
     form.get(BrewFormActions).run({ do: 'live' });
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeFalse();
+    expect(form.find('app-live-view').inert).toBeFalse();
+    await form.settled();
     expect(form.find('ion-content').inert).toBeTrue();
     expect(form.find('ion-header').inert).toBeTrue();
     expect(form.find('app-form-foot').closest('[inert]')).toBeNull();
 
-    tap(form.find('app-live-view'), '‹');
+    tap(form.find('app-live-view'), 'Back to the brew');
     await form.drawn();
-    expect(form.find('app-live-view').hidden).toBeTrue();
+    expect(form.find('app-live-view').inert).toBeTrue();
     expect(form.find('ion-content').inert).toBeFalse();
   });
 
@@ -241,6 +243,77 @@ describe('the form of a brew', () => {
     expect(boxes()).toEqual(before);
     const { top, bottom } = boxOf('app-live-view');
     expect([top, bottom]).toEqual([0, before[2][0]]);
+  });
+
+  describe('on a phone that lies on its side', () => {
+    useScreen(844, 390);
+
+    const box = (selector: string) =>
+      form.find(selector).getBoundingClientRect();
+
+    beforeEach(async () => {
+      form.resize(844, 390);
+      form.session.sources.set(sourcesWith({ scale: true }));
+      await form.filled();
+      form.get(BrewFormActions).run({ do: 'live' });
+      await form.drawn();
+    });
+
+    it('has the live view beside its chart, which is as high as the screen', () => {
+      const [graph, panel, foot] = ['.graph', '.panel', 'app-form-foot'].map(
+        box,
+      );
+      expect([graph.top, graph.bottom]).toEqual([0, 390]);
+      expect([graph.left, graph.right]).toEqual([360, 844]);
+      expect(panel.right).toBe(360);
+      expect(panel.bottom).toBeCloseTo(foot.top, 0);
+      expect([foot.left, foot.right, foot.bottom]).toEqual([0, 360, 390]);
+    });
+
+    it('gives the chart alone the whole width, and the bar as well', async () => {
+      form.get(BrewFormActions).run({ do: 'graphOnly' });
+      await form.drawn();
+      const [graph, foot] = ['.graph', 'app-form-foot'].map(box);
+      expect([graph.left, graph.right]).toEqual([0, 844]);
+      expect(graph.bottom).toBeCloseTo(foot.top, 0);
+      expect([foot.left, foot.right]).toEqual([0, 844]);
+    });
+
+    it('has the bar as wide as the form again once that is back', async () => {
+      tap(form.find('app-live-view'), 'Back to the brew');
+      await form.drawn();
+      expect(box('app-form-foot').width).toBe(844);
+    });
+
+    it('keeps what is read and tapped clear of a camera in the screen', async () => {
+      const page = form
+        .find('app-live-view')
+        .closest<HTMLElement>('app-brew-form');
+      const sizes = {
+        '--bq-gutter': '16px',
+        '--bq-brew-column': '632px',
+        '--bq-edge-start': '59px',
+        '--bq-edge-end': '34px',
+      };
+      Object.entries(sizes).forEach(([name, size]) =>
+        page?.style.setProperty(name, size),
+      );
+      await form.drawn();
+      const [title, plate, bar, tare, done, chart] = [
+        'app-live-view app-header ion-toolbar',
+        'app-live-plate',
+        'app-brew-bar',
+        'app-brew-bar .side',
+        'app-brew-bar .main',
+        'app-live-chart',
+      ].map(box);
+      expect([title.left, title.right]).toEqual([59, 419]);
+      expect([plate.left, plate.right]).toEqual([75, 403]);
+      // The line above the keys goes on to the edge of the screen.
+      expect([bar.left, bar.right]).toEqual([0, 419]);
+      expect([tare.left, done.right]).toEqual([75, 403]);
+      expect([chart.left, chart.right]).toEqual([419, 810]);
+    });
   });
 
   it('gives a part below the live view nothing new until that closes', async () => {
@@ -286,7 +359,7 @@ describe('the form of a brew', () => {
     form.session.send({ weight: 195 });
     expect(share()).toBe('0.5');
 
-    tap(form.find('app-live-view'), '‹');
+    tap(form.find('app-live-view'), 'Back to the brew');
     await form.drawn();
     expect(share()).toBe('0.75');
   });

@@ -132,6 +132,20 @@ describe('ChoiceRowComponent led by its name', () => {
     expect(box('.choice').right - row.right).toBe(8);
   });
 
+  it('goes by the width of its card also flush, which leaves it 12 less at each edge', async () => {
+    const size = () => getComputedStyle(find('.label')).fontSize;
+    host.flush.set(true);
+    host.width.set(358 - 24);
+    await render();
+    expect(size()).toBe('15px');
+    expect(box('svg').left - box('.value').right).toBe(9);
+
+    host.width.set(296 - 24);
+    await render();
+    expect(size()).toBe('14px');
+    expect(box('svg').left - box('.value').right).toBe(6);
+  });
+
   it('sets its name strong, the line below it and the state small', () => {
     const name = getComputedStyle(find('.label'));
     expect([name.fontSize, name.fontWeight]).toEqual(['15px', '600']);
@@ -172,6 +186,14 @@ describe('ChoiceRowComponent led by its name', () => {
     host.said.set('Control, P1, machine on');
     await render();
     expect(button.getAttribute('aria-label')).toBe('Control, P1, machine on');
+  });
+
+  it('shows the words that it is named with in one piece, so speech input finds it', () => {
+    const words = (text: string) =>
+      text.replace(/[·,]/g, ' ').replace(/\s+/g, ' ').trim();
+    const button = find('button');
+
+    expect(words(button.textContent)).toBe(words(button.ariaLabel));
   });
 
   it('opens with a tap up to the edges of its card', () => {

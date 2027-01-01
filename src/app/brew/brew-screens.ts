@@ -16,3 +16,6 @@ export const baristaPage = () =>
   import('../baristamode/barista/barista.page').then(
     ({ BaristaPage }) => BaristaPage,
   );
+
+/** Whether the question about an emptied bag ends in "Keep", and one message takes back all. */
+export const asksToKeep: boolean = false;

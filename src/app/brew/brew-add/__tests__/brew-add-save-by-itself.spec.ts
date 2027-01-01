@@ -25,6 +25,7 @@ describe('A new brew that saves itself after its stop', () => {
       roaster: [{ brew_id: uuid, bean: 'Kenya' }],
       asked: [],
       statistics: [
+        'ADD',
         'CUSTOM_PARAMETERS',
         'PARAMETER_USED_Lever',
         'ADD_FINISH',

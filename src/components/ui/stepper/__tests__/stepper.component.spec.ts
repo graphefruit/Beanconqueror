@@ -20,6 +20,7 @@ import { StepperComponent } from '../stepper.component';
     [unset]="weight() === null"
     [off]="off()"
     [start]="start()"
+    [clears]="clears()"
     [stepMin]="stepMin()"
     [fixedDecimals]="fixed()"
     [big]="big()"
@@ -32,6 +33,7 @@ class HostComponent {
   public readonly weight = signal<number | null>(0.5);
   public readonly off = signal<boolean | null>(null);
   public readonly start = signal<number | null>(null);
+  public readonly clears = signal(false);
   public readonly stepMin = signal<number | null>(null);
   public readonly fixed = signal(false);
   public readonly follows = signal(false);
@@ -347,6 +349,20 @@ describe('StepperComponent', () => {
         'Timer-Start ab 0,5 Gramm',
         'Timer-Start ab 0,5 Gramm',
       ]);
+    });
+
+    it('is not set again with − on the smallest value where that clears it', async () => {
+      host().clears.set(true);
+      host().weight.set(0.2);
+      await settle();
+
+      // Set to the smallest, then not set, and − has nothing more to do.
+      for (const expected of [0.1, null, null]) {
+        buttons()[0].click();
+        await settle();
+        expect(host().weight()).toBe(expected);
+      }
+      expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
     });
 
     it('is not set again when 0 is typed or the field is cleared', async () => {

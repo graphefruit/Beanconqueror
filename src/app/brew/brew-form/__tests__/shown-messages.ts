@@ -8,7 +8,12 @@ interface Message extends Pick<FootMessage, 'above' | 'key'> {
 
 type Messages = Pick<
   UIToast,
-  'showInfoToast' | 'showActionToast' | 'showUndoToast' | 'closeToast'
+  | 'showInfoToast'
+  | 'showNoteToast'
+  | 'showActionToast'
+  | 'showUndoToast'
+  | 'closeToast'
+  | 'announceUndone'
 >;
 
 /**
@@ -17,6 +22,8 @@ type Messages = Pick<
  */
 export class ShownMessages implements Messages {
   private shown: Message[] = [];
+  /** How often a screen reader was told that something is back. */
+  public undone = 0;
 
   /** Those that stand there, "text · button". */
   public get texts(): string[] {
@@ -27,7 +34,9 @@ export class ShownMessages implements Messages {
 
   /** What each of them leaves free; undefined for the "+" of the list. */
   public get above(): (HTMLElement | undefined)[] {
-    return this.shown.map(({ above }) => above);
+    return this.shown.map(({ above }) =>
+      typeof above === 'function' ? above() : above,
+    );
   }
 
   public tap(button: string): Promise<void> {
@@ -53,6 +62,13 @@ export class ShownMessages implements Messages {
     return Promise.resolve();
   }
 
+  public showNoteToast(
+    ...[text, , at]: Parameters<UIToast['showNoteToast']>
+  ): Promise<void> {
+    void this.show(text, undefined, at);
+    return Promise.resolve();
+  }
+
   public showActionToast(
     text: string,
     button: string,
@@ -65,6 +81,10 @@ export class ShownMessages implements Messages {
     ...[text, , at]: Parameters<UIToast['showUndoToast']>
   ): Promise<boolean> {
     return this.show(text, 'TOAST_UNDO_BUTTON', at);
+  }
+
+  public announceUndone(): void {
+    this.undone++;
   }
 
   public closeToast(key: string): void {

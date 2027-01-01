@@ -51,7 +51,7 @@ describe('the page of a stored brew', () => {
   it('can only be saved with its bar, and shows no devices until it is recorded anew', async () => {
     await form.filled();
     expect(form.all('app-brew-bar button').length).toBe(1);
-    expect(form.all('app-form-head .head-save').length).toBe(0);
+    expect(form.all('app-form-head app-head-save button').length).toBe(0);
     expect(form.all('app-measuring-card').length).toBe(0);
 
     form.get(BrewFormActions).run({ do: 'press', action: 'reset' });

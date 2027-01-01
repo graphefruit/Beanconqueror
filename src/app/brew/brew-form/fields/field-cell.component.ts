@@ -16,7 +16,9 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
+import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
 import { isField, leaveField } from '../../../../services/a11y/leave-field';
+import { suggestionCountAnnouncer } from '../../../../services/a11y/suggestion-count';
 import {
   BREW_FIELDS,
   type BrewFieldKey,
@@ -28,17 +30,14 @@ import {
 import type { FieldView } from '../../../../stores/brews/field-view';
 import { isGrindInWords } from '../../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../../stores/core/number-text';
+import { scaleSign } from '../scale-sign';
 import type { Told } from '../told';
 
 /** What an empty field for words says of itself, as "–" would not say enough. */
 const ASKS_FOR: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_size: 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE',
   note: 'BREW.PLACE_HOLDER.BREW_DATA_NOTES',
-};
-
-/** The names of the keys that take a weight from the scale. */
-const FROM_SCALE: Readonly<Partial<Record<BrewFieldKey, string>>> = {
-  bean_weight_in: 'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE',
+  pressure_profile: 'BREW_PROFILE.PLACEHOLDER',
 };
 
 /** Whether a field holds words, also those that stand in the place of a number, "running". */
@@ -65,10 +64,11 @@ function isInWords({ key, text }: FieldView): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CellComponent, TranslatePipe],
   templateUrl: './field-cell.component.html',
-  // A note is as large as the values around it.
+  // A note is as large as the values around it, and words stand in line with them.
   styles: `
     :host {
       display: contents;
+      --bq-words-place: stretch;
       --bq-type-note: var(--bq-type-input);
       --bq-leading-note: var(--bq-leading-caption);
     }
@@ -78,9 +78,12 @@ export class FieldCellComponent {
   private readonly injector = inject(Injector);
 
   public readonly view = input.required<FieldView>();
+  /** For words: what was typed there in earlier brews. */
+  public readonly suggest = input<Suggest>();
   public readonly told = output<Told>();
 
   protected readonly none = NO_VALUE;
+  protected readonly announceCount = suggestionCountAnnouncer();
   /** What somebody types, until it was told and drawn; null at any other time. */
   private readonly typed = signal<string | null>(null);
   protected readonly text = computed(() => this.typed() ?? this.view().text);
@@ -98,6 +101,10 @@ export class FieldCellComponent {
   protected readonly isNote = computed(
     () => BREW_FIELDS[this.view().key].kind === 'note',
   );
+  /** A sentence of words that no phone knows. */
+  protected readonly isInTerms = computed(
+    () => this.view().key === 'pressure_profile',
+  );
   /** It breaks into lines, as a grind size does that is a sentence. */
   protected readonly isLong = computed(
     () => this.isNote() || (this.inWords() && this.view().key === 'grind_size'),
@@ -105,10 +112,7 @@ export class FieldCellComponent {
   protected readonly asksFor = computed(() =>
     this.inWords() ? ASKS_FOR[this.view().key] : undefined,
   );
-  protected readonly fromScale = computed(() => {
-    const { key, tools } = this.view();
-    return (tools.includes('scale') && FROM_SCALE[key]) || '';
-  });
+  protected readonly fromScale = computed(() => scaleSign(this.view()) ?? '');
   protected readonly format = computed(() => {
     const { kind } = BREW_FIELDS[this.view().key];
     return kind === 'time' || kind === 'clock' ? this.asTime : null;

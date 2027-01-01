@@ -1,3 +1,5 @@
+@use '../../../theme/leads-on';
+
 :host {
   --bq-sentence-figure: 1.2em;
   --sign-room: 0px;
@@ -75,6 +77,7 @@
   overflow-wrap: break-word;
 }
 
+.line,
 .text,
 .more {
   display: block;
@@ -120,17 +123,34 @@ button.words {
   cursor: pointer;
 }
 
-// The arrow hangs at the last word, so it never begins a line.
 button.words .text {
   display: inline;
 }
 
+.leading {
+  @include leads-on.text;
+}
+
 .leads {
-  width: 1em;
-  height: 1em;
-  margin-inline-start: 0.12em;
+  @include leads-on.arrow;
+
   color: var(--bq-text-secondary);
-  vertical-align: -0.14em;
+}
+
+// One line, in the most words that it has room for.
+:host(.fitted) .words:not(.wraps) .line {
+  white-space: nowrap;
+}
+
+.line[data-at]:not([data-at='0']),
+.shorter-1 .line[data-at='0'],
+.shorter-2 .line[data-at='1'] {
+  display: none;
+}
+
+.shorter-1:not(.shorter-2) .line[data-at='1'],
+.shorter-2 .line[data-at='2'] {
+  display: block;
 }
 
 // Every line of keys ends at the edge.

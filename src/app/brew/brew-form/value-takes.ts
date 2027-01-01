@@ -1,39 +1,49 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { ElementRef, inject, Injectable } from '@angular/core';
 
 import { STEPPER_VALUE_KEY } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appText } from '../../../services/i18n/app-language';
+import { UIToast } from '../../../services/uiToast';
 import type { DraftField } from '../../../stores/brews/brew-draft';
+import type { FieldTool } from '../../../stores/brews/brew-fields';
+import type { FieldView } from '../../../stores/brews/field-view';
 import { fieldView } from '../../../stores/brews/field-view-rules';
 import type { GrindStep } from '../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
+import { roundedNumber } from '../../../stores/core/rounded-number';
+import {
+  beverageFromScale,
+  type BeverageNote,
+} from '../../../stores/vessels/vessel-choice-rules';
 import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
+import { FieldAnswers } from './field-answers';
+import { formFoot } from './form-foot';
 import { saidGrind } from './plate/grind-view-rules';
+import { RefractometerReader } from './refractometer-reader';
+import { TakenValueSpeech } from './taken-value-speech';
 import type { ToldAs } from './told';
 
 /** The weights that go in as they lie on the scale, with nothing to take off. */
 const AS_WEIGHED = ['grind_weight', 'bean_weight_in', 'brew_quantity'] as const;
 
 type AsWeighed = (typeof AS_WEIGHED)[number];
-
-/** What has come of a tap on the sign of the scale at a field. */
-export interface ScaleAnswer {
-  readonly field: DraftField;
-  /** How many weights this form has taken by now, so that the same one is another answer. */
-  readonly taken?: number;
-  /** What the scale shows in the place of a weight, "0 g", or "–" while it sends none. */
-  readonly shows?: string;
-}
+type Calculated = 'brew_beverage_quantity' | 'tds';
 
 function isAsWeighed(field: DraftField): field is AsWeighed {
   return (AS_WEIGHED as readonly DraftField[]).includes(field);
 }
 
-/** For so long a number says what the scale shows where there was nothing to take. */
-const SAYS_SO_MS = 4000;
+/** What became of the vessel below the beverage. */
+const VESSEL_NOTES: Readonly<Record<Exclude<BeverageNote, undefined>, string>> =
+  {
+    subtracted: 'VESSEL.BEV_SUBTRACTED',
+    tared_start: 'VESSEL.BEV_TARED_START',
+    tared: 'VESSEL.BEV_TARED',
+  };
 
 /**
  * Values that come from somewhere else than the keyboard: a device, what the app knows, or a step
@@ -41,21 +51,24 @@ const SAYS_SO_MS = 4000;
  */
 @Injectable()
 export class ValueTakes {
+  private readonly page =
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly brew = inject(BrewEntryState);
   private readonly editor = inject(BrewEntryEditor);
   private readonly facts = inject(BrewFormFacts);
-  private readonly readings = inject(BREW_SESSION).readings;
+  private readonly session = inject(BREW_SESSION);
+  private readonly refractometer = inject(RefractometerReader);
+  private readonly answers = inject(FieldAnswers);
+  private readonly speech = inject(TakenValueSpeech);
   private readonly announcer = inject(Announcer);
+  private readonly toast = inject(UIToast);
   private readonly names = inject(BrewBeanNames);
   private readonly translated = appText();
-  private readonly lastAnswer = signal<ScaleAnswer | undefined>(undefined);
-  private taken = 0;
-  private pause: number | undefined;
-
-  /** The last one; that there was nothing to take stands there for a moment only. */
-  public readonly scaleAnswer = this.lastAnswer.asReadonly();
+  /** The brew that the refractometer was asked for last. */
+  private askedFor: string | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => window.clearTimeout(this.pause));
+    this.refractometer.readings$.subscribe((tds) => this.measured(tds));
   }
 
   public take({ field, from, text, bean }: ToldAs<'take'>): void {
@@ -68,13 +81,13 @@ export class ValueTakes {
         this.sayGrind();
         return;
       case 'scale':
-        // What several beans have left on the scale is not taken off yet, nor a vessel.
-        if (isAsWeighed(field) && bean === undefined) {
+        // What several beans have left on the scale is not taken off yet.
+        if (bean === undefined) {
           this.weigh(field);
         }
         return;
       case 'refractometer':
-        // It hands over nothing yet.
+        void this.askRefractometer();
         return;
     }
   }
@@ -85,35 +98,9 @@ export class ValueTakes {
     this.sayGrind();
   }
 
-  /** With nothing on the scale nothing changes: only somebody who types makes a 0. */
-  private weigh(field: AsWeighed): void {
-    const { onScale } = this.readings.latest();
-    if (onScale > 0) {
-      this.editor.put(field, { [field]: onScale }, 'measured');
-      this.answer({ field, taken: ++this.taken });
-      this.say(field);
-    } else if (onScale === undefined) {
-      this.answer({ field, shows: NO_VALUE });
-      this.announcer.announce(this.translated('BREW_PLATE.NO_WEIGHT'));
-    } else {
-      // Whole grams say enough, but no "-0 g".
-      const shows = this.names.grams(Math.round(onScale) || 0);
-      this.answer({ field, shows });
-      this.announcer.announce(
-        this.translated('BREW_PLATE.NOTHING_TAKEN', { reading: shows }),
-      );
-    }
-  }
-
-  private answer(answer: ScaleAnswer): void {
-    window.clearTimeout(this.pause);
-    this.lastAnswer.set(answer);
-    if (answer.shows) {
-      this.pause = window.setTimeout(
-        () => this.lastAnswer.set(undefined),
-        SAYS_SO_MS,
-      );
-    }
+  /** What was worked out in a sheet. */
+  public takeOver(field: Calculated, value: number): void {
+    this.speech.say(this.bring(field, value, 'own'));
   }
 
   /** While a key is held down the next one comes before the last one was said. */
@@ -127,13 +114,111 @@ export class ValueTakes {
     );
   }
 
-  private say(field: AsWeighed): void {
-    const now = fieldView(field, this.facts.now(), this.facts.words());
-    this.announcer.announce(
-      this.translated('A11Y.CELL_VALUE', {
-        label: this.translated(now.label),
-        value: `${now.text} ${now.unitSaid}`,
-      }),
+  /** With nothing on the scale nothing changes: only somebody who types makes a 0. */
+  private weigh(field: DraftField): void {
+    const { onScale } = this.session.readings.latest();
+    if (!(onScale > 0)) {
+      this.sayNothing(field, onScale);
+    } else if (isAsWeighed(field)) {
+      this.speech.sayWeight(this.bring(field, onScale, 'measured'));
+    } else if (field === 'brew_beverage_quantity') {
+      this.weighBeverage(onScale);
+    }
+  }
+
+  /** Less its vessel, unless the scale was tared with that on it. */
+  private weighBeverage(onScale: number): void {
+    const { vesselWeight } = this.facts.now();
+    const { quantity, note } = beverageFromScale(
+      onScale,
+      vesselWeight,
+      this.session.taredWithLoad(),
     );
+    const words =
+      note &&
+      this.translated(VESSEL_NOTES[note], {
+        value: this.names.grams(vesselWeight),
+      });
+    const grams = roundedNumber(quantity, 2);
+    this.speech.say(
+      this.bring('brew_beverage_quantity', grams, 'measured', words),
+      words,
+    );
+  }
+
+  private sayNothing(field: DraftField, onScale: number | undefined): void {
+    if (onScale === undefined) {
+      this.answers.hasNothing(field, NO_VALUE);
+      this.announcer.announce(this.translated('BREW_PLATE.NO_WEIGHT'));
+      return;
+    }
+    // Whole grams say enough, but no "-0 g".
+    const reading = this.names.grams(Math.round(onScale) || 0);
+    this.answers.hasNothing(field, reading);
+    this.announcer.announce(
+      this.translated('BREW_PLATE.NOTHING_TAKEN', { reading }),
+    );
+  }
+
+  private async askRefractometer(): Promise<void> {
+    if (this.refractometer.isReading() || !this.has('tds', 'refractometer')) {
+      return;
+    }
+    this.answers.remark('tds', undefined);
+    this.announcer.announce(this.translated('BREW_AMOUNT.READS_SAID'));
+    this.askedFor = this.brew.entry().uuid;
+    if ((await this.refractometer.ask()) || !this.isOfAsked()) {
+      return;
+    }
+    const hint = this.translated('BREW_AMOUNT.NO_ANSWER');
+    this.answers.remark('tds', { number: this.viewOf('tds').number, hint });
+    this.announcer.announce(hint);
+  }
+
+  /** Not once another brew was begun in the form meanwhile. */
+  private isOfAsked(): boolean {
+    return this.brew.entry().uuid === this.askedFor;
+  }
+
+  /** What is measured while the brew has no place for it is another coffee. */
+  private measured(tds: number): void {
+    const isAsked = this.refractometer.isReading();
+    if ((isAsked && !this.isOfAsked()) || !this.has('tds', 'refractometer')) {
+      return;
+    }
+    this.speech.say(this.bring('tds', tds, 'measured'));
+    if (!isAsked) {
+      void this.toast.showInfoToast('REFRACTOMETER.READ_END', true, undefined, {
+        above: formFoot(this.page),
+      });
+    }
+  }
+
+  private has(field: DraftField, tool: FieldTool): boolean {
+    return (
+      this.facts.now().fields.includes(field) &&
+      this.viewOf(field).tools.includes(tool)
+    );
+  }
+
+  /** Puts a value in, and gives what stands there then. */
+  private bring(
+    field: AsWeighed | Calculated,
+    value: number,
+    by: 'own' | 'measured',
+    note?: string,
+  ): FieldView {
+    this.editor.put(field, { [field]: value }, by);
+    this.answers.hasTaken(field);
+    const view = this.viewOf(field);
+    this.answers.remark(
+      field,
+      note ? { number: view.number, note } : undefined,
+    );
+    return view;
+  }
+
+  private viewOf(field: DraftField): FieldView {
+    return fieldView(field, this.facts.now(), this.facts.words());
   }
 }

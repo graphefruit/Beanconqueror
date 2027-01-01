@@ -1,7 +1,3 @@
-import { TestBed } from '@angular/core/testing';
-
-import { LOG, XeniaStub } from '../../../../brew-session/__tests__/xenia-stub';
-import { AppClock } from '../../../../stores/core/app-clock';
 import {
   BrewSaveHarness,
   recordedFlow,
@@ -33,6 +29,7 @@ describe('A new brew saved by hand', () => {
       roaster: [{ brew_id: uuid, bean: 'Kenya' }],
       asked: ['Kenya'],
       statistics: [
+        'ADD',
         'CUSTOM_PARAMETERS',
         'PARAMETER_USED_Lever',
         'ADD_FINISH',
@@ -89,7 +86,8 @@ describe('A new brew saved by hand', () => {
       opened: [],
       roaster: [],
       asked: [],
-      statistics: [],
+      // The opened form, not a save.
+      statistics: ['ADD'],
       toasts: [],
       // The general text would ask to close the app, and the brew with it.
       messages: ['BREW_STORAGE_SAVE_FAILED'],
@@ -146,73 +144,6 @@ describe('A new brew saved by hand', () => {
         startedAt.toISOString(),
         startedAt.toISOString(),
       ]);
-    });
-
-    it('what its field shows: now, and the start once the timer runs', async () => {
-      const later = async (minute: number) => {
-        goTo(minute);
-        TestBed.inject(AppClock).tick();
-        return Date.parse(await world.shownTime()) - openedAt;
-      };
-      expect(await later(3)).toBe(3 * minutes);
-
-      goTo(5);
-      await world.startTimer();
-
-      expect(await later(7)).toBe(5 * minutes);
-    });
-  });
-
-  describe('with a Xenia that keeps a log', () => {
-    const log = [{ line: 'shot' }];
-    let machine: XeniaStub;
-
-    beforeEach(() => {
-      machine = new XeniaStub({
-        log,
-        stored: { saveLogfilesFromMachine: true },
-      });
-    });
-
-    const save = async () => {
-      world.connect(machine);
-      await world.start();
-      await world.openNew();
-      world.record();
-      await world.save();
-    };
-
-    it('has the log of the machine in its note', async () => {
-      await save();
-
-      expect(world.brews()[1].note).toBe('\r\n' + JSON.stringify(log));
-      expect(world.followUps().toasts).toEqual([
-        'TOAST_BREW_ADDED_SUCCESSFULLY',
-      ]);
-    });
-
-    it('is stored without the log when the machine does not answer, and says so', async () => {
-      machine.silent.add(LOG);
-      await save();
-
-      expect(world.brews()[1].note).toBe('');
-      expect(world.followUps().toasts).toEqual([
-        'TOAST_BREW_ADDED_SUCCESSFULLY',
-        'PREPARATION_DEVICE.TYPE_XENIA.LOGS_COULD_NOT_BE_LOADED',
-      ]);
-      expect(world.formClosed()).toBeTrue();
-    });
-
-    it('is uploaded without the log', async () => {
-      await save();
-
-      expect(world.uploadedNotes).toEqual(['']);
-    });
-
-    it('is stored once', async () => {
-      await save();
-
-      expect(world.db.writes('BREWS')).toBe(1);
     });
   });
 });

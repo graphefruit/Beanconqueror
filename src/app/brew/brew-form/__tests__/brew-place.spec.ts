@@ -11,7 +11,7 @@ import {
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { createMockUILog } from '../../../../test-utils/mock-services';
-import { BrewDuties } from '../brew-duties';
+import { BrewAnew } from '../brew-anew';
 import { BrewNewPage } from '../brew-new.page';
 import { BrewStoredPage } from '../brew-stored.page';
 import { OpenedForm } from './opened-form';
@@ -164,7 +164,7 @@ describe('the place of a brew in its form', () => {
     await openNew();
     const { uuid } = form.brew.entry();
 
-    void form.get(BrewDuties).beginAnew();
+    void form.get(BrewAnew).begin();
     await answered();
 
     expect(form.brew.entry().uuid).not.toBe(uuid);

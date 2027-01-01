@@ -5,7 +5,6 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { closeOutline, ellipsisHorizontal } from 'ionicons/icons';
 
@@ -13,6 +12,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
+import type { SaveProgress } from '../../../interfaces/brew/brew-bar';
 import { FormLineComponent } from './form-line.component';
 import type { HeadLine } from './head-line';
 import type { Told } from './told';
@@ -25,9 +26,9 @@ import type { Told } from './told';
   host: { class: 'bq-head-goes-on' },
   imports: [
     FormLineComponent,
+    HeadSaveComponent,
     HeaderButtonComponent,
     HeaderComponent,
-    IonButton,
     TranslatePipe,
   ],
   styles: `
@@ -56,13 +57,12 @@ import type { Told } from './told';
       />
       <app-form-line header-line [line]="line()" (told)="told.emit($event)" />
       @if (saves()) {
-        <ion-button
+        <app-head-save
           header-slot="end"
-          fill="clear"
-          class="head-save"
-          (click)="told.emit({ do: 'save' })"
-          >{{ 'SAVE' | translate }}</ion-button
-        >
+          [busy]="progress() === 'runs'"
+          [done]="progress() === 'done'"
+          (save)="told.emit({ do: 'save' })"
+        />
       }
       <app-header-button
         header-slot="end"
@@ -82,6 +82,8 @@ export class FormHeadComponent {
   public readonly rolled = input<boolean>();
   /** "Save" stands here until the brew begins; then the bar has it. */
   public readonly saves = input(false);
+  /** What has come of a tap on it. */
+  public readonly progress = input<SaveProgress>();
   public readonly told = output<Told>();
 
   public constructor() {
