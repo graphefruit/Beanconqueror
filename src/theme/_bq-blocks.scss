@@ -291,6 +291,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   // instead of ending in an ellipsis: in place of ion-title, which keeps one
   // line. As with `app-header` the head has room for two lines.
   ion-toolbar.bq-head .bq-form-title {
+    display: flow-root;
     flex: 1;
     min-width: 0;
     padding-inline: var(--bq-space-2);
@@ -305,6 +306,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
       overflow: hidden;
+      // What reaches beyond its line, as a "g", is not cut off.
+      margin-block: -0.08em;
+      padding-block: 0.08em;
     }
   }
 
