@@ -143,6 +143,15 @@ export class BrewFormFacts {
     }).map(({ value }) => value),
   );
 
+  /** The newest of them, also where it is the one that is set. */
+  public readonly lastGrind = computed(
+    () =>
+      lastGrinds(this.stored.choice().index(), this.ground(), {
+        grind: '',
+        scale: this.brew.writing().grindScale,
+      })[0]?.value,
+  );
+
   /** Every brew with all of that, worked out as it is asked for. */
   public grindHistory(): readonly GroundBrew[] {
     const isEspresso = this.brew.style() === PREPARATION_STYLE_TYPE.ESPRESSO;

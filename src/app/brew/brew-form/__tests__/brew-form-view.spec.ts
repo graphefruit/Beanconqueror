@@ -74,17 +74,31 @@ describe('what the parts of the form are given', () => {
       .cards()
       .map(({ card }) => card);
 
-  it('is a card with the dose of each bean once there are several', async () => {
+  it('is a row for each bean with its dose, in the same place for a single one', async () => {
     const view = await opened('espresso');
-    expect(view.beans().map(({ name }) => name)).toEqual(['kenya']);
-    expect(view.beans()[0].dose).toBeUndefined();
+    const doses = () =>
+      view
+        .choices()
+        .beans.map(({ choice, amounts }) => [
+          choice.name,
+          amounts.at(-1)?.text,
+        ]);
+    expect(doses().length).toBe(1);
+    expect(doses()[0][0]).toBe('kenya');
+    expect(view.choices().sums.together).toBeUndefined();
 
     form.get(BrewEntryEditor).addBean('brazil');
     form.get(BrewEntryEditor).type('grind_weight', '10', 0);
 
+    expect(cards()).not.toContain('beans');
+    expect(doses()).toEqual([
+      ['kenya', '10'],
+      ['brazil', ''],
+    ]);
+    expect(view.choices().sums.together?.at(-1)?.text).toBe('10\u00a0g');
+
+    form.session.stop();
     expect(cards()).toContain('beans');
-    expect(view.beans().map(({ dose }) => dose?.text)).toEqual(['10', '']);
-    expect(view.recipe().dose?.state).toBe('readonly');
   });
 
   it('is a line for what the last choice has changed, until the brew begins', async () => {

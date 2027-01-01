@@ -5,10 +5,15 @@ import { Announcer } from '../../../services/a11y/announcer.service';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appText } from '../../../services/i18n/app-language';
 import { UIToast } from '../../../services/uiToast';
+import type { BeanPartWeight } from '../../../stores/brews/brew-bean-form-rules';
+import { beanPartsOfBrew } from '../../../stores/brews/brew-bean-rules';
 import type { DraftField } from '../../../stores/brews/brew-draft';
 import type { FieldTool } from '../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../stores/brews/field-view';
-import { fieldView } from '../../../stores/brews/field-view-rules';
+import {
+  beanWeightView,
+  fieldView,
+} from '../../../stores/brews/field-view-rules';
 import type { GrindStep } from '../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { roundedNumber } from '../../../stores/core/rounded-number';
@@ -16,6 +21,7 @@ import {
   beverageFromScale,
   type BeverageNote,
 } from '../../../stores/vessels/vessel-choice-rules';
+import { BeanWeighing } from './bean-weighing';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
@@ -32,6 +38,10 @@ const AS_WEIGHED = ['grind_weight', 'bean_weight_in', 'brew_quantity'] as const;
 
 type AsWeighed = (typeof AS_WEIGHED)[number];
 type Calculated = 'brew_beverage_quantity' | 'tds';
+
+function isOfBean(field: DraftField): field is BeanPartWeight {
+  return field === 'grind_weight' || field === 'bean_weight_in';
+}
 
 function isAsWeighed(field: DraftField): field is AsWeighed {
   return (AS_WEIGHED as readonly DraftField[]).includes(field);
@@ -59,6 +69,7 @@ export class ValueTakes {
   private readonly session = inject(BREW_SESSION);
   private readonly refractometer = inject(RefractometerReader);
   private readonly answers = inject(FieldAnswers);
+  private readonly weighing = inject(BeanWeighing);
   private readonly speech = inject(TakenValueSpeech);
   private readonly announcer = inject(Announcer);
   private readonly toast = inject(UIToast);
@@ -81,10 +92,7 @@ export class ValueTakes {
         this.sayGrind();
         return;
       case 'scale':
-        // What several beans have left on the scale is not taken off yet.
-        if (bean === undefined) {
-          this.weigh(field);
-        }
+        this.weigh(field, bean);
         return;
       case 'refractometer':
         void this.askRefractometer();
@@ -115,14 +123,63 @@ export class ValueTakes {
   }
 
   /** With nothing on the scale nothing changes: only somebody who types makes a 0. */
-  private weigh(field: DraftField): void {
+  private weigh(field: DraftField, bean?: number): void {
     const { onScale } = this.session.readings.latest();
     if (!(onScale > 0)) {
-      this.sayNothing(field, onScale);
+      this.sayNothing(field, onScale, bean);
+    } else if (isOfBean(field)) {
+      this.weighBean(field, bean, onScale);
     } else if (isAsWeighed(field)) {
       this.speech.sayWeight(this.bring(field, onScale, 'measured'));
     } else if (field === 'brew_beverage_quantity') {
       this.weighBeverage(onScale);
+    }
+  }
+
+  /** Of several beans each gets what came since the one before, and says how that was counted. */
+  private weighBean(
+    field: BeanPartWeight,
+    at: number | undefined,
+    onScale: number,
+  ): void {
+    const parts = beanPartsOfBrew(this.brew.entry().draft.values);
+    const isAlone = at === undefined;
+    const { bean } = parts[at ?? 0];
+    const { grams, note, reading, minus } = this.weighing.take(
+      field,
+      bean,
+      isAlone,
+      onScale,
+    );
+    if (isAlone) {
+      this.speech.sayWeight(this.bring(field, grams ?? onScale, 'measured'));
+      return;
+    }
+    const words =
+      note &&
+      this.translated(`BREW_BEAN_PART_SCALE_${note}`, {
+        reading: this.names.grams(reading),
+        minus: this.names.grams(minus),
+      });
+    if (grams !== undefined) {
+      this.editor.weighBean(at, field, grams);
+      this.answers.hasTaken(field, at);
+    }
+    const view = beanWeightView(
+      field,
+      at,
+      this.facts.now(),
+      this.facts.words(),
+    );
+    this.answers.remark(
+      field,
+      words ? { number: view.number, note: words } : undefined,
+      at,
+    );
+    if (grams === undefined) {
+      this.announcer.announce(words);
+    } else {
+      this.speech.sayWeight(view, words);
     }
   }
 
@@ -146,15 +203,19 @@ export class ValueTakes {
     );
   }
 
-  private sayNothing(field: DraftField, onScale: number | undefined): void {
+  private sayNothing(
+    field: DraftField,
+    onScale: number | undefined,
+    bean?: number,
+  ): void {
     if (onScale === undefined) {
-      this.answers.hasNothing(field, NO_VALUE);
+      this.answers.hasNothing(field, NO_VALUE, bean);
       this.announcer.announce(this.translated('BREW_PLATE.NO_WEIGHT'));
       return;
     }
     // Whole grams say enough, but no "-0 g".
     const reading = this.names.grams(Math.round(onScale) || 0);
-    this.answers.hasNothing(field, reading);
+    this.answers.hasNothing(field, reading, bean);
     this.announcer.announce(
       this.translated('BREW_PLATE.NOTHING_TAKEN', { reading }),
     );

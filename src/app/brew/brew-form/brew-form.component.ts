@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { IonContent, IonHeader } from '@ionic/angular';
+import { IonContent, IonHeader, IonIcon } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -42,7 +42,6 @@ import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
 import { brewSuggestions } from './brew-suggestions';
 import { AdjustLineComponent } from './cards/adjust-line.component';
-import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
 import { FieldsCardComponent } from './cards/fields-card.component';
 import { GraphCardComponent } from './cards/graph-card.component';
@@ -54,6 +53,7 @@ import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
 import { FormLineComponent } from './form-line.component';
 import { FormLiveComponent } from './form-live.component';
+import { BrewChoicesComponent } from './head/brew-choices.component';
 import { LiveLayer } from './live-layer';
 import { BrewPlateComponent } from './plate/brew-plate.component';
 import { ResultPlateComponent } from './plate/result-plate.component';
@@ -69,7 +69,7 @@ import type { Told } from './told';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AdjustLineComponent,
-    BeansCardComponent,
+    BrewChoicesComponent,
     BrewingCardComponent,
     BrewPlateComponent,
     FieldsCardComponent,
@@ -81,6 +81,7 @@ import type { Told } from './told';
     GrindCardComponent,
     IonContent,
     IonHeader,
+    IonIcon,
     MeasuringCardComponent,
     NgTemplateOutlet,
     NoteLineComponent,

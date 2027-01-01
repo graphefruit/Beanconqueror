@@ -2,6 +2,7 @@ import type { Provider } from '@angular/core';
 
 import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
 import { AutomaticSave } from './automatic-save';
+import { BeanWeighing } from './bean-weighing';
 import { BrewAnew } from './brew-anew';
 import { BrewDuties } from './brew-duties';
 import { BrewEmptying } from './brew-emptying';
@@ -11,6 +12,7 @@ import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
 import { BrewFormChange } from './brew-form-change';
 import { BrewFormChart } from './brew-form-chart';
+import { BrewFormChoices } from './brew-form-choices';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormLive } from './brew-form-live';
@@ -26,6 +28,7 @@ import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
 import { BrewLeaving } from './brew-leaving';
 import { BrewMarking } from './brew-marking';
+import { BrewNeeds } from './brew-needs';
 import { BrewPlace } from './brew-place';
 import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
@@ -50,6 +53,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     { provide: MACHINE_OF_BREW, useFactory: connectedMachine },
     { provide: BREW_SESSION, useFactory: openedSession },
     AutomaticSave,
+    BeanWeighing,
     BrewAnew,
     BrewDuties,
     BrewEmptying,
@@ -59,6 +63,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewFormBar,
     BrewFormChange,
     BrewFormChart,
+    BrewFormChoices,
     BrewFormDevices,
     BrewFormFacts,
     BrewFormLive,
@@ -68,6 +73,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewFormView,
     BrewLeaving,
     BrewMarking,
+    BrewNeeds,
     BrewPlace,
     ChoiceUndo,
     DeviceKeys,

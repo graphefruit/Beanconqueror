@@ -122,15 +122,14 @@ describe('the first recipe of all in its form', () => {
 
   const grindSize = () =>
     form.find<HTMLInputElement>('input[aria-label="Grind Setting"]');
-  const dose = () => form.number('Dose');
   const water = () => form.number('Amount of water');
   /** What the row asks for with a box. */
   const boxes = () =>
     form
       .all('app-recipe-row .box input')
       .map(({ ariaLabel }) => ariaLabel.split(',')[0]);
-  const FIRST = ['Grind Setting', 'Dose', 'Amount of water'];
-  /** The temperature stands in a card until the three are there. */
+  const FIRST = ['Grind Setting', 'Amount of water'];
+  /** The temperature stands in a card until the two are there. */
   const LEFT = ['Brew Temperature'];
 
   /** Goes into a field, from whichever had the focus, and types there. */
@@ -141,10 +140,9 @@ describe('the first recipe of all in its form', () => {
   }
 
   it('stays as it is while somebody goes on from its last box into another one', async () => {
-    await type(dose(), '18');
     await type(water(), '250');
     await type(grindSize(), '24');
-    for (const next of [dose(), grindSize(), water()]) {
+    for (const next of [grindSize(), water()]) {
       tapField(next, 0);
       await form.drawn();
       expect(next.isConnected).toBeTrue();
@@ -152,28 +150,26 @@ describe('the first recipe of all in its form', () => {
       expect(boxes()).toEqual(FIRST);
     }
 
-    await type(dose(), '17');
-    expect(form.brew.shown().values.brew_quantity).toBe(250);
-    dose().blur();
+    await type(grindSize(), '25');
+    grindSize().blur();
     await form.drawn();
     expect(boxes()).toEqual(LEFT);
-    expect([dose().value, water().value]).toEqual(['17', '250']);
+    expect([grindSize().value, water().value]).toEqual(['25', '250']);
   });
 
   it('asks again where a number is taken out, but not for a tap on one that is there', async () => {
-    await type(dose(), '18');
     await type(water(), '250');
     await type(grindSize(), '24');
     grindSize().blur();
     await form.drawn();
     expect(boxes()).toEqual(LEFT);
 
-    tapField(dose(), 0);
+    tapField(water(), 0);
     await form.drawn();
     expect(boxes()).toEqual(LEFT);
 
     document.execCommand('delete');
-    dose().blur();
+    water().blur();
     await form.drawn();
     expect(boxes()).toEqual(FIRST);
   });

@@ -25,20 +25,21 @@
   );
 }
 
-// What can be tapped around its last name reaches over what stands below it.
-app-brew-strip {
-  position: relative;
-  z-index: 1;
+// Cards of the page on the dark ground, whose hairlines let some of that through.
+app-brew-choices {
+  --brew-rows-line: color-mix(
+    in srgb,
+    var(--bq-surface-card) 78%,
+    var(--bq-head)
+  );
+
+  margin-block-end: var(--bq-space-3);
 }
 
 .line {
   height: 1px;
   margin-block: var(--above-line) var(--below-line);
   background: var(--bq-card-line);
-}
-
-app-brew-strip + .line {
-  margin-block: calc(var(--bq-space-1) * 2.25) calc(var(--bq-space-1) * 1.5);
 }
 
 // Boxes have edges of their own, and stand further off.
@@ -54,16 +55,16 @@ app-recipe-row {
   margin-block-start: 0;
 }
 
+.line:first-child {
+  display: none;
+}
+
 // A phone under 360, or the text is large.
 @container (width <= 22.45em) {
   .column {
     --bq-gutter: var(--bq-space-3);
     --above-line: var(--bq-space-1);
     --below-line: calc(var(--bq-space-1) * 0.75);
-  }
-
-  app-brew-strip + .line {
-    margin-block: calc(var(--bq-space-1) * 1.25) calc(var(--bq-space-1) * 0.75);
   }
 
   app-recipe-row.first {

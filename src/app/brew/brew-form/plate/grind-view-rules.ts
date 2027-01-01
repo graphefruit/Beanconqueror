@@ -5,7 +5,6 @@ import type {
 import { numberIn } from '../../../../stores/brews/grind-step-rules';
 import { grindText } from '../../../../stores/core/value-text';
 import { shownGrind, writtenGrind } from '../../../../stores/mills/grind-scale';
-import type { ChosenView } from './chosen-view';
 import type { EarlierGrind, EarlierGrinds, GrindView } from './grind-view';
 
 /** What the grind size of a brew is compared with follows from. */
@@ -20,7 +19,6 @@ export interface EarlierGrindFacts {
 
 /** What the grind size on the plate follows from. */
 export interface GrindFacts extends EarlierGrindFacts {
-  readonly mill?: ChosenView;
   /** What a step leads to, as it is stored. */
   readonly steps: { readonly finer?: string; readonly coarser?: string };
 }
@@ -113,7 +111,7 @@ function widestOf(
 }
 
 export function grindView(facts: GrindFacts): GrindView {
-  const { mill, steps, words } = facts;
+  const { steps, words } = facts;
   const { hint } = facts.size;
   const number = numberOf(facts);
   const widest = widestOf(number, facts);
@@ -121,7 +119,6 @@ export function grindView(facts: GrindFacts): GrindView {
     ...earlierGrinds(facts),
     ...number,
     ...(widest && { widest }),
-    ...(mill && { mill }),
     ...(hint && { hint }),
     ...(steps.finer && { finer: saidGrind(steps.finer, words) }),
     ...(steps.coarser && { coarser: saidGrind(steps.coarser, words) }),
