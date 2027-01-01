@@ -27,7 +27,7 @@ const madeWith =
     data.BREWS[0].method_of_preparation = add(data).config.uuid;
   };
 const machine = (page: Page, name: string, stands: string) =>
-  page.getByRole('button', { name: new RegExp(`^${name}, .*${stands}$`) });
+  page.getByRole('button', { name: new RegExp(`^${name}, (.*, )?${stands}$`) });
 
 test('a machine over Bluetooth is there, goes, and a brew goes on without it', async ({
   page,
@@ -35,10 +35,10 @@ test('a machine over Bluetooth is there, goes, and a brew goes on without it', a
   await fakeMove2(page);
   await startWithFirstBrew(page, new Date(), madeWith(addMove2));
   await openAddBrew(page);
-  await expect(machine(page, 'Move 2', 'connected')).toBeVisible();
+  await expect(machine(page, 'Profitec Move 2', 'connected')).toBeVisible();
 
   await switchMove2(page, false);
-  await expect(machine(page, 'Move 2', 'unreachable')).toBeVisible();
+  await expect(machine(page, 'Profitec Move 2', 'unreachable')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
 
   await startBrew(page);
@@ -64,11 +64,14 @@ test('a machine in the network is looked for until it answers', async ({
   await expect(brewField(page, 'Notes')).toHaveValue('While it is looked for');
 });
 
-test('a machine in the network that does not answer is told in its row', async ({
-  page,
-}) => {
-  await connectSanremo(page, 'unreachable');
-  await startWithFirstBrew(page, new Date(), madeWith(addSanremo));
-  await openAddBrew(page);
-  await expect(machine(page, 'Sanremo YOU', 'unreachable')).toBeVisible();
+test.describe('a machine in the network that does not answer', () => {
+  // The browser and the driver log that the request failed.
+  test.use({ allowedConsoleErrors: [/Failed to load resource|SanremoYOU/] });
+
+  test('is told in its row', async ({ page }) => {
+    await connectSanremo(page, 'unreachable');
+    await startWithFirstBrew(page, new Date(), madeWith(addSanremo));
+    await openAddBrew(page);
+    await expect(machine(page, 'Sanremo YOU', 'unreachable')).toBeVisible();
+  });
 });

@@ -79,6 +79,12 @@ export class BrewFormDevices {
         ),
   );
 
+  /** It was there, and sends nothing any more: its connection only says how the last search went. */
+  private readonly isMachineSilent = computed(() => {
+    const { machineMissing, away } = this.session.sources();
+    return machineMissing || away.includes('machine');
+  });
+
   private readonly machine = computed<KnownMachine | undefined>(() => {
     const connection = this.atHand.connection();
     const isOff = faceOf(connection?.type)?.tellsPower
@@ -90,7 +96,7 @@ export class BrewFormDevices {
         name: this.text(MACHINE_TYPE_KEYS[connection.type]),
         connected: this.atHand.isLookedFor?.()
           ? undefined
-          : connection.connected,
+          : connection.connected && !this.isMachineSilent(),
         ...(isOff !== undefined && { isOff }),
       }
     );

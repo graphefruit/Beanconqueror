@@ -2,6 +2,7 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import type { Shot } from '../../../../brew-session/brew-session';
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -155,6 +156,22 @@ describe('what the page of a brew does besides its form', () => {
       form.session.start();
       expect(isStillWanted()).toBeFalse();
     });
+
+    for (const [type, isFreeByThen] of [
+      [PreparationDeviceType.SANREMO_YOU, true],
+      [PreparationDeviceType.MOVE2, false],
+    ] as const) {
+      it(`${isFreeByThen ? 'not where that was asked' : 'also'} beside a ${type} that is away, and never while that is looked for`, async () => {
+        form.machine.searches(type);
+        form.session.stopsAt.set({ by: 'webhook', grams: 36 });
+        await form.drawn();
+        expect(asked).not.toHaveBeenCalled();
+
+        form.machine.goesOutOfReach();
+        await form.drawn();
+        expect(asked).toHaveBeenCalledTimes(isFreeByThen ? 0 : 1);
+      });
+    }
 
     it('but not in a brew, nor where a machine stops it', async () => {
       form.session.stopsAt.set({ by: 'machine', grams: 36 });

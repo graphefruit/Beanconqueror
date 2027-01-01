@@ -571,6 +571,35 @@ describe('A brew session that starts', () => {
     });
   }
 
+  it('is not begun by a thermometer that was hot before its machine has gone', async () => {
+    open({
+      bluetooth_scale_tare_on_start_timer: false,
+      temperature_threshold_active: true,
+      temperature_threshold_temp: 90,
+    });
+    const thermometer = new FakeThermometer('thermometer');
+    const measures = async (actual: number) => {
+      thermometer.temperatureChange.emit({ actual, old: 0, date: undefined });
+      await advance(DELAY);
+    };
+    hand.devices.setTemperatureDevice(thermometer);
+    connectSanremo();
+    void hand.run.open();
+    await advance(2000);
+    hand.run.followSources();
+    await measures(60);
+    await measures(95);
+
+    hand.run.parts.brewSources.machineLost();
+    hand.run.followSources();
+    await measures(95);
+    expect(phase()).toBe('before');
+
+    await measures(60);
+    await measures(95);
+    expect(phase()).toBe('running');
+  });
+
   describe('and is taken back', () => {
     const DELAYED = {
       brew_timer_start_delay_active: true,

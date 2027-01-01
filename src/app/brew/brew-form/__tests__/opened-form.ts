@@ -89,6 +89,8 @@ export class OpenedForm<P> {
   public readonly stores = new StoredBrews();
   public readonly movesLess = signal(false);
   public readonly brew: BrewEntryState;
+  /** Of its method, for a spec that gives the form no other. */
+  public readonly machine = new StandInMachine();
   /** With the session and its mode, for voice, vibration and messages. */
   public readonly followed = jasmine.createSpy('follow');
   private readonly page: ComponentFixture<P>;
@@ -108,7 +110,7 @@ export class OpenedForm<P> {
         // A method with a machine is for the specs that say how that stands.
         {
           provide: MachineConnections,
-          useValue: { of: () => new StandInMachine() },
+          useValue: { of: () => this.machine },
         },
         { provide: BrewFeedback, useValue: { follow: this.followed } },
         ...settingsProviders(

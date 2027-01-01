@@ -13,6 +13,7 @@ import {
   v60,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { BrewNewPage } from '../brew-new.page';
 import { BrewStoredPage } from '../brew-stored.page';
@@ -89,6 +90,15 @@ describe('the row of the machine in the form of a brew', () => {
     expect(row()).toContain('searching …');
 
     machine.isLookedFor.set(false);
+    await form.drawn();
+    expect(row()).toContain('unreachable');
+  });
+
+  it('says that it is away also where only its silence tells that', async () => {
+    await brewAt(METICULOUS);
+    machine.answers(METICULOUS);
+    const away = { machine: METICULOUS, machineAway: true };
+    form.session.sources.set(sourcesWith(away));
     await form.drawn();
     expect(row()).toContain('unreachable');
   });

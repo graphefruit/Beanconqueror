@@ -17,6 +17,7 @@ import {
   START_P1,
 } from '../../../../brew-session/__tests__/machine-stubs';
 import { Move2Stub } from '../../../../brew-session/__tests__/move2-stub';
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import type { BrewSession } from '../../../../brew-session/brew-session';
 import { BrewSessions } from '../../../../brew-session/brew-sessions.service';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
@@ -41,10 +42,13 @@ describe('the machine of the form of a brew', () => {
   let page: ComponentFixture<BrewNewPage | BrewStoredPage>;
   let stubs: readonly MachineStub[];
   let wire: readonly string[];
+  /** What a driver logs of a machine that goes. */
+  let unseen: readonly string[];
 
   beforeEach(() => {
     around = new BrewSurroundings();
     wire = tapWire();
+    unseen = [];
   });
 
   afterEach(async () => {
@@ -52,7 +56,7 @@ describe('the machine of the form of a brew', () => {
     await advance(SEARCHED_MS);
     expect([...around.errors, ...around.running()])
       .withContext('gone wrong unseen, or still going on')
-      .toEqual([]);
+      .toEqual(unseen.map((what) => jasmine.stringContaining(what)));
     stubs.forEach((stub) => stub.uninstall?.());
     around.tearDown();
   });
@@ -72,6 +76,7 @@ describe('the machine of the form of a brew', () => {
         style: PREPARATION_STYLE_TYPE.ESPRESSO,
         machine,
         otherMethod: { machine: other },
+        settings: { bluetooth_scale_listening_threshold_active: true },
       }),
       [
         ...NewBrewForm.providers(around),
@@ -116,6 +121,29 @@ describe('the machine of the form of a brew', () => {
     expect(
       Math.max(...bars.map(({ actual_pressure }) => actual_pressure)),
     ).toBe(9);
+  });
+
+  it('leaves the start to the first weight where it has gone', async () => {
+    const machine = aMeticulous();
+    await open(BrewNewPage, machine);
+    const scale = new RecordedScale();
+    around.setScale(scale);
+    await advance(1000);
+    machine.goAway();
+    await advance(1000);
+    expect(session().offers().has('waitForScale')).toBeTrue();
+
+    session().press('waitForScale');
+    await advance(3000);
+    expect(session().state()).toEqual({ phase: 'waiting', for: 'scale' });
+
+    scale.put({ brew: 5 });
+    scale.report();
+    await advance(1000);
+    expect(session().state().phase).toBe('running');
+    session().press('reset');
+    around.setScale(null);
+    unseen = ['METICULOUS - We could not connect'];
   });
 
   it('is let go as the form closes', async () => {
