@@ -1354,7 +1354,7 @@
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP": "If an older Acaia causes trouble, shorten the time.",
     "SHARE_BEAN_URL": "Share as link",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Automatically stop brew",
-    "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT": "Espresso only: stops once the flow drops below this, after 5 seconds and 1 : 1 at the earliest.",
+    "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT": "Espresso only: stops once the flow drops below this, after 5 seconds and 1\u00a0:\u00a01 at the earliest.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "The brew ratio will be calculated with this value for all brews, but not for type 'espresso'",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "The brew ratio will be calculated with this value only for brews of type 'espresso'",
     "POPOVER_BEST_BREW": "Best brew",
