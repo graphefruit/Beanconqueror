@@ -82,7 +82,7 @@ let nextId = 0;
         @if (said()) {
           <span class="visually-hidden">{{ said() }}</span>
         }
-        {{ ' ' }}<ng-content select="[bqTag]" />
+        <ng-content select="[bqTag]" />
       </h3>
       <div [class.bq-section-body]="!rows()"><ng-content /></div>
     </section>

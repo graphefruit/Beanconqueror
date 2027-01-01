@@ -60,8 +60,9 @@ import { MachineWrites } from '../machine-writes';
         "
       >
         @if (isBrew && sanremo()) {
+          <!-- Apart from the heading for who hears both. -->
           <span bqTag class="tag">{{
-            'MACHINE_STOP.TAG_BREW' | translate
+            ' ' + ('MACHINE_STOP.TAG_BREW' | translate)
           }}</span>
         }
         <p class="intro">{{ introKey(part.mode) | translate }}</p>
