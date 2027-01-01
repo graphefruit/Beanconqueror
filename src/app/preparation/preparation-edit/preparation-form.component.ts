@@ -56,6 +56,7 @@ import {
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MultiChipGroupComponent } from '../../../components/ui/multi-chip-group/multi-chip-group.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import TrackContentImpression from '../../../data/tracking/trackContentImpression/trackContentImpression';
 import { OneLineDirective } from '../../../directive/one-line.directive';
@@ -170,6 +171,7 @@ const FIELD_LABELS = new OrderBrewParameter();
     OneLineDirective,
     NgTemplateOutlet,
     TranslatePipe,
+    ThumbComponent,
     HeaderComponent,
     HeadSaveComponent,
     FormField,

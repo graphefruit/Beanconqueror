@@ -106,6 +106,20 @@ describe('ThumbComponent in a size of its own', () => {
     expect(backgroundColor).toBe('rgb(243, 233, 220)');
   });
 
+  it('gives glass two fine shadows for an edge, which its place may take away', async () => {
+    const shadows = () =>
+      getComputedStyle(find('.drawing')).filter.match(/drop-shadow/g)?.length ??
+      0;
+    expect(shadows()).toBe(4);
+
+    host.icon.set('beanconqueror-preparation-tricolate');
+    await render();
+    expect(shadows()).toBe(2);
+
+    find('app-thumb').style.setProperty('--bq-thumb-glass-edge', 'none');
+    expect(shadows()).toBe(0);
+  });
+
   it('is 76 in the head of a page with a sign or a picture of a pack', async () => {
     host.size.set('head');
     host.image.set('/assets/img/water-presets/empirical-water-spring.png');

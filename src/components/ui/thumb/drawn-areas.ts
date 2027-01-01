@@ -109,6 +109,8 @@ export interface Drawing {
   };
   /** It is pale and would be lost on the sand without an edge; not for see-through ones. */
   readonly needsEdge: boolean;
+  /** It is see-through: small, a finer edge tells it from the sand. */
+  readonly isGlass: boolean;
 }
 
 /**
@@ -131,5 +133,6 @@ export function drawingOf(picture: string): Drawing | null {
       '--most': LOOKS_LARGE.has(name) ? 82 : 92,
     },
     needsEdge: !DARK.has(name) && !SEE_THROUGH.has(name),
+    isGlass: SEE_THROUGH.has(name),
   };
 }

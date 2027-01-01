@@ -20,7 +20,7 @@ import { drawingOf } from './drawn-areas';
  * beside it says what it shows, so screen readers skip it.
  *
  * Every drawing looks equally large, however much of its square it takes, a pale
- * one has a quiet edge unless it is see-through, and any other sign keeps its measure.
+ * one has a quiet edge, a see-through one a finer one, and any other sign keeps its measure.
  */
 @Component({
   selector: 'app-thumb',
@@ -41,6 +41,7 @@ import { drawingOf } from './drawn-areas';
       [class.covered]="imageLoaded()"
       [class.drawing]="drawnIcon() !== null"
       [class.edged]="drawnIcon()?.needsEdge"
+      [class.glass]="drawnIcon()?.isGlass"
       [style]="drawnIcon()?.place"
     />
     @if (image(); as src) {
@@ -50,6 +51,7 @@ import { drawingOf } from './drawn-areas';
         [attr.loading]="lazy() ? 'lazy' : null"
         [class.drawing]="drawnImage() !== null"
         [class.edged]="drawnImage()?.needsEdge"
+        [class.glass]="drawnImage()?.isGlass"
         [style]="drawnImage()?.place"
         [src]="src"
         (load)="imageLoaded.set(true)"
