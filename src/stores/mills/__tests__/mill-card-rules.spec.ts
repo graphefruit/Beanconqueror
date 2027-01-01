@@ -6,6 +6,7 @@ import {
   isLongGrind,
   lastUsedText,
   millCardFacts,
+  millFormFacts,
   millFormLine,
   millIllustration,
   millLead,
@@ -279,6 +280,17 @@ describe('millFormLine', () => {
     expect(line('Old one')).toEqual(['MILL_MODEL_OTHER_GRINDER']);
     expect(line('Old one', 'gone')).toEqual(['MILL_MODEL_OTHER_GRINDER']);
     expect(line(' ')).toEqual([]);
+  });
+});
+
+describe('millFormFacts', () => {
+  it('has all that the line can say, whatever the name is', () => {
+    const t = (key: string) => key;
+    expect(millFormFacts('df64v', t)).toEqual([
+      'Turin DF64V',
+      'MILL_KIND_ELECTRIC',
+    ]);
+    expect(millFormFacts(undefined, t)).toEqual(['MILL_MODEL_OTHER_GRINDER']);
   });
 });
 

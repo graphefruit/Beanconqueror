@@ -74,6 +74,7 @@ import { changedFields } from '../../../stores/core/changed-fields';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { burrUses } from '../../../stores/mills/burr-rules';
 import {
+  millFormFacts,
   millFormLine,
   millIllustration,
   millKind,
@@ -240,6 +241,10 @@ export class MillFormComponent implements OnInit {
   protected readonly headLines = computed(() => [
     millFormLine(this.draft(), this.t),
   ]);
+  /** What the line can say, whose room is kept while the name is typed. */
+  protected readonly headRoom = computed(() =>
+    millFormFacts(this.draft().model, this.t),
+  );
   protected readonly nameMissing = computed(() => {
     const name = this.millForm.name();
     return name.touched() && name.invalid();

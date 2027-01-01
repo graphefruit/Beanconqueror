@@ -15,7 +15,7 @@
   </app-header>
 </ion-header>
 <ion-content appHeadTyping #words="headTyping">
-  <app-detail-head ofForm [name]="name() || modelName()" [quiet]="!name()" [lines]="headLines()" [typing]="words.typing()">
+  <app-detail-head ofForm [name]="name() || modelName()" [quiet]="!name()" [lines]="headLines()" [lineRoom]="headRoom()" [typing]="words.typing()">
     <!-- A new picture is a new element, so that it fades in. -->
     @for (picture of [cover() ?? drawing()]; track picture) {
       <app-thumb bqLead class="bq-form-picture" size="form" [icon]="drawing()" [photo]="cover()" />

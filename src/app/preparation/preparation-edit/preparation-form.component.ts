@@ -397,6 +397,11 @@ export class PreparationFormComponent implements OnInit {
       this.styleName(),
     ],
   ]);
+  /** What the line can say, whose room is kept while the name is typed. */
+  protected readonly headRoom = computed(() => [
+    this.typeName(),
+    this.styleName(),
+  ]);
   protected readonly nameMissing = computed(() => {
     const name = this.prepForm.name();
     return name.touched() && name.invalid();

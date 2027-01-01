@@ -157,24 +157,25 @@ export function millLead(
   return facts.kind ? t(KIND_KEYS[facts.kind]) : undefined;
 }
 
-/**
- * The line below the name in the head of the form: the model, unless the name says it, and
- * what it is.
- */
+/** All that the line below the name in the head of the form can say: the model and what it is. */
+export function millFormFacts(
+  model: Mill['model'],
+  t: AppText,
+): readonly string[] {
+  const preset = modelPreset(model);
+  const kind = millKind(model);
+  return preset && kind
+    ? [preset.name, t(KIND_KEYS[kind])]
+    : [t('MILL_MODEL_OTHER_GRINDER')];
+}
+
+/** The line itself: without what the name says, or what stands in for a name. */
 export function millFormLine(
   { name, model }: Pick<Mill, 'name' | 'model'>,
   t: AppText,
-): string[] {
-  const preset = modelPreset(model);
-  const kind = millKind(model);
-  const named = name.trim();
-  if (!preset || !kind) {
-    return named === '' ? [] : [t('MILL_MODEL_OTHER_GRINDER')];
-  }
-  return [
-    ...(['', preset.name].includes(named) ? [] : [preset.name]),
-    t(KIND_KEYS[kind]),
-  ];
+): readonly string[] {
+  const facts = millFormFacts(model, t);
+  return ['', facts[0]].includes(name.trim()) ? facts.slice(1) : facts;
 }
 
 /**
