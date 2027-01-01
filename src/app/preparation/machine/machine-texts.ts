@@ -1,4 +1,5 @@
 import { AppText } from '../../../interfaces/i18n/appText';
+import { Sentence } from '../../../interfaces/i18n/sentence';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
@@ -192,4 +193,24 @@ export function stopTexts(
         : '',
     lag,
   };
+}
+
+/** No value, or none yet. */
+export const NO_VALUE = '–';
+
+/** What the machine reports now as a figure with its unit. */
+export function figureOf(
+  value: number | undefined,
+  unit: string,
+  language: string,
+  decimals = 0,
+): Sentence {
+  return value === undefined
+    ? NO_VALUE
+    : [
+        {
+          number: numberText(value, language, { min: decimals, max: decimals }),
+          unit,
+        },
+      ];
 }

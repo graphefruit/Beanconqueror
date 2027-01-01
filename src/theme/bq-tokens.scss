@@ -516,6 +516,8 @@ $bq-font-stack-base:
   --bq-type-head-title: min(var(--bq-type-value), 20px);
   // Its line below ("Own fields"), capped as the title, so it stays smaller.
   --bq-type-head-subtitle: min(var(--bq-type-caption), 14px);
+  // How far a way of several steps is, beside it: it stays smaller, too.
+  --bq-type-head-counter: min(var(--bq-type-caption), 18px);
   // Title of a sheet, which wraps, so it may grow further.
   --bq-type-sheet-title: min(var(--bq-type-subhead), 28px);
   // The title of a list (28, at most 32) grows a little with the text size: at

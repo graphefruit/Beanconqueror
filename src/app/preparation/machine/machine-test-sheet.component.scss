@@ -1,7 +1,7 @@
-@use 'machine' as *;
+@use 'connect' as *;
 
 ion-content {
-  --padding-bottom: var(--bq-space-4);
+  --padding-bottom: var(--bq-space-6);
 }
 
 // In line with the words of the sheet.
@@ -11,6 +11,15 @@ app-step-list {
   margin-block-start: calc(var(--bq-space-1) * -0.75);
 }
 
-.m-intro {
-  margin-inline: var(--bq-gutter);
+.aside {
+  padding-inline: var(--bq-gutter);
+}
+
+// As wide as the sheet, and as high as its main buttons.
+.again {
+  display: block;
+  width: calc(100% - 2 * var(--bq-gutter));
+  min-height: var(--bq-button-height);
+  margin: var(--bq-space-4) var(--bq-gutter) 0;
+  font-weight: 600;
 }

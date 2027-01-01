@@ -3,9 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import { defer, of, Subject } from 'rxjs';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
@@ -21,12 +22,19 @@ import {
 } from '../../../../services/machine-link.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
+import { UIToast } from '../../../../services/uiToast';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   FakeBluetoothAccess,
   fakePlatform,
 } from '../../../../test-utils/fake-bluetooth-access';
-import { drainMicrotasks } from '../../../../test-utils/fake-clock';
+import {
+  advance,
+  discardPendingTimers,
+  drainMicrotasks,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
 import { DISCOVER_SERVICES } from '../machine-wifi-search.component';
 import { MachineWizardComponent } from '../machine-wizard.component';
 import { MachineWrites } from '../machine-writes';
@@ -63,6 +71,11 @@ describe('MachineWizardComponent', () => {
     link = jasmine.createSpyObj<MachineLink>('MachineLink', [
       'reachable',
       'searchMachines',
+      'justFound',
+      'connectToRead',
+      'readValues',
+      'profileCount',
+      'lastShotReadable',
     ]);
     writes = jasmine.createSpyObj<MachineWrites>('MachineWrites', [
       'connection',
@@ -103,6 +116,10 @@ describe('MachineWizardComponent', () => {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
         },
+        {
+          provide: UIToast,
+          useValue: { showInfoToast: () => Promise.resolve() },
+        },
         { provide: Announcer, useValue: { announce: () => undefined } },
         { provide: UILog, useValue: { error: () => undefined } },
         { provide: IonModalToken, useValue: { dismiss } },
@@ -126,19 +143,22 @@ describe('MachineWizardComponent', () => {
     fixture.detectChanges();
   }
 
-  function buttonNamed(element: HTMLElement, text: string): HTMLButtonElement {
-    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === text,
-    );
+  function buttonNamed(element: HTMLElement, text: string): HTMLElement {
+    return [
+      ...element.querySelectorAll<HTMLElement>('button, ion-button'),
+    ].find((button) => button.textContent?.trim() === text);
   }
 
-  /** The machine at 192.168.1.40 answers; every other address is silent. */
-  function sanremoAt(youmod: boolean) {
+  /** The machines at these addresses answer; every other address is silent. */
+  function sanremoAt(
+    youmod: boolean,
+    names: Record<string, string> = { '192.168.1.40': 'Küche' },
+  ) {
     return spyOn(window, 'fetch').and.callFake((input) => {
       const url = new URL(
         input instanceof Request ? input.url : input.toString(),
       );
-      if (url.hostname !== '192.168.1.40') {
+      if (!names[url.hostname]) {
         return Promise.reject(new Error('silent'));
       }
       const answers: Record<string, unknown> = {
@@ -148,7 +168,7 @@ describe('MachineWizardComponent', () => {
           pumpPress: 0,
           doses: { keyTea: youmod ? 10924 : 40 },
         },
-        '/api/name': { name: 'Küche' },
+        '/api/name': { name: names[url.hostname] },
         '/api/id': { fwBoard: '12.26', fwDisplay: '1.39' },
       };
       return Promise.resolve(Response.json(answers[url.pathname] ?? {}));
@@ -160,7 +180,7 @@ describe('MachineWizardComponent', () => {
     done: () => boolean,
   ) {
     for (let i = 0; i < 200 && !done(); i++) {
-      await new Promise((resolve) => setTimeout(resolve));
+      await new Promise((resolve) => setTimeout(resolve, i < 100 ? 0 : 10));
       await settle(fixture);
     }
   }
@@ -208,6 +228,7 @@ describe('MachineWizardComponent', () => {
 
   it('asks for the address by hand when no Sanremo YOU answers, and keeps the standard firmware', async () => {
     sanremoAt(false);
+    settings.scale_id = 'S1';
     link.reachable.and.resolveTo('ok');
     const { fixture, element } = open(method('SANREMO_YOU'));
     expect(element.querySelector('.counter')?.textContent).toBe(
@@ -254,6 +275,7 @@ describe('MachineWizardComponent', () => {
       jasmine.objectContaining({ firmware: 'standard' }),
     );
     expect(settings).toEqual({
+      scale_id: 'S1',
       wake_lock: true,
       bluetooth_scale_stay_connected: false,
       bluetooth_scale_espresso_stop_on_no_weight_change: false,
@@ -276,11 +298,11 @@ describe('MachineWizardComponent', () => {
       fixture,
       () => !!element.querySelector('[name=machine-found]:checked'),
     );
-    const row = element.querySelector('.m-row.radio');
-    expect(row?.querySelector('.m-plain')?.textContent).toBe(
+    const row = element.querySelector('.entry.radio');
+    expect(row?.querySelector('.name')?.textContent).toBe(
       'MeticulousFierceFox',
     );
-    expect(row?.querySelector('.m-value')?.textContent).toBe('192.168.1.40');
+    expect(row?.querySelector('.hint')?.textContent).toBe('192.168.1.40');
 
     buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
     await settle(fixture);
@@ -323,12 +345,12 @@ describe('MachineWizardComponent', () => {
     expect(element.querySelector('[role=progressbar]')).toBeNull();
     expect(discover.calls.mostRecent().args[0]).toBe('_http._tcp');
     expect(fetched).toHaveBeenCalledTimes(2);
-    const rows = element.querySelectorAll('.m-row.radio');
+    const rows = element.querySelectorAll('.entry.radio');
     expect(rows.length).toBe(1);
-    expect(rows[0].querySelector('.m-plain')?.textContent).toBe(
+    expect(rows[0].querySelector('.name')?.textContent).toBe(
       'PREPARATION_DEVICE.TYPE.XENIA',
     );
-    expect(rows[0].querySelector('.m-value')?.textContent).toBe('192.168.1.40');
+    expect(rows[0].querySelector('.hint')?.textContent).toBe('192.168.1.40');
     finishSearch();
     await until(
       fixture,
@@ -367,7 +389,7 @@ describe('MachineWizardComponent', () => {
       fixture,
       () => !!element.querySelector('[name=machine-found]:checked'),
     );
-    expect(element.querySelector('.m-row.radio .m-value')?.textContent).toBe(
+    expect(element.querySelector('.entry.radio .hint')?.textContent).toBe(
       '192.168.1.40',
     );
   });
@@ -428,6 +450,9 @@ describe('MachineWizardComponent', () => {
   it('lets the user choose the machine and finds a Move 2 over Bluetooth', async () => {
     link.searchMachines.and.returnValue(
       of<FoundMachine>({ id: 'AA', name: 'MOVE2' }),
+    );
+    link.connectToRead.and.returnValue(
+      of({ state: 'connected', values: { pressure: 0, temperature: 93 } }),
     );
     const { fixture, element } = open(method('PORTAFILTER'));
     machineRow(element, PreparationDeviceType.MOVE2).click();
@@ -570,6 +595,97 @@ describe('MachineWizardComponent', () => {
     expect(link.searchMachines.calls.count()).toBe(0);
   });
 
+  it('searches on by itself where another search took over, and keeps what it has found', async () => {
+    installFakeClock();
+    try {
+      let search: Subject<FoundMachine>;
+      link.searchMachines.and.returnValue(
+        defer(() => (search = new Subject<FoundMachine>())),
+      );
+      const { fixture, element } = open(method('MOVE2'));
+      const go = async (ms: number) => {
+        await advance(ms);
+        fixture.detectChanges();
+      };
+      await go(0);
+      const first = search;
+      first.next({ id: 'AA', name: 'MOVE2-A' });
+      first.error(new Error('displaced'));
+      await go(2000);
+      expect(element.querySelector('app-machine-problem')).toBeNull();
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN'),
+      ).toBeUndefined();
+      expect(element.textContent).toContain('PREPARATION_MACHINE_SEARCHING');
+
+      await go(2000);
+      expect(search).not.toBe(first);
+      search.next({ id: 'AA', name: 'MOVE2-A' });
+      search.next({ id: 'BB', name: 'MOVE2-B' });
+      await go(0);
+      expect(
+        [...element.querySelectorAll('.entry .name')].map(
+          (name) => name.textContent,
+        ),
+      ).toEqual(['MOVE2-A', 'MOVE2-B']);
+
+      // It ends with its minute, whatever comes between.
+      search.error(new Error('displaced'));
+      await go(60_000);
+      expect(
+        buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN'),
+      ).toBeDefined();
+      fixture.destroy();
+    } finally {
+      discardPendingTimers();
+      uninstallFakeClock();
+    }
+  });
+
+  it('searches only while its page is in sight', async () => {
+    const searches: Subject<FoundMachine>[] = [];
+    link.searchMachines.and.callFake(() => {
+      searches.push(new Subject<FoundMachine>());
+      return searches.at(-1);
+    });
+    const { fixture } = open(method('MOVE2'));
+    await settle(fixture);
+    fixture.componentInstance.rest();
+    expect(searches[0].observed).toBeFalse();
+    fixture.componentInstance.comeBack();
+    await settle(fixture);
+    expect(searches.length).toBe(2);
+    expect(searches[1].observed).toBeTrue();
+
+    searches[1].complete();
+    await settle(fixture);
+    fixture.componentInstance.rest();
+    fixture.componentInstance.comeBack();
+    await settle(fixture);
+    expect(searches.length).toBe(2);
+  });
+
+  it('shows no sign beside a machine found at large text', async () => {
+    document.documentElement.style.fontSize = '32px';
+    refreshTextScale(document);
+    try {
+      const search = new Subject<FoundMachine>();
+      link.searchMachines.and.returnValue(search);
+      const { fixture, element } = open(method('MOVE2'));
+      await settle(fixture);
+      search.next({ id: 'AA', name: 'MOVE2-A' });
+      await settle(fixture);
+
+      expect(element.querySelector('.entry .name')).not.toBeNull();
+      expect(
+        element.querySelector('.entry ion-icon[name=bluetooth-outline]'),
+      ).toBeNull();
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
   it('says that nothing was found when the search ends empty', async () => {
     const search = new Subject<FoundMachine>();
     link.searchMachines.and.returnValue(search);
@@ -602,6 +718,353 @@ describe('MachineWizardComponent', () => {
     buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
     await settle(fixture);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('takes the second of two machines found with its address and its name', async () => {
+    sanremoAt(false, { '192.168.1.40': 'Küche', '192.168.1.61': 'Büro' });
+    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+    await until(
+      fixture,
+      () => element.querySelectorAll('[name=machine-found]').length === 2,
+    );
+    const [, second] = element.querySelectorAll<HTMLInputElement>(
+      '[name=machine-found]',
+    );
+    second.click();
+    await settle(fixture);
+    TestBed.inject(TranslateService).setTranslation('en', {
+      SANREMO_MACHINE_CONNECTED_TO: 'Connected to {{name}}',
+    });
+    TestBed.inject(TranslateService).use('en');
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await settle(fixture);
+
+    expect(element.querySelector('app-machine-done h3')?.textContent).toBe(
+      'Connected to Büro',
+    );
+    expect(
+      element.querySelector('app-machine-done .said .hint')?.textContent,
+    ).toContain('192.168.1.61');
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+    expect(written(writes).url).toBe('http://192.168.1.61');
+  });
+
+  it('asks the second machine while the first still answers, and takes nothing from the first', async () => {
+    let first: () => void = () => undefined;
+    let isSearching = true;
+    spyOn(window, 'fetch').and.callFake(async (input) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input.toString(),
+      );
+      const isFirst = url.hostname === '192.168.1.40';
+      if (!isFirst && url.hostname !== '192.168.1.61') {
+        throw new Error('silent');
+      }
+      if (isFirst && !isSearching) {
+        await new Promise<void>((resolve) => {
+          const before = first;
+          first = () => {
+            before();
+            resolve();
+          };
+        });
+      }
+      const answers: Record<string, unknown> = {
+        '/api/runtime': {
+          status: 1,
+          tempBoilerCoffe: 93,
+          pumpPress: 0,
+          doses: { keyTea: isFirst ? 10924 : 40 },
+        },
+        '/api/name': { name: isFirst ? 'Küche' : 'Büro' },
+        '/api/id': { fwBoard: isFirst ? '12.26' : '1.41' },
+      };
+      return Response.json(answers[url.pathname] ?? {});
+    });
+    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    TestBed.inject(TranslateService).setTranslation('en', {
+      SANREMO_MACHINE_CONNECTED_TO: 'Connected to {{name}}',
+    });
+    TestBed.inject(TranslateService).use('en');
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+    const bothFound = () =>
+      until(
+        fixture,
+        () =>
+          element.querySelectorAll('[name=machine-found]').length === 2 &&
+          !element.textContent.includes('SANREMO_MACHINE_STOP_SEARCH'),
+      );
+    await bothFound();
+    isSearching = false;
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await settle(fixture);
+    isSearching = true;
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    await bothFound();
+    element
+      .querySelectorAll<HTMLInputElement>('[name=machine-found]')[1]
+      .click();
+    await settle(fixture);
+    buttonNamed(element, 'SANREMO_MACHINE_CONNECT').click();
+    await until(fixture, () =>
+      element.textContent.includes('SANREMO_MACHINE_FIRMWARE_LATER'),
+    );
+    first();
+    await until(fixture, () => element.textContent.includes('Küche'));
+
+    expect(element.querySelector('app-machine-done h3').textContent).toBe(
+      'Connected to Büro',
+    );
+    buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+    await settle(fixture);
+    expect(written(writes).url).toBe('http://192.168.1.61');
+    expect(written(writes).customParams).toEqual(
+      jasmine.objectContaining({ firmware: 'standard' }),
+    );
+  });
+
+  it('offers the search again only while no address is being checked', async () => {
+    spyOn(window, 'fetch').and.returnValue(new Promise(() => undefined));
+    let answer: (found: 'failed') => void = () => undefined;
+    link.reachable.and.returnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+    await settle(fixture);
+    buttonNamed(element, 'SANREMO_MACHINE_ENTER_ADDRESS').click();
+    await settle(fixture);
+    const again = () => buttonNamed(element, 'MACHINE_CONNECT.WIFI_AGAIN');
+    expect(again()).toBeDefined();
+
+    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(fixture);
+    expect(again()).toBeUndefined();
+    answer('failed');
+    await settle(fixture);
+    expect(again()).toBeDefined();
+  });
+
+  /** A GaggiMate whose address was typed and checked. */
+  async function checked(address: string) {
+    const opened = open(method('GAGGIMATE'));
+    const input = opened.element.querySelector('input');
+    input.value = address;
+    input.dispatchEvent(new Event('input'));
+    buttonNamed(opened.element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(opened.fixture);
+    return opened;
+  }
+
+  for (const answer of ['timeout', 'failed'] as const) {
+    it(`says of an address taken after "${answer}" that it is not connected yet`, async () => {
+      link.reachable.and.resolveTo(answer);
+      const { fixture, element } = await checked('gaggimate.local');
+      buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY').click();
+      await settle(fixture);
+
+      expect(element.textContent).toContain('MACHINE_CONNECT.SAVED_TITLE');
+      expect(element.textContent).not.toContain(
+        'PREPARATION_MACHINE_CONNECTED',
+      );
+      expect(element.textContent).not.toContain('MACHINE_CONNECT.TELLS_NOW');
+      expect(link.lastShotReadable.calls.any()).toBeFalse();
+      buttonNamed(element, 'PREPARATION_MACHINE_DONE').click();
+      await settle(fixture);
+      expect(written(writes).url).toBe('http://gaggimate.local');
+    });
+  }
+
+  it('offers no way to save an address that is not complete', async () => {
+    const { element } = await checked('192.168.1');
+    expect(element.textContent).toContain(
+      'PREPARATION_MACHINE_ERROR_ADDRESS_TITLE',
+    );
+    expect(
+      buttonNamed(element, 'PREPARATION_MACHINE_SAVE_ANYWAY'),
+    ).toBeUndefined();
+    expect(link.reachable.calls.any()).toBeFalse();
+  });
+
+  it('keeps a protocol that the user has typed', async () => {
+    link.reachable.and.resolveTo('failed');
+    await checked('https://gaggimate.local');
+    expect(link.reachable.calls.mostRecent().args[1].url).toBe(
+      'https://gaggimate.local',
+    );
+  });
+
+  it('stays at the choice where an address answers after the user went back', async () => {
+    let answer: (found: 'ok') => void = () => undefined;
+    link.reachable.and.returnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const { fixture, element } = open(method('PORTAFILTER'));
+    machineRow(element, PreparationDeviceType.GAGGIMATE).click();
+    await settle(fixture);
+    const input = element.querySelector('input');
+    input.value = 'gaggimate.local';
+    input.dispatchEvent(new Event('input'));
+    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(fixture);
+    expect(
+      (
+        buttonNamed(
+          element,
+          'PREPARATION_MACHINE_CHECK',
+        ) as HTMLIonButtonElement
+      ).disabled,
+    ).toBeTrue();
+
+    element.querySelector<HTMLElement>('ion-buttons ion-button').click();
+    await settle(fixture);
+    answer('ok');
+    await settle(fixture);
+    expect(rowsOf(element, 'PREPARATION_MACHINE_ROLE').length).toBeGreaterThan(
+      0,
+    );
+    expect(element.querySelector('app-machine-done')).toBeNull();
+  });
+
+  describe('the switch for the scale', () => {
+    const LABEL = 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE';
+    const scaleSwitch = (element: HTMLElement) =>
+      [...element.querySelectorAll('ion-toggle')].find((toggle) =>
+        toggle.textContent.includes(LABEL),
+      );
+
+    /** A Xenia taken by its address, in the last step. */
+    async function atTheEnd() {
+      link.reachable.and.resolveTo('ok');
+      link.readValues.and.resolveTo({ pressure: 0, temperature: 92 });
+      TestBed.overrideProvider(DISCOVER_SERVICES, {
+        useValue: () => Promise.resolve(),
+      });
+      spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
+      const opened = open(method('XENIA'));
+      await until(opened.fixture, () =>
+        opened.element.textContent.includes('SANREMO_MACHINE_NOTHING_TITLE'),
+      );
+      const input = opened.element.querySelector('input');
+      input.value = 'xenia.local';
+      input.dispatchEvent(new Event('input'));
+      buttonNamed(opened.element, 'PREPARATION_MACHINE_CHECK').click();
+      await settle(opened.fixture);
+      return opened;
+    }
+
+    async function done(opened: Awaited<ReturnType<typeof atTheEnd>>) {
+      buttonNamed(opened.element, 'PREPARATION_MACHINE_DONE').click();
+      await settle(opened.fixture);
+    }
+
+    it('is off where it is stored as off, and stays so', async () => {
+      settings.scale_id = 'S1';
+      const opened = await atTheEnd();
+      expect(scaleSwitch(opened.element).checked).toBeFalse();
+      await done(opened);
+      expect(update).not.toHaveBeenCalled();
+      expect(settings.bluetooth_scale_stay_connected).toBeFalse();
+    });
+
+    it('is not there without a scale, and nothing is stored of it', async () => {
+      const opened = await atTheEnd();
+      expect(scaleSwitch(opened.element)).toBeUndefined();
+      expect(opened.element.querySelectorAll('ion-toggle').length).toBe(2);
+      await done(opened);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('changes the scale for espresso alone', async () => {
+      Object.assign(settings, {
+        scale_id: 'F',
+        scale_setups: [
+          { id: 'F', role: 'filter', stay_connected: false },
+          { id: 'E', role: 'espresso', stay_connected: false },
+        ],
+        known_bluetooth_devices: [
+          { id: 'F', kind: 'SCALE', last_connected: 2 },
+          { id: 'E', kind: 'SCALE', last_connected: 1 },
+        ],
+      });
+      const opened = await atTheEnd();
+      scaleSwitch(opened.element).dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked: true } }),
+      );
+      await done(opened);
+
+      expect(settings.scale_setups).toEqual([
+        { id: 'F', role: 'filter', stay_connected: false },
+        { id: 'E', role: 'espresso', stay_connected: true },
+      ]);
+      expect(settings.bluetooth_scale_stay_connected).toBeFalse();
+    });
+  });
+
+  it('leads into the settings without access to the Wi-Fi, and searches anew on the way back', async () => {
+    let isAllowed = false;
+    openSettings.and.callFake(() => {
+      isAllowed = true;
+      return Promise.resolve(true);
+    });
+    TestBed.overrideProvider(LocalNetworkAccess, {
+      useValue: { openSettings, allowed: () => Promise.resolve(isAllowed) },
+    });
+    sanremoAt(true);
+    const known = method('SANREMO_YOU');
+    known.connectedPreparationDevice.url = 'http://192.168.1.40';
+    const { fixture, element } = open(known);
+    await settle(fixture);
+    expect(element.textContent).toContain('LOCAL_NETWORK_REFUSED_TITLE');
+    // The address can be typed all the same.
+    expect(element.querySelector('app-machine-address')).not.toBeNull();
+
+    buttonNamed(element, 'SCAN_OPEN_SETTINGS').click();
+    await until(fixture, () => !!element.querySelector('[name=machine-found]'));
+    expect(element.textContent).not.toContain('LOCAL_NETWORK_REFUSED_TITLE');
+  });
+
+  it('shows "Searching" once, in the same status while machines are found, and searches again after it', async () => {
+    const search = new Subject<FoundMachine>();
+    link.searchMachines.and.returnValue(search);
+    const { fixture, element } = open(method('MOVE2'));
+    const title = element.querySelector('#machine-wizard-title');
+    await until(fixture, () => document.activeElement === title);
+    const status = element.querySelector('app-machine-nearby [role=status]');
+    const times = () =>
+      element.textContent.split('PREPARATION_MACHINE_SEARCHING').length - 1;
+    expect(times()).toBe(1);
+    expect(element.querySelector('app-busy-mark.logo')).not.toBeNull();
+
+    expect(document.activeElement).toBe(title);
+    search.next({ id: 'AA', name: 'MOVE2' });
+    await settle(fixture);
+    expect(times()).toBe(1);
+    expect(element.querySelector('app-machine-nearby [role=status]')).toBe(
+      status,
+    );
+    expect(element.querySelector('app-busy-mark.logo')).toBeNull();
+    expect(document.activeElement).toBe(title);
+    expect(
+      buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN'),
+    ).toBeUndefined();
+
+    search.next({ id: 'BB', name: 'MOVE2-B' });
+    await settle(fixture);
+    expect(element.textContent).toContain('MACHINE_CONNECT.SEVERAL_HINT');
+    search.complete();
+    await settle(fixture);
+    expect(times()).toBe(0);
+    buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN').click();
+    await settle(fixture);
+    expect(link.searchMachines.calls.count()).toBe(2);
   });
 
   it('goes back a step and closes without storing', async () => {

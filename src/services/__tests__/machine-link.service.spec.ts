@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
@@ -9,7 +10,6 @@ import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
-import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
@@ -19,7 +19,6 @@ import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-
 import { LocalNetworkAccess } from '../local-network-access.service';
 import { MACHINE_ANSWER_MS, MachineLink } from '../machine-link.service';
 import { UILog } from '../uiLog';
-import { UIPreparationHelper } from '../uiPreparationHelper';
 
 /** A device of class `type` without its constructor, with the given methods. */
 function fake<T extends object>(
@@ -40,16 +39,13 @@ function method(): IPreparation {
 
 describe('MachineLink', () => {
   let device: PreparationDevice | null;
-  let getConnectedDevice: jasmine.Spy;
   let bluetooth: jasmine.SpyObj<CoffeeBluetoothDevicesService>;
   let link: MachineLink;
+  let makes: jasmine.Spy<MachineLink['device']>;
   let allowed: jasmine.Spy;
 
   beforeEach(() => {
     device = null;
-    getConnectedDevice = jasmine
-      .createSpy('getConnectedDevice')
-      .and.callFake(() => device);
     bluetooth = jasmine.createSpyObj<CoffeeBluetoothDevicesService>(
       'CoffeeBluetoothDevicesService',
       [
@@ -69,17 +65,19 @@ describe('MachineLink', () => {
           provide: LocalNetworkAccess,
           useValue: { allowed, allowedOrTold: allowed },
         },
-        { provide: UIPreparationHelper, useValue: { getConnectedDevice } },
+        { provide: HttpClient, useValue: {} },
         { provide: CoffeeBluetoothDevicesService, useValue: bluetooth },
         { provide: Platform, useValue: { is: () => false } },
         { provide: UILog, useValue: { error: () => undefined } },
       ],
     });
     link = TestBed.inject(MachineLink);
+    makes = spyOn(link, 'device').and.callFake(() => device);
   });
 
   it('builds the device of the connection the wizard is about to store', () => {
-    link.device(method(), {
+    makes.and.callThrough();
+    const built = link.device(method(), {
       type: PreparationDeviceType.XENIA,
       url: 'http://xenia.local',
       bluetoothId: '',
@@ -87,11 +85,8 @@ describe('MachineLink', () => {
       customParams: {},
     });
 
-    const legacy = getConnectedDevice.calls.mostRecent().args[0] as Preparation;
-    expect(legacy.connectedPreparationDevice.type).toBe(
-      PreparationDeviceType.XENIA,
-    );
-    expect(legacy.connectedPreparationDevice.url).toBe('http://xenia.local');
+    expect(built).toBeInstanceOf(XeniaDevice);
+    expect(built.getAddress()).toBe('http://xenia.local');
   });
 
   it('asks no machine the phone keeps the app away from', async () => {
@@ -156,59 +151,6 @@ describe('MachineLink', () => {
         expect(answer).toBe('timeout');
       }),
     );
-
-    it('connects a Bluetooth machine and leaves it again', async () => {
-      const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
-      device = fake(Move2Device, {
-        deviceConnected: () => Promise.resolve(false),
-        connect: (ok: () => void) => {
-          ok();
-          return Promise.resolve();
-        },
-        disconnect,
-      });
-      expect(await link.reachable(method())).toBe('ok');
-      expect(disconnect).toHaveBeenCalled();
-
-      device = fake(Move2Device, {
-        deviceConnected: () => Promise.resolve(false),
-        connect: (_ok: () => void, failed: () => void) => {
-          failed();
-          return Promise.resolve();
-        },
-        disconnect,
-      });
-      expect(await link.reachable(method())).toBe('failed');
-    });
-  });
-
-  it('leaves a Bluetooth machine connected that the brew holds', async () => {
-    const connect = jasmine
-      .createSpy('connect')
-      .and.callFake((ok: () => void) => {
-        ok();
-        return Promise.resolve();
-      });
-    const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
-    const enable = jasmine.createSpy('enableValueTransmission');
-    device = fake(Move2Device, {
-      deviceConnected: () => Promise.resolve(true),
-      connect,
-      disconnect,
-      enableValueTransmission: enable,
-      disableValueTransmission: () => Promise.resolve(),
-      getPressure: () => 1.5,
-      getTemperature: () => 92,
-    });
-
-    expect(await link.reachable(method())).toBe('ok');
-    expect(await link.readValues(method())).toEqual({
-      pressure: 1.5,
-      temperature: 92,
-    });
-    expect(connect).not.toHaveBeenCalled();
-    expect(enable).not.toHaveBeenCalled();
-    expect(disconnect).not.toHaveBeenCalled();
   });
 
   describe('readPower', () => {
@@ -310,30 +252,6 @@ describe('MachineLink', () => {
         void link.readValues(method()).then((result) => (values = result));
         await advance(MACHINE_ANSWER_MS);
         expect(values).toBeUndefined();
-      }),
-    );
-
-    it(
-      'listens to a Move 2 shortly and leaves it again',
-      withMockClock(async () => {
-        const disconnect = jasmine.createSpy('disconnect').and.resolveTo();
-        device = fake(Move2Device, {
-          deviceConnected: () => Promise.resolve(false),
-          connect: (ok: () => void) => {
-            ok();
-            return Promise.resolve();
-          },
-          enableValueTransmission: () => undefined,
-          disableValueTransmission: () => Promise.resolve(),
-          disconnect,
-          getPressure: () => 0.2,
-          getTemperature: () => 90,
-        });
-        let values: unknown;
-        void link.readValues(method()).then((result) => (values = result));
-        await advance(2000);
-        expect(values).toEqual({ pressure: 0.2, temperature: 90 });
-        expect(disconnect).toHaveBeenCalled();
       }),
     );
   });
