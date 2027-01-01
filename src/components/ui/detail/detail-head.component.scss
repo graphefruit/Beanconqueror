@@ -37,7 +37,7 @@
 }
 
 // 22/600, at most 34; broken between words only.
-h2 {
+.name {
   margin: 0;
   font-size: var(--bq-type-detail-name);
   font-weight: 600;
@@ -90,7 +90,7 @@ p {
   }
 }
 
-:host(.typing) h2 {
+:host(.typing) .name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

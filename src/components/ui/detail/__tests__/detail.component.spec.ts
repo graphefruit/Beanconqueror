@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { HEADING_OFFSET } from '../../../../app/settings/group/section-title.component';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { DetailBarComponent } from '../detail-bar.component';
 import { DetailGroupComponent } from '../detail-group.component';
@@ -68,12 +69,18 @@ class PhotoHostComponent {}
 class PageHostComponent {}
 
 describe('detail building blocks', () => {
+  let offset: number;
+
   beforeEach(() => {
+    offset = 0;
     document.documentElement.style.fontSize = '';
     refreshTextScale(document);
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideTranslateService()],
+      providers: [
+        provideTranslateService(),
+        { provide: HEADING_OFFSET, useFactory: () => offset },
+      ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', { BREW_DETAIL_EDIT: 'Edit brew' });
@@ -106,6 +113,18 @@ describe('detail building blocks', () => {
     await fixture.whenStable();
     expect(bar.querySelector('h1').getAttribute('aria-level')).toBe('2');
     expect(bar.querySelector('.back')).toBeNull();
+  });
+
+  it('puts the name a level lower where the page stands below another title', async () => {
+    offset = 1;
+    const fixture = TestBed.createComponent(DetailHeadComponent);
+    fixture.componentRef.setInput('name', 'Kiambu AA');
+    await fixture.whenStable();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('h3.name')
+        .textContent,
+    ).toBe('Kiambu AA');
   });
 
   it('puts the name in the place of the title once the head has rolled away, and leads back up from it', async () => {

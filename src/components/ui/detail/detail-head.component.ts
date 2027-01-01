@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { shownLevel } from '../../../app/settings/group/section-title.component';
 import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
@@ -40,7 +42,7 @@ export interface DetailHeadPart {
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardSignComponent],
+  imports: [CardSignComponent, NgTemplateOutlet],
   styleUrl: './detail-head.component.scss',
   host: {
     class: 'bq-on-head',
@@ -48,13 +50,23 @@ export interface DetailHeadPart {
     '[class.typing]': 'typing()',
   },
   template: `
+    <ng-template #nameWords>
+      <!-- prettier-ignore -->
+      @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
+    </ng-template>
     <div #head class="head">
       <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
-        <h2 class="name" [attr.id]="titleId()">
-          <!-- prettier-ignore -->
-          @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
-        </h2>
+        <!-- A real tag for the level, as some browsers leave aria-level on one aside. -->
+        @if (level() === 2) {
+          <h2 class="name" [attr.id]="titleId()">
+            <ng-container [ngTemplateOutlet]="nameWords" />
+          </h2>
+        } @else {
+          <h3 class="name" [attr.id]="titleId()">
+            <ng-container [ngTemplateOutlet]="nameWords" />
+          </h3>
+        }
         @for (line of shownLines(); track $index) {
           <p class="lines">
             @for (part of line; track $index; let last = $last) {
@@ -84,6 +96,9 @@ export class DetailHeadComponent {
   public readonly typing = input(false);
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
+
+  /** A level lower where the page stands below another title. */
+  protected readonly level = shownLevel(signal(2));
 
   /** Whether it has rolled away under the bar, which then says its name. */
   public readonly rolled = rollsAwayUnderBar(this).rolled;
