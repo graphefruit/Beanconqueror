@@ -43,24 +43,24 @@ describe('the words of a question on leaving a brew', () => {
 
   it('are those of what would be lost', () => {
     expect(said({ about: 'recording' })).toEqual([
-      'Aufnahme läuft',
-      'Die Brühung ist noch nicht gespeichert.',
+      'Aufnahme läuft noch',
+      'Beim Verlassen endet die Aufnahme, die Kurve geht verloren.',
       'Weiter aufnehmen · Verwerfen',
     ]);
     expect(said({ about: 'newRecording' })).toEqual([
-      'Aufnahme läuft',
+      'Aufnahme läuft noch',
       'Die neue Aufnahme geht sonst verloren. Die gespeicherte Brühung bleibt, wie sie war.',
       'Weiter aufnehmen · Verwerfen',
     ]);
     expect(said({ about: 'shot' })).toEqual([
-      'Noch nicht gespeichert',
-      'Die aufgezeichnete Brühung geht sonst verloren.',
-      'Zurück zur Brühung · Verwerfen',
+      'Brühung noch nicht gespeichert',
+      'Ohne Speichern gehen Kurve und Werte verloren.',
+      'Speichern · Verwerfen · Zurück zur Brühung',
     ]);
     expect(said({ about: 'changes' })).toEqual([
-      'Änderungen nicht gespeichert',
-      'Was du an dieser Brühung geändert hast, geht sonst verloren.',
-      'Zurück zur Brühung · Verwerfen',
+      'Änderungen verwerfen?',
+      'Die Brühung bleibt, wie sie gespeichert ist.',
+      'Speichern · Verwerfen · Weiter bearbeiten',
     ]);
   });
 
@@ -68,26 +68,26 @@ describe('the words of a question on leaving a brew', () => {
     const text = (about: 'recording' | 'newRecording' | 'shot' | 'changes') =>
       said({ about }, ENGLISH)[1];
 
-    expect(text('recording')).toBe('The brew is not saved yet.');
+    expect(text('recording')).toBe(
+      'Leaving ends the recording, and its curve is lost.',
+    );
     expect(text('newRecording')).toBe(
       'If you leave now, the new recording is lost. The saved brew stays as it was.',
     );
-    expect(text('shot')).toBe('If you leave now, the recorded brew is lost.');
-    expect(text('changes')).toBe(
-      'If you leave now, your changes to this brew are lost.',
-    );
+    expect(text('shot')).toBe('Without saving, curve and values are lost.');
+    expect(text('changes')).toBe('The brew stays as it is stored.');
   });
 
   it('ask whether to keep it, and say how long a draft waits', () => {
     expect(said({ about: 'draft' })).toEqual([
-      'Als Entwurf behalten?',
-      'Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.',
-      'Behalten · Zurück zur Brühung · Verwerfen',
+      'Brühung verlassen?',
+      'Ein Entwurf bleibt, bis du die App beendest.',
+      'Entwurf behalten · Verwerfen · Weiter ausfüllen',
     ]);
     expect(said({ about: 'draft' }, ENGLISH)).toEqual([
-      'Keep as draft?',
-      'You can continue it with your next new brew. It is lost if you close the app completely.',
-      'Keep · Back to the brew · Discard',
+      'Leave this brew?',
+      'A draft stays until you close the app.',
+      'Keep draft · Discard · Keep filling in',
     ]);
   });
 
@@ -96,10 +96,10 @@ describe('the words of a question on leaving a brew', () => {
       said({ about: 'draft', replaces }, words)[1];
 
     expect(text(keptAt('2026-12-24T09:41'))).toBe(
-      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41 (Kiambu AA).',
+      'Ein Entwurf bleibt, bis du die App beendest. Er ersetzt den von 09:41 (Kiambu AA).',
     );
     expect(text(keptAt('2026-12-23T21:15'), ENGLISH)).toBe(
-      'You can continue it with your next new brew. It replaces the draft from yesterday, 21:15 (Kiambu AA).',
+      'A draft stays until you close the app. It replaces the one from yesterday, 21:15 (Kiambu AA).',
     );
     const blend = brewAt(50, {
       bean: 'kenya',
@@ -111,7 +111,7 @@ describe('the words of a question on leaving a brew', () => {
       ],
     });
     expect(text(keptAt('2026-12-24T09:41', kitchen({ brews: [blend] })))).toBe(
-      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41 (Kiambu AA und Daterra).',
+      'Ein Entwurf bleibt, bis du die App beendest. Er ersetzt den von 09:41 (Kiambu AA und Daterra).',
     );
   });
 
@@ -123,26 +123,26 @@ describe('the words of a question on leaving a brew', () => {
     );
 
     expect(text).toBe(
-      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41.',
+      'Ein Entwurf bleibt, bis du die App beendest. Er ersetzt den von 09:41.',
     );
   });
 
-  it('put first what loses nothing, and make only "Keep" the main answer', () => {
+  it('put first what loses nothing, and make that the main answer', () => {
     const answers = (question: LeaveQuestion) =>
       questionOf(question, GERMAN).answers.map(({ answer, isMain }) =>
         isMain ? `${answer}!` : answer,
       );
 
-    expect(answers({ about: 'draft' })).toEqual(['keep!', 'stay', 'discard']);
-    for (const about of [
-      'recording',
-      'newRecording',
-      'shot',
-      'changes',
-    ] as const) {
+    expect(answers({ about: 'draft' })).toEqual(['keep!', 'discard', 'stay']);
+    for (const about of ['recording', 'newRecording'] as const) {
       expect(answers({ about }))
         .withContext(about)
-        .toEqual(['stay', 'discard']);
+        .toEqual(['stay!', 'discard']);
+    }
+    for (const about of ['shot', 'changes'] as const) {
+      expect(answers({ about }))
+        .withContext(about)
+        .toEqual(['save!', 'discard', 'stay']);
     }
   });
 });

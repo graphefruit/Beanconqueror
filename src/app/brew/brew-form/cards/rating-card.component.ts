@@ -11,7 +11,13 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { documentTextOutline } from 'ionicons/icons';
+import {
+  documentTextOutline,
+  heart,
+  heartOutline,
+  trophy,
+  trophyOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -25,6 +31,7 @@ import {
 import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
+import type { BrewMarks } from '../../../../stores/brews/brew-entry-rules';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { PhotoOwner } from '../../../../stores/photo-rules';
 import { BrewFieldComponent } from '../fields/brew-field.component';
@@ -81,6 +88,9 @@ export class RatingCardComponent {
   public readonly photos = input.required<PhotoOwner>();
   /** Of the bean, which titles a photo that is opened. */
   public readonly name = input('');
+  public readonly marks = input.required<BrewMarks>();
+  /** Somebody wants to mark the best brew of a bean. */
+  public readonly hasBest = input(false);
   /** What earlier brews were. */
   public readonly suggestCoffeeType = input<Suggest>();
   public readonly told = output<Told>();
@@ -117,8 +127,36 @@ export class RatingCardComponent {
   protected readonly foot = () => formFoot(this.host.closest('app-brew-form'));
 
   constructor() {
-    addIcons({ documentTextOutline });
+    addIcons({
+      documentTextOutline,
+      heart,
+      heartOutline,
+      trophy,
+      trophyOutline,
+    });
   }
+
+  protected readonly keys = computed(() => {
+    const { favourite, best } = this.marks();
+    return [
+      {
+        as: 'favourite',
+        isOn: favourite,
+        text: 'BREW_AFTER.FAVOURITE',
+        icon: favourite ? 'heart' : 'heart-outline',
+      },
+      ...(this.hasBest()
+        ? [
+            {
+              as: 'best',
+              isOn: best,
+              text: 'BREW_AFTER.BEST',
+              icon: best ? 'trophy' : 'trophy-outline',
+            } as const,
+          ]
+        : []),
+    ] as const;
+  });
 
   /** 0 and null take it back. */
   protected rate(rating: number | null): void {

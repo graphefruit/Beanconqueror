@@ -123,7 +123,7 @@ export function brewOf(
   shot: Pick<Shot, 'measured'> | undefined,
   fields: readonly BrewFieldKey[],
 ): BrewToStore {
-  const { stored, photos, place, at, reminders } = entry;
+  const { stored, photos, place, at, reminders, favourite, best } = entry;
   const { measured = {} } = shot ?? {};
   const shown = shownValues(entry, measured).values;
   const values: DraftValues = Object.assign(
@@ -137,6 +137,8 @@ export function brewOf(
       ...omit(stored, OF_ENTRY),
       ...omit(values, keysOfNone(values)),
       ...(reminders && { reminders }),
+      ...(favourite !== undefined && { favourite }),
+      ...(best !== undefined && { best_brew: best }),
       attachments: [...photos.attachments],
       ...(place && { coordinates: place }),
       preparationDeviceBrew: machineToStore(entry),

@@ -35,7 +35,7 @@ import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { injectBarInUse } from './form-foot';
 import { KeptDraft } from './kept-draft';
-import { questionOf } from './leave-words';
+import { questionOf, type BrewLeaveAnswer } from './leave-words';
 import { LiveLayer } from './live-layer';
 
 /** Then nobody is asked anything. */
@@ -173,7 +173,7 @@ export class BrewLeaving {
       },
       { injector: this.injector },
     );
-    let answer: LeaveAnswer | undefined;
+    let answer: BrewLeaveAnswer | undefined;
     try {
       answer = await QuestionSheetComponent.ask(
         this.modals,
@@ -192,6 +192,11 @@ export class BrewLeaving {
     }
     if (!isStillIt()) {
       focusWhenShown(this.find('app-brew-bar .main'));
+      return 'stay';
+    }
+    if (answer === 'save') {
+      // It closes the form as soon as the brew is stored, and keeps it open else.
+      void this.injector.get(BrewFormSave).save();
       return 'stay';
     }
     if (!answer || answer === 'stay') {

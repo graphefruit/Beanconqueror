@@ -81,6 +81,9 @@ export interface BrewEntry {
    * keeps what it has, also what this version cannot read.
    */
   readonly reminders?: BrewReminders;
+  /** Left out as long as nobody has changed them: a stored brew can have them already. */
+  readonly favourite?: boolean;
+  readonly best?: boolean;
   readonly leftOut: readonly LeftOut[];
   /** The brew that is edited; without the path of its curve once it is recorded anew. */
   readonly stored?: IBrew;

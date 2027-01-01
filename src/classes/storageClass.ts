@@ -724,15 +724,19 @@ export abstract class StorageClass {
    * Events are sent and deletion notes written only after the save: one
    * event for the call, naming the replaced, added and removed entries in
    * `uuids`.
+   *
+   * With `_options` a uuid and a time are those of the one entry that is added.
    */
   public applyChanges<T>(
     _changes: StorageChanges<T>,
+    _options: StorageAddOptions = {},
   ): Promise<StorageChangesResult<T>> {
-    return this.__inTurn(() => this.__applyChanges(_changes));
+    return this.__inTurn(() => this.__applyChanges(_changes, _options));
   }
 
   private async __applyChanges<T>(
     _changes: StorageChanges<T>,
+    _options: StorageAddOptions,
   ): Promise<StorageChangesResult<T>> {
     const unsaved: StorageChangesResult<T> = { saved: false, added: [] };
     if (await this.__refusesWrite('Write')) {
@@ -779,7 +783,9 @@ export abstract class StorageClass {
           ),
         );
       }
-      added = (_changes.add ?? []).map((_entry) => this.createEntry(_entry));
+      added = (_changes.add ?? []).map((_entry) =>
+        this.createEntry(_entry, _options),
+      );
       restored = (_changes.restore ?? []).map((_entry) =>
         this.restoredEntry(_entry, data, _changes.remove ?? []),
       );
@@ -828,7 +834,7 @@ export abstract class StorageClass {
     }
     this.forgetUuidIndex();
 
-    if (!(await this.__save())) {
+    if (!(await this.__save(_options.failedMessage))) {
       this.uiLog.error(
         `Storage - Write - Unsuccessfully - ${this.DB_PATH} - ${changed} entries - save failed`,
       );

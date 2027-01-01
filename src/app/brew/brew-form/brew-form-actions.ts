@@ -53,6 +53,7 @@ export class BrewFormActions {
     press: ({ action }) => this.session.press(action),
     device: (told) => this.devices.press(told),
     cups: ({ one }) => this.editor.setOneOfTwoCups(one),
+    mark: ({ as, isOn }) => this.editor.mark(as, isOn),
     undo: () => this.choice.undo(),
     save: () => this.saving.save(),
     close: () => this.duties.leave(),

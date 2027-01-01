@@ -16,7 +16,7 @@ import type { BrewFlow } from '../classes/brew/brewFlow';
 import { TransformDateDirective } from '../directive/transform-date';
 import type { IBrew } from '../interfaces/brew/iBrew';
 import { DatetimePopoverComponent } from '../popover/datetime-popover/datetime-popover.component';
-import type { BarTap, BrewFormPage } from './brew-form-page';
+import type { BarTap, BrewFormPage, SavedFacts } from './brew-form-page';
 
 type Form = BrewAddComponent | BrewEditComponent;
 type FormDialog = Type<Form> & { readonly COMPONENT_ID: string };
@@ -31,6 +31,14 @@ export class RenderedBrewForm implements BrewFormPage {
     DatetimePopoverComponent,
   ];
   public static readonly leaves = 'Back';
+
+  public static told({ isNew }: SavedFacts): string[] {
+    return [
+      isNew
+        ? 'TOAST_BREW_ADDED_SUCCESSFULLY'
+        : 'TOAST_BREW_EDITED_SUCCESSFULLY',
+    ];
+  }
 
   public readonly element: HTMLElement;
   private readonly form: Form;

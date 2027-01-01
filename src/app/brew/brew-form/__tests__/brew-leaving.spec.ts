@@ -39,10 +39,10 @@ const STORED = {
   attachments: ['photos/stored.jpg'],
 } as unknown as IBrew;
 
-const KEEP = 'Keep as draft?';
-const RECORDING = 'Recording';
-const UNSAVED = 'Not saved yet';
-const CHANGES = 'Changes not saved';
+const KEEP = 'Leave this brew?';
+const RECORDING = 'Still recording';
+const UNSAVED = 'Brew not saved yet';
+const CHANGES = 'Discard changes?';
 const KEPT = 'BREW_LEAVE.DRAFT_KEPT · BREW_LEAVE.DISCARD';
 const DISCARDED = 'BREW_LEAVE.DRAFT_DISCARDED · TOAST_UNDO_BUTTON';
 const UNDO = 'TOAST_UNDO_BUTTON';
@@ -247,7 +247,7 @@ describe('leaving the form of a brew', () => {
       typing('note', 'for guests');
       await leave();
 
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(1);
       expect(form.messages.texts).toEqual([KEPT]);
@@ -261,7 +261,7 @@ describe('leaving the form of a brew', () => {
       await openNew();
       enter('brew_time', '400');
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       await openAgain();
 
@@ -274,7 +274,7 @@ describe('leaving the form of a brew', () => {
       form.session.load(recorded);
       form.session.reset();
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       await openAgain();
 
@@ -307,7 +307,7 @@ describe('leaving the form of a brew', () => {
       };
 
       it('has nothing of its clock', async () => {
-        await form.questions.answer('Keep');
+        await form.questions.answer('Keep draft');
 
         expect(press).toHaveBeenCalledOnceWith('stopWaiting');
         expectNoTime();
@@ -353,7 +353,7 @@ describe('leaving the form of a brew', () => {
       expect(form.questions.title).toBe(KEEP);
       expect(form.questions.text).not.toContain('replaces');
 
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(noteOf()).toBe('this evening');
       expect(waiting()?.entry.uuid).toBe('this morning');
@@ -377,7 +377,7 @@ describe('leaving the form of a brew', () => {
       await openNew();
       addPhoto('photos/1.jpg');
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
       const draft = waiting();
       form.close();
       TestBed.resetTestingModule();
@@ -395,7 +395,7 @@ describe('leaving the form of a brew', () => {
       await openNew(draft, { bean_preset: { config: { uuid: 'brazil' } } });
       enter('note', 'now');
       await leave();
-      expect(form.questions.text).toContain('replaces the draft from');
+      expect(form.questions.text).toContain('It replaces the one from');
       expect(form.questions.text).toContain('(kenya)');
 
       await form.questions.close();
@@ -403,7 +403,7 @@ describe('leaving the form of a brew', () => {
       expect(form.closed).toBe(0);
 
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
       expect(noteOf()).toBe('now');
     });
 
@@ -482,7 +482,7 @@ describe('leaving the form of a brew', () => {
       typing('note', 'for guests');
       await leave();
 
-      await form.questions.answer('Back to the brew');
+      await form.questions.answer('Keep filling in');
 
       expect(form.closed).toBe(0);
       expect(form.brew.entry().draft.values.note).toBe('for guests');
@@ -566,7 +566,7 @@ describe('leaving the form of a brew', () => {
 
       // "Undo" of the reset, and the answer in the same moment.
       form.session.load(recorded);
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(0);
       expect(waiting()).toBeUndefined();
@@ -674,7 +674,7 @@ describe('leaving the form of a brew', () => {
 
       const leaving = goOn();
       await heard();
-      expect(form.questions.text).toContain('replaces the draft from');
+      expect(form.questions.text).toContain('It replaces the one from');
       await form.questions.close();
 
       expect(await leaving).toBeFalse();
@@ -699,9 +699,22 @@ describe('leaving the form of a brew', () => {
       const staying = goOn();
       await heard();
       expect(form.questions.title).toBe(CHANGES);
-      await form.questions.answer('Back to the brew');
+      await form.questions.answer('Keep editing');
       expect(await staying).toBeFalse();
       expect(opened).toBe(1);
+    });
+
+    it('saves a shot or the changes of a stored brew where somebody wants that, and closes then alone', async () => {
+      await openNew();
+      await form.brews({ beverage: 36.2 });
+      const save = spyOn(form.get(BrewFormSave), 'save').and.resolveTo(true);
+      const leaving = goOn();
+      await heard();
+      await form.questions.answer('Save');
+
+      expect(await leaving).toBeFalse();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(form.closed).toBe(0);
     });
 
     it('does not leave a brew that is under way', async () => {
@@ -732,7 +745,7 @@ describe('leaving the form of a brew', () => {
       await leave();
 
       expect(await goOn()).toBeFalse();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(1);
       expect(opened).toBe(0);

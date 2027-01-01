@@ -36,6 +36,17 @@
     }
   }
 </div>
+<div class="marks">
+  @for (key of keys(); track key.as) {
+    <button
+      type="button"
+      [attr.aria-pressed]="key.isOn"
+      (click)="told.emit({ do: 'mark', as: key.as, isOn: !key.isOn })"
+    >
+      <ion-icon [name]="key.icon" aria-hidden="true" />{{ key.text | translate }}
+    </button>
+  }
+</div>
 @if (others().length > 0) {
   <app-cell-grid [maxColumns]="2">
     @for (view of others(); track view.key) {

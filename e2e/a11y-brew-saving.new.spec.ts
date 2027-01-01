@@ -85,7 +85,7 @@ test('is stored once for two taps, and the form gives way to the list', async ({
   await save(page).dblclick();
 
   await expect(forms(page)).toHaveCount(0);
-  await expect(toast(page, 'Brew added successfully')).toBeVisible();
+  await expect(toast(page, 'Brew saved')).toBeVisible();
   await expect(newBrew(page)).toBeFocused();
   await expect(brewCards(page)).toHaveCount(2);
   expect(await readStoredValue<object[]>(page, 'BREWS')).toHaveLength(2);
@@ -129,7 +129,7 @@ test.describe('a brew that saves itself', () => {
     await start(page, 1);
 
     await expect(forms(page)).toHaveCount(0);
-    await expect(toast(page, 'Brew added successfully')).toBeVisible();
+    await expect(toast(page, 'Brew saved')).toBeVisible();
     await expect(brewCards(page)).toHaveCount(2);
     await expect(question(page, KENYA, ', 1 of 2')).toHaveCount(0);
     expect(await inStock(page)).toEqual([KENYA, GUJI]);

@@ -127,7 +127,7 @@ export class BeanArchiveFlow {
   public async archiveEmptied(
     bags: readonly EmptiedBag<BeanEntry>[],
     keeps = false,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let asked = await this.readAsked();
     const toAsk = bags.filter(({ bean }) =>
       asksEmpty(asked, bean.config.uuid, Number(bean.weight)),
@@ -150,6 +150,7 @@ export class BeanArchiveFlow {
     if (archived.length > 0) {
       this.offerBack(archived);
     }
+    return toAsk.length > 0;
   }
 
   private async readAsked(): Promise<AskedEmpty> {

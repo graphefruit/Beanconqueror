@@ -156,6 +156,51 @@ describe('BrewCommands', () => {
     expect(storedOne('other-bean').best_brew).toBeTrue();
   });
 
+  it('takes the mark off the former one also where a brew is added or edited with it, with one save', async () => {
+    const best = Object.assign(new Brew(), {
+      bean: storedOne('a').bean,
+      best_brew: true,
+    });
+    let writes = db.writes('BREWS');
+
+    const { entry, saved } = await commands.add(best, {
+      uuid: 'new',
+      unix_timestamp: 77,
+    });
+
+    expect(saved).toBeTrue();
+    expect([entry.config.uuid, entry.config.unix_timestamp]).toEqual([
+      'new',
+      77,
+    ]);
+    expect(db.writes('BREWS')).toBe(writes + 1);
+    expect(storedOne('new').best_brew).toBeTrue();
+    expect(storedOne('former').best_brew).toBeFalse();
+    expect(storedOne('other-bean').best_brew).toBeTrue();
+
+    const edited = storage.getEntryByUUID('a');
+    edited.best_brew = true;
+    writes = db.writes('BREWS');
+    expect(await commands.update(edited)).toBeTrue();
+
+    expect(db.writes('BREWS')).toBe(writes + 1);
+    expect(storedOne('a').best_brew).toBeTrue();
+    expect(storedOne('new').best_brew).toBeFalse();
+  });
+
+  it('leaves the mark where it was when the best brew could not be added', async () => {
+    db.failingWrites.add('BREWS');
+    const best = Object.assign(new Brew(), {
+      bean: storedOne('a').bean,
+      best_brew: true,
+    });
+
+    expect((await commands.add(best)).saved).toBeFalse();
+
+    db.failingWrites.clear();
+    expect(storedOne('former').best_brew).toBeTrue();
+  });
+
   it('takes the best brew mark off without touching other brews', async () => {
     expect(await commands.setBestBrew('former', false)).toBeTrue();
 

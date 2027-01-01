@@ -355,7 +355,7 @@ export class BrewSaveHarness {
     spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmptied').and.callFake(
       (bags) => {
         asked.push(...bags.map(({ bean }) => bean.name));
-        return Promise.resolve();
+        return Promise.resolve(bags.length > 0);
       },
     );
   }

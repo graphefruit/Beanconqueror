@@ -1,4 +1,7 @@
-import type { Question } from '../../../components/ui/question-sheet/question-sheet.component';
+import type {
+  Question,
+  QuestionAnswer,
+} from '../../../components/ui/question-sheet/question-sheet.component';
 import type { LeaveAnswer } from '../../../services/discardGuard/discard-guard';
 import type { KeptEntry } from '../../../stores/brews/brew-entry-open-rules';
 import {
@@ -7,6 +10,9 @@ import {
 } from '../../../stores/brews/brew-entry-source-rules';
 import type { LeaveQuestion } from '../../../stores/brews/brew-leave-rules';
 import { listText } from '../../../stores/core/list-text';
+
+/** It can be saved as well, which closes the form by itself. */
+export type BrewLeaveAnswer = LeaveAnswer | 'save';
 
 export interface LeaveWords extends SourceWords {
   /** Undefined for a bean that was deleted. */
@@ -23,7 +29,7 @@ const TEXTS: Readonly<Record<LeaveQuestion['about'], Texts>> = {
   draft: {
     title: 'BREW_LEAVE.DRAFT_TITLE',
     text: 'BREW_LEAVE.DRAFT_TEXT',
-    stay: 'BREW_LEAVE.BACK',
+    stay: 'BREW_LEAVE.FILL_ON',
   },
   recording: {
     title: 'BREW_LEAVE.RECORDING_TITLE',
@@ -43,7 +49,7 @@ const TEXTS: Readonly<Record<LeaveQuestion['about'], Texts>> = {
   changes: {
     title: 'BREW_LEAVE.CHANGES_TITLE',
     text: 'BREW_LEAVE.CHANGES_TEXT',
-    stay: 'BREW_LEAVE.BACK',
+    stay: 'BREW_LEAVE.EDIT_ON',
   },
 };
 
@@ -51,30 +57,36 @@ const TEXTS: Readonly<Record<LeaveQuestion['about'], Texts>> = {
 export function questionOf(
   question: LeaveQuestion,
   words: LeaveWords,
-): Question<LeaveAnswer> {
+): Question<BrewLeaveAnswer> {
   const { t } = words;
   const { title, text, stay } = TEXTS[question.about];
-  const isAboutDraft = question.about === 'draft';
   return {
     title: t(title),
     text:
-      isAboutDraft && question.replaces
+      question.about === 'draft' && question.replaces
         ? replacesText(question.replaces, words)
         : t(text),
-    answers: [
-      ...(isAboutDraft
-        ? [
-            {
-              answer: 'keep' as const,
-              text: t('BREW_LEAVE.KEEP'),
-              isMain: true,
-            },
-          ]
-        : []),
-      { answer: 'stay', text: t(stay) },
-      { answer: 'discard', text: t('BREW_LEAVE.DISCARD') },
-    ],
+    answers: answersTo(question, t(stay), t),
   };
+}
+
+/** First what loses nothing and is best done in most cases. Then what gives the brew up. */
+function answersTo(
+  { about }: LeaveQuestion,
+  stay: string,
+  t: LeaveWords['t'],
+): readonly QuestionAnswer<BrewLeaveAnswer>[] {
+  const discard = { answer: 'discard', text: t('BREW_LEAVE.DISCARD') } as const;
+  if (about === 'recording' || about === 'newRecording') {
+    return [{ answer: 'stay', text: stay, isMain: true }, discard];
+  }
+  return [
+    about === 'draft'
+      ? { answer: 'keep', text: t('BREW_LEAVE.KEEP'), isMain: true }
+      : { answer: 'save', text: t('SAVE'), isMain: true },
+    discard,
+    { answer: 'stay', text: stay },
+  ];
 }
 
 function replacesText({ entry, at }: KeptEntry, words: LeaveWords): string {

@@ -36,6 +36,41 @@ app-stepper {
   color: var(--bq-text-secondary);
 }
 
+// Side by side as long as both names have room.
+.marks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--bq-space-2);
+  padding: var(--bq-space-2) var(--bq-card-pad);
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bq-space-2);
+    min-height: 48px;
+    padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-2);
+    border: 1px solid var(--bq-control-border);
+    border-radius: var(--bq-radius-control);
+    background: transparent;
+    font: inherit;
+    font-size: var(--bq-type-label);
+    font-weight: 600;
+    color: var(--bq-text-primary);
+  }
+
+  ion-icon {
+    flex: none;
+    font-size: 1.375rem;
+  }
+
+  [aria-pressed='true'] {
+    border-color: var(--bq-text-primary);
+    background: var(--bq-surface-fill);
+    box-shadow: inset 0 0 0 1px var(--bq-text-primary);
+  }
+}
+
 app-cell-grid {
   @include paper-card.boxes;
 }
