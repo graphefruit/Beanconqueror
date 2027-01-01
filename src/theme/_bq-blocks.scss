@@ -1,6 +1,7 @@
 @use 'field-box';
 @use 'bq-mode-colours' as mode;
 @use 'on-head';
+@use 'paper-card';
 
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
@@ -836,6 +837,173 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-form-group-title + .bq-form-card {
     margin-block-start: 0;
+  }
+
+  // ── A form whose sections are cards of their own ──────────────────────────
+  // The sheet keeps the sections apart and off its edges; a page or a column of a
+  // tablet says how wide it is. A section holds its head, then its fields.
+  .bq-form-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-card-gap);
+    padding: var(--bq-card-gap) var(--bq-gutter) 0;
+  }
+
+  .bq-form-section {
+    @include paper-card.surface;
+    display: flex;
+    flex-direction: column;
+    gap: var(--bq-field-gap);
+    min-width: 0;
+    padding: var(--bq-section-before) var(--bq-section-pad)
+      var(--bq-section-after);
+    color: var(--bq-text-primary);
+  }
+
+  // 20/700 with a sign of 22 in brass: the heading itself, or a row with the
+  // heading and a key at its end, which moves down where both do not fit.
+  .bq-form-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--bq-space-2);
+    margin: 0;
+    font-size: var(--bq-type-section);
+    font-weight: 700;
+    line-height: var(--bq-leading-display);
+
+    > :is(h2, h3, h4) {
+      flex: 1 1 min-content;
+      min-width: 0;
+      margin: 0;
+      font: inherit;
+    }
+
+    &:is(h2, h3, h4),
+    > :is(h2, h3, h4) {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: calc(var(--bq-space-1) * 2.5);
+      overflow-wrap: break-word;
+
+      > ion-icon {
+        flex: none;
+        width: 1.375rem;
+        height: 1.375rem;
+        color: var(--bq-brass);
+      }
+    }
+
+    // As high as the line of the heading, touched on 44; its word or its sign
+    // ends where the fields do.
+    > button {
+      display: grid;
+      place-items: center;
+      min-width: var(--bq-touch-target);
+      min-height: var(--bq-touch-target);
+      margin-block: calc(
+        (
+            var(--bq-type-section) *
+              var(--bq-leading-display) - var(--bq-touch-target)
+          ) /
+          2
+      );
+      margin-inline: auto calc(var(--bq-space-1) * -2.5);
+      padding: 0 calc(var(--bq-space-1) * 2.5);
+      border: 0;
+      border-radius: var(--bq-radius-pill);
+      background: transparent;
+      color: var(--bq-text-accent);
+      font-family: inherit;
+      font-size: var(--bq-type-group);
+      font-weight: 600;
+      line-height: inherit;
+      cursor: pointer;
+
+      > ion-icon {
+        width: var(--bq-space-6);
+        height: var(--bq-space-6);
+        color: var(--bq-text-secondary);
+      }
+
+      &:focus-visible {
+        outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+        outline-offset: calc(-1 * var(--bq-focus-ring-width));
+      }
+    }
+  }
+
+  .bq-large .bq-form-section :is(h2, h3, h4) > ion-icon {
+    display: none;
+  }
+
+  // The photos of an entry with the first field of its form (`photo-add`, then the
+  // field). Without a photo the key to add one stands beside the field, as high as
+  // it; where the field would get too narrow for words, both take a row, and so they
+  // do at large text. Photos are a row above the field.
+  .bq-photo-lead {
+    --photo: calc(var(--bq-space-1) * 19);
+    // A share of the width it is used in: of less than 15.5rem there is none left.
+    --key-width: clamp(var(--photo), (15.5rem - 100%) * 999, 100%);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bq-field-gap);
+
+    > * {
+      flex: 1 1 0;
+      min-width: min(100%, 8rem);
+    }
+
+    > photo-add {
+      flex: none;
+      display: grid;
+      width: var(--key-width);
+      min-width: 0;
+      padding: 0;
+
+      &:has(.thumb) {
+        width: 100%;
+      }
+    }
+
+    photo-add .row {
+      --photo-size: var(--photo);
+    }
+
+    photo-add .add {
+      flex-flow: row wrap;
+      align-content: center;
+      gap: calc(var(--bq-space-1) / 2) var(--bq-space-2);
+      width: var(--key-width);
+      min-height: var(--bq-field-height);
+      border: var(--bq-field-border-width) dashed var(--bq-border-field);
+      line-height: var(--bq-leading-subhead);
+
+      // Above the word, and beside it where the key has the width.
+      ion-icon {
+        font-size: 1.5rem;
+        margin-inline: clamp(0px, (7rem - 100%) * 999, (100% - 1.5rem) / 2);
+      }
+    }
+
+    photo-add .thumb ~ .add {
+      min-height: var(--photo);
+    }
+
+    // What is wrong stands below the box of the field; the key does not grow with it.
+    &:has(> :is(app-cell.error, .ion-touched.ion-invalid)) {
+      align-items: flex-start;
+    }
+  }
+
+  .bq-large .bq-photo-lead {
+    --key-width: 100%;
+
+    photo-add .add {
+      min-height: var(--bq-field-height);
+      padding-block: var(--bq-space-2);
+    }
   }
 
   // A card first on its page, without a title, keeps off the head.
