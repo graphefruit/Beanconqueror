@@ -58,7 +58,8 @@ import {
 import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
 
 /** Where the long German names of types break, as they are wider than a tile. */
-const JOINTS = /(Hebel|Filter)(?=maschine)|Espresso(?=kocher)/g;
+const JOINTS =
+  /(Hebel|Filter)(?=maschine)|Espresso(?=kocher)|Mocca(?=master)|Schwanen(?=hals)/g;
 
 /**
  * "Choose type" of a new method: the types as a grid of pictures in their groups, with
@@ -206,9 +207,10 @@ export class PreparationAddComponent {
 
   public constructor() {
     addIcons({ chevronBackOutline, closeOutline });
-    // That nothing is found is said by the empty state.
+    // That nothing is found is said by the empty state; once a type is chosen the form
+    // is open, and its grid is gone.
     announceHits(this.query, () =>
-      this.query().trim() === '' || this.none()
+      this.chosenType() || this.query().trim() === '' || this.none()
         ? undefined
         : hitsText(
             this.translate,

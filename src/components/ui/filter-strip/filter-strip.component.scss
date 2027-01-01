@@ -94,6 +94,8 @@ button {
 .count {
   margin-inline-start: var(--bq-space-1);
   font-size: var(--bq-type-label);
+  // A chip keeps its width while a search changes the count.
+  font-variant-numeric: tabular-nums;
   color: var(--bq-text-secondary);
 }
 

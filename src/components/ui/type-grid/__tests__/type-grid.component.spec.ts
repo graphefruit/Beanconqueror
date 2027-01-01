@@ -155,11 +155,16 @@ describe('TypeGridComponent', () => {
       const picture = box(tiles()[0].querySelector('.picture'));
       const name = box(tiles()[0].querySelector('.name'));
       if (columns === 1) {
-        expect(picture.width).toBe(114);
+        // Its words get more of a small phone.
+        expect(picture.width).toBe(width === 320 ? 86 : 114);
+        // "Zubereitung" is 186 wide here.
+        expect(name.width).toBeGreaterThan(186);
         expect(name.left).toBeGreaterThanOrEqual(picture.right);
       } else {
         expect(picture.height).toBe(columns === 6 ? 104 : 92);
         expect(name.top).toBeGreaterThan(picture.bottom);
+        // "Moccamaster" is 91.4 wide.
+        expect(name.width).toBeGreaterThan(91.5);
       }
     });
   }

@@ -106,6 +106,13 @@ app-group-head:first-child {
   }
 }
 
+// A small phone with very large text: the words need the width more than the picture.
+@container (max-width: 10em) {
+  .tile .picture {
+    width: 86px;
+  }
+}
+
 @container (min-width: 14em) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -140,5 +147,10 @@ app-group-head:first-child {
 
   .tile .picture {
     height: 104px;
+  }
+
+  // "Moccamaster" in one piece.
+  .text {
+    padding-inline-end: calc(var(--bq-space-1) * 1.25);
   }
 }

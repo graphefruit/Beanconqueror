@@ -30,6 +30,8 @@ import { TypeGridComponent } from '../../../../components/ui/type-grid/type-grid
 import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { environment } from '../../../../environments/environment';
+import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { PreparationAddComponent } from '../preparation-add.component';
 
@@ -259,6 +261,22 @@ describe('PreparationAddComponent', () => {
     expect(form).not.toBeNull();
     expect(element(fixture).querySelector('app-type-grid')).toBeNull();
     expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('leaves the count of hits unsaid once a type is chosen', async () => {
+    const announce = spyOn(TestBed.inject(Announcer), 'announce');
+    const fixture = await render();
+    const pause = () =>
+      new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
+    await search(fixture, 'press');
+    await pause();
+    expect(announce).toHaveBeenCalledTimes(1);
+
+    await search(fixture, 'v60');
+    tile(fixture, 'V60').click();
+    await fixture.whenStable();
+    await pause();
+    expect(announce).toHaveBeenCalledTimes(1);
   });
 
   it('as "Change type" names the method, presses its type and closes with the tapped one', async () => {

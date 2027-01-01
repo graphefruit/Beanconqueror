@@ -93,7 +93,11 @@ import { ListSearchComponent } from './list-search.component';
       }
     }
     @if (head && searching()) {
-      <app-list-search inBar [of]="head" (keydown.escape)="closeSearch(head)">
+      <app-list-search
+        inBar
+        [of]="head"
+        (keydown.escape)="escape($event, head)"
+      >
         <button
           type="button"
           class="close"
@@ -142,6 +146,7 @@ export class BarTitleComponent {
         this.closeSearch(head);
       }
     });
+    effect(() => this.list()?.fieldInBar.set(this.search()));
     // Before the bar and the head change over: the button that has the focus
     // is about to go, and the same one of the other takes it.
     effect(() => {
@@ -200,6 +205,12 @@ export class BarTitleComponent {
       scroller?.scrollTo({ top: top - gone });
       this.search()?.focus();
     });
+  }
+
+  /** Ionic listens for the key on the document and would close the dialog around the list. */
+  protected escape(event: Event, head: ListHeadComponent): void {
+    event.stopPropagation();
+    this.closeSearch(head);
   }
 
   /** The whole list again, where it was, with the focus on what opened the search. */
