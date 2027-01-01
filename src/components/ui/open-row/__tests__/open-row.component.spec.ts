@@ -41,7 +41,7 @@ class HostComponent {
   public readonly value = signal<Sentence>('');
   public readonly hint = signal<string | string[]>('');
   public readonly warning = signal('');
-  public readonly warningRoom = signal(false);
+  public readonly warningRoom = signal('');
   public readonly strong = signal(false);
   public readonly adds = signal(false);
   public readonly still = signal(false);
@@ -161,36 +161,35 @@ describe('OpenRowComponent', () => {
     expect(key().hasAttribute('aria-label')).toBeFalse();
   });
 
-  it('can keep the place of a warning that may come later', async () => {
-    create();
-    host.hint.set('learned from 14 shots');
-    host.warningRoom.set(true);
-    await fixture.whenStable();
-    const height = box('.row').height;
-    expect(words(key())).toBe('P1 learned from 14 shots');
-
-    host.warning.set('Volume too small');
-    await fixture.whenStable();
-    expect(row.querySelector('.room')).toBeNull();
-    expect(Math.abs(box('.row').height - height)).toBeLessThan(0.5);
-  });
-
-  for (const textSize of ['', '32px']) {
-    it(`shows no empty line where the warning may come${textSize ? ', at 200 %' : ''}`, async () => {
+  for (const [width, textSize] of [
+    [358, ''],
+    [240, '32px'],
+  ] as const) {
+    it(`can keep the place of a warning that may come later, and moves nothing as it comes, at ${width}${textSize && ' and 200 %'}`, async () => {
       document.documentElement.style.fontSize = textSize;
       refreshTextScale(document);
       create();
+      host.width.set(width);
+      host.value.set('36 g');
       host.hint.set('learned from 14 shots');
-      host.warningRoom.set(true);
+      host.warningRoom.set('The volume is too small');
       await fixture.whenStable();
-      const [name, hint] = [box('.name'), box('.line')];
-      const { top, bottom } = box('.row');
+      const places = () =>
+        ['.row', '.name', '.value', '.line', '.arrow'].map(
+          (part) => box(part).top,
+        );
+      const [height, before] = [box('.row').height, places()];
+      expect(words(key())).toBe('P1 36 g learned from 14 shots');
 
-      // As far from the upper edge as from the lower one, with the arrow beside the name.
-      expect(
-        Math.abs(name.top - top - (bottom - hint.bottom)),
-      ).toBeLessThanOrEqual(1);
-      expect(hint.top - name.bottom).toBeLessThanOrEqual(5);
+      host.warning.set('The volume is too small');
+      await fixture.whenStable();
+      expect(row.querySelector('.room')).toBeNull();
+      expect(Math.abs(box('.row').height - height)).toBeLessThan(0.5);
+      for (const [at, place] of places().entries()) {
+        expect(Math.abs(place - before[at]))
+          .withContext(`part ${at}`)
+          .toBeLessThan(0.5);
+      }
     });
   }
 

@@ -78,13 +78,15 @@ button.row {
   unicode-bidi: plaintext;
 }
 
+// As high as the warning, with the room of its sign.
 .room {
-  min-height: 1.35em;
-}
+  padding-inline-start: calc(1.125rem + var(--bq-space-1) * 1.5);
+  font-weight: 600;
+  visibility: hidden;
 
-// Until then it is no empty line: what is shown stands in the middle of the row.
-.row:has(.room) :is(.name, .value, .lines, .arrow) {
-  translate: 0 calc(0.675 * var(--bq-type-caption));
+  &::after {
+    content: attr(data-text);
+  }
 }
 
 .warning {
