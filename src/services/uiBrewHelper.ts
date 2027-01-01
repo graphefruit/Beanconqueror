@@ -393,11 +393,11 @@ export class UIBrewHelper {
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
     if (this.recordings.any()) {
-      void this.uiToast.showInfoToast('TOAST_BREW_RECORDING');
+      void this.uiToast.showNoteToast('TOAST_BREW_RECORDING');
       return false;
     }
     if (this.brewFormOpen) {
-      void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
+      void this.uiToast.showNoteToast('TOAST_BREW_ALREADY_OPEN');
       return false;
     }
     return true;

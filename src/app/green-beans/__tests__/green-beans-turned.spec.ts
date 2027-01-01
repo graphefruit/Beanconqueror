@@ -120,10 +120,10 @@ describe('GreenBeansPage with the form beside the list', () => {
   it('asks before the page is left with changes, and shows the list once the form is closed', async () => {
     await type('name', 'Kenia Kiambu');
     await turn(false);
-    harness.form.showConfirm.and.resolveTo('NO');
+    harness.form.asked.atOnce = 'stay';
 
     expect(await fixture.componentInstance.mayLeave()).toBeFalse();
-    expect(harness.form.showConfirm).toHaveBeenCalledTimes(1);
+    expect(harness.form.asked.titles).toEqual(['Close without saving?']);
 
     fixture.componentInstance.formClosed();
     await fixture.whenStable();
@@ -145,7 +145,7 @@ describe('GreenBeansPage with the form beside the list', () => {
     await type('weight', '2000');
     await edit('kenia');
     expect(numbers()).toEqual(['1000', '']);
-    expect(harness.form.showConfirm).toHaveBeenCalledTimes(1);
+    expect(harness.form.asked.titles).toEqual(['Close without saving?']);
   });
 
   it('keeps the price of an origin emptied to type another one, but not for the green bean edited next', async () => {

@@ -72,6 +72,7 @@ const FULL: DraftValues = {
   grind_size: '14',
   grind_weight: 18,
   mill_speed: 900,
+  mill_feed: 60,
   mill_timer: 12,
   mill_timer_milliseconds: 340,
   bean_weight_in: 18.2,
@@ -314,7 +315,11 @@ describe('a new brew, by what nobody could see of it', () => {
         const fields = shownFields(
           ALL_ON,
           { ...ALL_ON, style_type, use_custom_parameters },
-          { has_timer: true, has_adjustable_speed: true },
+          {
+            has_timer: true,
+            has_adjustable_speed: true,
+            has_adjustable_feed: true,
+          },
         );
         const unseen = use_custom_parameters ? ofItsOwn : inBoth;
         const nothing = Object.assign({}, ...unseen.map(emptied)) as object;
@@ -328,7 +333,7 @@ describe('a new brew, by what nobody could see of it', () => {
     });
   }
 
-  it('does not store speed and time of a grinder that has neither', () => {
+  it('does not store speed, feed and time of a grinder that has none of them', () => {
     const fields = shownFields(
       ALL_ON,
       { ...ALL_ON, style_type: POUR_OVER, use_custom_parameters: true },
@@ -338,6 +343,7 @@ describe('a new brew, by what nobody could see of it', () => {
     expect(valuesOf(full(), fields)).toEqual({
       ...FULL,
       ...emptied('mill_speed'),
+      ...emptied('mill_feed'),
       ...emptied('mill_timer'),
     });
   });
@@ -538,6 +544,7 @@ describe('a brew that is stored again', () => {
     const older = {
       grind_size: 14,
       grind_weight: '18,5',
+      mill_feed: undefined,
       brew_time: '185',
       coffee_blooming_time: null,
       coffee_blooming_time_milliseconds: undefined,
@@ -551,6 +558,7 @@ describe('a brew that is stored again', () => {
       ...FULL,
       grind_size: '14',
       grind_weight: 18.5,
+      mill_feed: 0,
       brew_time: 185,
       coffee_blooming_time: 0,
       coffee_blooming_time_milliseconds: 0,

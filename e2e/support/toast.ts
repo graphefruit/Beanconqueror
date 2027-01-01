@@ -22,11 +22,35 @@ export function liveAnnouncer(page: Page): Locator {
 export function toastButton(
   page: Page,
   message: string,
-  name: 'Undo' | 'Close' | 'Show' | 'Discard',
+  name: 'Undo' | 'Show' | 'Discard',
 ): Locator {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   const toasts = page.locator('ion-toast');
   return toasts
     .filter({ hasText: message })
     .getByRole('button', { name, exact: true });
+}
+
+/** The time of the toast showing `message` is over: what it offers is passed up. */
+export async function toastRunsOut(page: Page, message: string): Promise<void> {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const shown = page.locator('ion-toast').filter({ hasText: message });
+  await shown.evaluate((toast) =>
+    (
+      toast as HTMLElement & {
+        dismiss(data: undefined, role: string): Promise<boolean>;
+      }
+    ).dismiss(undefined, 'timeout'),
+  );
+}
+
+/** The lower edge of the toast showing `message`: one without a key is lower in height. */
+export async function toastEdge(page: Page, message: string): Promise<number> {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  const shown = page.locator('ion-toast').filter({ hasText: message });
+  return shown.evaluate(
+    (toast) =>
+      toast.shadowRoot!.querySelector('.toast-wrapper')!.getBoundingClientRect()
+        .bottom,
+  );
 }

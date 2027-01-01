@@ -19,7 +19,7 @@ import {
 } from './support/graphs';
 import { sheetEntryNames } from './support/list-cards';
 import { readStoredValue } from './support/stored-values';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * The bar and the menu "…" of the card of a reference curve: editing,
@@ -61,7 +61,7 @@ test('"Edit" of the card opens the curve in its form', async ({ page }) => {
     page.getByRole('heading', { name: 'Edit reference curve' }),
   ).toBeVisible();
   await expect(graphNameField(page)).toHaveValue(GRAPHS.turbo);
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await dialogsClosed(page);
 });
 
@@ -125,7 +125,7 @@ test('a curve without brews is deleted after the question, once Undo is gone', a
   await expect
     .poll(() => graphNames(page))
     .toEqual([GRAPHS.blooming, GRAPHS.empty]);
-  await toastButton(page, message, 'Close').click();
+  await toastRunsOut(page, message);
   await expect
     .poll(() => storedGraphs(page))
     .toEqual(data.GRAPH.filter((graph) => graph !== turbo));

@@ -19,11 +19,11 @@ import {
   IonFooter,
   IonHeader,
   IonIcon,
-  IonInput,
   IonItem,
   IonList,
   IonRadio,
   IonRadioGroup,
+  IonTextarea,
   ModalController,
   RadioGroupCustomEvent,
 } from '@ionic/angular';
@@ -36,6 +36,7 @@ import { map } from 'rxjs';
 
 import { HeaderComponent } from '../../../components/header/header.component';
 import { setSheetDismissible } from '../../../components/ui/sheet-head/sheet-head.component';
+import { OneLineDirective } from '../../../directive/one-line.directive';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
@@ -88,6 +89,7 @@ interface Row {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    OneLineDirective,
     TranslatePipe,
     HeaderComponent,
     IonButton,
@@ -96,7 +98,7 @@ interface Row {
     IonFooter,
     IonHeader,
     IonIcon,
-    IonInput,
+    IonTextarea,
     IonItem,
     IonList,
     IonRadio,
@@ -146,13 +148,12 @@ interface Row {
         @case (2) {
           <p class="lead">{{ 'MILL_MERGE_SOURCES_HINT' | translate }}</p>
           @if (askBaseName()) {
-            <div class="bq-card bq-field-group base">
-              <span class="bq-field-label" id="mill-merge-base-label">{{
-                baseLabel()
-              }}</span>
-              <ion-input
+            <div class="bq-card base">
+              <ion-textarea
+                appOneLine
+                labelPlacement="stacked"
+                [label]="baseLabel()"
                 class="bq-field"
-                aria-labelledby="mill-merge-base-label"
                 [value]="baseName()"
                 (ionInput)="baseName.set($event.detail.value ?? '')"
               />
@@ -181,22 +182,15 @@ interface Row {
                 @if (naming) {
                   <!-- Part of the row above; its grinder describes the field. -->
                   <ion-item class="burr-name">
-                    <div class="bq-field-group">
-                      <span
-                        class="bq-field-label"
-                        [id]="'mill-merge-burr-label-' + row.uuid"
-                        >{{ 'MILL_MERGE_BURR_NAME' | translate }}</span
-                      >
-                      <ion-input
-                        class="bq-field"
-                        [attr.aria-labelledby]="
-                          'mill-merge-burr-label-' + row.uuid
-                        "
-                        [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
-                        [value]="names().get(row.uuid)"
-                        (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
-                      />
-                    </div>
+                    <ion-textarea
+                      appOneLine
+                      labelPlacement="stacked"
+                      [label]="'MILL_MERGE_BURR_NAME' | translate"
+                      class="bq-field"
+                      [attr.aria-describedby]="'mill-merge-name-' + row.uuid"
+                      [value]="names().get(row.uuid)"
+                      (ionInput)="rename(row.uuid, $event.detail.value ?? '')"
+                    />
                   </ion-item>
                 }
               }

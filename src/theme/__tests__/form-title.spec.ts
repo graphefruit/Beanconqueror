@@ -9,10 +9,14 @@ import { IonToolbar } from '@ionic/angular';
   encapsulation: ViewEncapsulation.None,
   styleUrls: ['../bq-tokens.scss', '../_bq-blocks.scss'],
   template: `<ion-toolbar class="bq-head"
-    ><div class="bq-form-title">Edit bean</div></ion-toolbar
+    ><div class="bq-form-title">
+      <span role="heading" aria-level="1">{{ text }}</span>
+    </div></ion-toolbar
   >`,
 })
-class HostComponent {}
+class HostComponent {
+  public text = 'Edit bean';
+}
 
 describe('the title of a form', () => {
   afterEach(() => (document.documentElement.style.fontSize = ''));
@@ -38,5 +42,21 @@ describe('the title of a form', () => {
 
     expect(shown.fontSize).toBe('20px');
     expect(shown.whiteSpace).toBe('normal');
+  });
+
+  it('takes two lines at most, which the head has room for', async () => {
+    document.documentElement.style.fontSize = '200%';
+    const fixture = TestBed.createComponent(HostComponent);
+    const page = fixture.nativeElement as HTMLElement;
+    page.style.cssText = 'display: block; width: 130px';
+    document.body.append(page);
+    fixture.componentInstance.text =
+      'Neue Röstmaschine hinzufügen und dann bearbeiten';
+    await fixture.whenStable();
+    const height =
+      page.querySelector<HTMLElement>('.bq-form-title').offsetHeight;
+    page.remove();
+
+    expect(height).toBe(44);
   });
 });

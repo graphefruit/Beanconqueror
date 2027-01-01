@@ -654,7 +654,7 @@ export class MachineSanremoSectionComponent {
         void this.read();
       }
     } catch {
-      void this.toast.showInfoToast(
+      void this.toast.showErrorToast(
         'PREPARATION_DEVICE.SANREMO_YOU_ERROR.UNREACHABLE',
       );
     }
@@ -765,7 +765,7 @@ export class MachineSanremoSectionComponent {
   /** A greyed-out row says why, as the care rows do. */
   private sayLocked(): void {
     const reach = this.reach();
-    void this.toast.showInfoToast(
+    void this.toast.showNoteToast(
       reach === 'away'
         ? 'SANREMO_MACHINE_AWAY'
         : reach === 'read'
@@ -787,7 +787,7 @@ export class MachineSanremoSectionComponent {
   /** Before YOUmod, in standby or during a shot a care row says why instead of sending. */
   protected async care(id: CareId, reason: string): Promise<void> {
     if (reason) {
-      void this.toast.showInfoToast(reason);
+      void this.toast.showNoteToast(reason);
       return;
     }
     switch (id) {
@@ -893,7 +893,7 @@ export class MachineSanremoSectionComponent {
     } catch (error) {
       // The key names what went wrong; the cause stays in the log.
       const message = sanremoErrorKey(error);
-      void this.toast.showInfoToast(message);
+      void this.toast.showErrorToast(message);
       return false;
     }
     if (sentKey) {

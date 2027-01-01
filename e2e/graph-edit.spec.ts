@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import {
   createGraphDataSet,
   graphAction,
@@ -27,7 +28,9 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save' });
 async function openEdit(page: Page, name: string): Promise<void> {
   await graphAction(page, name, 'Edit');
   // A trial click waits until the sheet has finished sliding in.
-  await page.getByRole('button', { name: 'Cancel' }).click({ trial: true });
+  await page
+    .getByRole('button', { name: 'Close', exact: true })
+    .click({ trial: true });
 }
 
 test('the sheet shows the graph and saves a new name and note', async ({
@@ -93,7 +96,7 @@ test('a new profile keeps the stored path in the browser build', async ({
   );
 });
 
-test('without a name the graph cannot be saved, and cancelling keeps it', async ({
+test('without a name the graph cannot be saved, and discarding keeps it', async ({
   page,
 }) => {
   const data = createGraphDataSet();
@@ -102,10 +105,21 @@ test('without a name the graph cannot be saved, and cancelling keeps it', async 
   await openEdit(page, GRAPHS.turbo);
   await graphNameField(page).fill('');
   await expect(save(page)).toBeDisabled();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
 
   await dialogsClosed(page);
   expect(await storedGraphs(page)).toEqual(data.GRAPH);
+});
+
+test('closing an unchanged graph asks nothing', async ({ page }) => {
+  await startWithGraphs(page);
+
+  await openEdit(page, GRAPHS.turbo);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await dialogsClosed(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
 test('an archived graph is edited from the archive and stays there', async ({

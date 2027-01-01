@@ -275,12 +275,7 @@ export class AiImportPage {
     const undone = await this.uiToast.showUndoToast(
       'PHOTO_REMOVED_UNDO',
       undefined,
-      {
-        until: this.destroyRef,
-        above:
-          this.host.nativeElement.querySelector<HTMLElement>('ion-footer') ??
-          undefined,
-      },
+      { until: this.destroyRef },
     );
     if (undone && !this.full() && !this.stage()) {
       this.shots.update((shots) => [

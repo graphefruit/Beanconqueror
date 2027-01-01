@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { IonModalToken, ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController, ModalOptions } from '@ionic/angular';
 
 import { Mill } from '../../../classes/mill/mill';
 import { Settings } from '../../../classes/settings/settings';
@@ -25,6 +25,7 @@ import { MillStore } from '../../../stores/mills/mill.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { AskedQuestions } from '../../../test-utils/asked-questions';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { MillFormComponent } from '../mill-form/mill-form.component';
 import { ANSWERED_ROLE } from '../mill-form/mill-rebuilt-sheet.component';
@@ -62,7 +63,7 @@ describe('Saving grinders', () => {
     'addEventListener' | 'removeEventListener'
   > & { dismiss: jasmine.Spy };
   let create: jasmine.Spy;
-  let showConfirm: jasmine.Spy;
+  let asked: AskedQuestions;
   let brews: unknown[];
   let deleteRemovedPhotos: jasmine.Spy;
   let trackEvent: jasmine.Spy;
@@ -98,8 +99,10 @@ describe('Saving grinders', () => {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     };
-    create = jasmine.createSpy('create');
-    showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('YES');
+    asked = new AskedQuestions();
+    create = jasmine
+      .createSpy('create')
+      .and.callFake((options: ModalOptions) => asked.create(options));
     brews = [];
     deleteRemovedPhotos = jasmine
       .createSpy('deleteRemovedPhotos')
@@ -115,7 +118,7 @@ describe('Saving grinders', () => {
         { provide: UIToast, useValue: { showInfoToast, showUndoToast } },
         { provide: SettingsCommands, useValue: { resetFilters } },
         { provide: BackupCommands, useValue: {} },
-        { provide: UIAlert, useValue: { showMessage, showConfirm } },
+        { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { create } },
         { provide: IonModalToken, useValue: modal },
         {
@@ -253,13 +256,13 @@ describe('Saving grinders', () => {
       add.detectChanges();
 
       await add.componentInstance.close();
-      expect(showConfirm).not.toHaveBeenCalled();
+      expect(asked.titles).toEqual([]);
       expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
 
       const changed = form();
-      showConfirm.and.resolveTo('NO');
+      asked.atOnce = 'stay';
       await changed.close();
-      expect(showConfirm).toHaveBeenCalledTimes(1);
+      expect(asked.titles).toEqual(['FORM_DISCARD_TITLE']);
       expect(modal.dismiss).toHaveBeenCalledTimes(1);
       expect(stored().length).toBe(2);
     });

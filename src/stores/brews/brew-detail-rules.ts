@@ -68,6 +68,7 @@ const GROUPS: readonly (readonly [
       'grind_size',
       'burr',
       'mill_speed',
+      'mill_feed',
       'mill_timer',
       'bean_weight_in',
     ],

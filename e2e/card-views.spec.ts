@@ -7,7 +7,7 @@ import {
   PREPARATIONS,
   startAppWith,
 } from './support/preparations';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * Views of the brew card: the template and every method; a method opens its
@@ -167,7 +167,7 @@ test('a method at its card by keyboard: a view per value, own fields with the fi
   await standard.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await toastButton(page, OWN_FIELDS, 'Close').click();
+  await toastRunsOut(page, OWN_FIELDS);
   await expect(toast(page, OWN_FIELDS)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(title).toBeHidden();

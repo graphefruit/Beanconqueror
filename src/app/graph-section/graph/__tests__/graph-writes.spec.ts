@@ -1,7 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { NgForm } from '@angular/forms';
 
-import { ModalController, Platform } from '@ionic/angular';
+import {
+  AlertController,
+  IonModalToken,
+  ModalController,
+  Platform,
+} from '@ionic/angular';
+
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Graph } from '../../../../classes/graph/graph';
@@ -15,6 +22,7 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { GraphCommands } from '../../../../stores/graphs/graph-commands';
 import { GraphStore } from '../../../../stores/graphs/graph.store';
+import { AskedQuestions } from '../../../../test-utils/asked-questions';
 import { FakeDisk } from '../../../../test-utils/fake-disk';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { GraphAddComponent } from '../graph-add/graph-add.component';
@@ -43,6 +51,7 @@ describe('Saving graphs', () => {
   let showInfoToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let dismiss: jasmine.Spy;
+  let asked: AskedQuestions;
   let trackEvent: jasmine.Spy;
   let disk: FakeDisk;
   let chooseFlowProfile: jasmine.Spy;
@@ -63,6 +72,7 @@ describe('Saving graphs', () => {
     showInfoToast = jasmine.createSpy('showInfoToast');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     dismiss = jasmine.createSpy('dismiss');
+    asked = new AskedQuestions();
     trackEvent = jasmine.createSpy('trackEvent');
     disk = new FakeDisk();
     disk.files.set('graphs/a_flow_profile.json', 'old');
@@ -77,7 +87,13 @@ describe('Saving graphs', () => {
         ...db.providers(),
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAlert, useValue: { showMessage } },
-        { provide: ModalController, useValue: { dismiss } },
+        { provide: ModalController, useValue: asked },
+        {
+          provide: IonModalToken,
+          useValue: { dismiss, addEventListener: () => undefined },
+        },
+        { provide: AlertController, useValue: {} },
+        provideTranslateService(),
         { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: Platform, useValue: { is: () => true } },
         { provide: UIGraphHelper, useValue: { chooseFlowProfile } },
@@ -169,6 +185,41 @@ describe('Saving graphs', () => {
       expect(dismiss).not.toHaveBeenCalled();
     });
 
+    it('asks before it closes with a name or a file, and keeps both on "Keep editing"', async () => {
+      const add = await form();
+
+      void add.close();
+      await Promise.resolve();
+      expect(asked.title).toBe('FORM_DISCARD_TITLE');
+      await asked.answer('FORM_DISCARD_KEEP');
+      expect(add.graphName()).toBe('Slayer');
+      expect(add.flowData()).toBe(FLOW);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      void add.close();
+      await Promise.resolve();
+      await asked.answer('FORM_DISCARD_YES');
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(stored().length).toBe(1);
+    });
+
+    it('closes untouched without a question', async () => {
+      await TestBed.createComponent(
+        GraphAddComponent,
+      ).componentInstance.close();
+
+      expect(asked.title).toBeUndefined();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores one graph on a double tap', async () => {
+      const add = await form();
+
+      await Promise.all([add.addGraph(valid), add.addGraph(valid)]);
+
+      expect(stored().length).toBe(2);
+    });
+
     it('saves nothing from an invalid form, and takes the profile back', async () => {
       const add = await form();
 
@@ -222,6 +273,33 @@ describe('Saving graphs', () => {
       );
       expect(dismiss).toHaveBeenCalledTimes(1);
     });
+
+    it('closes unchanged without a question', async () => {
+      const edit = await form();
+
+      await edit.close();
+
+      expect(asked.title).toBeUndefined();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    for (const [what, change] of [
+      ['name', (edit) => edit.graphName.set('Turbo 2')],
+      ['note', (edit) => edit.graphNote.set('Faster')],
+      ['file', (edit) => edit.deleteGraph()],
+    ] as [string, (edit: GraphEditComponent) => void][]) {
+      it(`asks before it closes with a changed ${what}`, async () => {
+        const edit = await form();
+        change(edit);
+
+        void edit.close();
+        await Promise.resolve();
+
+        expect(asked.title).toBe('FORM_DISCARD_TITLE');
+        await asked.close();
+        expect(dismiss).not.toHaveBeenCalled();
+      });
+    }
 
     it('replaces the profile at the path of the graph', async () => {
       const edit = await form();

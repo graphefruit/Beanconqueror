@@ -39,6 +39,8 @@ const FULL: Partial<Brew> = {
   grind_size: '14 clicks',
   grind_weight: 18.5,
   mill_speed: 900,
+  // The form has no field for it yet, and keeps it all the same.
+  mill_feed: 60,
   mill_timer: 12,
   mill_timer_milliseconds: 5,
   bean_weight_in: 18.7,

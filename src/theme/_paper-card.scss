@@ -28,8 +28,9 @@
   }
 }
 
-// The boxes of its fields, below the heading.
+// The boxes of its fields, below the heading, 8 apart.
 @mixin boxes {
+  --bq-field-gap: var(--bq-space-2);
   padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad)
     calc(var(--bq-space-1) * 3.25);
 }

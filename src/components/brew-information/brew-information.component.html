@@ -310,7 +310,7 @@
               <ion-text>{{brew | brewFunctionPipe: BREW_FUNCTION_PIPE_ENUM.FORMATTED_TOTAL_COFFEE_BREW_TIME}}</ion-text>
             </ion-col>
           }
-          @if ((brew?.grind_size !== '' || brew?.mill_speed > 0) && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.grind_size,
+          @if ((brew?.grind_size !== '' || brew?.mill_speed > 0 || brew?.mill_feed > 0) && (settings | brewFieldVisiblePipe: [settings.visible_list_view_parameters.grind_size,
             $safeNavigationMigration(preparation?.visible_list_view_parameters.grind_size),
             $safeNavigationMigration(preparation?.use_custom_parameters)])) {
             <ion-col size='6'>
@@ -323,6 +323,8 @@
                 }
                 }@if (brew?.mill_speed > 0) {
                 <span>&nbsp;&#64;&nbsp;{{ brew?.mill_speed }}</span>
+                }@if (brew?.mill_feed > 0) {
+                <span>&nbsp;·&nbsp;{{ 'MILL_FEED_SHORT' | translate: { value: brew?.mill_feed } }}</span>
               }</ion-text>
             </ion-col>
           }

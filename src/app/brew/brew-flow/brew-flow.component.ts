@@ -448,7 +448,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     } catch (error) {
       this.uiLog.error('Camera could not be started', error);
       this.cameraVisible.set(false);
-      void this.uiToast.showInfoToast('CAMERA_COULD_NOT_BE_STARTED');
+      void this.uiToast.showErrorToast('CAMERA_COULD_NOT_BE_STARTED');
       return;
     }
     setTimeout(() => {

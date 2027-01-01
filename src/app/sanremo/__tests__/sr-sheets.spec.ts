@@ -365,7 +365,7 @@ describe('Sanremo profile sheets', () => {
       buttons(element, 'Share link').click();
       await fixture.whenStable();
       expect(share.shareLink).toHaveBeenCalledOnceWith(link);
-      expect(bed.toast.showInfoToast).toHaveBeenCalledWith(
+      expect(bed.toast.showErrorToast).toHaveBeenCalledWith(
         'SANREMO_PROFILE_SHARE_FAILED',
       );
 

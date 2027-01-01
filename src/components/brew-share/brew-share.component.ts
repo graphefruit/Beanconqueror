@@ -23,6 +23,7 @@ import {
   BrewGraphPicture,
   GraphHelperService,
 } from '../../services/graphHelper/graph-helper.service';
+import { appText } from '../../services/i18n/app-language';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UILog } from '../../services/uiLog';
 import {
@@ -33,6 +34,7 @@ import {
   wideLoneCells,
 } from '../../stores/brews/brew-share-card-rules';
 import { numberText } from '../../stores/core/number-text';
+import { millFeedText } from '../../stores/core/value-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -87,6 +89,7 @@ function beanAge(brew: Brew): number | undefined {
 })
 export class BrewShareComponent implements OnInit {
   private readonly translate = inject(TranslateService);
+  private readonly t = appText();
   private readonly settings = inject(SettingsStore).settings;
   private readonly graphHelper = inject(GraphHelperService);
   private readonly uiLog = inject(UILog);
@@ -168,7 +171,7 @@ export class BrewShareComponent implements OnInit {
           ? this.curves().map((curve) => curve.name)
           : [],
       },
-      (key, params) => this.translate.instant(key, params) as string,
+      this.t,
     ),
   );
   protected readonly icon = computed(
@@ -311,6 +314,7 @@ export class BrewShareComponent implements OnInit {
         firstDripTime: text(() =>
           brew.getFormattedTotalCoffeeFirstDripTime(language),
         ),
+        millFeed: millFeedText(brew.mill_feed, language, this.t)?.shown ?? '',
         water: text(() => brew.getWater().name),
         beanAge: text(() => beanAge(brew)),
         tools: brew.method_of_preparation_tools.map((uuid) =>

@@ -19,6 +19,7 @@ describe('Brew numbers of older data', () => {
       grind_weight: 18.5,
       bean_weight_in: 18.7,
       mill_speed: 800,
+      mill_feed: 60,
       mill_timer: 12,
       mill_timer_milliseconds: 250,
       brew_temperature: 93,
@@ -60,6 +61,15 @@ describe('Brew numbers of older data', () => {
     expect(
       ratioShown(brew.grind_weight, brew.brew_beverage_quantity, 'de'),
     ).toBe('1\u00a0:\u00a02,03');
+  });
+
+  it('has no bean feed where none, null or no number is stored', () => {
+    expect(read({ mill_speed: 800 }).mill_feed).toBe(0);
+    for (const none of [null, '', 'fast']) {
+      expect(read({ mill_feed: none }).mill_feed)
+        .withContext(String(none))
+        .toBe(0);
+    }
   });
 
   it('keeps the default for a number that is missing, empty or none', () => {

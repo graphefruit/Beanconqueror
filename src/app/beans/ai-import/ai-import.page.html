@@ -72,8 +72,9 @@
       @if (cloud()) {
         <div class="bq-card group page">
           <div class="bq-field-group">
-            <span class="bq-field-label" id="ai-import-page-label">{{ 'AI_IMPORT_PAGE' | translate }}</span>
             <ion-input
+              labelPlacement="stacked"
+              [label]="'AI_IMPORT_PAGE' | translate"
               id="ai-import-page"
               class="bq-field"
               dir="ltr"
@@ -81,7 +82,6 @@
               [class.ion-touched]="pageRefused()"
               [class.ng-invalid]="pageRefused()"
               [class.ng-touched]="pageRefused()"
-              aria-labelledby="ai-import-page-label"
               aria-describedby="ai-import-page-hint"
               type="url"
               inputmode="url"

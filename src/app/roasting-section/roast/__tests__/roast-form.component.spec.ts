@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { EMPTY } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
+import { QuestionSheetComponent } from '../../../../components/ui/question-sheet/question-sheet.component';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
 import { VALUE_PICKER_PORT } from '../../../../services/ports/value-picker-port';
@@ -137,6 +138,7 @@ describe('RoastFormComponent', () => {
   let fixture: ComponentFixture<RoastFormComponent>;
   let showUndoToast: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
+  let showNoteToast: jasmine.Spy;
   let announceUndone: jasmine.Spy;
   let closed: jasmine.Spy;
   let weight: number;
@@ -149,6 +151,7 @@ describe('RoastFormComponent', () => {
     db = new MemoryDatabase();
     showUndoToast = jasmine.createSpy('showUndoToast').and.resolveTo(false);
     showInfoToast = jasmine.createSpy('showInfoToast');
+    showNoteToast = jasmine.createSpy('showNoteToast');
     announceUndone = jasmine.createSpy('announceUndone');
     weight = 0;
     brews = 0;
@@ -211,7 +214,12 @@ describe('RoastFormComponent', () => {
         },
         {
           provide: UIToast,
-          useValue: { showUndoToast, showInfoToast, announceUndone },
+          useValue: {
+            showUndoToast,
+            showInfoToast,
+            showNoteToast,
+            announceUndone,
+          },
         },
         {
           provide: AlertController,
@@ -220,7 +228,6 @@ describe('RoastFormComponent', () => {
         {
           provide: UIAlert,
           useValue: {
-            showConfirm: () => Promise.resolve('YES'),
             showMessage: () => Promise.resolve(),
           },
         },
@@ -310,7 +317,7 @@ describe('RoastFormComponent', () => {
   }
 
   async function save(): Promise<void> {
-    element().querySelector<HTMLElement>('app-save-line ion-button').click();
+    element().querySelector<HTMLElement>('app-head-save button').click();
     await render();
     await new Promise((resolve) => setTimeout(resolve));
     await render();
@@ -425,7 +432,7 @@ describe('RoastFormComponent', () => {
       expect(field('ROASTING_SECTION.BEAN.FIRST_CRACK_MINUTE').value).toBe(
         '8:00',
       );
-      expect(text()).toContain('2:30\u00a0·\u00a024');
+      expect(text()).toContain('2:30\u00a0· 24');
 
       await type(length, '7:75');
       await leave(length);
@@ -510,7 +517,7 @@ describe('RoastFormComponent', () => {
       expect(warning()).toBe('more than 0\u00a0g');
       await save();
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_RECORDED\u00a0·\u00a00\u00a0g left',
+        'ROAST_RECORDED\u00a0· 0\u00a0g left',
       );
     });
 
@@ -557,9 +564,27 @@ describe('RoastFormComponent', () => {
       );
       expect(field('BEAN_DATA_WEIGHT_AFTER_ROASTING').value).toBe('');
       expect(showInfoToast).toHaveBeenCalledWith(
-        'ROAST_LAST_TAKEN_OTHER\u00a0·\u00a0ROAST_LAST_KEPT_ONE',
+        'ROAST_LAST_TAKEN_OTHER\u00a0· ROAST_LAST_KEPT_ONE',
         false,
       );
+    });
+
+    it('shows no tick where nothing of the last roast was taken over', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      const button = element().querySelector<HTMLElement>('button.add-row');
+      button.click();
+      await render();
+      expect(showInfoToast).toHaveBeenCalledTimes(1);
+
+      button.click();
+      await type('ROASTING_SECTION.BEAN.ROAST_LENGTH', '10:00');
+      button.click();
+
+      expect(showInfoToast).toHaveBeenCalledTimes(1);
+      expect(showNoteToast.calls.allArgs()).toEqual([
+        ['ROAST_LAST_ALREADY', false],
+        ['ROAST_LAST_KEPT_ONE', false],
+      ]);
     });
 
     it('stores the roasted bean once, with the note of this roast, and can take it back', async () => {
@@ -580,18 +605,18 @@ describe('RoastFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(true);
       expect(showUndoToast).toHaveBeenCalledWith(
         // 3,000 g less the 120 g of the last roast and the 120 g of this one.
-        'ROAST_RECORDED\u00a0·\u00a0left 2,760\u00a0g',
+        'ROAST_RECORDED\u00a0· left 2,760\u00a0g',
       );
       // Taken back: only the bean of before is left.
       expect(db.uuids('BEANS')).toEqual(['last']);
       expect(announceUndone).toHaveBeenCalled();
     });
 
-    it('saves from the full-width button at the foot, once on a double tap', async () => {
+    it('saves from the head, once on a double tap', async () => {
       await open({ greenBeanUuid: 'kenya' }, [last]);
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
       const button = element().querySelector<HTMLElement>(
-        'ion-footer app-save-line ion-button',
+        'ion-header app-head-save button',
       );
       const writes = db.writes('BEANS');
 
@@ -602,7 +627,21 @@ describe('RoastFormComponent', () => {
       await render();
 
       expect(db.writes('BEANS')).toBe(writes + 1);
-      expect(element().querySelector('ion-header ion-button.save')).toBeNull();
+      expect(element().querySelector('ion-footer')).toBeNull();
+    });
+
+    it('hints at seconds over 59 without holding the roast up', async () => {
+      await open({ greenBeanUuid: 'kenya' }, [last]);
+      const length = 'ROASTING_SECTION.BEAN.ROAST_LENGTH';
+      await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
+      await type(length, '7:75');
+      const writes = db.writes('BEANS');
+      expect(noteOf(length)).toBe('ROAST_CHECK_SECONDS');
+      expect(field(length).getAttribute('aria-invalid')).toBeNull();
+
+      await save();
+
+      expect(db.writes('BEANS')).toBe(writes + 1);
     });
 
     it('stores what the copy list shows', async () => {
@@ -634,7 +673,7 @@ describe('RoastFormComponent', () => {
       await save();
 
       expect(db.uuids('BEANS').length).toBe(2);
-      expect(showInfoToast).toHaveBeenCalledWith('ROAST_UNDO_IN_USE');
+      expect(showNoteToast).toHaveBeenCalledWith('ROAST_UNDO_IN_USE');
     });
 
     it('chooses the machine, the date and the roast type in sheets and shows the copy list', async () => {
@@ -704,7 +743,13 @@ describe('RoastFormComponent', () => {
       await type('ROASTING_SECTION.BEAN.GREEN_BEAN_WEIGHT', '120');
 
       await component.close();
+      expect(created.calls.mostRecent().args[0].component).toBe(
+        QuestionSheetComponent,
+      );
+      expect(closed).not.toHaveBeenCalled();
 
+      sheet = { data: 'discard', role: 'answered' };
+      await component.close();
       expect(closed).toHaveBeenCalledOnceWith(false);
     });
   });
@@ -808,7 +853,7 @@ describe('RoastFormComponent', () => {
 
       expect(db.writes('BEANS')).toBe(writes + 1);
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED\u00a0·\u00a0ROAST_HEAD_LEFT',
+        'ROAST_SAVED\u00a0· ROAST_HEAD_LEFT',
       );
       expect(withoutConfig(stored('roasted'))).toEqual(
         withoutConfig({
@@ -947,7 +992,7 @@ describe('RoastFormComponent', () => {
       );
       expect(withoutConfig(stored('other'))).toEqual(withoutConfig(other));
       expect(showUndoToast).toHaveBeenCalledWith(
-        'ROAST_SAVED_PARTS_OTHER\u00a0·\u00a0ROAST_HEAD_LEFT',
+        'ROAST_SAVED_PARTS_OTHER\u00a0· ROAST_HEAD_LEFT',
       );
     });
   });

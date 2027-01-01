@@ -3,7 +3,7 @@
 }
 
 // Nothing opens, so it looks like any other value that is only to read.
-.bq-pick.box.locked {
+.bq-pick.locked {
   border-color: transparent;
   background: var(--bq-surface-fill);
   cursor: default;

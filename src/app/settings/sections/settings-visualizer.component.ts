@@ -127,9 +127,7 @@ export class SettingsVisualizerComponent {
       return;
     }
     if (await this.visualizerService.checkConnection()) {
-      void this.uiToast.showInfoToastBottom(
-        'VISUALIZER.CONNECTION.SUCCESSFULLY',
-      );
+      void this.uiToast.showInfoToast('VISUALIZER.CONNECTION.SUCCESSFULLY');
     } else {
       void this.uiAlert.showMessage(
         'VISUALIZER.CONNECTION.UNSUCCESSFULLY',

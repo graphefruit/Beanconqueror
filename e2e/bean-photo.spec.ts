@@ -17,6 +17,7 @@ import {
   storedBean,
   storedBeans,
 } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { NativeError } from './support/native';
 import {
@@ -267,10 +268,7 @@ test.describe('a bean with a photo', () => {
 
     await deletePhotoInForm(page);
     await closeBeanPage(page);
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Yes' })
-      .click();
+    await answerDiscardQuestion(page, 'Discard');
     await dialogsClosed(page);
 
     expect(await storedBeans(page)).toEqual(data.BEANS);

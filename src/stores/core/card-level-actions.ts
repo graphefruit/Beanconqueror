@@ -119,14 +119,13 @@ function moveAllOf<K extends string>(
     const full = host.sections().find((section) => section.group === to);
     if (!stored && moved.length === 0 && full?.full) {
       // Nothing fits: said, so the button does not seem to do nothing.
-      await uiToast.showInfoToast(
+      await uiToast.showNoteToast(
         t('CARD_LEVEL_FULL_HINT', {
           view: t(CARD_GROUP_NAMES[to]),
           count: full.count,
           max: full.max,
         }),
         false,
-        undefined,
         { until: destroyRef },
       );
       return;

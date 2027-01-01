@@ -16,7 +16,7 @@ import {
   storedBean,
   storedBeanFilters,
 } from './support/beans';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * Archiving a bean and bringing it back, including what happens to the
@@ -77,7 +77,7 @@ test('a bean is archived with a rating and a note, undone and brought back', asy
   await expect(archiveSheet(page)).toBeVisible();
   await page.getByRole('textbox', { name: 'Notes' }).fill('Leer getrunken');
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
-  await toastButton(page, archived, 'Close').click();
+  await toastRunsOut(page, archived);
   await dialogsClosed(page);
 
   await showBeanSegment(page, 'Archive');

@@ -6,7 +6,7 @@ import type { KeptEntry } from '../../../stores/brews/brew-entry-open-rules';
 import { KeptDraft } from './kept-draft';
 
 /** Only the last thing that became of a draft is said, and each in the same place. */
-const MESSAGE = { key: 'brew-draft', inReach: true } as const;
+const MESSAGE = { key: 'brew-draft' } as const;
 
 /**
  * Puts a brew that is left aside as the draft, or gives it up, and says so with the key that takes
@@ -63,7 +63,7 @@ export class BrewDrafts {
   }
 
   public tellBack(at: Pick<FootMessage, 'above'> = {}): void {
-    void this.toast.showInfoToastBottom('BREW_LEAVE.DRAFT_BACK', {
+    void this.toast.showInfoToast('BREW_LEAVE.DRAFT_BACK', true, undefined, {
       ...at,
       ...MESSAGE,
     });

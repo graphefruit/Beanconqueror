@@ -15,14 +15,13 @@ import {
   IonButton,
   IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { chevronForwardOutline, closeOutline } from 'ionicons/icons';
+import { chevronDownOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
@@ -37,10 +36,10 @@ import {
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
+import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
-import { SaveLineComponent } from '../../../components/ui/save-line/save-line.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -126,7 +125,8 @@ const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
 
 const NBSP = '\u00a0';
 /** A dot between two plain texts, kept on the line of both: it never starts or ends a line. */
-const DOT = `${NBSP}·${NBSP}`;
+// A long message breaks behind it.
+const DOT = `${NBSP}· `;
 
 const TIME_LABELS: Readonly<Record<RoastTimeField, string>> = {
   roast_length: 'ROASTING_SECTION.BEAN.ROAST_LENGTH',
@@ -161,11 +161,10 @@ interface RoastHead {
     PiecesComponent,
     RoastSwatchesComponent,
     SegmentComponent,
-    SaveLineComponent,
+    HeadSaveComponent,
     IonButton,
     IonButtons,
     IonContent,
-    IonFooter,
     IonHeader,
     IonIcon,
     IonToolbar,
@@ -264,12 +263,12 @@ export class RoastFormComponent {
   protected readonly moreShown = signal(false);
 
   private readonly equipment = injectEquipmentForm({
-    question: 'ROAST_FORM_DISCARD',
     initial: () => this.start(),
     current: () => (this.start() ? this.draft() : null),
     closed: this.closed,
   });
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   /** The scale buttons only with a connected scale, as on the bean page. */
   protected readonly scaleShown = computed(() =>
@@ -501,7 +500,7 @@ export class RoastFormComponent {
 
   public constructor() {
     addIcons({
-      chevronForwardOutline,
+      chevronDownOutline,
       closeOutline,
     });
     // With two scales one is connected for weighing beans when none is.
@@ -618,10 +617,12 @@ export class RoastFormComponent {
           count: fill.kept,
         }),
     ].filter((text) => text);
-    void this.uiToast.showInfoToast(
-      said.length ? said.join(DOT) : this.text('ROAST_LAST_ALREADY'),
-      false,
-    );
+    const message = said.join(DOT) || this.text('ROAST_LAST_ALREADY');
+    if (fill.taken) {
+      void this.uiToast.showInfoToast(message, false);
+    } else {
+      void this.uiToast.showNoteToast(message, false);
+    }
   }
 
   protected save(): Promise<void> {
@@ -633,7 +634,7 @@ export class RoastFormComponent {
   private async saveRecord(): Promise<void> {
     const bean = this.newBean();
     if (!bean) {
-      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
+      void this.uiToast.showErrorToast('ROAST_SOURCE_GONE');
       return;
     }
     // Before the save: the new roast then counts among the used ones.
@@ -669,7 +670,7 @@ export class RoastFormComponent {
     if (undone === 'removed') {
       this.uiToast.announceUndone();
     } else if (kept) {
-      void this.uiToast.showInfoToast('ROAST_UNDO_IN_USE');
+      void this.uiToast.showNoteToast('ROAST_UNDO_IN_USE');
     }
   }
 
@@ -677,7 +678,7 @@ export class RoastFormComponent {
     const bean = this.bean();
     const start = this.start();
     if (!bean || !start) {
-      void this.uiToast.showInfoToast('ROAST_SOURCE_GONE');
+      void this.uiToast.showErrorToast('ROAST_SOURCE_GONE');
       return;
     }
     const message = this.savedMessage(

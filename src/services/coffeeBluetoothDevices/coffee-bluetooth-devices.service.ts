@@ -1195,7 +1195,7 @@ export class CoffeeBluetoothDevicesService {
       // it only after the same scale is wanted again, in another mode.
       if (_wasConnected === true && wanted()) {
         if (settings.bluetooth_devices_show_connection_messages === true) {
-          this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
+          this.uiToast.showNoteToast('SCALE.DISCONNECTED_UNPLANNED');
         }
         _wasConnected = false;
       }
@@ -1434,7 +1434,7 @@ export class CoffeeBluetoothDevicesService {
               if (
                 settings.bluetooth_devices_show_connection_messages === true
               ) {
-                this.uiToast.showInfoToast('PRESSURE.DISCONNECTED_UNPLANNED');
+                this.uiToast.showNoteToast('PRESSURE.DISCONNECTED_UNPLANNED');
               }
               _wasConnected = false;
             }
@@ -1570,7 +1570,7 @@ export class CoffeeBluetoothDevicesService {
             );
             const settings = this.uiStettingsStorage.getSettings();
             if (settings.bluetooth_devices_show_connection_messages === true) {
-              this.uiToast.showInfoToast('TEMPERATURE.DISCONNECTED_UNPLANNED');
+              this.uiToast.showNoteToast('TEMPERATURE.DISCONNECTED_UNPLANNED');
             }
             this.disconnectTemperatureCallback();
             errorCallback();
@@ -1657,7 +1657,7 @@ export class CoffeeBluetoothDevicesService {
           );
           const settings = this.uiStettingsStorage.getSettings();
           if (settings.bluetooth_devices_show_connection_messages === true) {
-            this.uiToast.showInfoToast('REFRACTOMETER.DISCONNECTED_UNPLANNED');
+            this.uiToast.showNoteToast('REFRACTOMETER.DISCONNECTED_UNPLANNED');
           }
           this.disconnectRefractometerCallback();
           errorCallback();
@@ -1704,7 +1704,7 @@ export class CoffeeBluetoothDevicesService {
         messageOf(_error),
     );
     if (_showToast) {
-      void this.uiToast.showInfoToast(_deviceKey + '.DISCONNECT_FAILED');
+      void this.uiToast.showErrorToast(_deviceKey + '.DISCONNECT_FAILED');
     }
   }
 

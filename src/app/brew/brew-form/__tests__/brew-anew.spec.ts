@@ -68,12 +68,10 @@ describe('a brew that is begun anew in its form', () => {
 
     await beginAnew();
     expect(form.messages.above).toEqual([foot]);
-    expect(form.messages.areInReach).toBeTrue();
 
     await form.messages.tap(UNDO);
     expect(form.messages.texts).toEqual(['BREW_LEAVE.DRAFT_BACK']);
     expect(form.messages.above).toEqual([foot]);
-    expect(form.messages.areInReach).toBeTrue();
   });
 
   it('leaves another brew alone that waits as the draft', async () => {

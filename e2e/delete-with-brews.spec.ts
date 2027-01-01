@@ -12,7 +12,7 @@ import {
 } from './support/roasting';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
-import { toast, toastButton } from './support/toast';
+import { toast, toastButton, toastRunsOut } from './support/toast';
 
 /**
  * Deleting a green bean: the sheet names what goes along and offers archiving
@@ -97,7 +97,7 @@ async function deleteAndCheck(
   await sheet.getByRole('button', { name: 'Delete anyway' }).click();
   // Nothing is deleted while Undo is offered.
   expect(await stored()).toEqual(before);
-  await toastButton(page, flow.toast, 'Close').click();
+  await toastRunsOut(page, flow.toast);
   await dialogsClosed(page);
   await expect(card).toHaveCount(0);
   await expect.poll(stored).toEqual(flow.left);

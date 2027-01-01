@@ -7,23 +7,10 @@ import {
 } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 
-import {
-  IonButton,
-  IonCard,
-  IonCol,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonRow,
-  IonTextarea,
-  ModalController,
-} from '@ionic/angular';
+import { IonContent, IonHeader, IonIcon, IonTextarea } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  closeOutline,
   cloudUploadOutline,
   informationCircleOutline,
   trashOutline,
@@ -34,9 +21,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Graph } from '../../../../classes/graph/graph';
 import { GraphDisplayCardComponent } from '../../../../components/graph-display-card/graph-display-card.component';
-import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
+import { HeaderButtonComponent } from '../../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
+import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
+import { OneLineDirective } from '../../../../directive/one-line.directive';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
@@ -45,34 +34,28 @@ import {
   GraphCommands,
   graphSavedOrReported,
 } from '../../../../stores/graphs/graph-commands';
+import { injectEquipmentForm } from '../../../equipment/equipment-form';
 
 @Component({
   selector: 'app-graph-add',
   templateUrl: './graph-add.component.html',
-  styleUrls: ['./graph-add.component.scss'],
+  styleUrl: '../../../equipment/equipment-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OneLineDirective,
     FormsModule,
     GraphDisplayCardComponent,
     TranslatePipe,
     HeaderComponent,
-    HeaderDismissButtonComponent,
+    HeaderButtonComponent,
+    HeadSaveComponent,
     IonHeader,
-    IonButton,
     IonIcon,
     IonContent,
-    IonCard,
-    IonItem,
-    IonInput,
-    IonLabel,
     IonTextarea,
-    IonFooter,
-    IonRow,
-    IonCol,
   ],
 })
 export class GraphAddComponent {
-  private readonly modalController = inject(ModalController);
   private readonly graphCommands = inject(GraphCommands);
   private readonly uiToast = inject(UIToast);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -87,8 +70,22 @@ export class GraphAddComponent {
     () => !this.graphName() || this.flowData() === undefined,
   );
 
+  protected readonly form = injectEquipmentForm({
+    initial: () => ({ name: '', note: '', file: false }),
+    current: () => ({
+      name: this.graphName() ?? '',
+      note: this.graphNote() ?? '',
+      file: this.flowData() !== undefined,
+    }),
+  });
+
   constructor() {
-    addIcons({ cloudUploadOutline, informationCircleOutline, trashOutline });
+    addIcons({
+      closeOutline,
+      cloudUploadOutline,
+      informationCircleOutline,
+      trashOutline,
+    });
   }
 
   public ionViewWillEnter(): void {
@@ -100,7 +97,7 @@ export class GraphAddComponent {
 
   public async addGraph(form: NgForm): Promise<void> {
     if (form.valid) {
-      await this.__addGraph();
+      await this.form.run(() => this.__addGraph());
     }
   }
 
@@ -142,16 +139,10 @@ export class GraphAddComponent {
       GRAPH_TRACKING.TITLE,
       GRAPH_TRACKING.ACTIONS.ADD_FINISH,
     );
-    this.dismiss();
+    await this.form.leave(true);
   }
 
-  public dismiss(): void {
-    this.modalController.dismiss(
-      {
-        dismissed: true,
-      },
-      undefined,
-      GraphAddComponent.COMPONENT_ID,
-    );
+  public close(): Promise<void> {
+    return this.form.guard.confirmDismiss();
   }
 }

@@ -13,8 +13,11 @@ import {
   Platform,
 } from '@ionic/angular';
 
+import { provideTranslateService } from '@ngx-translate/core';
+
 import { UIAlert } from '../../../services/uiAlert';
 import { UIImage } from '../../../services/uiImage';
+import { AskedQuestions } from '../../../test-utils/asked-questions';
 import { injectEquipmentForm, openFormModal } from '../equipment-form';
 
 @Component({
@@ -29,7 +32,6 @@ class TestFormComponent {
   public readonly draft = signal({ name: 'Mug', weight: '' });
   public readonly photos = signal<object>({ attachments: [] });
   public readonly form = injectEquipmentForm({
-    question: 'DISCARD',
     initial: () => this.start(),
     current: () => this.draft(),
     closed: this.closed,
@@ -40,7 +42,7 @@ class TestFormComponent {
 describe('injectEquipmentForm', () => {
   let dismiss: jasmine.Spy | undefined;
   let deleteAddedPhotos: jasmine.Spy;
-  let showConfirm: jasmine.Spy;
+  let asked: AskedQuestions;
 
   function create(): { form: TestFormComponent; closed: jasmine.Spy } {
     const fixture = TestBed.createComponent(TestFormComponent);
@@ -53,11 +55,13 @@ describe('injectEquipmentForm', () => {
   beforeEach(() => {
     dismiss = undefined;
     deleteAddedPhotos = jasmine.createSpy('deleteAddedPhotos').and.resolveTo();
-    showConfirm = jasmine.createSpy('showConfirm').and.resolveTo('YES');
+    asked = new AskedQuestions();
     TestBed.configureTestingModule({
       providers: [
         { provide: UIImage, useValue: { deleteAddedPhotos } },
-        { provide: UIAlert, useValue: { showConfirm } },
+        { provide: UIAlert, useValue: {} },
+        { provide: ModalController, useValue: asked },
+        provideTranslateService(),
         {
           provide: Platform,
           useValue: {
@@ -89,6 +93,8 @@ describe('injectEquipmentForm', () => {
     await form.form.leave(true, 'v1');
 
     expect(form.form.headingLevel).toBe(1);
+    // "Save" shows a tick while the modal closes.
+    expect(form.form.saved()).toBeTrue();
     expect(dismiss).toHaveBeenCalledOnceWith('v1', 'saved');
     expect(closed).toHaveBeenCalledOnceWith(true);
   });
@@ -99,6 +105,7 @@ describe('injectEquipmentForm', () => {
     await form.form.leave(true);
 
     expect(form.form.hostModal).toBeNull();
+    expect(form.form.saved()).toBeFalse();
     expect(form.form.headingLevel).toBe(2);
     expect(closed).toHaveBeenCalledOnceWith(true);
   });
@@ -110,7 +117,7 @@ describe('injectEquipmentForm', () => {
     expect(await form.form.guard.confirmLeave()).toBeTrue();
     await form.form.guard.confirmDismiss();
 
-    expect(showConfirm).not.toHaveBeenCalled();
+    expect(asked.title).toBeUndefined();
     expect(closed).toHaveBeenCalledOnceWith(false);
   });
 
@@ -119,13 +126,15 @@ describe('injectEquipmentForm', () => {
     const { form, closed } = create();
     form.draft.set({ name: 'Cup', weight: '' });
 
-    await form.form.guard.confirmDismiss();
+    void form.form.guard.confirmDismiss();
+    await Promise.resolve();
+    expect(asked.title).toBe('FORM_DISCARD_TITLE');
+    await asked.close();
+    expect(dismiss).not.toHaveBeenCalled();
 
-    expect(showConfirm).toHaveBeenCalledOnceWith(
-      'DISCARD',
-      'SURE_QUESTION',
-      true,
-    );
+    void form.form.guard.confirmDismiss();
+    await Promise.resolve();
+    await asked.answer('FORM_DISCARD_YES');
     expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
     expect(closed).toHaveBeenCalledOnceWith(false);
   });
@@ -136,7 +145,7 @@ describe('injectEquipmentForm', () => {
     form.start.set({ name: 'Cup', weight: '' });
 
     expect(await form.form.guard.confirmLeave()).toBeTrue();
-    expect(showConfirm).not.toHaveBeenCalled();
+    expect(asked.title).toBeUndefined();
   });
 
   it('runs one save at a time and is neither closed nor left meanwhile', async () => {
@@ -156,7 +165,7 @@ describe('injectEquipmentForm', () => {
     expect(form.form.saving()).toBeTrue();
     expect(await form.form.guard.confirmLeave()).toBeFalse();
     await form.form.guard.confirmDismiss();
-    expect(showConfirm).not.toHaveBeenCalled();
+    expect(asked.title).toBeUndefined();
     expect(dismiss).not.toHaveBeenCalled();
     expect(closed).not.toHaveBeenCalled();
     expect(deleteAddedPhotos).not.toHaveBeenCalled();

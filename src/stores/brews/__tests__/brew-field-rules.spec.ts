@@ -109,6 +109,20 @@ describe('shownFields', () => {
     expect(shown({ timer: false, speed: false })).toEqual([]);
   });
 
+  it('has the bean feed only where the grinder says that it can be set', () => {
+    const shown = (mill?: { has_adjustable_feed?: boolean }) =>
+      shownFields(
+        fields(),
+        method(ESPRESSO),
+        mill && { has_timer: true, has_adjustable_speed: true, ...mill },
+      ).includes('mill_feed');
+
+    expect(shown({ has_adjustable_feed: true })).toBeTrue();
+    expect(shown({ has_adjustable_feed: false })).toBeFalse();
+    expect(shown({})).toBeFalse();
+    expect(shown()).toBeFalse();
+  });
+
   it('works out only what the fields of the brew allow', () => {
     const computed = (
       style: PREPARATION_STYLE_TYPE,
@@ -211,7 +225,10 @@ describe('shownFields', () => {
       shownFields(fields([], moved), method(ESPRESSO)).filter(
         (key) => BREW_FIELDS[key].kind !== 'computed',
       ),
-    ).toEqual(moved.filter((key) => key !== 'brew_quantity'));
+    ).toEqual(
+      // No grinder is chosen that has a bean feed.
+      moved.filter((key) => key !== 'brew_quantity' && key !== 'mill_feed'),
+    );
   });
 
   it('goes by the settings for a method that was deleted', () => {

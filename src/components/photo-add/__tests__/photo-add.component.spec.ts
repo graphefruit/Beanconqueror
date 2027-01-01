@@ -362,23 +362,6 @@ describe('PhotoAddComponent', () => {
       expect(component.data().attachments).toEqual(['b.jpg']);
     });
 
-    it('keeps the toast off the buttons at the foot of the form', async () => {
-      open(['a.jpg']);
-      const page = document.createElement('div');
-      page.className = 'ion-page';
-      const footer = document.createElement('ion-footer');
-      page.append(element(), footer);
-      document.body.append(page);
-
-      await tapPhoto(0, 'delete');
-
-      const options = uiToast.showUndoToast.calls.mostRecent().args[2] as {
-        above?: HTMLElement;
-      };
-      expect(options.above).toBe(footer);
-      page.remove();
-    });
-
     it('puts the photo back where it was with Undo', async () => {
       open(['a.jpg', 'b.jpg', 'c.jpg'], 'bean-1');
 

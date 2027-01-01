@@ -8,7 +8,7 @@ import {
 } from '../../stores/brews/brew-field-order-rules';
 
 /**
- * Which fields the brew form and the brew details show, and in which order:
+ * Which fields the brew form shows, and in which order:
  * one list in the order of `readBrewFieldOrder`, without sections.
  *
  * Screen readers and the Tab key follow the markup, so the views render
@@ -148,6 +148,7 @@ export const BREW_FORM_FIELDS: BrewFieldTable = [
   parameter('bean_type'),
   parameter('mill'),
   parameter('mill_speed'),
+  parameter('mill_feed'),
   parameter('mill_timer'),
   parameter('pressure_profile'),
   parameter('method_of_preparation_tool'),
@@ -169,40 +170,6 @@ export const BREW_FORM_FIELDS: BrewFieldTable = [
   parameter('tds'),
   CALCULATED_EXTRACTION_YIELD,
   parameter('set_custom_brew_time'),
-  parameter('attachments'),
-];
-
-/**
- * The fields of the brew details: only which of them are shown counts, the
- * details group them by topic (`brewDetailGroups`).
- */
-export const BREW_DETAIL_FIELDS: BrewFieldTable = [
-  parameter('grind_size'),
-  parameter('grind_weight'),
-  parameter('brew_temperature'),
-  parameter('method_of_preparation'),
-  parameter('bean_type'),
-  parameter('mill'),
-  parameter('mill_speed'),
-  parameter('mill_timer'),
-  parameter('pressure_profile'),
-  parameter('method_of_preparation_tool'),
-  parameter('bean_weight_in'),
-  parameter('vessel'),
-  parameter('water'),
-  parameter('brew_temperature_time'),
-  parameter('brew_time'),
-  CALCULATED_COFFEE_BREW_TIME,
-  parameter('coffee_blooming_time'),
-  COFFEE_FIRST_DRIP_TIME,
-  BREW_QUANTITY,
-  parameter('coffee_type'),
-  parameter('coffee_concentration'),
-  parameter('rating'),
-  parameter('brew_beverage_quantity'),
-  parameter('tds'),
-  CALCULATED_EXTRACTION_YIELD,
-  parameter('note'),
   parameter('attachments'),
 ];
 

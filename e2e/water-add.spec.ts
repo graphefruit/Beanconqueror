@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import { toast, toastButton } from './support/toast';
 import {
   createWaterDataSet,
@@ -210,12 +211,10 @@ test('a water without a name is not added, and closing with input asks first', a
   );
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  const question = page.getByRole('alertdialog');
-  await question.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(question).toHaveCount(0);
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
   expect(await waterNames(page)).toEqual([

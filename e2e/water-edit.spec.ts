@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 import {
@@ -108,12 +109,10 @@ test('closing asks before dropping changes, and closes at once without them', as
   await waterBarAction(page, WATERS.bottled, 'Edit');
   await waterField(page, 'Name').fill('Dropped');
   await pressHardwareBack(page);
-  const question = page.getByRole('alertdialog');
-  await question.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(question).toHaveCount(0);
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(waterField(page, 'Name')).toHaveValue('Dropped');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedWaters(page)).toEqual(data.WATER);
 });

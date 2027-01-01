@@ -27,12 +27,13 @@ type MillValues = Readonly<Pick<DraftValues, 'mill' | 'mill_burr'>>;
 export const GRIND_FIELDS: readonly GrindField[] = [
   'grind_size',
   'mill_speed',
+  'mill_feed',
   'mill_timer',
 ];
 
 /**
- * What follows another grinder or other burrs. A repeated brew keeps the speed
- * and timer it repeats; only its grind size means nothing there.
+ * What follows another grinder or other burrs. A repeated brew keeps the speed,
+ * feed and timer it repeats; only its grind size means nothing there.
  */
 export function followingGrind(
   entry: BrewDraft['entry'],
@@ -117,7 +118,7 @@ function isNamedLike(one: MillValues, other: MillValues): boolean {
   );
 }
 
-/** The key of what a grind setting goes by; speed and timer stay with another method. */
+/** The key of what a grind setting goes by; speed, feed and timer stay with another method. */
 export function groundKey(
   field: GrindField,
   { mill, mill_burr, method_of_preparation }: GrindGround,

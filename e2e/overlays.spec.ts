@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { discardQuestion } from './support/discard';
 import { startWithSkippedFirstRun } from './support/first-run';
 
 /**
@@ -51,13 +52,13 @@ test('a dialog takes focus when it opens and hands it back to its trigger', asyn
   await expect(addBean).toBeFocused();
 });
 
-test('an alert takes focus when it opens and hands it back to its trigger', async ({
+test('a question takes focus when it opens and hands it back to its trigger', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Add bean' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 
-  // Leaving the bean page with a change asks first, in an alert.
+  // Leaving the bean page with a change asks first.
   await page
     .getByRole('textbox', { name: /^Name/, disabled: false })
     .fill('Kenia');
@@ -65,14 +66,13 @@ test('an alert takes focus when it opens and hands it back to its trigger', asyn
   await close.focus();
   await page.keyboard.press('Enter');
 
-  const alert = page.getByRole('alertdialog');
-  await expect(alert).toBeVisible();
-  // Ionic moves the focus to the alert itself once it has opened.
-  await expect(alert).toBeFocused();
-  await expect(alert.getByRole('button', { name: 'No' })).toBeVisible();
+  await expect(discardQuestion(page)).toBeVisible();
+  // The answer that loses nothing.
+  await expect(
+    page.getByRole('button', { name: 'Keep editing' }),
+  ).toBeFocused();
 
-  await alert.getByRole('button', { name: 'No' }).focus();
   await page.keyboard.press('Enter');
-  await expect(alert).toHaveCount(0);
+  await expect(discardQuestion(page)).toHaveCount(0);
   await expect(close).toBeFocused();
 });

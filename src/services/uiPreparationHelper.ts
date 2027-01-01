@@ -245,7 +245,7 @@ export class UIPreparationHelper {
           await this.doMachineSpecificSyncs(_brew);
         }
       } else if (messageKey) {
-        await this.uiToast.showInfoToast(messageKey);
+        await this.uiToast.showNoteToast(messageKey);
       }
     } catch {
       // A failing sync must not affect the saved brew

@@ -35,6 +35,7 @@ const EXAMPLES: Readonly<
   grind_size: { key: 'MILL_GRIND_SAY_CLICKS', value: 24 },
   mill_timer: '12 s',
   mill_speed: { value: 800, unit: 'MILL_SPEED_UNIT' },
+  mill_feed: '60',
   method_of_preparation_tool: 'Cafec Abaca 02',
   pressure_profile: { key: 'PREPARATION_FIELDS_PREVIEW_SAMPLE_PROFILE' },
   grind_weight: `${EXAMPLE_GRAMS.grind_weight} g`,

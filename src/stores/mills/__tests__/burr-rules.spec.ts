@@ -302,7 +302,11 @@ describe('burr rules', () => {
     it('takes the last grind size entered, also where a later brew has none', () => {
       const result = burrUses(
         [
-          { ...brew({ at: CREATED + 10, grind: '14.5' }), mill_speed: 900 },
+          {
+            ...brew({ at: CREATED + 10, grind: '14.5' }),
+            mill_speed: 900,
+            mill_feed: 60,
+          },
           brew({ at: CREATED + 10, grind: '15' }),
           brew({ at: CREATED + 30, grind: '' }),
           brew({ at: CREATED + 20, grind: '0' }),
@@ -318,6 +322,7 @@ describe('burr rules', () => {
           lastAt: CREATED + 30,
           lastGrind: '14.5',
           lastSpeed: 900,
+          lastFeed: 60,
         }),
       );
       expect(result.get('ssp')?.lastGrind).toBe('39');

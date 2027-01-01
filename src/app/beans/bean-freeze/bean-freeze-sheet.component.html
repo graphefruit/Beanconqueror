@@ -73,13 +73,21 @@
         {{ dateText() }}
       </button>
     </app-field-row>
-    <button type="button" class="bq-pick row" aria-haspopup="dialog" id="bean-freeze-storage" (click)="chooseStorage()">
+    <button type="button" class="bq-pick" aria-haspopup="dialog" id="bean-freeze-storage" (click)="chooseStorage()">
+      <span class="bq-pick-label">{{ 'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate }}</span>
       <span class="bq-pick-line">
-        <span class="bq-pick-name">{{ 'BEAN_DATA_FROZEN_STORAGE_TYPE' | translate }}</span>
-        <span class="bq-pick-shown" [class.empty]="!storageText()">{{ storageText() }}</span>
+        <span class="bq-pick-value" [class.empty]="!storageText()">
+          @if (storageText()) {
+            {{ storageText() }}
+          } @else {
+            <span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span>
+          }
+        </span>
       </span>
+      <ion-icon name="chevron-down-outline" aria-hidden="true" />
     </button>
     <ion-textarea
+      class="bq-field"
       labelPlacement="stacked"
       [label]="'BEAN_DATA_FROZEN_NOTE' | translate"
       [placeholder]="'BEAN_FREEZE_NOTE_PLACEHOLDER' | translate"

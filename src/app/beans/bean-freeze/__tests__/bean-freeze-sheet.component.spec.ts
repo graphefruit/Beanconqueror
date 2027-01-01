@@ -349,14 +349,14 @@ describe('BeanFreezeSheetComponent', () => {
         frozenNote: 'Keller',
       }),
     );
-    expect(text('#bean-freeze-storage .bq-pick-shown')).toBe('Gefrierbeutel');
+    expect(text('#bean-freeze-storage .bq-pick-value')).toBe('Gefrierbeutel');
 
     await render({
       ...stored(),
       frozenStorageType: undefined,
       frozenNote: null,
     });
-    expect(text('#bean-freeze-storage .bq-pick-shown')).toBe('');
+    expect(text('#bean-freeze-storage .bq-pick-value')).toContain('–');
     main().click();
     await fixture.whenStable();
     expect(commands.freeze.calls.mostRecent().args[1].fields).toEqual(

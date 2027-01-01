@@ -178,8 +178,5 @@ test('the undo toast after deleting a photo keeps its message readable', async (
     // Not squeezed beside the buttons to a few letters.
     expect(sizes!.width).toBeGreaterThan(sizes!.toastWidth / 2);
   }).toPass();
-  await expect(toast.getByRole('button')).toHaveCount(2);
-  for (const button of await toast.getByRole('button').all()) {
-    await expect(button).toBeInViewport({ ratio: 1 });
-  }
+  await expect(toast.getByRole('button')).toBeInViewport({ ratio: 1 });
 });

@@ -2,17 +2,34 @@ import { DestroyRef, inject, Service } from '@angular/core';
 
 import { ToastButton, ToastController, ToastOptions } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import {
+  arrowUndoOutline,
+  checkmarkCircleOutline,
+  closeOutline,
+  informationCircleOutline,
+  warningOutline,
+} from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
 import { appTextScale, isLargeText } from '../classes/angular/text-scale';
+import { largeText } from '../components/ui/cell-grid/cell-grid-layout';
 import type { MessageHost } from '../interfaces/overlay/message-host';
 import { Announcer } from './a11y/announcer.service';
 import { focusWhenShown } from './a11y/focus-when-shown';
+import type { AnnouncementPoliteness } from './a11y/live-region';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
+import { keepAtFoot } from './toast-place';
 
-export const INFO_TOAST_DURATION_MS = 2000;
+export const INFO_TOAST_DURATION_MS = 4000;
+/** A long message stays longer: this much for each of its letters. */
+export const MS_PER_LETTER = 90;
+/** With two keys to choose from. */
+export const TWO_KEYS_TOAST_MS = 20000;
+/** Only one of those that say something and go: a newer message of any kind takes its place. */
+const INFO_KEY = 'info';
+/** Once its time is over while somebody is on it: how long after they left it goes. */
+const AFTER_USE_MS = 1500;
 
 type Box = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>;
 
@@ -42,19 +59,14 @@ export interface ToastAction {
   readonly closes?: true;
 }
 
-/** A message at the foot of the screen, such as one with "Undo". */
+/** A message is always at the foot of the screen; this says more about where and for how long. */
 export interface FootMessage {
   /** Closes it with that screen, as there is nothing left there to take back. */
   readonly until?: DestroyRef;
-  /** It leaves this free, e.g. the bar of a form, else the "+" of the list shown or the tab bar. */
+  /** It leaves this free, too, e.g. the bar of a form. */
   readonly above?: HTMLElement;
   /** It takes the place of the message with that key that is still shown. */
   readonly key?: string;
-  /**
-   * Its keys are easy to see and to reach: they look like keys and are as large as any other,
-   * Tab and a screen reader come to them from a dialog, too, and give the focus back from there.
-   */
-  readonly inReach?: boolean;
 }
 
 /**
@@ -97,21 +109,38 @@ function turnOffOwnLiveRegion(toast: HTMLElement): void {
 }
 
 /**
- * Ionic keeps the buttons of a toast in one row that never wraps and gives
- * that row no part to style from outside, so a further button or large text
- * ran them out of the toast. Stacked (`STACKED_CLASS`, _bq-blocks.scss),
- * they stand below the message, and here they wrap into rows.
+ * What Ionic gives no part to style from outside: the place of the toast, which
+ * `keepAtFoot` measures, and the row of its buttons, which never wraps.
  */
-const WRAPPED_BUTTONS =
-  '.toast-layout-stacked .toast-button-group { flex-shrink: 0; flex-wrap: wrap; width: auto; }';
+const OWN_LAYOUT = `
+  .toast-wrapper.toast-bottom {
+    bottom: var(--bq-toast-bottom, 0) !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .toast-wrapper .toast-button-group.toast-button-group-end {
+    margin: 0;
+    gap: 8px;
+  }
+  .toast-button-inner { justify-content: center; gap: 6px; }
+  .toast-button-icon { flex: none; font-size: 1.25rem; }
+  .toast-layout-stacked .toast-button-group {
+    flex: none;
+    flex-wrap: wrap;
+    width: auto;
+  }
+  :host(.bq-toast-large) .toast-layout-stacked .toast-button {
+    flex: 1 1 100%;
+  }
+`;
 
 export const STACKED_CLASS = 'bq-toast-stacked';
-export const IN_REACH_CLASS = 'bq-toast-in-reach';
+export const ERROR_CLASS = 'bq-toast-error';
+export const LARGE_CLASS = 'bq-toast-large';
+/** It has keys that do something about it. */
+export const KEYS_CLASS = 'bq-toast-keys';
 
-/**
- * Buttons below the message where beside it they would squeeze it or not
- * fit: more than one besides "✕", or one with large text.
- */
+/** Buttons below the message where beside it they would squeeze it: two, or one at large text. */
 export function isStacked(
   buttons: readonly ToastButton[],
   large: boolean,
@@ -120,13 +149,18 @@ export function isStacked(
   return actions > 1 || (actions > 0 && large);
 }
 
-/** What is shown at the foot of the screen, beside where and for how long. */
+/** What is shown at the foot of the screen, beside where. */
 interface ToastAtFoot {
   readonly message: string;
-  readonly buttons: ToastButton[];
-  readonly duration: number;
+  /** The sign before it; none where a key leads. */
+  readonly icon?: string;
+  readonly header?: string;
+  readonly buttons?: ToastButton[];
+  /** Without it the toast stays until somebody closes it. */
+  readonly duration?: number;
   /** What a screen reader hears instead of the message. */
   readonly said?: string;
+  readonly isError?: boolean;
   /** For a button that changes the toast it stands in. */
   readonly made?: (toast: HTMLIonToastElement) => void;
 }
@@ -134,23 +168,84 @@ interface ToastAtFoot {
 /** The options of a toast whose buttons may have to go below its message. */
 function layoutOf(
   buttons: ToastButton[],
-  inReach = false,
-): Pick<ToastOptions, 'buttons' | 'layout' | 'cssClass'> {
-  const stacked = isStacked(buttons, isLargeText(appTextScale()()));
+  isError: boolean,
+): Pick<ToastOptions, 'layout' | 'cssClass'> {
+  const large = largeText(window.innerWidth, 16 * appTextScale()());
+  const stacked = isStacked(buttons, large);
   const looks = [
+    ...(large ? [LARGE_CLASS] : []),
     ...(stacked ? [STACKED_CLASS] : []),
-    ...(inReach ? [IN_REACH_CLASS] : []),
+    ...(isError ? [ERROR_CLASS] : []),
+    ...(buttons.some(({ role }) => role !== 'cancel') ? [KEYS_CLASS] : []),
   ];
   return {
-    buttons,
     ...(stacked && { layout: 'stacked' }),
     ...(looks.length > 0 && { cssClass: looks.join(' ') }),
   };
 }
 
-function wrapButtons(toast: HTMLElement): void {
+/** The time a message is shown for. */
+interface ShownTime {
+  /** It shows, or shows again. */
+  run(): void;
+  /** Another one lies over it. */
+  stop(): void;
+}
+
+/**
+ * Closes `toast` once it was shown for `duration`, without one never; not from
+ * under a finger, the mouse or the focus, but a moment after they have left it.
+ * It may appear under a mouse that rests: that counts once it moves.
+ */
+function shownFor(
+  toast: HTMLIonToastElement,
+  duration: number | undefined,
+): ShownTime {
+  let isOn = false;
+  let rests = '';
+  let left = duration;
+  let since = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const place = ({ clientX, clientY }: PointerEvent) => `${clientX} ${clientY}`;
+  const close = () => {
+    timer = undefined;
+    if (isOn || document.activeElement === toast) {
+      left = AFTER_USE_MS;
+      run();
+      return;
+    }
+    left = undefined;
+    void toast.dismiss(undefined, 'timeout');
+  };
+  const run = () => {
+    if (left !== undefined && timer === undefined) {
+      since = Date.now();
+      timer = setTimeout(close, left);
+    }
+  };
+  const stop = () => {
+    if (left !== undefined && timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      left = Math.max(0, left - (Date.now() - since));
+    }
+  };
+  toast.addEventListener('pointerenter', (event) => (rests = place(event)));
+  toast.addEventListener('pointermove', (event) => {
+    isOn ||= place(event) !== rests;
+  });
+  toast.addEventListener('pointerdown', () => (isOn = true));
+  toast.addEventListener('pointerleave', () => (isOn = false));
+  void toast.onDidDismiss().then(() => {
+    stop();
+    left = undefined;
+  });
+  return { run, stop };
+}
+
+function addOwnLayout(toast: HTMLElement): void {
   const style = document.createElement('style');
-  style.textContent = WRAPPED_BUTTONS;
+  style.textContent = OWN_LAYOUT;
   toast.shadowRoot?.append(style);
 }
 
@@ -180,51 +275,16 @@ function bringInReach(toast: HTMLIonToastElement): void {
   });
 }
 
-/** Shown, and on the page shown, not one hidden below it. */
-function shownOnPage(element: HTMLElement): boolean {
-  return (
-    element.getClientRects().length > 0 && !element.closest('.ion-page-hidden')
-  );
-}
-
 /**
- * Where a message at the foot of the screen stands above: the place of the
- * "+" of the list shown, also while it is away, as it comes back as soon as
- * the list scrolls up; else the tab bar.
- */
-function footAnchor(doc: Document): HTMLElement | undefined {
-  return (
-    [...doc.querySelectorAll<HTMLElement>('app-add-button')].find(
-      shownOnPage,
-    ) ?? [...doc.querySelectorAll<HTMLElement>('ion-tab-bar')].find(shownOnPage)
-  );
-}
-
-/**
- * The head of the screen on top: modals come after the pages, a closed one is
- * not shown. Nor is one that is closing: Ionic takes the touches from it while
- * it slides away, and the action chosen in a card's menu sheet runs then. Below
- * that sheet's head, at the foot of the screen, the toast would be off screen.
- */
-function shownHeader(doc: Document): HTMLElement | undefined {
-  return [...doc.querySelectorAll<HTMLElement>('ion-header')]
-    .reverse()
-    .find(
-      (header) =>
-        header.getClientRects().length > 0 &&
-        !header.closest('.ion-page-hidden') &&
-        header.closest<HTMLElement>('ion-modal')?.style.pointerEvents !==
-          'none',
-    );
-}
-
-/**
- * Toasts are announced politely, errors included: they confirm what the user
- * has just done or report the state of a device, none of them needs an answer,
- * and whatever needs a decision is shown as an alert, which takes focus. A
- * polite message is spoken at once when the screen reader is quiet; an
- * assertive one would cut off what it is saying, for example the control the
- * user has just activated.
+ * The short messages of the app, all at the foot of the screen in one form.
+ * What was done has a tick and goes by itself; what can be taken back has a key
+ * for it and more time; what went wrong stays until somebody closes it.
+ *
+ * They are announced politely: they confirm what the user has just done or
+ * report the state of a device. A polite message is spoken at once when the
+ * screen reader is quiet; an assertive one would cut off what it is saying, for
+ * example the control the user has just activated. Only an error does that.
+ * Whatever needs a decision is shown as an alert, which takes the focus.
  */
 @Service()
 export class UIToast {
@@ -234,6 +294,18 @@ export class UIToast {
   private readonly screenReader = inject(ScreenReaderState);
   /** The toasts shown by their key, which a newer one replaces. */
   private readonly keyed = new Map<string, HTMLIonToastElement>();
+  /** Those at the foot, from the oldest; only the last one shows (_bq-blocks.scss). */
+  private readonly atFoot: ShownTime[] = [];
+
+  public constructor() {
+    addIcons({
+      arrowUndoOutline,
+      checkmarkCircleOutline,
+      closeOutline,
+      informationCircleOutline,
+      warningOutline,
+    });
+  }
 
   /**
    * Only the first message is announced: one announcement per second of the
@@ -305,52 +377,56 @@ export class UIToast {
     _message: string,
     translate: boolean = true,
     said?: string,
-    { key, until }: { key?: string; until?: DestroyRef } = {},
+    at: FootMessage = {},
   ) {
-    let message = _message;
-    if (translate === true) {
-      message = this.translate.instant(_message);
-    }
-    const toast = await this.toastController.create({
-      message: message,
-      duration: this.infoToastDuration(),
-      position: 'top',
-      // Below the head, so title and close button stay free.
-      positionAnchor: shownHeader(document),
-      animated: false,
-      buttons: [this.closeButton()],
-    });
-    const untie = this.tie(toast, until);
-    if (untie === false) {
-      return;
-    }
-    this.replaceBy(toast, key);
-    if (untie) {
-      void toast.onDidDismiss().then(untie);
-    }
-    void this.present(toast, said ?? message);
+    const message = this.textOf(_message, translate);
+    this.tell('checkmark-circle-outline', message, said, at);
   }
 
-  /**
-   * With `at`, it stands where a message with a button does, e.g. as the answer
-   * to one.
-   */
-  public async showInfoToastBottom(_message: string, at?: FootMessage) {
-    const message = this.translate.instant(_message);
-    const buttons = [this.closeButton()];
+  /** Tells of something that was not done or only is so, e.g. "already open": no tick. */
+  public async showNoteToast(
+    _message: string,
+    translate: boolean = true,
+    at: FootMessage = {},
+  ) {
+    const message = this.textOf(_message, translate);
+    this.tell('information-circle-outline', message, undefined, at);
+  }
+
+  /** It goes by itself. */
+  private tell(
+    icon: string,
+    message: string,
+    said: string | undefined,
+    at: FootMessage,
+  ): void {
     const duration = this.infoToastDuration();
-    if (at) {
-      void this.showAtFoot({ message, buttons, duration }, at);
-      return;
-    }
-    const toast = await this.toastController.create({
-      message,
-      duration,
-      position: 'bottom',
-      animated: false,
-      buttons,
-    });
-    void this.present(toast, message);
+    void this.showAtFoot(
+      { message, icon, duration, said },
+      { key: INFO_KEY, ...at },
+    );
+  }
+
+  /** Says what went wrong; it stays until it is closed. */
+  public async showErrorToast(
+    _message: string,
+    translate: boolean = true,
+    at: FootMessage = {},
+  ) {
+    const message = this.textOf(_message, translate);
+    const header = this.textOf('TOAST_ERROR');
+    void this.showAtFoot(
+      {
+        message,
+        header,
+        icon: 'warning-outline',
+        buttons: [this.closeButton()],
+        said: `${header}: ${message}`,
+        isError: true,
+      },
+      // The same said again takes the place of the one still there.
+      { key: message, ...at },
+    );
   }
 
   /**
@@ -382,16 +458,18 @@ export class UIToast {
       ...(also ?? []).map((action) =>
         this.actionButton(() => shown.toast, action),
       ),
-      { text: undo, role: 'undo' },
-      this.closeButton(),
+      { text: undo, role: 'undo', icon: 'arrow-undo-outline' },
     ];
     const role = await this.showAtFoot(
       {
         message,
         buttons,
-        duration: this.undoSeconds() * 1000,
-        // Said with the button, which a screen reader user has to find in time.
-        said: `${said ?? message}, ${undo}`,
+        duration: this.keysDuration(buttons.length),
+        // Said with the keys, which a screen reader user has to find in time.
+        said: this.saidWith(
+          said ?? message,
+          ...buttons.map(({ text }) => text),
+        ),
         made: (toast) => (shown.toast = toast),
       },
       at,
@@ -401,28 +479,56 @@ export class UIToast {
 
   /** Resolves to the role it closes with; undefined where its screen has closed already. */
   private async showAtFoot(
-    { message, buttons, duration, said, made }: ToastAtFoot,
-    { until, above, key, inReach }: FootMessage,
+    {
+      message,
+      icon,
+      header,
+      buttons = [],
+      duration,
+      said,
+      isError = false,
+      made,
+    }: ToastAtFoot,
+    { until, above, key }: FootMessage,
   ): Promise<string | undefined> {
     const toast = await this.toastController.create({
       message,
-      duration,
+      icon,
+      header,
+      buttons,
+      // It closes itself (`shownFor`), as Ionic does not wait for a finger on it.
+      duration: 0,
       position: 'bottom',
-      positionAnchor: above ?? footAnchor(document),
       animated: false,
-      ...layoutOf(buttons, inReach),
+      ...layoutOf(buttons, isError),
     });
     made?.(toast);
     const untie = this.tie(toast, until);
     if (untie === false) {
       return undefined;
     }
+    this.closeToast(INFO_KEY);
     this.replaceBy(toast, key);
-    if (inReach) {
+    if (buttons.length > 0) {
       bringInReach(toast);
     }
-    await this.present(toast, said ?? message);
+    const time = shownFor(
+      toast,
+      duration && Math.max(duration, message.length * MS_PER_LETTER),
+    );
+    this.atFoot.at(-1)?.stop();
+    this.atFoot.push(time);
+    time.run();
+    const leave = keepAtFoot(toast, above);
+    await this.present(
+      toast,
+      said ?? message,
+      isError ? 'assertive' : 'polite',
+    );
     const { role } = await toast.onDidDismiss();
+    this.atFoot.splice(this.atFoot.indexOf(time), 1);
+    this.atFoot.at(-1)?.run();
+    leave();
     untie?.();
     return role;
   }
@@ -487,9 +593,9 @@ export class UIToast {
     const role = await this.showAtFoot(
       {
         message,
-        buttons: [{ text: action, role: 'action' }, this.closeButton()],
-        duration: this.undoSeconds() * 1000,
-        said: `${message}, ${action}`,
+        buttons: [{ text: action, role: 'action' }],
+        duration: this.keysDuration(1),
+        said: this.saidWith(message, action),
       },
       at,
     );
@@ -502,6 +608,31 @@ export class UIToast {
       (this.screenReader.on() ? UNDO_TOAST_SCREEN_READER_MS : UNDO_TOAST_MS) /
       1000
     );
+  }
+
+  private keysDuration(keys: number): number {
+    return Math.max(
+      this.undoSeconds() * 1000,
+      keys > 1 ? TWO_KEYS_TOAST_MS : 0,
+    );
+  }
+
+  /** The message, and what can be done about it: "…. Show and Undo available". */
+  private saidWith(message: string, ...keys: string[]): string {
+    return keys.length > 1
+      ? (this.translate.instant('TOAST_WITH_TWO_KEYS_SCREEN_READER', {
+          message,
+          firstKeyName: keys[0],
+          secondKeyName: keys[1],
+        }) as string)
+      : (this.translate.instant('TOAST_WITH_ONE_KEY_SCREEN_READER', {
+          message,
+          keyName: keys[0],
+        }) as string);
+  }
+
+  private textOf(message: string, translate = true): string {
+    return translate ? (this.translate.instant(message) as string) : message;
   }
 
   /** After "Undo" was carried out: the toast is gone, so this is said. */
@@ -544,7 +675,6 @@ export class UIToast {
    * say what it does, in the app language.
    */
   private closeButton(): ToastButton {
-    addIcons({ closeOutline });
     return {
       side: 'end',
       icon: 'close-outline',
@@ -559,11 +689,15 @@ export class UIToast {
       : INFO_TOAST_DURATION_MS;
   }
 
-  private present(toast: HTMLIonToastElement, message: string): Promise<void> {
+  private present(
+    toast: HTMLIonToastElement,
+    message: string,
+    politeness: AnnouncementPoliteness = 'polite',
+  ): Promise<void> {
     turnOffOwnLiveRegion(toast);
-    wrapButtons(toast);
+    addOwnLayout(toast);
     const presented = toast.present();
-    this.announcer.announce(message);
+    this.announcer.announce(message, politeness);
     if (isLargeText(appTextScale()())) {
       void presented.then(() => keepFocusClear(toast));
     }

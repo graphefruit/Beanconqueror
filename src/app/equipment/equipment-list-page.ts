@@ -19,6 +19,7 @@ import { ellipsisHorizontal, ellipsisHorizontalOutline } from 'ionicons/icons';
 import { TranslateService } from '@ngx-translate/core';
 
 import { HEAD_FILTER } from '../../components/list-head/head-filter';
+import { offerFilterUndo } from '../../components/list-head/offer-filter-undo';
 import { ActiveChip } from '../../components/ui/active-chips/active-chips.component';
 import { ScrollAway } from '../../components/ui/add-button/add-button.component';
 import {
@@ -678,18 +679,11 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     this.picked.set([]);
     this.toSegment('open');
     this.focusFilter();
-    void this.toast
-      .showUndoToast('LIST_FILTER_RESET_UNDO', undefined, {
-        until: this.destroyRef,
-      })
-      .then((undone) => {
-        if (undone) {
-          this.query.set(query);
-          this.picked.set(picked);
-          this.toSegment(segment);
-          this.toast.announceUndone();
-        }
-      });
+    void offerFilterUndo(this.toast, this.destroyRef, () => {
+      this.query.set(query);
+      this.picked.set(picked);
+      this.toSegment(segment);
+    });
   }
 
   private focusFilter(): void {

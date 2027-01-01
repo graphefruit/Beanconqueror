@@ -58,7 +58,7 @@ export class DeviceResetComponent {
       this.kind(),
     );
     if (changed === 0) {
-      await this.uiToast.showInfoToast('DEVICES.RESET_NOTHING');
+      await this.uiToast.showNoteToast('DEVICES.RESET_NOTHING');
       return;
     }
     const answer = await this.uiAlert.showConfirmWithYesNoTranslation(

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { dialogsClosed } from './support/beans';
+import { answerDiscardQuestion, discardQuestion } from './support/discard';
 import {
   addToolInForm,
   createPreparationDataSet,
@@ -161,9 +162,9 @@ test('closing with changes asks first; closing without them does not', async ({
     .getByRole('button', { name: TOOLS.paper })
     .click();
   await page.getByRole('button', { name: 'Close editing' }).click();
-  const question = page.getByRole('alertdialog');
+  const question = discardQuestion(page);
   await expect(question).toBeVisible();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
 
   await expect

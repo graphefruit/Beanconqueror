@@ -308,6 +308,7 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-text-primary', ['--bq-segment-ground'], TEXT],
     ['--bq-selected-fill', ['--bq-segment-ground'], UI],
     ['--bq-toast-text', ['--bq-toast-surface'], TEXT],
+    ['--bq-toast-accent', ['--bq-toast-surface'], UI],
     [
       '--bq-action-primary-contrast',
       [
@@ -430,7 +431,7 @@ describe('what lies on the dark head', () => {
       .map(([name]) => name);
 
     // The head itself, the sand behind a picture and the gap between two follow the mode
-    // of the app; dialogs and sheets never lie on a head.
+    // of the app; dialogs, sheets and short messages never lie on a head.
     assert.deepEqual(ofThePage.sort(), [
       '--bq-head',
       '--bq-head-fill',
@@ -439,6 +440,8 @@ describe('what lies on the dark head', () => {
       '--bq-surface-sheet',
       '--bq-tile',
       '--bq-tile-gap',
+      '--bq-toast-surface',
+      '--bq-toast-text',
     ]);
   });
 });

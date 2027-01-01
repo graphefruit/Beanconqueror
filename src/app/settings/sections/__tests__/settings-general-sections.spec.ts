@@ -187,7 +187,7 @@ describe('settings sections of the general tab', () => {
       ['checkConnection', 'uploadToVisualizer'],
     );
     const toast = jasmine.createSpyObj<UIToast>('UIToast', {
-      showInfoToastBottom: Promise.resolve(),
+      showInfoToast: Promise.resolve(),
     });
 
     beforeEach(async () => {
@@ -278,7 +278,7 @@ describe('settings sections of the general tab', () => {
     it('tells whether the server answers', async () => {
       visualizer.checkConnection.and.resolveTo(true);
       await harness.call('checkConnection');
-      expect(toast.showInfoToastBottom.calls.any()).toBeTrue();
+      expect(toast.showInfoToast.calls.any()).toBeTrue();
 
       visualizer.checkConnection.and.resolveTo(false);
       await harness.call('checkConnection');
@@ -330,7 +330,7 @@ describe('settings sections of the general tab', () => {
     // The network is the boundary; the plugins of the browser build use it.
     let get: jasmine.Spy;
     const toast = jasmine.createSpyObj<UIToast>('UIToast', {
-      showInfoToastBottom: Promise.resolve(),
+      showInfoToast: Promise.resolve(),
       showUndoToast: Promise.resolve(false),
       announceUndone: undefined,
     });
@@ -394,7 +394,7 @@ describe('settings sections of the general tab', () => {
     it('tests the address', async () => {
       await harness.call('testWebhook');
       expect(get.calls.count()).toBe(1);
-      expect(toast.showInfoToastBottom.calls.any()).toBeTrue();
+      expect(toast.showInfoToast.calls.any()).toBeTrue();
 
       get.and.rejectWith(new Error('offline'));
       await harness.call('testWebhook');
@@ -426,11 +426,11 @@ describe('settings sections of the general tab', () => {
       get.and.callFake(() =>
         Promise.resolve(new Response('', { status: 404 })),
       );
-      toast.showInfoToastBottom.calls.reset();
+      toast.showInfoToast.calls.reset();
 
       await harness.call('testWebhook');
 
-      expect(toast.showInfoToastBottom.calls.any()).toBeFalse();
+      expect(toast.showInfoToast.calls.any()).toBeFalse();
       expect(harness.showMessage.calls.mostRecent()?.args).toEqual([
         'The webhook answered with an error (status 404). Check the URL.',
       ]);

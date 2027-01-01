@@ -15,7 +15,7 @@ describe('UINotice', () => {
         },
         {
           provide: UIToast,
-          useValue: { showInfoToast: (key: string) => shown.push(key) },
+          useValue: { showNoteToast: (key: string) => shown.push(key) },
         },
       ],
     });

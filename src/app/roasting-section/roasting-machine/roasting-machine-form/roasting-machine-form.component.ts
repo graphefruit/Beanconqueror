@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -25,13 +24,12 @@ import {
 import { addIcons } from 'ionicons';
 import { closeOutline } from 'ionicons/icons';
 
-import { appTextScale } from '../../../../classes/angular/text-scale';
-import { windowSizes } from '../../../../classes/angular/window-size';
 import { RoastingMachine } from '../../../../classes/roasting-machine/roasting-machine';
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
-import { NARROW_SCREEN } from '../../../../components/ui/cell-grid/cell-grid-layout';
+import { CellGridComponent } from '../../../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
+import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import ROASTING_MACHINE_TRACKING from '../../../../data/tracking/roastingMachineTracking';
 import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -65,8 +63,9 @@ type Machine = DeepReadonly<IRoastingMachine>;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
-    NgTemplateOutlet,
     CellComponent,
+    CellGridComponent,
+    HeadSaveComponent,
     PhotoAddComponent,
     IonHeader,
     IonToolbar,
@@ -75,7 +74,6 @@ type Machine = DeepReadonly<IRoastingMachine>;
     IonIcon,
     IonContent,
   ],
-  styleUrl: './roasting-machine-form.component.scss',
   template: `
     <ion-header>
       <ion-toolbar class="bq-head">
@@ -88,64 +86,51 @@ type Machine = DeepReadonly<IRoastingMachine>;
             />
           </ion-button>
         </ion-buttons>
-        @if (!narrow()) {
-          <!-- Not ion-title: the title may wrap. -->
-          <div class="bq-form-title centred">
-            <ng-container [ngTemplateOutlet]="title" />
-          </div>
-        }
+        <!-- Not ion-title: the title may wrap. -->
+        <div class="bq-form-title centred">
+          <span
+            [id]="titleId"
+            role="heading"
+            tabindex="-1"
+            [attr.aria-level]="headingLevel"
+            >{{
+              t(
+                machine()
+                  ? 'ROASTING_MACHINE_FORM_EDIT'
+                  : 'ROASTING_MACHINE_FORM_NEW'
+              )
+            }}</span
+          >
+        </div>
         <ion-buttons slot="end">
-          <ion-button class="save" [disabled]="saving()" (click)="save()">{{
-            t('SAVE')
-          }}</ion-button>
+          <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
         </ion-buttons>
       </ion-toolbar>
-      <!-- The title below ✕ and Save, where they leave it no room. -->
-      @if (narrow()) {
-        <ion-toolbar class="bq-head title-row">
-          <div class="bq-form-title">
-            <ng-container [ngTemplateOutlet]="title" />
-          </div>
-        </ion-toolbar>
-      }
     </ion-header>
-    <ng-template #title>
-      <span
-        [id]="titleId"
-        role="heading"
-        tabindex="-1"
-        [attr.aria-level]="headingLevel"
-        >{{
-          t(
-            machine()
-              ? 'ROASTING_MACHINE_FORM_EDIT'
-              : 'ROASTING_MACHINE_FORM_NEW'
-          )
-        }}</span
-      >
-    </ng-template>
     <ion-content>
       <section
-        class="bq-card group"
+        class="bq-card bq-form-card"
         [attr.aria-label]="t('ROASTING_SECTION.BEAN.ROASTER_MACHINE')"
       >
-        <app-cell
-          class="name"
-          label="NAME"
-          kind="text"
-          [required]="true"
-          [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
-          [value]="typedName()"
-          (valueChange)="setName($event)"
-        />
-        <app-cell
-          class="notes"
-          label="NOTES"
-          kind="text"
-          [multiline]="true"
-          [value]="note()"
-          (valueChange)="note.set($event)"
-        />
+        <app-cell-grid [maxColumns]="1">
+          <app-cell
+            class="name"
+            label="NAME"
+            kind="text"
+            [required]="true"
+            [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
+            [value]="typedName()"
+            (valueChange)="setName($event)"
+          />
+          <app-cell
+            class="notes"
+            label="NOTES"
+            kind="text"
+            [multiline]="true"
+            [value]="note()"
+            (valueChange)="note.set($event)"
+          />
+        </app-cell-grid>
         <photo-add class="photos" [(data)]="photos" [name]="typedName()" />
       </section>
     </ion-content>
@@ -161,14 +146,6 @@ export class RoastingMachineFormComponent implements OnInit {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   protected readonly t = appText();
-  private readonly textScale = appTextScale();
-  private readonly windowSize = windowSizes();
-  /** Where ✕ and Save leave the title no room, it gets a row of its own. */
-  protected readonly narrow = computed(() => {
-    this.windowSize();
-    const scale = this.textScale();
-    return scale >= 1.75 || window.innerWidth / scale < NARROW_SCREEN;
-  });
 
   public static readonly COMPONENT_ID = 'roasting-machine-form';
   protected readonly titleId = 'roasting-machine-form-title';
@@ -216,7 +193,6 @@ export class RoastingMachineFormComponent implements OnInit {
   protected readonly nameMissing = signal(false);
 
   private readonly equipment = injectEquipmentForm({
-    question: 'ROASTING_MACHINE_FORM_DISCARD',
     initial: () => ({
       name: this.stored()?.name ?? this.name(),
       note: this.stored()?.note ?? '',
@@ -232,6 +208,7 @@ export class RoastingMachineFormComponent implements OnInit {
   });
   protected readonly headingLevel = this.equipment.headingLevel;
   protected readonly saving = this.equipment.saving;
+  protected readonly saved = this.equipment.saved;
 
   public constructor() {
     addIcons({ closeOutline });

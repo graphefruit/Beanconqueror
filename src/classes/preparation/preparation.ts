@@ -9,6 +9,7 @@ import {
   presetStyleOf,
 } from '../../stores/preparations/preparation-type-rules';
 import { Config } from '../objectConfig/objectConfig';
+import { withBeanFeedOn } from '../parameter/beanFeedDefault';
 import { DefaultBrewParameter } from '../parameter/defaultBrewParameter';
 import { ListViewBrewParameter } from '../parameter/listViewBrewParameter';
 import { ManageBrewParameter } from '../parameter/manageBrewParameter';
@@ -79,6 +80,13 @@ export class Preparation implements IPreparation {
     Object.assign(
       this.default_last_coffee_parameters,
       preparationObj.default_last_coffee_parameters,
+    );
+
+    this.visible_list_view_parameters = withBeanFeedOn(
+      this.visible_list_view_parameters,
+    );
+    this.repeat_coffee_parameters = withBeanFeedOn(
+      this.repeat_coffee_parameters,
     );
 
     // Maybe the connectedPreparationDevice is not existing as parameter, so we cant assign it.

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { setDarkTheme, settle } from './support/axe';
 import { openBeanChooser } from './support/beans';
+import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
 import { startWithSkippedFirstRun } from './support/first-run';
 import {
@@ -257,14 +258,12 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
 
   // Another grinder with changes asks; "No" keeps the input.
   await card(MILLS.unused).click();
-  const question = page.getByRole('alertdialog');
-  await question.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(question).toHaveCount(0);
+  await answerDiscardQuestion(page, 'Keep editing');
   await expect(
     form.getByRole('textbox', { name: 'Name', exact: true }),
   ).toHaveValue('Dropped');
   await card(MILLS.unused).click();
-  await question.getByRole('button', { name: 'Yes', exact: true }).click();
+  await answerDiscardQuestion(page, 'Discard');
   await expect(page.getByRole('region', { name: MILLS.unused })).toBeVisible();
   await expect(card(MILLS.unused)).toBeFocused();
 

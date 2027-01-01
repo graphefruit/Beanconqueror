@@ -166,6 +166,7 @@ export interface SyntheticBrew {
   method_of_preparation: string;
   mill: string;
   mill_speed: number;
+  mill_feed: number;
   mill_timer: number;
   pressure_profile: string;
   bean: string;
@@ -1366,6 +1367,7 @@ function createBrews(
       mill_speed: mill.template.hasAdjustableSpeed
         ? random.int(6, 14) * 100
         : 0,
+      mill_feed: 0,
       mill_timer: 0,
       pressure_profile:
         style === 'espresso' && random.chance(0.15)

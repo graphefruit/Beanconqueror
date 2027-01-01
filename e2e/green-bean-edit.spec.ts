@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { pressHardwareBack } from './support/back-button';
 import { closeBeanPage, dialogsClosed } from './support/beans';
+import { answerDiscardQuestion, discardQuestion } from './support/discard';
 import {
   createRoastingDataSet,
   GREEN_BEANS,
@@ -21,8 +22,6 @@ import { toast } from './support/toast';
  * Adding, editing and showing a green bean: the bean page with the fields of a green bean for
  * adding and editing, and its details with the stock and the roasts of the green bean.
  */
-
-const DISCARD_QUESTION = /Bean information has been changed/;
 
 async function openAddGreenBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add green bean' }).click();
@@ -192,10 +191,7 @@ test('a green bean without a name is not saved', async ({ page }) => {
     page.getByRole('dialog', { name: 'Edit green bean' }),
   ).toBeVisible();
   await closeBeanPage(page);
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Yes' })
-    .click();
+  await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
   expect(await storedGreenBeans(page)).toEqual(data.GREEN_BEANS);
 });
@@ -215,9 +211,9 @@ test('closing, the back key and Escape ask before the changes are dropped', asyn
     await greenBeanAction(page, GREEN_BEANS.kenya, 'Edit');
     await textField(page, 'Name').fill('Dropped');
     await way();
-    const question = page.getByRole('alertdialog');
-    await expect(question).toContainText(DISCARD_QUESTION);
-    await question.getByRole('button', { name: 'Yes' }).click();
+    const question = discardQuestion(page);
+    await expect(question).toBeVisible();
+    await answerDiscardQuestion(page, 'Discard');
     await dialogsClosed(page);
     await expect(greenBeanCard(page, GREEN_BEANS.kenya)).toBeVisible();
     await expect(greenBeanCard(page, 'Dropped')).toHaveCount(0);

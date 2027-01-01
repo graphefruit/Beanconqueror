@@ -8,6 +8,7 @@ export interface IOrderBrewParameter {
     bean_type: number;
     mill: number;
     mill_speed: number;
+    mill_feed: number;
     mill_timer: number;
     pressure_profile: number;
     method_of_preparation_tool: number;
