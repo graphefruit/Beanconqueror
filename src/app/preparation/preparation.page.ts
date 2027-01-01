@@ -45,7 +45,10 @@ import {
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
-import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
+import {
+  SplitShown,
+  SplitViewComponent,
+} from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
@@ -95,12 +98,17 @@ import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { KEEPS_FORM } from '../equipment/equipment-list-page';
 import { MachineWizardComponent } from './machine/machine-wizard.component';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
   PREPARATION_PANE_TITLE,
   PreparationDetailPaneComponent,
 } from './preparation-detail-page/preparation-detail-pane.component';
+import {
+  PREPARATION_FORM_TITLE,
+  PreparationFormComponent,
+} from './preparation-edit/preparation-form.component';
 import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
@@ -125,12 +133,13 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   templateUrl: './preparation.page.html',
   styleUrl: './preparation.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
+  host: { class: 'bq-page', '[class.bq-split-page]': "layout() !== 'list'" },
   imports: [
     TranslatePipe,
     NgTemplateOutlet,
     SplitViewComponent,
     PreparationDetailPaneComponent,
+    PreparationFormComponent,
     MachineWizardComponent,
     HeaderComponent,
     BarTitleComponent,
@@ -183,6 +192,17 @@ export class PreparationPage {
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
   public readonly paneTitle = PREPARATION_PANE_TITLE;
+  public readonly formTitle = PREPARATION_FORM_TITLE;
+  /**
+   * The method edited in the column, as it was when its form opened: a copy the store
+   * hands later would reset the form.
+   */
+  public readonly editing = signal<PreparationEntry | undefined>(undefined);
+  private readonly form = viewChild(PreparationFormComponent);
+  /** The form stays, and alone, when the tablet is turned. */
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.editing() ? 'detail' : 'list',
+  );
   /** The uuid of the method whose machine is being connected in the column. */
   private readonly toConnect = signal<string | null>(null);
   private readonly wizard = viewChild(MachineWizardComponent);
@@ -229,7 +249,9 @@ export class PreparationPage {
   );
   /** The method beside the list: the chosen card, else the first. */
   public readonly pane = computed(() => paneChoice(this.rows(), this.chosen()));
-  public readonly paneKey = computed(() => this.pane()?.config.uuid ?? null);
+  public readonly paneKey = computed(
+    () => (this.editing() ?? this.pane())?.config.uuid ?? null,
+  );
   /** That method, while it stands in the column. */
   public readonly connecting = computed(() => {
     const pane = this.pane();
@@ -462,8 +484,9 @@ export class PreparationPage {
         PREPARATION_TRACKING.TITLE,
         PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
       );
-      this.choose(preparation);
-      this.toConnect.set(preparation.config.uuid);
+      if (await this.choose(preparation)) {
+        this.toConnect.set(preparation.config.uuid);
+      }
       return;
     }
     await this.menu.machineSettings(preparation);
@@ -485,10 +508,43 @@ export class PreparationPage {
     }
   }
 
-  /** Beside the detail: a card shows its method in the column. */
-  public choose(preparation: PreparationEntry): void {
+  /**
+   * Beside the detail: a card shows its method in the column. Unsaved input there is
+   * asked about first; resolves whether the column shows the method now.
+   */
+  public async choose(preparation: PreparationEntry): Promise<boolean> {
+    const uuid = preparation.config.uuid;
+    if (this.editing()) {
+      if (!(await this.leaveForm())) {
+        return false;
+      }
+      this.moveFocus(uuid);
+    }
     this.toConnect.set(null);
-    this.chosen.set(preparation.config.uuid);
+    this.chosen.set(uuid);
+    return true;
+  }
+
+  /** Whether the column may show something else: the form in it, if any, has been left. */
+  private async leaveForm(): Promise<boolean> {
+    const left = await (this.form()?.confirmLeave() ?? true);
+    if (left) {
+      this.editing.set(undefined);
+    }
+    return left;
+  }
+
+  /** The form in the column is done: back to the detail, with the focus on its Edit. */
+  public formClosed(): void {
+    this.chosen.set(this.paneKey());
+    this.editing.set(undefined);
+    focusAfterRender(
+      this.injector,
+      () =>
+        this.host.nativeElement.querySelector<HTMLElement>(
+          'app-detail-bar .edit',
+        ) ?? this.host.nativeElement.querySelector<HTMLElement>(WAY_TO_ADD),
+    );
   }
 
   /** A button of an opened card, or an entry of its sheet. */
@@ -498,6 +554,12 @@ export class PreparationPage {
       this.split()
     ) {
       await this.openMachine(preparation);
+      return;
+    }
+    if (role === (PREPARATION_ACTION.EDIT as string) && this.split()) {
+      if (await this.choose(preparation)) {
+        this.editing.set({ ...preparation });
+      }
       return;
     }
     const uuid = preparation.config.uuid;
@@ -514,18 +576,21 @@ export class PreparationPage {
     this.menuFor.set(uuid);
     const role = await this.menu.pick(preparation, this.split());
     this.menuFor.set(null);
+    if (role && !KEEPS_FORM.has(role) && !(await this.leaveForm())) {
+      return;
+    }
     await this.act(preparation, role ?? '');
   }
 
   /**
    * The guard of the route: Back (`to`, where it goes) while the archive
-   * shows goes back to the current methods first (12.1); anything else
-   * leaves.
+   * shows goes back to the current methods first; anything else leaves once
+   * unsaved input in the column is given up.
    */
-  public mayLeave(to?: string): boolean {
+  public mayLeave(to?: string): boolean | Promise<boolean> {
     const back = afterBack(this.shownState());
     if (!back || to !== '/home/profile') {
-      return true;
+      return this.form()?.confirmLeave() ?? true;
     }
     this.state.set(back);
     this.open.set(new Set());
@@ -581,7 +646,7 @@ export class PreparationPage {
     return (cards[at + 1] ?? cards[at - 1])?.key;
   }
 
-  /** Once a card has left the list: the card `uuid`, else the search. */
+  /** Once a card has left the list, or the form beside it: the card `uuid`, else the search. */
   private moveFocus(uuid: string | undefined): void {
     afterNextRender(
       () => {

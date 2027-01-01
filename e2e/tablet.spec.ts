@@ -333,6 +333,57 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(page.getByRole('region', { name: second })).toBeVisible();
 });
 
+test('methods: edited in the right column, asks before changes are lost', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithPreparations(page);
+  const card = (name: string) => preparationCardHead(page, name);
+  const detail = (name: string) => page.getByRole('region', { name });
+  await card(PREPARATIONS.v60).click();
+  await detail(PREPARATIONS.v60)
+    .getByRole('button', { name: 'Edit preparation' })
+    .click();
+
+  // The form takes the place of the detail; the list stays, the method marked in it.
+  const form = page.getByRole('region', { name: 'Edit preparation' });
+  const title = form.getByRole('heading', { name: 'Edit preparation' });
+  await expect(title).toBeFocused();
+  // Below the title of the list; the headings of the form are a level lower again.
+  await expect(title).toHaveAttribute('aria-level', '2');
+  await expect(
+    form.getByRole('heading', { name: 'Accessories' }),
+  ).toHaveAttribute('aria-level', '3');
+  await expect(card(PREPARATIONS.v60)).toHaveAttribute('aria-current', 'true');
+  const name = form.getByRole('textbox', { name: 'Name' });
+  await name.fill('Dropped');
+
+  // Another method with changes asks; the input stays until it is given up.
+  await card(PREPARATIONS.jebena).click();
+  await answerDiscardQuestion(page, 'Keep editing');
+  await expect(name).toHaveValue('Dropped');
+  await card(PREPARATIONS.jebena).click();
+  await answerDiscardQuestion(page, 'Discard');
+  await expect(detail(PREPARATIONS.jebena)).toBeVisible();
+  await expect(card(PREPARATIONS.jebena)).toBeFocused();
+  await expect(card(PREPARATIONS.v60)).toBeVisible();
+
+  // Saving and closing go back to the detail, with the focus on Edit.
+  const edit = (method: string) =>
+    detail(method).getByRole('button', { name: 'Edit preparation' });
+  await edit(PREPARATIONS.jebena).click();
+  await name.fill('Ibrik');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(edit('Ibrik')).toBeFocused();
+  await expect(card('Ibrik')).toHaveAttribute('aria-current', 'true');
+  await edit('Ibrik').click();
+  await form.getByRole('button', { name: 'Close editing' }).click();
+  await expect(edit('Ibrik')).toBeFocused();
+});
+
 test('the keys of a warning stand beside each other from the edge of its text', async ({
   page,
 }) => {

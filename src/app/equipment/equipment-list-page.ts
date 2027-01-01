@@ -159,7 +159,7 @@ type Pane<E, F> =
     };
 
 /** Roles of the sheet that leave a form beside the list as it is. */
-const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
+export const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
 
 /**
  * An equipment list (V5 T10), such as the grinders and the waters: the

@@ -18,7 +18,7 @@
   </app-list-head>
 </ng-template>
 
-<app-split-view [show]="split() ? 'both' : 'list'" [labelledBy]="paneTitle">
+<app-split-view [show]="layout()" [labelledBy]="editing() ? formTitle : paneTitle">
   <div bqList class="column">
     <ion-header>
       <app-header>
@@ -78,7 +78,12 @@
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->
   <div bqDetail class="column">
-    @if (split()) {
+    @if (editing(); as edited) {
+      <!-- Another method, or the same one again after its input was given up, gets a form of its own. -->
+      @for (preparation of [edited]; track preparation) {
+        <app-preparation-form class="ion-page" [preparation]="preparation" (closed)="formClosed()" />
+      }
+    } @else if (split()) {
       @if (connecting(); as preparation) {
         <app-machine-wizard
           class="ion-page"
