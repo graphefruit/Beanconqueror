@@ -37,6 +37,7 @@ export interface StoredBean {
   unfrozenDate: string;
   frozenId: string;
   frozenGroupId: string;
+  frozenStorageType: string;
   frozenNote: string;
   attachments: string[];
   bean_information: { country?: string; percentage?: number }[];

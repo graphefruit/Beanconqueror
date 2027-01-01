@@ -44,6 +44,10 @@
   border-top: 1px solid var(--bq-card-line);
 }
 
+.size > .bq-pick {
+  margin-block: var(--bq-space-1) var(--bq-space-2);
+}
+
 .remove {
   display: grid;
   place-items: center;

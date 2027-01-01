@@ -2452,6 +2452,7 @@
     "BEAN_FREEZE_TODAY": "Heute, {{date}}",
     "BEAN_FREEZE_NOTE_PLACEHOLDER": "Zum Beispiel: welcher Gefrierschrank",
     "BEAN_FREEZE_COPY_PHOTOS": "Fotos übernehmen",
+    "BEAN_FREEZE_COPY_PHOTOS_HINT": "Die Kopien werden verkleinert.",
     "BEAN_FREEZE_SAVE_ONE": "{{count}} Portion einfrieren",
     "BEAN_FREEZE_SAVE_TWO": "{{count}} Portionen einfrieren",
     "BEAN_FREEZE_SAVE_FEW": "{{count}} Portionen einfrieren",

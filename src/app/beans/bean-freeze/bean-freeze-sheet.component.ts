@@ -186,7 +186,6 @@ export class BeanFreezeSheetComponent {
       (this.usage().get(this.bean().config.uuid) ?? NO_USAGE).grams,
     ),
   );
-  protected readonly gramsMax = computed(() => Math.max(1, this.rest()));
   private readonly brews = computed(
     () => (this.usage().get(this.bean().config.uuid) ?? NO_USAGE).brews,
   );
@@ -198,7 +197,8 @@ export class BeanFreezeSheetComponent {
   );
   protected readonly sizes = signal<readonly SizeRow[]>([]);
   protected readonly date = signal(new Date(this.clock.now()).toISOString());
-  protected readonly storage = linkedSignal(() => {
+  /** Of the whole bag or the first size; each further size has its own. */
+  private readonly storage = linkedSignal(() => {
     const stored = this.bean().frozenStorageType as string | undefined;
     return stored && stored in BEAN_FREEZING_STORAGE_ENUM
       ? (stored as BEAN_FREEZING_STORAGE_ENUM)
@@ -250,6 +250,11 @@ export class BeanFreezeSheetComponent {
     },
   );
 
+  /** Portions of several sizes can lie in different things, each asks for its own. */
+  protected readonly storagePerSize = computed(
+    () => this.portions() && this.sizes().length > 1,
+  );
+
   protected readonly sizeRows = computed(() =>
     this.sizes().map((size) => {
       const name = this.text(
@@ -259,6 +264,7 @@ export class BeanFreezeSheetComponent {
       return {
         ...size,
         name,
+        storageText: this.storageName(size.storage ?? this.storage()),
         remove: this.text('BEAN_FREEZE_REMOVE_SIZE', { size: name }),
       };
     }),
@@ -347,9 +353,7 @@ export class BeanFreezeSheetComponent {
       : day;
   });
   protected readonly storageText = computed(() =>
-    this.storage() === BEAN_FREEZING_STORAGE_ENUM.UNKNOWN
-      ? ''
-      : this.text(`BEAN_FREEZING_STORAGE_TYPE_${this.storage()}`),
+    this.storageName(this.storage()),
   );
 
   public constructor() {
@@ -388,7 +392,11 @@ export class BeanFreezeSheetComponent {
   protected addSize(): void {
     this.sizes.update((sizes) => [
       ...sizes,
-      { id: this.nextId++, ...nextSize(sizes, this.rest()) },
+      {
+        id: this.nextId++,
+        ...nextSize(sizes, this.rest()),
+        storage: this.storage(),
+      },
     ]);
     this.say(this.text('BEAN_FREEZE_SIZE_ADDED'));
     this.focusAfter(() => {
@@ -414,7 +422,8 @@ export class BeanFreezeSheetComponent {
     }
   }
 
-  protected async chooseStorage(): Promise<void> {
+  /** Of the size at `index`, 0 for the whole bag as well; `id` is its row. */
+  protected async chooseStorage(id: string, index: number): Promise<void> {
     const chosen = await openChosen<string>(
       this.modalController,
       this.tabletLayout.tablet(),
@@ -422,16 +431,19 @@ export class BeanFreezeSheetComponent {
       {
         title: this.text('BEAN_DATA_FROZEN_STORAGE_TYPE'),
         options: STORAGES,
-        value: this.storage(),
+        value: this.sizes()[index]?.storage ?? this.storage(),
       },
     );
     if (chosen !== undefined) {
-      this.storage.set(chosen as BEAN_FREEZING_STORAGE_ENUM);
+      const storage = chosen as BEAN_FREEZING_STORAGE_ENUM;
+      if (index === 0) {
+        this.storage.set(storage);
+      } else {
+        this.changeSize(index, { storage });
+      }
     }
     this.focusAfter(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(
-        '#bean-freeze-storage',
-      ),
+      this.host.nativeElement.querySelector<HTMLElement>(`#${id}`),
     );
   }
 
@@ -513,6 +525,12 @@ export class BeanFreezeSheetComponent {
     this.sizes.update((sizes) =>
       sizes.map((size, i) => (i === index ? { ...size, ...change } : size)),
     );
+  }
+
+  private storageName(storage: BEAN_FREEZING_STORAGE_ENUM): string {
+    return storage === BEAN_FREEZING_STORAGE_ENUM.UNKNOWN
+      ? ''
+      : this.text(`BEAN_FREEZING_STORAGE_TYPE_${storage}`);
   }
 
   private grams(value: number): string {

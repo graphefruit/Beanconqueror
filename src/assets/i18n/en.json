@@ -2452,6 +2452,7 @@
     "BEAN_FREEZE_TODAY": "Today, {{date}}",
     "BEAN_FREEZE_NOTE_PLACEHOLDER": "For example: which freezer",
     "BEAN_FREEZE_COPY_PHOTOS": "Copy photos",
+    "BEAN_FREEZE_COPY_PHOTOS_HINT": "The copies are made smaller.",
     "BEAN_FREEZE_SAVE_ONE": "Freeze {{count}} portion",
     "BEAN_FREEZE_SAVE_TWO": "Freeze {{count}} portions",
     "BEAN_FREEZE_SAVE_FEW": "Freeze {{count}} portions",

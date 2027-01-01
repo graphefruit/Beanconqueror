@@ -19,7 +19,9 @@
         <app-stepper
           [label]="'BEAN_THAW_GRAMS' | translate"
           [value]="grams()"
-          [min]="1"
+          [min]="0.1"
+          [stepMin]="1"
+          [decimals]="1"
           [max]="rest()"
           unit="g"
           [unitName]="'SETTINGS_STEPPER.UNIT_GRAMS' | translate"
@@ -55,6 +57,7 @@
           labelPlacement="start"
           justify="space-between"
           [checked]="copyPhotos()"
+          [helperText]="'BEAN_FREEZE_COPY_PHOTOS_HINT' | translate"
           (ionChange)="copyPhotos.set($event.detail.checked)"
           >{{ 'BEAN_FREEZE_COPY_PHOTOS' | translate }}</ion-toggle
         >

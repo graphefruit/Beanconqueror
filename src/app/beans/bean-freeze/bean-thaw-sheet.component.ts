@@ -145,7 +145,7 @@ export class BeanThawSheetComponent {
   protected readonly grams = linkedSignal(() =>
     this.rest() > START_GRAMS
       ? START_GRAMS
-      : Math.max(1, Math.floor(this.rest() / 2)),
+      : Math.min(this.rest(), Math.max(1, Math.floor(this.rest() / 2))),
   );
   protected readonly copyPhotos = signal(false);
   protected readonly saving = signal(false);

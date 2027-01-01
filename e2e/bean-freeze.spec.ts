@@ -146,6 +146,44 @@ test('undo takes the portions back and gives the bag its weight again', async ({
   await expect.poll(() => beanStateCount(page, 'Frozen')).toBe(4);
 });
 
+test('portions of half grams in several sizes each keep their weight and storage', async ({
+  page,
+}) => {
+  await startWithBeans(page);
+  await beanAction(page, BEANS.alpha, 'Freeze');
+  const sheet = freezeSheet(page, BEANS.alpha);
+  const storage = sheet.getByRole('button', { name: /^Freezing storage type/ });
+  await expect(storage).toHaveCount(1);
+
+  await sheet.getByRole('textbox', { name: 'Portions' }).fill('2');
+  const grams = sheet.getByRole('textbox', { name: 'Grams per portion' });
+  await grams.fill('18.5');
+  await grams.blur();
+  await sheet.getByRole('button', { name: 'Other size' }).click();
+  const other = sheet.getByRole('group', { name: '1 portion, 18.5 g each' });
+  await other.getByRole('textbox', { name: 'Grams per portion' }).fill('40');
+  await expect(storage).toHaveCount(2);
+  await sheet
+    .getByRole('group', { name: '1 portion, 40 g each' })
+    .getByRole('button', { name: /^Freezing storage type/ })
+    .click();
+  await page.getByRole('radio', { name: 'Zip lock' }).click();
+  await expect(storage.nth(1)).toBeFocused();
+  await expect(sheet.getByText(/^Total 77\sg · left 136\.5\sg$/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Freeze 3 portions' }).click();
+
+  await expect(toast(page, '3 portions frozen: ')).toBeVisible();
+  const [bag, ...portions] = await storedBeansNamed(page, BEANS.alpha);
+  expect(bag.weight).toBe(173);
+  expect(
+    portions.map((portion) => [portion.weight, portion.frozenStorageType]),
+  ).toEqual([
+    [18.5, 'UNKNOWN'],
+    [18.5, 'UNKNOWN'],
+    [40, 'ZIP_LOCK'],
+  ]);
+});
+
 test('more portions than the bag holds are said in the foot and freeze nothing', async ({
   page,
 }) => {
