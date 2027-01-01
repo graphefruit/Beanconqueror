@@ -1,10 +1,5 @@
 @if (rows().length > 0) {
-<!-- A section of the page like the section titles, one level down beside the hub (HEADING_OFFSET). -->
-@if (belowTitle) {
-<h3 class="bq-section-title" tabindex="-1" [id]="headingId()">{{ heading() | translate }}</h3>
-} @else {
-<h2 class="bq-section-title" tabindex="-1" [id]="headingId()">{{ heading() | translate }}</h2>
-}
+<app-section-card [icon]="icon()" [heading]="heading() | translate" [headingId]="headingId()">
 <ion-list class="bq-rows" role="list" [attr.aria-labelledby]="headingId()">
   @for (row of rows(); track row.id; let index = $index) {
   <!-- The whole row opens the sheet with the whole id, renaming and forgetting. -->
@@ -18,4 +13,5 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>
 }

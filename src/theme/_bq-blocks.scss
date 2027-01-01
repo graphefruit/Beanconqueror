@@ -859,11 +859,13 @@ $bq-page: ':where(.bq-page):is(html *)';
 
   .bq-section-head {
     @include paper-card.section-heading;
+  }
 
-    &:has(+ .bq-rows) {
-      padding-block-end: var(--bq-space-3);
-      border-block-end: 1px solid var(--bq-card-line);
-    }
+  // The heading of `app-section-card` always has rows below it.
+  .bq-section-head:has(+ .bq-rows),
+  app-section-title > .bq-section-head {
+    padding-block-end: var(--bq-space-3);
+    border-block-end: 1px solid var(--bq-card-line);
   }
 
   .bq-large .bq-section-head ion-icon {
@@ -874,17 +876,114 @@ $bq-page: ':where(.bq-page):is(html *)';
     padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
   }
 
-  .bq-section-card ion-list.bq-rows {
-    margin: 0;
-    border: 0;
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
-    background: none;
-    box-shadow: none;
+  // A row is at least 52 high, 12 above and below its words: the name 16/500 and 4 below it
+  // what it does, 14 and quiet, which keeps clear of a switch and an arrow.
+  :is(.bq-section-card, .bq-fold) ion-list.bq-rows {
+    @include paper-card.rows;
 
     ion-item {
-      --padding-start: var(--bq-section-pad);
-      --inner-padding-end: var(--bq-section-pad);
+      --min-height: var(--bq-row-height);
+    }
+
+    ion-item > ion-label,
+    :is(ion-toggle, ion-checkbox)::part(label) {
+      margin-block: var(--bq-space-3);
+      font-size: var(--bq-type-body);
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+      white-space: normal;
+    }
+
+    .field-label {
+      margin: 0;
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+    }
+
+    .bq-state,
+    .bq-stepper-hint {
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: var(--bq-leading-caption);
+    }
+
+    .bq-state {
+      margin-block-start: var(--bq-space-1);
+    }
+
+    // A row that only says something.
+    .bq-note .bq-state:first-child {
+      margin-block-start: 0;
+    }
+
+    // With an explanation the switch stands beside the name.
+    ion-toggle.toggle-alignment-start {
+      &::part(track) {
+        margin-block-start: var(--bq-space-3);
+      }
+
+      .field-label {
+        display: flex;
+        align-items: center;
+        min-height: var(--bq-toggle-height);
+      }
+    }
+
+    :is(.bq-stepper-row, .bq-range-row) {
+      padding-block: var(--bq-space-3) var(--bq-section-after);
+    }
+
+    .bq-stepper-label {
+      font-weight: 500;
+      line-height: var(--bq-leading-subhead);
+    }
+
+    // A sign without a ground of its own.
+    .bq-iconcircle {
+      width: auto;
+      background: none;
+
+      ion-icon {
+        font-size: 1.375rem;
+      }
+    }
+
+    .bq-block {
+      padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
+    }
+  }
+
+  // Below a heading no row starts the card.
+  .bq-section-card > app-section-title + ion-list.bq-rows {
+    --rows-start-radius: 0;
+  }
+
+  // At large text the explanation takes the whole row, below the switch as well.
+  .bq-large ion-toggle.toggle-alignment-start .bq-state {
+    margin-inline-end: calc(-1 * (var(--bq-toggle-width) + var(--bq-space-4)));
+  }
+
+  // A slider with its explanation below it.
+  .bq-range-row {
+    width: 100%;
+    min-width: 0;
+  }
+
+  // The first card of a settings page keeps 16 off the head, the last one off the end.
+  ion-content
+    > :is(
+      app-section-card,
+      app-settings-group,
+      app-device-content,
+      app-settings-webhook,
+      app-log-content
+    ) {
+    &:first-child {
+      margin-block-start: var(--bq-space-1);
+    }
+
+    &:last-child {
+      margin-block-end: var(--bq-space-6);
     }
   }
 
@@ -951,26 +1050,9 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Rows in a section reach from edge to edge of its card, as do the lines between
   // them and above the first. They lie on the card, whose edge in the dark is inside it.
   .bq-form-section > .bq-rows {
+    @include paper-card.rows;
     margin: 0 calc(-1 * var(--bq-section-pad));
-    border: 0;
     border-block-start: 1px solid var(--bq-card-line);
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-
-    ion-item {
-      --background: transparent;
-      --padding-start: var(--bq-section-pad);
-      --inner-padding-end: var(--bq-section-pad);
-      --border-color: var(--bq-card-line);
-      --border-width: 0 0 1px;
-      --inner-border-width: 0;
-    }
-
-    > ion-item:last-child,
-    > :last-child > ion-item:last-child {
-      --border-width: 0;
-    }
 
     // A section without a heading that is seen begins with its first row.
     &:is(:first-child, .visually-hidden:first-child + *) {
@@ -1284,8 +1366,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       > ion-item:first-of-type {
       &::part(native),
       > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
-        border-start-start-radius: var(--bq-radius-card);
-        border-start-end-radius: var(--bq-radius-card);
+        border-start-start-radius: var(
+          --rows-start-radius,
+          var(--bq-radius-card)
+        );
+        border-start-end-radius: var(
+          --rows-start-radius,
+          var(--bq-radius-card)
+        );
       }
     }
 
@@ -1413,23 +1501,36 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Head and rows are one card that opens as a whole, as in the concept: the
   // head is its first row, the rows of the content belong to it.
   ion-accordion-group.bq-fold {
+    @include paper-card.surface;
     display: block;
-    margin-inline: var(--bq-gutter);
+    margin: var(--bq-card-gap) var(--bq-gutter) 0;
     overflow: hidden;
-    border: 1px solid var(--bq-card-edge);
-    border-radius: var(--bq-radius-card);
-    background: var(--bq-surface-card);
-    box-shadow: var(--bq-shadow-card);
 
     ion-accordion {
       background: none;
     }
 
     ion-item[slot='header'] {
-      --background: var(--bq-surface-card);
-      --min-height: 48px;
-      --padding-start: var(--bq-card-pad);
-      --inner-padding-end: var(--bq-card-pad);
+      --background: transparent;
+      --min-height: var(--bq-row-height);
+      --padding-start: var(--bq-section-pad);
+      --inner-padding-end: var(--bq-section-pad);
+      --border-color: var(--bq-card-line);
+
+      ion-label {
+        margin-block: var(--bq-section-before);
+        font-weight: 600;
+        line-height: var(--bq-leading-subhead);
+        white-space: normal;
+      }
+
+      .bq-state {
+        margin-block: var(--bq-space-1) 0;
+        font-size: var(--bq-type-caption);
+        font-weight: 400;
+        line-height: var(--bq-leading-caption);
+        color: var(--bq-text-secondary);
+      }
     }
 
     // The first head starts the card, a closed last head ends it: they round
@@ -1463,12 +1564,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     .ion-accordion-toggle-icon {
       color: var(--bq-text-secondary);
     }
+  }
 
-    ion-list.bq-rows {
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
+  // Several of them in the card of a section are its rows.
+  .bq-section-card ion-accordion-group.bq-fold {
+    margin: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    ion-item[slot='header'] ion-label {
+      margin-block: var(--bq-space-3);
+      font-weight: 500;
     }
   }
 
@@ -1917,16 +2025,6 @@ $bq-page: ':where(.bq-page):is(html *)';
     white-space: nowrap;
     text-overflow: ellipsis;
     vertical-align: bottom;
-  }
-
-  // The rows of the device pages, beside the hub too: 8 above and below the
-  // label and the name in 1.3, so a row with a line below its name is 56.
-  :is(app-devices-overview, app-device-content)
-    ion-list.bq-rows
-    ion-item
-    > ion-label {
-    margin-block: var(--bq-space-2);
-    line-height: 1.3;
   }
 
   // The state in the line of a device ("connected", "from another phone")

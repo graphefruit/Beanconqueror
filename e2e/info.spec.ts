@@ -223,7 +223,7 @@ test('a licence opens its text and its project page', async ({
   await startAtInfo(page);
   await openInfoPage(page, 'Open source licences');
   const content = page.locator('licences ion-content');
-  const first = content.locator('ion-card').first();
+  const first = content.locator('app-section-card').first();
   const text = first.getByText('Copyright 2015-present Drifty Co.');
   const toggle = first.getByRole('button', {
     name: 'Licence text of Ionic Framework',

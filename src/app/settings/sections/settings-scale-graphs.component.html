@@ -1,4 +1,4 @@
-<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-droplet" [heading]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_FILTER' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-checkbox id="graph.filterWeight" justify="space-between" labelPlacement="start"
@@ -33,8 +33,9 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-coffee-maker" [heading]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_SHOW_GRAPHS_ESPRESSO' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-checkbox id="graph.espressoWeight" justify="space-between" labelPlacement="start"
@@ -55,11 +56,12 @@
     </ion-checkbox>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS" | translate }}</app-section-title>
+<app-section-card icon="analytics-outline" [heading]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_AXIS_DESCRIPTION" | translate }}</p>
       <p class="bq-state">{{ "DEVICES.AXES_FROM_BREWS" | translate }}</p>
     </ion-label>
@@ -97,11 +99,12 @@
     </ion-range>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_AXIS" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-stopwatch" [heading]="'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_AXIS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_TIME_START_DESCRIPTION" | translate }}</p>
       <p class="bq-state">{{ "DEVICES.AXES_FROM_BREWS" | translate }}</p>
     </ion-label>
@@ -139,3 +142,4 @@
     </ion-range>
   </ion-item>
 </ion-list>
+</app-section-card>

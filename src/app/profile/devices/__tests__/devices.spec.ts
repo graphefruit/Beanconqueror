@@ -283,9 +283,8 @@ describe('devices group', () => {
       ]);
       await harness.settle();
 
-      expect(items().map(nameOf).join(' ')).not.toMatch(
-        /Move 2|Sanremo|machine/i,
-      );
+      const rows = items().filter((row) => !row.querySelector('ion-toggle'));
+      expect(rows.map(nameOf).join(' ')).not.toMatch(/Move 2|Sanremo|machine/i);
       expect(harness.element.querySelector('app-thumb')).toBeNull();
     });
 
@@ -356,8 +355,9 @@ describe('devices group', () => {
     function textBelow(id: string): string | undefined {
       return harness.element
         .querySelector(`[id="${id}"]`)
-        ?.closest('ion-item')
-        ?.nextElementSibling?.textContent.trim();
+        ?.closest('app-choice-row')
+        ?.querySelector('.description')
+        ?.textContent.trim();
     }
 
     const MODE_HINT =
@@ -1544,37 +1544,31 @@ describe('devices group', () => {
         expect(harness.element.textContent).toContain('Not set up');
       });
 
-      it('puts the live weight of the connected scale in its card as a list item', async () => {
+      it('puts the live weight of the connected scale in a card of its own', async () => {
         await showSetup(0);
         TestBed.inject(DeviceState).setScale(new FakeScale('S1'));
         await harness.settle();
 
-        expect(liveWeightRole()).toBe('listitem');
+        expect(liveWeight()).not.toBeNull();
       });
     });
 
-    // The card is a list (role="list"), which may hold list items only.
-    function liveWeightRole(): string | null {
-      return harness.element
-        .querySelector('.live-card ion-list > app-live-weight')
-        .getAttribute('role');
-    }
+    const liveWeight = () =>
+      harness.element.querySelector('.bq-section-card > app-live-weight');
 
     it('shows the live weight in a card below the pills while no scale is set up', async () => {
       await show(ScaleDeviceComponent);
       const buttons = harness.element.querySelector(
         'app-device-connection .device-buttons',
       );
-      const live = harness.element.querySelector(
-        'app-device-connection .live-card app-live-weight',
-      );
+      const live = liveWeight();
 
       expect(live).not.toBeNull();
       expect(
         buttons.compareDocumentPosition(live) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      expect(liveWeightRole()).toBe('listitem');
+      expect(buttons.closest('.bq-section-card')).not.toBe(live.parentElement);
     });
 
     it('offers to keep the connection in the background only once a scale is set up', async () => {

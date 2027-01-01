@@ -9,13 +9,14 @@ import { IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { devicesOverview } from '../../../stores/settings/device-rules';
 import { deviceLine } from '../../../stores/settings/known-device-rules';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import {
@@ -37,7 +38,8 @@ import {
   styleUrl: './devices.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SectionTitleComponent,
+    ControlDescriptionDirective,
+    SectionCardComponent,
     PluralKeyPipe,
     TranslatePipe,
     RowLinkDirective,

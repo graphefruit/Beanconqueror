@@ -386,8 +386,8 @@ describe('SettingsAiComponent', () => {
       await harness.render();
 
       expect(
-        [...harness.element.querySelectorAll('.bq-section-title')].map(
-          (title) => title.textContent.trim(),
+        [...harness.element.querySelectorAll('.bq-section-head')].map((title) =>
+          title.textContent.trim(),
         ),
       ).toEqual(['AI bean import', 'Advanced']);
       expect(rowName('CLOUD_AI_PROMPT_APPENDIX')).toBe(
@@ -424,7 +424,7 @@ describe('SettingsAiComponent', () => {
       expect(
         harness.choiceRow(harness.t('CLOUD_AI_PROMPT_APPENDIX')),
       ).toBeUndefined();
-      expect(harness.element.querySelectorAll('.bq-section-title').length).toBe(
+      expect(harness.element.querySelectorAll('.bq-section-head').length).toBe(
         1,
       );
     });

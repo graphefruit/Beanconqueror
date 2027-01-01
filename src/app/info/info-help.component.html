@@ -1,4 +1,4 @@
-<app-section-title>{{ 'INFO_HELP.SECTION_HELP' | translate }}</app-section-title>
+<app-section-card icon="help-circle-outline" [heading]="'INFO_HELP.SECTION_HELP' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item [rowLink]="links.contact" detail="true">
     <ion-label>{{ 'INFO_HELP.SUPPORT' | translate }}</ion-label>
@@ -17,8 +17,9 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ 'INFO_HELP.SECTION_APP' | translate }}</app-section-title>
+<app-section-card icon="information-circle-outline" [heading]="'INFO_HELP.SECTION_APP' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item [rowLink]="links.about" detail="true">
     <ion-label>
@@ -37,8 +38,9 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ 'INFO_HELP.SECTION_LEGAL' | translate }}</app-section-title>
+<app-section-card icon="document-text-outline" [heading]="'INFO_HELP.SECTION_LEGAL' | translate">
 <ion-list class="bq-rows" inset>
   @for (entry of links.legal; track entry.link) {
     <ion-item [rowLink]="entry.link" detail="true" [lines]="$last ? 'none' : undefined">
@@ -46,3 +48,4 @@
     </ion-item>
   }
 </ion-list>
+</app-section-card>

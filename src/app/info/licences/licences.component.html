@@ -6,8 +6,8 @@
 <ion-content>
   @for (licence of licences; track licence.title; let index = $index) {
     @let open = opened()[index];
-    <ion-card>
-      <h2 class="bq-section-title">{{ licence.title }}</h2>
+    <app-section-card [heading]="licence.title">
+    <ion-list class="bq-rows">
       <!-- Each toggle names its licence: many buttons called "More information" could not be told apart. -->
       <ion-item itemButton [itemExpanded]="open" [attr.aria-controls]="'licence-' + index" (click)="toggle(index)" tappable>
 @if (open) {
@@ -18,12 +18,13 @@
         <ion-label>{{ 'INFO_HELP.LICENCE_TEXT' | translate: { name: licence.title } }}</ion-label>
       </ion-item>
       @if (open) {
-        <ion-card-content [id]="'licence-' + index" [innerHTML]="licence.description" class="bq-measure white-space-normal" />
+        <div role="listitem" [id]="'licence-' + index" [innerHTML]="licence.description" class="text bq-section-body bq-measure white-space-normal"></div>
       }
       <ion-item (click)="openLink($event, licence.link)" button lines="none" tappable>
         <ion-label>{{ 'INFO_HELP.LICENCE_PAGE' | translate: { name: licence.title } }}</ion-label>
         <ion-icon aria-hidden="true" name="open-outline" slot="end" />
       </ion-item>
-    </ion-card>
+    </ion-list>
+    </app-section-card>
   }
 </ion-content>

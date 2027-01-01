@@ -1,7 +1,7 @@
-<app-section-title>{{ "PAGE_SETTINGS_TEXT_TO_SPEECH_SECTION" | translate }}</app-section-title>
+<app-section-card icon="volume-high-outline" [heading]="'PAGE_SETTINGS_TEXT_TO_SPEECH_SECTION' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="speech.active" justify="space-between" [checked]="settings().text_to_speech_active"
+    <ion-toggle id="speech.active" justify="space-between" alignment="start" [checked]="settings().text_to_speech_active"
       (ionChange)="editor.change({ text_to_speech_active: $event.detail.checked })">
       <span class="field-label">{{ "TEXT_TO_SPEECH.ACTIVATE" | translate }}</span>
       <p class="bq-state">{{ "EXPERIMENTAL_FEATURE_DISCLAIMER" | translate }}</p>
@@ -19,7 +19,7 @@
   </ion-item>
   @if (settings().text_to_speech_weight) {
   <ion-item>
-    <ion-toggle id="speech.wholeGrams" justify="space-between" [checked]="settings().text_to_speech_whole_grams"
+    <ion-toggle id="speech.wholeGrams" justify="space-between" alignment="start" [checked]="settings().text_to_speech_whole_grams"
       (ionChange)="editor.change({ text_to_speech_whole_grams: $event.detail.checked })">
       <span class="field-label">{{ "TEXT_TO_SPEECH.WHOLE_GRAMS" | translate }}</span>
       <p class="bq-state">{{ "TEXT_TO_SPEECH.WHOLE_GRAMS_DESCRIPTION" | translate }}</p>
@@ -61,9 +61,10 @@
       <p class="bq-state">{{ "TEXT_TO_SPEECH.FOLLOWING_NUMBERS_WILL_BE_TEST_SPOKEN" | translate }}: 182.5, 28, 1072, 1.2,
         0.1, 203.5</p>
     </ion-label>
+    <ion-icon slot="end" name="volume-high-outline" aria-hidden="true" />
   </ion-item>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "TEXT_TO_SPEECH.SCREEN_READER_HINT" | translate }}</p>
       @if (isAndroidSpeechHintShown && (settings().text_to_speech_weight || settings().text_to_speech_brew_time ||
         settings().text_to_speech_brew_start_end)) {
@@ -73,3 +74,4 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>

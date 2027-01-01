@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -71,7 +72,7 @@ import {
   nothingChanged,
 } from '../../../stores/settings/import-sheet-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import { SectionCardComponent } from '../../settings/group/section-card.component';
 import {
   IMPORT_SHEET_ID,
   ImportRun,
@@ -105,7 +106,8 @@ const BACKUP_DAY_KEYS = {
   styleUrl: './data-backup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SectionTitleComponent,
+    NgTemplateOutlet,
+    SectionCardComponent,
     TranslatePipe,
     IonList,
     IonItem,

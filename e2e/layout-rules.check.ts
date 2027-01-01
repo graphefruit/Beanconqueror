@@ -159,6 +159,15 @@ describe('misrounded', () => {
       ['first (-/-)', 'last (-/-)'],
     );
   });
+
+  test('wants no row rounded at its top below the heading of the card', () => {
+    const rows = [
+      { name: 'first', top: false, bottom: false },
+      { name: 'last', top: false, bottom: true },
+    ];
+    assert.deepEqual(misrounded(rows, true), []);
+    assert.deepEqual(misrounded(rows), ['first (-/-)']);
+  });
 });
 
 describe('overlapping', () => {

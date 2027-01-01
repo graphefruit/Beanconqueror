@@ -91,6 +91,60 @@ describe('a card of rows and the heading above it', () => {
     );
   });
 
+  describe('in the card of a section', () => {
+    const CARD = `<div class="bq-page"><section class="bq-section-card">
+      <app-section-title><h2 class="bq-section-head">Timer</h2></app-section-title>
+      <ion-list class="bq-rows">
+        <ion-item><ion-label>Language</ion-label></ion-item>
+        <ion-item><ion-label>Fields<p class="bq-state">Which fields</p></ion-label></ion-item>
+      </ion-list></section></div>`;
+
+    it('makes a row 52 high, with its name stronger than what it says below', async () => {
+      const host = await show(CARD);
+      const [row, second] = host.querySelectorAll('ion-item');
+      const name = getComputedStyle(row.querySelector('ion-label'));
+      const line = getComputedStyle(second.querySelector('p'));
+
+      expect(
+        getComputedStyle(row).getPropertyValue('--min-height').trim(),
+      ).toBe('52px');
+      expect([name.fontSize, name.fontWeight, name.marginTop]).toEqual([
+        '16px',
+        '500',
+        '12px',
+      ]);
+      expect([line.fontSize, line.fontWeight, line.marginTop]).toEqual([
+        '14px',
+        '400',
+        '4px',
+      ]);
+    });
+
+    it('draws a line below the heading and between two rows, none below the last', async () => {
+      const host = await show(CARD);
+      const widths = [...host.querySelectorAll('ion-item')].map((item) =>
+        getComputedStyle(item).getPropertyValue('--border-width').trim(),
+      );
+
+      expect(getComputedStyle(host.querySelector('h2')).borderBottomWidth).toBe(
+        '1px',
+      );
+      expect(widths).toEqual(['0 0 1px', '0']);
+    });
+
+    it('leaves the sign out at large text', async () => {
+      const host = await show(
+        CARD.replace('"bq-page"', '"bq-page bq-large"').replace(
+          'Timer',
+          '<ion-icon></ion-icon>Timer',
+        ),
+      );
+      expect(getComputedStyle(host.querySelector('ion-icon')).display).toBe(
+        'none',
+      );
+    });
+  });
+
   it('keeps the headings of a group and of a state larger than the names they lead at large text, the others below the title', async () => {
     document.documentElement.style.fontSize = '200%';
     const host = await show(

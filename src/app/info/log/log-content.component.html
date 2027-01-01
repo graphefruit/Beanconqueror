@@ -1,12 +1,15 @@
-<app-section-title>{{ 'INFO_HELP.LOGS_RECORDING' | translate }}</app-section-title>
+<app-section-card icon="bluetooth-outline" [heading]="'INFO_HELP.LOGS_RECORDING' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item lines="none">
-    <ion-toggle id="logs.bluetooth" justify="space-between" [checked]="settings().bluetooth_log"
-      [helperText]="'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate"
-      (ionChange)="devices.switchLog($event.detail.checked, editor)">{{ 'SETTINGS_ROW.BLUETOOTH_LOG' | translate }}</ion-toggle>
+    <ion-toggle id="logs.bluetooth" justify="space-between" alignment="start" [checked]="settings().bluetooth_log"
+      (ionChange)="devices.switchLog($event.detail.checked, editor)">
+      <span class="field-label">{{ 'SETTINGS_ROW.BLUETOOTH_LOG' | translate }}</span>
+      <p class="bq-state">{{ 'SETTINGS_ROW.BLUETOOTH_LOG_HINT' | translate }}</p>
+    </ion-toggle>
   </ion-item>
 </ion-list>
-<app-section-title>{{ 'INFO_HELP.SECTION_SUPPORT' | translate }}</app-section-title>
+</app-section-card>
+<app-section-card icon="share-outline" [heading]="'INFO_HELP.SECTION_SUPPORT' | translate">
 <ion-list class="bq-rows" inset>
   <div class="bq-block" role="listitem">
     <ion-button class="bq-primary" color="accent" (click)="share()">
@@ -19,3 +22,4 @@
     <ion-label>{{ 'INFO_HELP.VIEW_LOGS' | translate }}</ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>

@@ -195,7 +195,7 @@ describe('SettingsGroupPage rendered', () => {
 
   /** The titles of the settings sections; Data shows its backup above them. */
   function sectionTitles(page: HTMLElement): string[] {
-    return [...page.querySelectorAll('.bq-section-title')]
+    return [...page.querySelectorAll('.bq-section-head')]
       .filter((each) => !each.closest('app-data-backup'))
       .map((each) => each.textContent.trim());
   }

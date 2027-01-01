@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -11,6 +12,8 @@ import {
   input,
   Signal,
 } from '@angular/core';
+
+import { IonIcon } from '@ionic/angular';
 
 /**
  * How many levels the headings of a settings page go down where it is shown
@@ -30,31 +33,54 @@ function shownLevel(level: Signal<number>): Signal<number> {
  * level lower where the page is shown below another title (HEADING_OFFSET).
  * A real heading element, since some browsers and tools take the level of
  * h1 to h6 from the tag and not from aria-level.
+ *
+ * With `inCard` it heads the card of its section, see `app-section-card`.
  */
 @Component({
   selector: 'app-section-title',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet],
+  imports: [IonIcon, NgTemplateOutlet],
   template: `
-    <ng-template #text><ng-content /></ng-template>
+    <ng-template #text>
+      @if (icon()) {
+        <ion-icon [name]="icon()" aria-hidden="true" />
+      }
+      <span><ng-content /></span>
+    </ng-template>
     @switch (shownLevel()) {
       @case (2) {
-        <h2 class="bq-section-title">
+        <h2
+          [class]="look()"
+          [attr.id]="headingId() || null"
+          [attr.tabindex]="headingId() ? -1 : null"
+        >
           <ng-container [ngTemplateOutlet]="text" />
         </h2>
       }
       @case (3) {
-        <h3 class="bq-section-title">
+        <h3
+          [class]="look()"
+          [attr.id]="headingId() || null"
+          [attr.tabindex]="headingId() ? -1 : null"
+        >
           <ng-container [ngTemplateOutlet]="text" />
         </h3>
       }
       @case (4) {
-        <h4 class="bq-section-title">
+        <h4
+          [class]="look()"
+          [attr.id]="headingId() || null"
+          [attr.tabindex]="headingId() ? -1 : null"
+        >
           <ng-container [ngTemplateOutlet]="text" />
         </h4>
       }
       @default {
-        <h5 class="bq-section-title">
+        <h5
+          [class]="look()"
+          [attr.id]="headingId() || null"
+          [attr.tabindex]="headingId() ? -1 : null"
+        >
           <ng-container [ngTemplateOutlet]="text" />
         </h5>
       }
@@ -69,7 +95,16 @@ function shownLevel(level: Signal<number>): Signal<number> {
 export class SectionTitleComponent {
   /** The level on a page of its own. */
   public readonly level = input<2 | 3 | 4>(2);
+  /** The sign before the words, the name of a registered icon; none without. */
+  public readonly icon = input('');
+  public readonly inCard = input(false, { transform: booleanAttribute });
+  /** With an id the heading can take the focus, e.g. once its last row is gone. */
+  public readonly headingId = input('');
+
   protected readonly shownLevel = shownLevel(this.level);
+  protected readonly look = computed(() =>
+    this.inCard() ? 'bq-section-head' : 'bq-section-title',
+  );
 }
 
 /**

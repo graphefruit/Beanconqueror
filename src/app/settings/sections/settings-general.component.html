@@ -3,7 +3,7 @@
   (ControlDescriptionDirective). -->
 @switch (group()) {
 @case ('bruehen') {
-<app-section-title>{{ "SETTINGS_SECTION.TIMER" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-stopwatch" [heading]="'SETTINGS_SECTION.TIMER' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <app-choice-row controlId="brew.milliseconds" [label]="'SETTINGS_TIME.DISPLAY' | translate"
@@ -37,11 +37,12 @@
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.CARD_FIELDS" | translate }}</app-section-title>
+<app-section-card icon="reader-outline" [heading]="'SETTINGS_SECTION.CARD_FIELDS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="brew.best" justify="space-between" [checked]="settings().best_brew"
+    <ion-toggle id="brew.best" justify="space-between" alignment="start" [checked]="settings().best_brew"
       (ionChange)="editor.change({ best_brew: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_BEST_BREW" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_BEST_BREW_DESCRIPTION" | translate }}</p>
@@ -52,14 +53,14 @@
       [valueLabel]="chosen().imageType | translate" (opened)="choose('imageType')" />
   </ion-item>
   <ion-item>
-    <ion-toggle id="brew.fastRepeat" justify="space-between" [checked]="settings().fast_brew_repeat"
+    <ion-toggle id="brew.fastRepeat" justify="space-between" alignment="start" [checked]="settings().fast_brew_repeat"
       (ionChange)="editor.change({ fast_brew_repeat: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_FAST_REPEAT" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION" | translate }}</p>
     </ion-toggle>
   </ion-item>
   <ion-item>
-    <ion-toggle id="brew.numericGrindKeyboard" justify="space-between" [checked]="settings().use_numeric_keyboard_for_grind_size"
+    <ion-toggle id="brew.numericGrindKeyboard" justify="space-between" alignment="start" [checked]="settings().use_numeric_keyboard_for_grind_size"
       (ionChange)="editor.change({ use_numeric_keyboard_for_grind_size: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_USE_NUERMIC_KEYBOARD_FOR_GRIND_SIZE_DESCRIPTION" | translate }}</p>
@@ -72,14 +73,16 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.RATING" | translate }}</app-section-title>
+<app-section-card icon="star-outline" [heading]="'SETTINGS_SECTION.RATING' | translate">
 <ion-list class="bq-rows" inset>
   <app-rating-scale kind="brew" />
 </ion-list>
+</app-section-card>
 }
 @case ('bohnen') {
-<app-section-title>{{ "SETTINGS_SECTION.STOCK" | translate }}</app-section-title>
+<app-section-card icon="beanconqueror-nodo-coffee-bean" [heading]="'SETTINGS_SECTION.STOCK' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <app-choice-row controlId="beans.currency" [label]="'PAGE_SETTINGS_CURRENCY' | translate"
@@ -92,13 +95,15 @@
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.RATING" | translate }}</app-section-title>
+<app-section-card icon="star-outline" [heading]="'SETTINGS_SECTION.RATING' | translate">
 <ion-list class="bq-rows" inset>
   <app-rating-scale kind="bean" />
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.FIELDS" | translate }}</app-section-title>
+<app-section-card icon="reader-outline" [heading]="'SETTINGS_SECTION.FIELDS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item rowLink="/home/profile/fields" rowLinkFocus="fields.beans" detail="true">
     <ion-label class="ion-text-wrap">
@@ -107,34 +112,34 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 }
 @case ('daten') {
-<app-section-title>{{ "SETTINGS_SECTION.STORAGE" | translate }}</app-section-title>
+<app-section-card icon="phone-portrait-outline" [heading]="'SETTINGS_SECTION.STORAGE' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
+    <div class="bq-range-row">
     <ion-range id="data.imageQuality" labelPlacement="stacked" [label]="'PAGE_SETTINGS_IMAGE_QUALITY' | translate"
       [rangeLabel]="'PAGE_SETTINGS_IMAGE_QUALITY' | translate" rangeUnit="%" [disabled]="scrolling()"
       min="50" max="100" step="1" snaps="true"
       #imageQualityRange="bqRange" [appSaveOnRelease]="settings().image_quality" (released)="editor.change({ image_quality: $event })">
       <span slot="end" aria-hidden="true">{{ imageQualityRange.shown() }}%</span>
     </ion-range>
-  </ion-item>
-  <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
       <p class="bq-state">{{ "PAGE_SETTINGS_IMAGE_QUALITY_TOOLTIP" | translate }}</p>
-    </ion-label>
+    </div>
   </ion-item>
   <ion-item>
-    <ion-toggle id="data.backupIssues" justify="space-between" [checked]="settings().show_backup_issues"
+    <ion-toggle id="data.backupIssues" justify="space-between" alignment="start" [checked]="settings().show_backup_issues"
       (ionChange)="editor.change({ show_backup_issues: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_SHOW_BACKUP_ISSUES" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_SHOW_BACKUP_ISSUES_DESCRIPTION" | translate }}</p>
     </ion-toggle>
   </ion-item>
 </ion-list>
+</app-section-card>
 }
 @case ('allgemein') {
-<app-section-title>{{ "SETTINGS_SECTION.YOU_PERSONAL_DETAILS" | translate }}</app-section-title>
+<app-section-card icon="person-outline" [heading]="'SETTINGS_SECTION.YOU_PERSONAL_DETAILS' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item class="nickname">
     <ion-input id="general.nickname" labelPlacement="stacked" [label]="'SETTINGS_ROW.NICKNAME' | translate"
@@ -145,8 +150,9 @@
       (ngModelChange)="changeNickname($event)" (keyup.enter)="leaveField($event)" />
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.LANGUAGE" | translate }}</app-section-title>
+<app-section-card icon="language-outline" [heading]="'SETTINGS_SECTION.LANGUAGE' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <app-choice-row controlId="general.language" [label]="'PAGE_SETTINGS_LANGUAGE' | translate"
@@ -157,17 +163,19 @@
       [valueLabel]="settings().date_format" (opened)="choose('dateFormat')" />
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.START_SCREEN" | translate }}</app-section-title>
+<app-section-card icon="home-outline" [heading]="'SETTINGS_SECTION.START_SCREEN' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <app-choice-row controlId="general.startupView" [label]="'PAGE_SETTINGS_STARTUP_VIEW' | translate"
       [valueLabel]="chosen().startupView | translate" (opened)="choose('startupView')" />
   </ion-item>
 </ion-list>
+</app-section-card>
 }
 @case ('darstellung') {
-<app-section-title>{{ "SETTINGS_SECTION.APPEARANCE" | translate }}</app-section-title>
+<app-section-card icon="contrast-outline" [heading]="'SETTINGS_SECTION.APPEARANCE' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <div id="appearance.theme" class="theme-row">
@@ -177,35 +185,37 @@
     </div>
   </ion-item>
   <ion-item>
-    <ion-toggle id="appearance.reduceMotion" justify="space-between" [checked]="settings().reduce_motion"
+    <ion-toggle id="appearance.reduceMotion" justify="space-between" alignment="start" [checked]="settings().reduce_motion"
       (ionChange)="editor.change({ reduce_motion: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_REDUCE_MOTION" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_REDUCE_MOTION_DESCRIPTION" | translate }}</p>
     </ion-toggle>
   </ion-item>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "SETTINGS_ROW.TEXT_SIZE_HINT" | translate }}</p>
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
-<app-section-title>{{ "SETTINGS_SECTION.SCREEN_READER" | translate }}</app-section-title>
+<app-section-card icon="reader-outline" [heading]="'SETTINGS_SECTION.SCREEN_READER' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "SETTINGS_ROW.SCREEN_READER_HINT" | translate }}</p>
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 }
 @case ('datenschutz') {
-<app-section-title>{{ "SETTINGS_SECTION.LEAVES_DEVICE" | translate }}</app-section-title>
+<app-section-card icon="share-outline" [heading]="'SETTINGS_SECTION.LEAVES_DEVICE' | translate">
 <ion-list class="bq-rows" inset>
   <!-- Turning it on opens a question, turning it off does not. aria-haspopup is not
     allowed on a switch, so while it is off its description says that it opens a question. -->
   <ion-item>
-    <ion-toggle id="privacy.analytics" justify="space-between" [checked]="settings().matomo_analytics === true"
+    <ion-toggle id="privacy.analytics" justify="space-between" alignment="start" [checked]="settings().matomo_analytics === true"
       (ionChange)="changeAnalytics($event)">
       <span class="field-label">{{ "SETTINGS_ROW.ANALYTICS" | translate }}</span>
       <p class="bq-state">{{ "SETTINGS_ROW.ANALYTICS_HINT" | translate }}@if (settings().matomo_analytics !== true) {<span class="visually-hidden"> {{ "A11Y.OPENS_QUESTION" | translate }}</span>}</p>
@@ -213,7 +223,7 @@
   </ion-item>
   @if (isHealthSectionAvailable()) {
   <ion-item>
-    <ion-toggle id="privacy.caffeine" justify="space-between" [checked]="settings().track_caffeine_consumption === true"
+    <ion-toggle id="privacy.caffeine" justify="space-between" alignment="start" [checked]="settings().track_caffeine_consumption === true"
       (ionChange)="changeCaffeineTracking($event)">
       <span class="field-label">{{ "SETTINGS_ROW.CAFFEINE" | translate }}</span>
       <p class="bq-state">{{ "SETTINGS_ROW.CAFFEINE_HINT" | translate }}</p>
@@ -228,21 +238,22 @@
     </ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 
 <app-settings-visualizer />
 <app-settings-ai />
 
-<app-section-title>{{ "SETTINGS_SECTION.STAYS_ON_DEVICE" | translate }}</app-section-title>
+<app-section-card icon="shield-checkmark-outline" [heading]="'SETTINGS_SECTION.STAYS_ON_DEVICE' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
-    <ion-toggle id="privacy.brewCoordinates" justify="space-between" [checked]="settings().track_brew_coordinates"
+    <ion-toggle id="privacy.brewCoordinates" justify="space-between" alignment="start" [checked]="settings().track_brew_coordinates"
       (ionChange)="changeCoordinates($event.detail.checked)">
       <span class="field-label">{{ "SETTINGS_ROW.BREW_LOCATION" | translate }}</span>
       <p class="bq-state">{{ "SETTINGS_ROW.BREW_LOCATION_HINT" | translate }}</p>
     </ion-toggle>
   </ion-item>
   <ion-item lines="none">
-    <ion-label class="ion-text-wrap">
+    <ion-label class="bq-note ion-text-wrap">
       <p class="bq-state">{{ "SETTINGS_ROW.EXPORT_WITHOUT_SECRETS" | translate }}</p>
     </ion-label>
   </ion-item>
@@ -250,5 +261,6 @@
     <ion-label class="ion-text-wrap">{{ "NAV_PRIVACY" | translate }}</ion-label>
   </ion-item>
 </ion-list>
+</app-section-card>
 }
 }

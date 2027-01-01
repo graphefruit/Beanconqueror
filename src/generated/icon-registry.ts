@@ -207,6 +207,10 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-nodo-thermometer.svg',
   },
   {
+    name: 'beanconqueror-nodo-timer-play',
+    path: 'beanconqueror-nodo-timer-play.svg',
+  },
+  {
     name: 'beanconqueror-nodo-water-jug',
     path: 'beanconqueror-nodo-water-jug.svg',
   },

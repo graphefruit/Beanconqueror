@@ -1,6 +1,6 @@
 <!-- The sheet of the welcome holds only the ways to restore. -->
 @if (!restoreOnly()) {
-  <app-section-title>{{ 'DATA_BACKUP.SECTION_STATUS' | translate }}</app-section-title>
+  <app-section-card icon="save-outline" [heading]="'DATA_BACKUP.SECTION_STATUS' | translate">
   <ion-list class="bq-rows status" inset>
     <ion-item>
       <span class="bq-iconcircle" slot="start" aria-hidden="true">
@@ -21,9 +21,10 @@
       <p class="bq-state">{{ 'DATA_BACKUP.EXPORT_HINT' | translate }} {{ 'EXPORT_PRIVACY_HINT' | translate }}</p>
     </div>
   </ion-list>
+  </app-section-card>
 
   @if (isAndroid || canPickFolderIos) {
-    <app-section-title>{{ 'DATA_BACKUP.SECTION_BACK_UP' | translate }}</app-section-title>
+    <app-section-card icon="save-outline" [heading]="'DATA_BACKUP.SECTION_BACK_UP' | translate">
     <ion-list class="bq-rows" inset>
       @if (isAndroid) {
         <ion-item id="data.folderExport" (click)="exportToSafDirectoryAndroid()" button>
@@ -44,10 +45,16 @@
         </ion-item>
       }
     </ion-list>
+    </app-section-card>
   }
 
-  <app-section-title>{{ 'DATA_BACKUP.SECTION_RESTORE' | translate }}</app-section-title>
+  <app-section-card icon="download-outline" [heading]="'DATA_BACKUP.SECTION_RESTORE' | translate">
+    <ng-container [ngTemplateOutlet]="restore" />
+  </app-section-card>
+} @else {
+  <ng-container [ngTemplateOutlet]="restore" />
 }
+<ng-template #restore>
 <ion-list class="bq-rows" inset>
   <ion-item id="data.import" (click)="import()" button detail="true">
     <span class="bq-iconcircle" slot="start" aria-hidden="true"><ion-icon name="document-outline" aria-hidden="true" /></span>
@@ -84,9 +91,10 @@
     </ion-item>
   }
 </ion-list>
+</ng-template>
 
 @if (!restoreOnly()) {
-  <app-section-title>{{ 'DATA_BACKUP.SECTION_EXCEL' | translate }}</app-section-title>
+  <app-section-card icon="grid-outline" [heading]="'DATA_BACKUP.SECTION_EXCEL' | translate">
   <ion-list class="bq-rows" inset>
     <ion-item id="data.excelExport" (click)="excelExport()" button>
       <ion-label class="bq-action">{{ 'EXCEL_EXPORT' | translate }}</ion-label>
@@ -103,9 +111,10 @@
       <ion-label class="bq-action">{{ 'DOWNLOAD_IMPORT_EXCEL_TEMPLATES' | translate }}</ion-label>
     </ion-item>
   </ion-list>
+  </app-section-card>
 
   @if (machines().xenia || machines().sanremo) {
-    <app-section-title>{{ 'DATA_BACKUP.SECTION_MACHINES' | translate }}</app-section-title>
+    <app-section-card icon="beanconqueror-nodo-coffee-maker" [heading]="'DATA_BACKUP.SECTION_MACHINES' | translate">
     <ion-list class="bq-rows" inset>
       @if (machines().xenia) {
         <ion-item (click)="exportBrewByWeight('xenia')" button>
@@ -118,5 +127,6 @@
         </ion-item>
       }
     </ion-list>
+    </app-section-card>
   }
 }

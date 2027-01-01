@@ -115,6 +115,24 @@ svg {
   transform: scaleX(-1);
 }
 
+// A row of the card of a section: 12 above and below its words, 4 between them.
+:host-context(.bq-section-card) {
+  .choice {
+    min-height: calc(var(--bq-row-height) - 1px);
+    padding-block: var(--bq-space-3);
+    line-height: var(--bq-leading-subhead);
+  }
+
+  .label {
+    font-weight: 500;
+  }
+
+  .description {
+    margin-top: calc(var(--bq-space-1) - var(--bq-space-3));
+    padding-bottom: var(--bq-space-3);
+  }
+}
+
 // Led by its name: what it is about in two lines, how it stands small at the end. State
 // and arrow stay together and move below where they leave the lines too little room.
 :host(.strong) {

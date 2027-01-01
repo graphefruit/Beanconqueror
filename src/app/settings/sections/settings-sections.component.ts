@@ -10,7 +10,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { SectionField, sectionSwitch } from '../../../stores/profile-hub-rules';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 /** A section that can be switched on; title and description are translation keys. */
@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
   imports: [
     TranslatePipe,
     ControlDescriptionDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonItem,
     IonLabel,
     IonList,

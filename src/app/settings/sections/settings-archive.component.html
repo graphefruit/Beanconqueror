@@ -1,4 +1,4 @@
-<app-section-title>{{ "PAGE_SETTINGS_MANAGE_ARCHIVE" | translate }}</app-section-title>
+<app-section-card icon="archive-outline" [heading]="'PAGE_SETTINGS_MANAGE_ARCHIVE' | translate">
 <ion-list class="bq-rows" inset>
   <ion-item>
     <ion-toggle id="archive.beans" justify="space-between" [checked]="settings().show_archived_beans"
@@ -29,7 +29,7 @@
   </ion-item>
   }
   <ion-item>
-    <ion-toggle id="archive.brewsOnHome" justify="space-between" [checked]="settings().show_archived_brews_on_dashboard"
+    <ion-toggle id="archive.brewsOnHome" justify="space-between" alignment="start" [checked]="settings().show_archived_brews_on_dashboard"
       (ionChange)="editor.change({ show_archived_brews_on_dashboard: $event.detail.checked })">
       <span class="field-label">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD" | translate }}</span>
       <p class="bq-state">{{ "PAGE_SETTINGS_HIDE_ARCHIVED_BREWS_DASHBOARD_DESCRIPTION" | translate }}</p>
@@ -64,3 +64,4 @@
   </ion-item>
   }
 </ion-list>
+</app-section-card>

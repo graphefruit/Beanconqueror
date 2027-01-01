@@ -50,25 +50,10 @@ ion-item ion-label {
   white-space: normal;
 }
 
-// The expert values: one row that opens the rest in a card of its
-// own (.bq-fold), clear of the cards above without a section title.
-ion-accordion-group {
-  margin-top: var(--bq-space-3);
-}
-
-// How many values it holds, quiet under the title.
-ion-item[slot='header'] .bq-state {
-  margin: 0;
-  font-size: var(--bq-type-micro);
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
 // "+ Add a second scale": the sign close to its text and the row a little
 // higher than the rows of a setting, as in the concept (52).
 ion-list.bq-rows ion-item.add-second {
-  --min-height: calc(var(--bq-space-12) + var(--bq-space-1));
+  --min-height: var(--bq-row-height);
 }
 
 .add-second ion-icon[slot='start'] {
@@ -91,10 +76,10 @@ ion-list.bq-rows ion-item.add-second {
   font-weight: 600;
 }
 
-// Connect, disconnect and switch: outlined pills of 40 below the connection
-// card, in from its edge as far as the text in it.
+// Connect, disconnect and switch: outlined pills as the last row of the card.
 .device-buttons {
-  padding: var(--bq-space-3) calc(var(--bq-gutter) + var(--bq-card-pad)) 0;
+  padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
+  border-block-start: 1px solid var(--bq-card-line);
 }
 
 // Searching for it already: it stays in reach and says why nothing happens.
@@ -103,11 +88,8 @@ ion-list.bq-rows ion-item.add-second {
   cursor: default;
 }
 
-.live-card {
-  padding-top: var(--bq-space-3);
-}
-
-// Below the pills it belongs to, in their gutter.
+// Below the pills it belongs to, at their edge.
 .connect-note {
-  padding: var(--bq-space-2) var(--bq-gutter) 0;
+  margin-block-start: calc(-1 * var(--bq-space-2));
+  padding: 0 var(--bq-section-pad) var(--bq-section-after);
 }

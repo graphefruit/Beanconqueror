@@ -44,7 +44,7 @@ import {
   visualizerServerChange,
 } from '../../../stores/settings/settings-rules';
 import { openChoice } from '../group/open-choice';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
@@ -62,7 +62,7 @@ const SERVERS: readonly ChoiceOption<VISUALIZER_SERVER_ENUM>[] = Object.values(
     ControlDescriptionDirective,
     HeldKeyDirective,
     ChoiceRowComponent,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonList,
     IonItem,
     IonLabel,
