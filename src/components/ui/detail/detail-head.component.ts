@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -20,6 +21,9 @@ import {
   CardSignKind,
 } from '../card-marks/card-marks.component';
 import { largeTextOfApp } from '../cell-grid/large-text';
+
+/** A name of more letters than this is smaller in the head of a form. */
+const LONG_NAME = 28;
 
 /** A part of a line below the name; a state of a bean with its sign. */
 export interface DetailHeadPart {
@@ -46,12 +50,18 @@ export interface DetailHeadPart {
     class: 'bq-on-head',
     '[class.bare]': 'bare()',
     '[class.typing]': 'typing()',
+    '[class.quiet]': 'quiet()',
+    '[class.long]': 'long()',
   },
   template: `
     <div #head class="head">
       <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
-        <h2 class="name" [attr.id]="titleId()">
+        <h2
+          class="name"
+          [attr.id]="titleId()"
+          [attr.role]="ofForm() ? 'presentation' : null"
+        >
           <!-- prettier-ignore -->
           @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
         </h2>
@@ -82,6 +92,10 @@ export class DetailHeadComponent {
   >([]);
   /** The name follows what is typed: one line with "…". */
   public readonly typing = input(false);
+  /** The name stands in for one that is not there yet. */
+  public readonly quiet = input(false);
+  /** In a form, whose field has the name: it is no heading there. */
+  public readonly ofForm = input(false, { transform: booleanAttribute });
   /** Id of the name, for a region it names. */
   public readonly titleId = input<string | null>(null);
 
@@ -104,6 +118,10 @@ export class DetailHeadComponent {
     this.name()
       .split(/\s+/)
       .filter((word) => word !== ''),
+  );
+  /** In a form, which has little room below its head. */
+  protected readonly long = computed(
+    () => this.ofForm() && this.name().length > LONG_NAME,
   );
   /** A word did not fit beside the picture when last measured. */
   private readonly tooLong = signal(false);

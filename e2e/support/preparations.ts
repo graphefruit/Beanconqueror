@@ -389,7 +389,7 @@ export function dialogTitled(page: Page, title: string | RegExp): Locator {
 
 /** The one form for adding, editing and duplicating a method. */
 export function preparationForm(page: Page): Locator {
-  return dialogTitled(page, /^(New preparation|Edit preparation)$/);
+  return dialogTitled(page, /^(Add preparation|Edit preparation)$/);
 }
 
 /** The name field of the form. */

@@ -62,6 +62,7 @@ import { largeTextOfApp } from '../cell-grid/large-text';
     .body {
       flex: 1;
       min-width: 0;
+      hyphens: manual;
       overflow-wrap: break-word;
     }
 

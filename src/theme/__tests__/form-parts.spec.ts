@@ -15,6 +15,7 @@ import { AsyncImageComponent } from '../../components/async-image/async-image.co
 import { PhotoAddComponent } from '../../components/photo-add/photo-add.component';
 import { CellGridComponent } from '../../components/ui/cell-grid/cell-grid.component';
 import { CellComponent } from '../../components/ui/cell/cell.component';
+import { ChoiceRowComponent } from '../../components/ui/choice-row/choice-row.component';
 import { UIImage } from '../../services/uiImage';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
@@ -37,6 +38,7 @@ class PictureComponent {
   imports: [
     CellComponent,
     CellGridComponent,
+    ChoiceRowComponent,
     IonIcon,
     IonItem,
     IonList,
@@ -107,6 +109,24 @@ class PictureComponent {
       <section class="bq-form-section" id="fourth">
         <h2 class="visually-hidden">Felder</h2>
         <ion-list class="bq-rows" inset><ion-item>Felder</ion-item></ion-list>
+      </section>
+      <section class="bq-form-section" id="fifth">
+        <h2 class="bq-form-section-head">Zubehör</h2>
+        <div class="bq-rows">
+          <app-choice-row
+            strong
+            controlId="some"
+            label="5 von 8"
+            description="Papier, Metall"
+            valueLabel=""
+          />
+          <app-choice-row
+            strong
+            controlId="page"
+            label="Zubehör verwalten"
+            valueLabel=""
+          />
+        </div>
       </section>
     </div>
   </div>`,
@@ -267,6 +287,7 @@ describe('the parts of a form', () => {
 
       expect(page.place(TILE).top).toBe(page.place(FIELD).top);
       expect(size(TILE).width).toBeLessThan(90);
+      expect(size(TILE).height).toBeCloseTo(size(FIELD).height, 1);
       expect(page.find(TILE).scrollWidth).toBeLessThanOrEqual(
         page.find(TILE).clientWidth,
       );
@@ -329,6 +350,31 @@ describe('the parts of a form', () => {
     );
   });
 
+  for (const width of [390, 360]) {
+    it(`have rows that open something in the measures of the others, at ${width}`, async () => {
+      await page.resize(width);
+      const [first, second] = page.all('#fifth app-choice-row');
+      const card = page.place('#fifth');
+
+      expect([page.place(first).from, page.place(first).to]).toEqual([
+        card.from,
+        card.to,
+      ]);
+      expect(page.place('#some .words').from).toBe(
+        page.place('#fifth h2').from,
+      );
+      expect(page.place('#some svg').to).toBe(page.place('#fifth h2').to);
+      expect(size(second).height).toBe(53);
+      expect(getComputedStyle(second).borderTopWidth).toBe('1px');
+      expect(getComputedStyle(first).borderTopWidth).toBe('0px');
+      const text = (part: string) => getComputedStyle(page.find(part)).fontSize;
+      expect([text('#some .label'), text('#some .description')]).toEqual([
+        '16px',
+        '14px',
+      ]);
+    });
+  }
+
   it('move the key of a head below a heading that it would break', async () => {
     page.host.large.set(true);
     page.host.title.set('Zubehör');
@@ -340,7 +386,13 @@ describe('the parts of a form', () => {
     const key = page.place('#second button');
     const heading = page.place('#second h2');
     expect(key.top).toBeGreaterThanOrEqual(heading.bottom);
-    expect(key.from).toBe(heading.from);
+    // Its word begins where the heading does.
+    const word = document.createRange();
+    word.selectNodeContents(page.find('#second button'));
+    expect(word.getBoundingClientRect().left).toBeCloseTo(
+      page.find('#second h2').getBoundingClientRect().left,
+      0,
+    );
 
     // A short sign stays beside one that wraps by itself.
     page.host.title.set('Mahlgrad-Skala');

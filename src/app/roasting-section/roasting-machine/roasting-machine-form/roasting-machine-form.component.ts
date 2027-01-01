@@ -32,7 +32,7 @@ import { CellComponent } from '../../../../components/ui/cell/cell.component';
 import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import ROASTING_MACHINE_TRACKING from '../../../../data/tracking/roastingMachineTracking';
 import { IRoastingMachine } from '../../../../interfaces/roasting-machine/iRoastingMachine';
-import { Announcer } from '../../../../services/a11y/announcer.service';
+import { RequiredFields } from '../../../../services/a11y/required-fields.service';
 import { appText } from '../../../../services/i18n/app-language';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -140,7 +140,7 @@ export class RoastingMachineFormComponent implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly store = inject(RoastingMachineStore);
   private readonly commands = inject(RoastingMachineCommands);
-  private readonly announcer = inject(Announcer);
+  private readonly requiredFields = inject(RequiredFields);
   private readonly uiImage = inject(UIImage);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
@@ -255,10 +255,7 @@ export class RoastingMachineFormComponent implements OnInit {
     const name = this.typedName().trim();
     if (!name) {
       this.nameMissing.set(true);
-      this.announcer.announce(this.t('NAME_REQUIRED'));
-      this.host.nativeElement
-        .querySelector<HTMLElement>('app-cell.name .value')
-        ?.focus();
+      await this.requiredFields.report(this.host.nativeElement);
       return;
     }
     const stored = this.stored();

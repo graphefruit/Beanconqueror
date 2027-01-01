@@ -54,6 +54,20 @@ describe('RequiredFields', () => {
     form = document.createElement('form');
   });
 
+  it('puts the cursor in the blank field of a box and announces that the name is missing', async () => {
+    form.innerHTML =
+      '<app-cell><textarea aria-required="true">V60</textarea></app-cell>' +
+      '<app-cell><textarea>  </textarea></app-cell>' +
+      '<app-cell><textarea class="blank" aria-required="true">  </textarea></app-cell>';
+    document.body.append(form);
+
+    await report();
+
+    expect(document.activeElement).toBe(form.querySelector('.blank'));
+    expect(heard).toEqual(['Bitte gib einen Namen ein.']);
+    form.remove();
+  });
+
   it('marks the blank required fields, focuses the first and announces its error', async () => {
     const name = field('  ', 'Bitte gib einen Namen für die Bohnen ein.');
     const roaster = field('', 'Röster fehlt');

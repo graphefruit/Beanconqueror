@@ -320,7 +320,6 @@ export function toolChips(
   return tools.map((tool) => ({ name: tool.name, pressed: !tool.archived }));
 }
 
-/** A tool in the sheet of tools, with its brews; a suggestion has none. */
 /** The suggested tools as chips, each with what a screen reader says. */
 export function suggestionChips(
   names: readonly string[],
@@ -343,6 +342,7 @@ export function suggestionsLabel(
   });
 }
 
+/** A tool in the sheet of tools, with its brews; a suggestion has none. */
 export interface SheetTool {
   readonly name: string;
   readonly brews: number | undefined;
@@ -589,22 +589,40 @@ export function toolSummary(
   };
 }
 
-/** Names of the row of many tools before "…". */
+/** Up to this many names stand in a line that sums up a choice. */
 const SUMMARY_NAMES = 3;
 
-/** The value of the row of many tools: "4 of 10: Paper, Cloth, Kettle …". */
-export function toolSummaryText(
+/** The row of many tools: "4 of 10" over "Paper, Cloth, Kettle …". */
+export function toolSummaryTexts(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
   suggestions: readonly string[],
   t: AppText,
-): string {
+): { count: string; names: string; said: string } {
   const summary = toolSummary(tools, suggestions);
-  const names = summary.names.slice(0, SUMMARY_NAMES).join(', ');
-  return t('PREPARATION_FORM_TOOLS_SUMMARY', {
-    chosen: summary.chosen,
-    offered: summary.offered,
-    names: summary.names.length > SUMMARY_NAMES ? `${names} …` : names,
-  });
+  const { chosen, offered } = summary;
+  const names =
+    summary.names.slice(0, SUMMARY_NAMES).join(', ') +
+    (chosen > SUMMARY_NAMES ? ' …' : '');
+  return {
+    count: t('PREPARATION_FORM_TOOLS_COUNT', { chosen, offered }),
+    names,
+    said: t(
+      chosen === 0
+        ? 'PREPARATION_FORM_TOOLS_NONE_SCREEN_READER'
+        : 'PREPARATION_FORM_TOOLS_SCREEN_READER',
+      { chosenCount: chosen, offeredCount: offered, toolNames: names },
+    ),
+  };
+}
+
+/** Which of its fields a new method takes over from the last brew: by name, or how many. */
+export function prefilledText(names: readonly string[], t: AppText): string {
+  const count = names.length;
+  return count === 0
+    ? t('PREPARATION_FORM_PREFILLED_NONE')
+    : count <= SUMMARY_NAMES
+      ? t('PREPARATION_FORM_PREFILLED_NAMES', { names: names.join(', ') })
+      : t('PREPARATION_FORM_PREFILLED_COUNT', { count });
 }
 
 /** The field sets of the template that own fields start from. */
