@@ -38,6 +38,8 @@ export interface IBrew {
    * Inherits the used mill speed (rounds per minute), default: 0
    */
   mill_speed: number;
+  /** Bean feed of the grinder, which names no unit; 0 or missing for none. */
+  mill_feed?: number;
   /**
    * Inherits the used timer settings (), default: 0
    */

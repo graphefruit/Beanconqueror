@@ -14,6 +14,7 @@ describe('Brew numbers entered as text', () => {
       brew_quantity: '250',
       grind_weight: '16.5',
       mill_speed: '800',
+      mill_feed: '60',
       brew_temperature: '94',
       brew_temperature_time: '12',
       brew_time: '185',
@@ -26,6 +27,7 @@ describe('Brew numbers entered as text', () => {
     expect(brew.brew_quantity).toBe(250);
     expect(brew.grind_weight).toBe(16.5);
     expect(brew.mill_speed).toBe(800);
+    expect(brew.mill_feed).toBe(60);
     expect(brew.brew_temperature).toBe(94);
     expect(brew.brew_temperature_time).toBe(12);
     expect(brew.brew_time).toBe(185);

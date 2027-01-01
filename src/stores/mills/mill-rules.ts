@@ -1,5 +1,6 @@
 import { SEARCH_FROM } from '../../data/search';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { AppText } from '../../interfaces/i18n/appText';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { hasPhotos } from '../beans/bean-rules';
 import type { EquipmentUsage } from '../brews/brew-usage-rules';
@@ -31,13 +32,18 @@ export function hasAdjustableFeed(
   return mill?.has_adjustable_feed === true;
 }
 
-/** The grind setting of a brew, with the grinder speed when it has one. */
+/** The grind setting of a brew, with speed and bean feed of the grinder when it has them. */
 export function grindSetting(
-  brew: Pick<IBrew, 'grind_size' | 'mill_speed'>,
+  brew: Pick<IBrew, 'grind_size' | 'mill_speed' | 'mill_feed'>,
+  t: AppText,
 ): string {
-  return brew.mill_speed > 0
-    ? brew.grind_size + ' @ ' + brew.mill_speed
-    : brew.grind_size;
+  const setting =
+    brew.mill_speed > 0
+      ? brew.grind_size + ' @ ' + brew.mill_speed
+      : brew.grind_size;
+  const feed =
+    brew.mill_feed > 0 ? t('MILL_FEED_SHORT', { value: brew.mill_feed }) : '';
+  return [setting, feed].filter((part) => part !== '').join(' · ');
 }
 
 /** A grinder in the grinder chooser with what it shows of its last brew. */
@@ -74,6 +80,7 @@ export function millChoices<
 >(
   mills: readonly M[],
   usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
+  t: AppText,
 ): Record<ListSegment, MillChoice<M>[]> {
   const choices = mills.map((mill): MillChoice<M> => {
     const lastBrew = usage.get(mill.config.uuid)?.lastBrew;
@@ -87,10 +94,14 @@ export function millChoices<
     return {
       mill,
       lastUsed: config?.unix_timestamp ?? 0,
-      grindSetting: grindSetting({
-        grind_size: field(lastBrew, 'grind_size', '') as string,
-        mill_speed: field(lastBrew, 'mill_speed', 0) as number,
-      }),
+      grindSetting: grindSetting(
+        {
+          grind_size: field(lastBrew, 'grind_size', '') as string,
+          mill_speed: field(lastBrew, 'mill_speed', 0) as number,
+          mill_feed: field(lastBrew, 'mill_feed', 0) as number,
+        },
+        t,
+      ),
       photos,
     };
   });

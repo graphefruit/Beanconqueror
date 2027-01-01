@@ -22,6 +22,7 @@ const TEXTS: BrewShareTexts = {
   temperatureTime: '00:30',
   bloomingTime: '00:40',
   firstDripTime: '00:08',
+  millFeed: '',
   water: 'Third Wave',
   beanAge: '12',
   tools: ['Paper filter', ''],
@@ -277,6 +278,28 @@ describe('brew share card rules', () => {
     brew.mill_speed = 800;
 
     expect(rows()).toContain(['BREW_DATA_GRIND_SIZE', '@ 800']);
+  });
+
+  it('adds the bean feed with its word where it is shown and not 0', () => {
+    const grind = (visible = true) => {
+      settings.visible_list_view_parameters.mill_feed = visible;
+      const card = brewShareCard(
+        source({ texts: { ...TEXTS, millFeed: 'feed 60' } }),
+      );
+      return rows(card).find(
+        ([label]) => label === 'BREW_DATA_GRIND_SIZE',
+      )?.[1];
+    };
+    brew.mill_feed = 60;
+    expect(grind()).toBe('feed 60');
+
+    brew.grind_size = '300';
+    brew.mill_speed = 800;
+    expect(grind()).toBe('300 @ 800 · feed 60');
+    expect(grind(false)).toBe('300 @ 800');
+
+    brew.mill_feed = 0;
+    expect(grind()).toBe('300 @ 800');
   });
 
   it('names the burrs after the grind size where the brew shows them', () => {

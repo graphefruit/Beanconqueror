@@ -1,4 +1,6 @@
+import en from '../../../assets/i18n/en.json';
 import { IGrindScale } from '../../../interfaces/mill/iMill';
+import { fileTranslator } from '../../../test-utils/translator';
 import {
   grindSetting,
   millChoices,
@@ -70,11 +72,26 @@ describe('millLists', () => {
   });
 });
 
+const t = fileTranslator(en);
+
 describe('grindSetting', () => {
+  it('adds the bean feed with its word when the brew has one', () => {
+    const feed = { mill_feed: 60 };
+
+    expect(grindSetting({ grind_size: '7', mill_speed: 0, ...feed }, t)).toBe(
+      '7 · feed 60',
+    );
+    expect(grindSetting({ grind_size: '', mill_speed: 0, ...feed }, t)).toBe(
+      'feed 60',
+    );
+  });
+
   it('adds the grinder speed when the brew has one', () => {
-    expect(grindSetting({ grind_size: '7', mill_speed: 900 })).toBe('7 @ 900');
-    expect(grindSetting({ grind_size: '12', mill_speed: 0 })).toBe('12');
-    expect(grindSetting({ grind_size: '', mill_speed: 0 })).toBe('');
+    expect(grindSetting({ grind_size: '7', mill_speed: 900 }, t)).toBe(
+      '7 @ 900',
+    );
+    expect(grindSetting({ grind_size: '12', mill_speed: 0 }, t)).toBe('12');
+    expect(grindSetting({ grind_size: '', mill_speed: 0 }, t)).toBe('');
   });
 });
 
@@ -105,7 +122,7 @@ describe('millChoices', () => {
       ['comandante', { lastBrew: { config: { unix_timestamp: 9 } } }],
     ]);
 
-    const choices = millChoices(stored, usage);
+    const choices = millChoices(stored, usage, t);
 
     expect(choices.open.map((choice) => choice.mill.name)).toEqual([
       'comandante',
@@ -125,7 +142,7 @@ describe('millChoices', () => {
     const first = mill('Same', false);
     const second = mill('Same', false);
 
-    const choices = millChoices([first, second], new Map());
+    const choices = millChoices([first, second], new Map(), t);
 
     expect(choices.open.map((choice) => choice.mill)).toEqual([first, second]);
   });
@@ -139,6 +156,7 @@ describe('millChoices', () => {
             config: { unix_timestamp: 1772280000 },
             grind_size: '2.5',
             mill_speed: 800,
+            mill_feed: 60,
           },
         },
       ],
@@ -153,13 +171,14 @@ describe('millChoices', () => {
         mill('Unused', false),
       ],
       usage,
+      t,
     );
 
     expect(choices.open).toEqual([
       {
         mill: jasmine.anything(),
         lastUsed: 1772280000,
-        grindSetting: '2.5 @ 800',
+        grindSetting: '2.5 @ 800 · feed 60',
         photos: true,
       },
       {

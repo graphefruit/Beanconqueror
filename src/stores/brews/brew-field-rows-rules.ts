@@ -90,6 +90,7 @@ const PRESET_ROWS: BrewParameterRows = {
   grind_size: {},
   mill_timer: {},
   mill_speed: {},
+  mill_feed: { hints: ['BREW_PARAMETER_MILL_FEED_HINT'] },
   method_of_preparation_tool: { hints: ['PREPARATION_TOOLS_PLACEHOLDER'] },
   brew_temperature: {},
   water: { hints: ['WATER_PLACEHOLDER'] },

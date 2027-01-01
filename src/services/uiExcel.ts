@@ -650,6 +650,7 @@ export class UIExcel {
     // Last, so that the columns before stay where they were.
     header.push(this.translate.instant('BREW_BEAN_PART_AMOUNTS'));
     header.push(this.translate.instant('BREW_DATA_MILL_BURR'));
+    header.push(this.translate.instant('BREW_DATA_MILL_FEED'));
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;
@@ -717,6 +718,7 @@ export class UIExcel {
       }
       entry.push(this.beanNames.view(brew).sharesText);
       entry.push(burrOfBrew(brew.getMill(), brew)?.name ?? '');
+      entry.push(brew.mill_feed);
 
       wsData.push(entry);
     }

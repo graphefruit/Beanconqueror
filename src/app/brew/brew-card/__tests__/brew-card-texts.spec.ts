@@ -140,6 +140,30 @@ describe('brewCardText', () => {
     expect(said('grind_size')).toBe('14 · 1.200 Umdrehungen pro Minute');
   });
 
+  it('writes the bean feed behind the speed, with its word and without a unit', () => {
+    const grind = (values: object) =>
+      brewCardText(
+        { ...fullBrew(), ...values } as Brew,
+        'grind_size',
+        false,
+        words,
+      );
+
+    expect(grind({ mill_feed: 60 })).toEqual({
+      shown: `14 · 1.200${_}U/min · Zufuhr 60`,
+      spoken: '14 · 1.200 Umdrehungen pro Minute · Zufuhr 60',
+    });
+    expect(grind({ mill_feed: 60, mill_speed: 0 })?.shown).toBe(
+      '14 · Zufuhr 60',
+    );
+    expect(grind({ mill_feed: 60, mill_speed: 0, grind_size: '' })?.shown).toBe(
+      'Zufuhr 60',
+    );
+    for (const mill_feed of [0, undefined, null, 'fast']) {
+      expect(grind({ mill_feed })?.shown).toBe(`14 · 1.200${_}U/min`);
+    }
+  });
+
   it('takes the quantity of an espresso from its beverage', () => {
     const shown = texts(fullBrew(), true);
     expect(shown['quantity']).toBe(`36${_}ml`);

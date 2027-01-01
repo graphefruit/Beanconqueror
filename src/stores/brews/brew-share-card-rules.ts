@@ -18,6 +18,8 @@ export interface BrewShareTexts {
   readonly temperatureTime: string;
   readonly bloomingTime: string;
   readonly firstDripTime: string;
+  /** The bean feed with its word, as "feed 60". */
+  readonly millFeed: string;
   readonly water: string;
   readonly beanAge: string;
   readonly tools: readonly string[];
@@ -147,16 +149,22 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   );
   const grindSize = brew.grind_size !== '' && visible('grind_size');
   const millSpeed = brew.mill_speed > 0 && visible('mill_speed');
+  const millFeed = brew.mill_feed > 0 && visible('mill_feed');
   add(
     'BREW_DATA_GRIND_SIZE',
-    grindSize || millSpeed,
+    grindSize || millSpeed || millFeed,
     [
-      grindSize ? brew.grind_size : '',
-      grindSize && source.burrName ? `· ${source.burrName}` : '',
-      millSpeed ? `@ ${brew.mill_speed}` : '',
+      [
+        grindSize ? brew.grind_size : '',
+        grindSize && source.burrName ? `· ${source.burrName}` : '',
+        millSpeed ? `@ ${brew.mill_speed}` : '',
+      ]
+        .filter((part) => part !== '')
+        .join(' '),
+      millFeed ? texts.millFeed : '',
     ]
       .filter((part) => part !== '')
-      .join(' '),
+      .join(' · '),
   );
   add(
     'BREW_DATA_TDS_EY',

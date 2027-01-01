@@ -26,6 +26,7 @@ const PARTS = {
     'bean_type',
     'mill',
     'mill_speed',
+    'mill_feed',
     'mill_timer',
     'pressure_profile',
     'method_of_preparation_tool',
@@ -88,6 +89,7 @@ export const BREW_FIELD_TOPIC: Readonly<
   grind_size: 'grind',
   mill_timer: 'grind',
   mill_speed: 'grind',
+  mill_feed: 'grind',
   method_of_preparation_tool: 'recipe',
   pressure_profile: 'recipe',
   grind_weight: 'recipe',
@@ -122,6 +124,7 @@ export const DEFAULT_BREW_FIELD_ORDER: readonly BrewOrderField[] = [
   'grind_size',
   'mill_timer',
   'mill_speed',
+  'mill_feed',
   'method_of_preparation_tool',
   'pressure_profile',
   'grind_weight',
@@ -159,13 +162,19 @@ export interface WrittenBrewOrder {
   after: Record<string, number>;
 }
 
-/** A number that is missing or no whole number counts as 0. */
+/**
+ * A number that is missing or no whole number counts as 0. The bean feed is younger than the
+ * stored orders: without a number it goes by that of the speed, which it then follows.
+ */
 function numberOf(part: unknown, key: string): number {
   const value =
     part !== null && typeof part === 'object'
       ? (part as Record<string, unknown>)[key]
       : undefined;
-  return Number.isInteger(value) ? (value as number) : 0;
+  if (Number.isInteger(value)) {
+    return value as number;
+  }
+  return key === 'mill_feed' ? numberOf(part, 'mill_speed') : 0;
 }
 
 /** The fields of a part by their numbers; equal numbers keep the part's order. */
@@ -199,7 +208,8 @@ function matchesParts(
 
 /**
  * All fields in the order to show them: the stored flat list while it is
- * valid, fields it does not know yet at the end; otherwise the parts one
+ * valid, fields it does not know yet at the end, but the bean feed behind the
+ * speed of the grinder; otherwise the parts one
  * after the other, which is the order of the former sections.
  */
 export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
@@ -215,6 +225,10 @@ export function readBrewFieldOrder(order: StoredBrewOrder): BrewOrderField[] {
   const fields = knownFields(order.fields);
   if (!matchesParts(fields, parts)) {
     return all;
+  }
+  const speedAt = fields.indexOf('mill_speed');
+  if (speedAt >= 0 && !fields.includes('mill_feed')) {
+    fields.splice(speedAt + 1, 0, 'mill_feed');
   }
   const listed = new Set(fields);
   return [...fields, ...all.filter((key) => !listed.has(key))];

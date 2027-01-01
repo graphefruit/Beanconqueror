@@ -9,6 +9,7 @@ export class OrderBrewParameter implements IOrderBrewParameter {
     grind_size: number;
     mill_timer: number;
     mill_speed: number;
+    mill_feed: number;
     method_of_preparation: number;
     method_of_preparation_tool: number;
     brew_temperature: number;
@@ -52,12 +53,13 @@ export class OrderBrewParameter implements IOrderBrewParameter {
       grind_size: 5,
       mill_timer: 6,
       mill_speed: 7,
-      method_of_preparation: 8,
-      method_of_preparation_tool: 9,
-      brew_temperature: 10,
-      water: 11,
-      vessel: 12,
-      pressure_profile: 13,
+      mill_feed: 8,
+      method_of_preparation: 9,
+      method_of_preparation_tool: 10,
+      brew_temperature: 11,
+      water: 12,
+      vessel: 13,
+      pressure_profile: 14,
     };
 
     this.while = {
@@ -105,6 +107,8 @@ export class OrderBrewParameter implements IOrderBrewParameter {
         return 'BREW_DATA_MILL';
       case 'mill_speed':
         return 'BREW_DATA_MILL_SPEED';
+      case 'mill_feed':
+        return 'BREW_DATA_MILL_FEED';
       case 'mill_timer':
         return 'BREW_DATA_MILL_TIMER';
       case 'brew_quantity':
