@@ -128,6 +128,48 @@ describe('LiveViewSheetComponent', () => {
     expect(toggleCurve).toHaveBeenCalledOnceWith('pressure');
   });
 
+  describe('in a brew that is built anew', () => {
+    const values = () =>
+      Array.from(element().querySelectorAll('dl > div')).map((value) =>
+        value.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('has a switch for each curve, behind the line in its colour', () => {
+      show({ inBrew: true });
+      expect(element().querySelector('ion-checkbox')).toBeNull();
+      const switches = Array.from(
+        element().querySelectorAll<HTMLElement & { checked: boolean }>(
+          'ion-toggle[data-curve]',
+        ),
+      );
+      expect(switches.map((one) => one.textContent?.trim())).toEqual([
+        'Weight',
+        'Pressure',
+      ]);
+      expect(switches.map((one) => one.checked)).toEqual([true, false]);
+      expect(switches[1].nextElementSibling?.slot).toBe('start');
+
+      switches[1].dispatchEvent(new CustomEvent('ionChange'));
+      expect(toggleCurve).toHaveBeenCalledOnceWith('pressure');
+    });
+
+    it('has on top what the live view leaves out, as it is at the moment', () => {
+      const more = signal([
+        { name: 'Average flow', text: '1.32', unit: 'g/s' },
+        { name: 'Coffee brew time', text: '0:18', unit: '' },
+      ]);
+      show({ inBrew: true, more });
+      expect(values()).toEqual([
+        'Average flow 1.32 g/s',
+        'Coffee brew time 0:18',
+      ]);
+
+      more.set([]);
+      fixture.detectChanges();
+      expect(element().querySelector('dl')).toBeNull();
+    });
+  });
+
   it('switches "Graph only"', () => {
     show();
     const toggle = element().querySelector<HTMLElement & { checked: boolean }>(

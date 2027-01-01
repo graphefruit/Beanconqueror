@@ -1047,7 +1047,7 @@ describe('"Undo" of another bean, method, grinder or source', () => {
     expect(undoneChange(chosen, () => true)).toEqual(FIRST);
   });
 
-  it('is not there for a choice that was put right after the start, nor in the next try', () => {
+  it('is there for a choice that was put right after the shot, but not in the next try', () => {
     const brew = new PlayedBrew(bean(FIRST, 'brazil', 40)).starts().stops();
     const { entry } = brew;
     brew.entry = withChoice(
@@ -1055,7 +1055,7 @@ describe('"Undo" of another bean, method, grinder or source', () => {
       changeMill(entry.draft, { mill: 'df64' }, SOURCES),
     );
     const putRight = brew.entry;
-    expect(undoneChange(putRight, () => true)).toBe(putRight);
+    expect(undoneChange(putRight, () => true)).toEqual(entry);
 
     brew.resets();
 

@@ -62,7 +62,7 @@ import { brewActions } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
 import { brewSource } from '../../stores/brews/brew-source-rules';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
-import { ratingAsStars } from '../../stores/settings/settings-view-rules';
+import { ratingAsStars } from '../../stores/settings/rating-as-stars';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import {
   ActionsPopoverComponent,

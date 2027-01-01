@@ -17,52 +17,7 @@ import {
 } from '../../../services/a11y/live-region';
 import { drainMicrotasks, withMockClock } from '../../../test-utils/fake-clock';
 import { SUGGESTION_LIMIT } from '../../ui/typeahead/combobox';
-import {
-  matchSuggestions,
-  splitAtMatch,
-  SuggestionListComponent,
-} from '../suggestion-list.component';
-
-describe('matchSuggestions', () => {
-  it('should keep the values containing the query, whatever the case, in their order', () => {
-    expect(
-      matchSuggestions(['Rösterei Süd', 'Bonanza', 'Rösterei Nord'], 'rÖs'),
-    ).toEqual(['Rösterei Süd', 'Rösterei Nord']);
-  });
-
-  it(`should return at most ${SUGGESTION_LIMIT} values`, () => {
-    const pool = Array.from({ length: 20 }, (_, i) => `Roaster ${i}`);
-
-    expect(matchSuggestions(pool, 'roaster')).toEqual(pool.slice(0, 8));
-    expect(matchSuggestions(pool, 'roaster', 3)).toEqual(pool.slice(0, 3));
-  });
-
-  it('should suggest nothing for an empty query', () => {
-    expect(matchSuggestions(['Kenya'], '')).toEqual([]);
-  });
-});
-
-describe('splitAtMatch', () => {
-  it('should split a suggestion around the first match, whatever the case', () => {
-    expect(splitAtMatch('Rösterei Nord', 'NORD')).toEqual({
-      before: 'Rösterei ',
-      match: 'Nord',
-      after: '',
-    });
-  });
-
-  it('should mark nothing without a match', () => {
-    expect(splitAtMatch('Kenya', 'eth')).toEqual({
-      before: 'Kenya',
-      match: '',
-      after: '',
-    });
-  });
-
-  it('should mark nothing where lower case changes the length of the text', () => {
-    expect(splitAtMatch('İzmir', 'zm').match).toBe('');
-  });
-});
+import { SuggestionListComponent } from '../suggestion-list.component';
 
 /** Keeps what screen readers would hear. */
 class FakeLiveRegion implements LiveRegion {

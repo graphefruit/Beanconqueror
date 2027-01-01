@@ -34,6 +34,12 @@ export interface FieldView {
   readonly fresh: boolean;
   /** Those that can be used now. */
   readonly tools: readonly FieldTool[];
+  /** Another count with each value that a tool has brought, also with the same one again. */
+  readonly taken?: number;
+  /** For a moment after a tap on the sign of the scale that had nothing to take: "0 g", or "–". */
+  readonly scaleShows?: string;
+  /** The refractometer was asked and has not answered yet. */
+  readonly isReading?: boolean;
 }
 
 export type FieldState =
@@ -50,6 +56,8 @@ export type ChosenField = FieldOfKind<'choice' | 'choices' | 'moment'>;
 /** What the fields of one brew follow from, the same for all of them. */
 export interface FieldViewFacts {
   readonly entry: BrewEntry;
+  /** Nobody has been told yet what the last choice has changed, so nothing is marked as new. */
+  readonly isUntold?: boolean;
   /** `shownValues()` of it. */
   readonly shown: ShownValues;
   /** Those that the brew has, see `shownFields()`. */

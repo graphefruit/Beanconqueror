@@ -1,3 +1,4 @@
+import { runFramesAtOnce } from '../frames-at-once';
 import { stepFrames, type SteppedFrames } from '../stepped-frames';
 
 describe('stepFrames', () => {
@@ -45,24 +46,52 @@ describe('stepFrames', () => {
     expect(ran).toEqual(['kept']);
   });
 
-  describe('once a spec is over', () => {
-    /** What the spec before has left, whichever of the two that is. */
-    let before: string[] | undefined;
+  comesOnceTheSpecIsOver();
+});
 
-    for (const name of ['one', 'another']) {
-      it(`lets come what still waits, but for what was cancelled: ${name}`, async () => {
-        const late: string[] = [];
-        requestAnimationFrame(() => late.push('waited'));
-        cancelAnimationFrame(
-          requestAnimationFrame(() => late.push('cancelled')),
-        );
-        if (before) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          expect(before).toEqual(['waited']);
-        }
-        expect(late).toEqual([]);
-        before = late;
-      });
-    }
+describe('stepFrames where frames run at once', () => {
+  let ran: string[];
+  const ask = (name: string) => requestAnimationFrame(() => ran.push(name));
+
+  beforeEach(() => {
+    ran = [];
+    runFramesAtOnce();
+  });
+
+  it('holds back what is asked for from then on', async () => {
+    ask('at once');
+    await new Promise((resolve) => setTimeout(resolve));
+    const frames = stepFrames();
+    ask('held');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(ran).toEqual(['at once']);
+
+    frames.next();
+    expect(ran).toEqual(['at once', 'held']);
+  });
+
+  describe('from the start of a spec', () => {
+    beforeEach(() => void stepFrames());
+
+    comesOnceTheSpecIsOver();
   });
 });
+
+/** Two specs, each of which looks at what the other has left, whichever comes first. */
+function comesOnceTheSpecIsOver(): void {
+  let before: string[] | undefined;
+
+  for (const name of ['one', 'another']) {
+    it(`lets come what still waits at its end, but for what was cancelled: ${name}`, async () => {
+      const late: string[] = [];
+      requestAnimationFrame(() => late.push('waited'));
+      cancelAnimationFrame(requestAnimationFrame(() => late.push('cancelled')));
+      if (before) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(before).toEqual(['waited']);
+      }
+      expect(late).toEqual([]);
+      before = late;
+    });
+  }
+}

@@ -133,6 +133,7 @@ const CURVES = (
       [result]="result()"
       [curves]="curves"
       [warnings]="warnings()"
+      [brief]="brief()"
       [offers]="offers()"
       (pressed)="pressed.push($event)"
     />
@@ -148,6 +149,7 @@ class HostComponent {
   public readonly result = signal<number | undefined>(undefined);
   public readonly warnings = signal<readonly DeviceWarning[]>([]);
   public readonly offers = signal<ReadonlySet<BrewAction>>(new Set());
+  public readonly brief = signal(false);
   public readonly pressed: string[] = [];
   public readonly plate = viewChild.required(LivePlateComponent);
 
@@ -667,14 +669,88 @@ describe('LivePlateComponent', () => {
       tick(72);
       expect(text('app-live-plate')).toMatch(/1:12/);
       expect(page().querySelector('app-readings')).toBeNull();
-      const number = box('.time .digits > span');
-      expect(number.height).toBeGreaterThan(140);
-      const middle = box('app-live-plate');
-      expect((number.left + number.right) / 2).toBeCloseTo(
-        (middle.left + middle.right) / 2,
-        0,
-      );
+      expect(box('.time .digits > span').height).toBeGreaterThan(140);
     });
+
+    it('has that clock in the middle, also on a tablet and on a phone that lies on its side', async () => {
+      host.devices.set({ ...NO_MACHINE, scale: false, espresso: false });
+      host.warnings.set([]);
+      for (const [width, height] of [
+        [390, 844],
+        [1024, 768],
+        [844, 390],
+      ]) {
+        setScreen(width, height);
+        host.width.set(width - 32);
+        await settle();
+        tick(72);
+        const [number, plate] = [
+          box('.time .digits > span'),
+          box('app-live-plate'),
+        ];
+        expect((number.left + number.right) / 2)
+          .withContext(`${width}`)
+          .toBeCloseTo((plate.left + plate.right) / 2, 0);
+        expect(number.height)
+          .withContext(`${width}`)
+          .toBeLessThan(height / 2);
+      }
+    });
+  });
+
+  describe('as one short line', () => {
+    beforeEach(async () => {
+      await create();
+      host.brief.set(true);
+      await settle();
+    });
+
+    /** What is seen of it; the rest is for a screen reader. */
+    const line = () => {
+      const seen = find('.brief').cloneNode(true) as HTMLElement;
+      seen
+        .querySelectorAll('.visually-hidden')
+        .forEach((said) => said.remove());
+      return seen.textContent.replaceAll(/\s+/g, ' ').trim();
+    };
+
+    it('has weight, target and time, and follows both numbers', () => {
+      measure(SHOT);
+      tick(24);
+      expect(line()).toBe('31,7 g von 36 g · 0:24');
+      measure(weighing(32.4));
+      tick(25);
+      expect(line()).toBe('32,4 g von 36 g · 0:25');
+      expect(page().querySelector('app-readings, app-target-bar')).toBeNull();
+    });
+
+    it('says what the brew waits for, and that its scale is gone', async () => {
+      host.state.set({ phase: 'waiting', for: 'scale' });
+      await settle();
+      expect(line()).toBe('Wartet auf 0,1 g');
+
+      host.state.set(RUNNING);
+      host.later.set({ scale: false });
+      host.warnings.set([NO_SCALE]);
+      await settle();
+      tick(24);
+      expect(line()).toBe('Waage nicht verbunden · 0:24');
+    });
+
+    it('is the time alone where nothing weighs the brew', async () => {
+      host.devices.set({ ...SANREMO, scale: false });
+      await settle();
+      tick(24);
+      expect(line()).toBe('0:24');
+    });
+  });
+
+  it('has reading and time at once as it comes into sight, not with the next frame', async () => {
+    await create();
+    host.plate().show(SHOT, { seconds: 24, milliseconds: 0 });
+    expect(text('.weight .digits')).toBe('31,7');
+    expect(text('.time .digits')).toBe('0:24');
+    expect(share()).toBe('0.880');
   });
 
   describe('can be told', () => {

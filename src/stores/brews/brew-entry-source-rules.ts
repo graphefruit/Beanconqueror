@@ -8,6 +8,7 @@ import {
   type Sentence,
 } from '../../interfaces/i18n/sentence';
 import { listText } from '../core/list-text';
+import { languageTag } from '../core/number-text';
 import { isStoredObject, textField } from '../core/stored-entry-fields';
 import { timeText } from '../core/value-text';
 import {
@@ -140,6 +141,16 @@ export function whenText(at: number, words: SourceWords): string {
   return sentenceText(whenSentence(at, words));
 }
 
+/** The same as a name of its own: "Today, 07:42". */
+export function whenTitle(at: number, words: SourceWords): string {
+  const text = whenText(at, words);
+  const [first] = text;
+  return (
+    first.toLocaleUpperCase(languageTag(words.language)) +
+    text.slice(first.length)
+  );
+}
+
 /** The same with its time in the digits of values. */
 export function whenSentence(at: number, words: SourceWords): Sentence {
   const { t, language, formats, now } = words;
@@ -183,13 +194,20 @@ function withoutText(
   });
 }
 
+/** The fields whose values were filled in, so that "Empty" would leave them out. */
+export function prefilledIn({
+  origins,
+}: Pick<BrewDraft, 'origins'>): readonly DraftField[] {
+  return FILLED.filter((field) => origins[field]?.kind === 'prefilled');
+}
+
 /**
  * "Empty": what was filled in goes, as if prefilling were off. Bean, method and grinder stay
  * chosen, several beans with their weights, and what somebody has entered stays as well.
  */
 export function withoutPrefilled(entry: BrewEntry): BrewEntry {
   const { values, origins } = entry.draft;
-  const filled = FILLED.filter((field) => origins[field]?.kind === 'prefilled');
+  const filled = prefilledIn(entry.draft);
   const goes = filled.filter((field) => !isOfParts(field, values));
   return withoutChange({
     ...entry,

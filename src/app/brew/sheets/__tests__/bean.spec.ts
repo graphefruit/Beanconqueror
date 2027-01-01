@@ -58,10 +58,14 @@ describe('the beans of a brew in their sheet', () => {
     const { bean: first, bean_parts: parts } = brew.state.entry().draft.values;
     return parts?.map((part) => part.bean) ?? [first];
   };
-  const chooseBean = (asks: SheetAsked = {}) =>
-    TestBed.runInInjectionContext(() => openBean(asks));
-  const chooseAnother = (asks: SheetAsked = {}) =>
-    TestBed.runInInjectionContext(() => openAnotherBean(asks));
+  const chooseBean = (asks: Partial<SheetAsked> = {}) =>
+    TestBed.runInInjectionContext(() =>
+      openBean({ leadTo: () => undefined, ...asks }),
+    );
+  const chooseAnother = (asks: Partial<SheetAsked> = {}) =>
+    TestBed.runInInjectionContext(() =>
+      openAnotherBean({ leadTo: () => undefined, ...asks }),
+    );
   const presses = (sheet: { inputs: ChooserInputs['bean'] }) =>
     (sheet.inputs.keys ?? []).map(({ press }) => press);
 

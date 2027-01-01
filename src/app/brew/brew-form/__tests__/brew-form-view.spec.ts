@@ -6,6 +6,8 @@ import {
   typeKeys,
 } from '../../../../components/ui/select-on-focus/__tests__/tap-field';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { sentenceText } from '../../../../interfaces/i18n/sentence';
 import {
   brewAt,
   BREWS,
@@ -22,6 +24,7 @@ import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
+import { newParams } from '../../machines/new-params';
 import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormBar } from '../brew-form-bar';
 import { BrewFormChart } from '../brew-form-chart';
@@ -30,6 +33,7 @@ import { BrewFormFacts } from '../brew-form-facts';
 import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
 import { MACHINE_OF_BREW } from '../form-machine';
+import { LiveLayer } from '../live-layer';
 import { OpenedForm } from './opened-form';
 
 const SCALE = {
@@ -89,11 +93,24 @@ describe('what the parts of the form are given', () => {
 
     form.get(BrewEntryEditor).chooseBean('brazil');
     expect(cards()[0]).toBe('changed');
-    expect(view.changed()?.text).toBe('Grind Setting');
+    expect(sentenceText(view.changed().text)).toBe('Bean brazil: 1 new value');
 
     form.session.start();
     expect(cards()).not.toContain('changed');
     expect(view.isLocked()).toBeTrue();
+  });
+
+  it('marks what a choice has brought along only once somebody was told of it', async () => {
+    const view = await opened('espresso');
+    const editor = form.get(BrewEntryEditor);
+    const mill = () => [view.mill().name, view.mill().fresh];
+    expect(mill()).toEqual(['niche', false]);
+
+    editor.chooseMethod('v60');
+    expect(mill()).toEqual(['comandante', false]);
+
+    editor.choiceTold();
+    expect(mill()).toEqual(['comandante', true]);
   });
 
   it('is no way to the fields of the method while the brew is under way', async () => {
@@ -373,5 +390,29 @@ describe('the machine of a brew in its form', () => {
         params: jasmine.objectContaining({ stopAtWeight: 41 }),
       }),
     );
+  });
+
+  it('has its program in the title of the live view, also one that is chosen while that is open', async () => {
+    const { SANREMO_YOU } = PreparationDeviceType;
+    const machine = new StandInMachine();
+    machine.answers(SANREMO_YOU);
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    const method = { connectedPreparationDevice: { type: SANREMO_YOU } };
+    form = new OpenedForm(
+      BrewNewPage,
+      {},
+      kitchen({ methods: [espresso(method as object)], brews: [] }),
+    );
+    await form.filled();
+    form.get(LiveLayer).open();
+    await form.drawn();
+
+    form.get(BrewEntryEditor).setParams({
+      ...newParams(SANREMO_YOU),
+      selectedMode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
+    });
+    await form.drawn();
+
+    expect(form.find('app-live-view h1').textContent).toBe('espresso · P2');
   });
 });

@@ -73,6 +73,10 @@
   @include field-box.typed-copy;
 }
 
+.taken {
+  @include field-box.flash;
+}
+
 .value {
   grid-area: 1 / 1;
   min-width: 0;
@@ -131,8 +135,16 @@ textarea.value {
   display: contents;
 }
 
+// Moves nothing: where a number is long it lies over its unit.
+.reading {
+  @include field-box.scale-reading;
+  padding-inline-start: var(--bq-space-1);
+  background: var(--bq-surface-card);
+}
+
 // The sign of the scale 24, touched on 44 up to the edge of the box.
 .scale {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;

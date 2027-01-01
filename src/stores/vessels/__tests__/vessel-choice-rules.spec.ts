@@ -1,6 +1,7 @@
 import { EquipmentUsage } from '../../brews/brew-usage-rules';
 import {
   beverageFromScale,
+  beverageFromWeights,
   recentVesselUuids,
   vesselChoices,
   vesselChoicesMatching,
@@ -208,5 +209,19 @@ describe('beverageFromScale', () => {
       quantity: 221.4,
       note: undefined,
     });
+  });
+});
+
+describe('beverageFromWeights', () => {
+  it('is what both weigh together less the vessel, in tenths', () => {
+    expect(beverageFromWeights(459.5, 238)).toBe(221.5);
+    expect(beverageFromWeights(459.56, 238.1)).toBe(221.5);
+    expect(beverageFromWeights(221.5, 0)).toBe(221.5);
+  });
+
+  it('is nothing where the vessel alone would weigh more', () => {
+    expect(beverageFromWeights(200, 238)).toBe(0);
+    expect(beverageFromWeights(238, 238)).toBe(0);
+    expect(beverageFromWeights(0, 0)).toBe(0);
   });
 });

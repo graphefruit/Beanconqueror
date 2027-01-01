@@ -6,38 +6,6 @@ import { FakeLiveBrew } from '../../../../test-utils/fake-live-brew';
 import { BrewFlowComponent } from '../brew-flow.component';
 
 describe('BrewFlowComponent', () => {
-  it('reports a camera that cannot be started and hides its column', async () => {
-    jasmine.clock().install();
-    try {
-      const showErrorToast = jasmine
-        .createSpy('showErrorToast')
-        .and.resolveTo();
-      const error = jasmine.createSpy('error');
-      const component: BrewFlowComponent = Object.assign(
-        Object.create(BrewFlowComponent.prototype),
-        {
-          cameraVisible: signal(false),
-          uiToast: { showErrorToast },
-          uiLog: { error },
-        },
-      );
-
-      // The column of the camera is not there, as when the view went away.
-      await component.toggleCamera();
-      jasmine.clock().tick(1000);
-      jasmine.clock().uninstall();
-      await new Promise((resolve) => setTimeout(resolve));
-
-      expect(error).toHaveBeenCalled();
-      expect(showErrorToast).toHaveBeenCalledOnceWith(
-        'CAMERA_COULD_NOT_BE_STARTED',
-      );
-      expect(component.cameraVisible()).toBeFalse();
-    } finally {
-      jasmine.clock().uninstall();
-    }
-  });
-
   describe('the maximized graph', () => {
     let content: HTMLDivElement;
     let tiles: HTMLDivElement;
@@ -79,7 +47,7 @@ describe('BrewFlowComponent', () => {
         enter: () => undefined,
         stops: new Subscription(),
         destroyRef: { onDestroy: () => () => undefined },
-        cameraVisible: signal(false),
+        camera: { stop: () => Promise.resolve() },
       });
     });
 

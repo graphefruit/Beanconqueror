@@ -12,6 +12,7 @@ import {
   LIVE_SERIES_IDS,
   seriesToHide,
   shownReferenceDefs,
+  type LiveCurve,
 } from '../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation, Viewport } from '../../graph/brew-chart-port';
 import { brewMarks } from '../../graph/brew-marks';
@@ -125,6 +126,14 @@ export function hiddenLines(
     settings,
     new Map([...HIDDEN_AT_FIRST, ...switched]),
   );
+}
+
+/** `switched` with one line shown that was hidden, or hidden that was shown. */
+export function withLineSwitched(
+  switched: SwitchedLines,
+  { key, visible }: Pick<LiveCurve, 'key' | 'visible'>,
+): SwitchedLines {
+  return new Map([...switched, [key as SeriesId, !visible]]);
 }
 
 /** What a brew has to mark, its times as the session has measured them or as corrected. */

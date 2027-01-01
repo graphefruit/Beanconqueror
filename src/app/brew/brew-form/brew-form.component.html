@@ -1,12 +1,13 @@
-<ion-header class="ion-no-border" [inert]="live.covers()">
+<ion-header class="ion-no-border" [inert]="live.shutsOff()">
   <app-form-head
     [title]="title | translate"
     [line]="view.line()"
-    [saves]="phase() === 'before'"
+    [saves]="view.saves()"
+    [progress]="saving.progress()"
     (told)="run($event)"
   />
 </ion-header>
-<ion-content [inert]="live.covers()" [attr.aria-busy]="isFilled() ? null : 'true'">
+<ion-content [inert]="live.shutsOff()" [attr.aria-busy]="isFilled() ? null : 'true'">
   <div class="paper">
     <div class="below-title bq-on-head">
       <app-form-line below [line]="view.line()" (told)="run($event)" />
@@ -27,7 +28,7 @@
         [mill]="view.mill()"
         [grind]="view.grind()"
         [recipe]="view.recipe()"
-        [locked]="view.isLocked()"
+        [locked]="view.plateLocked()"
         (told)="run($event)"
       />
     }
@@ -38,6 +39,7 @@
             <app-note-line
               opens="sheet"
               [text]="view.changed()?.text ?? ''"
+              [shorter]="view.changed()?.shorter ?? []"
               [actions]="undo()"
               (opened)="run({ do: 'open', sheet: 'change' })"
               (acted)="run({ do: 'undo' })"
@@ -58,6 +60,7 @@
               [machine]="view.machine().line"
               [webhook]="view.webhook()"
               [profile]="view.profile()"
+              [suggest]="suggestions.pressure_profile"
               (told)="run($event)"
             />
           }
@@ -80,14 +83,19 @@
               [reference]="chart.reference()"
               [marks]="chart.marks()"
               [views]="card.views"
+              [endsWithUnits]="card.endsWithUnits"
               (told)="run($event)"
             />
           }
           @case ('rating') {
             <app-rating-card
+              [title]="card.title"
+              [icon]="card.icon"
               [views]="card.views"
               [scale]="ratingScale()"
               [photos]="photos()"
+              [name]="view.beans()[0]?.name ?? ''"
+              [suggestCoffeeType]="suggestions.coffee_type"
               (told)="run($event)"
             />
           }
@@ -99,6 +107,7 @@
               [title]="card.title"
               [icon]="card.icon"
               [views]="card.views"
+              [endsWithUnits]="card.endsWithUnits"
               (told)="run($event)"
             />
           }
@@ -110,19 +119,8 @@
     }
   </div>
 </ion-content>
-@defer (when isFilled()) {
-  <app-live-view
-    [session]="session"
-    [title]="chart.title()"
-    [target]="chart.target()"
-    [dose]="chart.dose()"
-    [buffer]="chart.buffer"
-    [reference]="chart.reference()"
-    [marks]="chart.marks()"
-    [open]="live.isOpen()"
-    (closed)="live.close()"
-    (told)="run($event)"
-  />
+@defer (when isLiveDue(); prefetch when isFilled()) {
+  <app-form-live (told)="run($event)" />
 }
 @if (!footFlows()) {
   <ng-container [ngTemplateOutlet]="foot" />
@@ -130,9 +128,11 @@
 <ng-template #foot>
   @if (isFootShown()) {
     <app-form-foot
+      [class.beside-chart]="live.isOpen() && liveView.parts() === 'both'"
       [bar]="bar.buttons()"
       [clock]="bar.clock()"
       [countdown]="countdown()"
+      [progress]="saving.progress()"
       (told)="run($event)"
     />
   }

@@ -1,0 +1,24 @@
+@use 'sheet-parts';
+
+// Without keys at its foot the sheet has room at its end, above the home bar.
+ion-content.last {
+  --padding-bottom: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+}
+
+h2 {
+  @include sheet-parts.head;
+}
+
+app-segment {
+  display: block;
+  margin-inline: var(--bq-gutter);
+}
+
+app-cell-grid {
+  padding: 0 var(--bq-gutter) var(--bq-space-1);
+}
+
+// Right below the head the ring of the focus needs room of its own.
+app-sheet-edge + app-cell-grid {
+  padding-block-start: var(--bq-space-1);
+}

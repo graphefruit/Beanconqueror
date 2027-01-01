@@ -112,6 +112,44 @@ describe('openSheet', () => {
     ]);
   });
 
+  it('closes once there is nothing to choose any more, also while it still opens', async () => {
+    const roles: (string | undefined)[] = [];
+    const opened = async (end: AbortSignal) => {
+      let closes: (role?: string) => void;
+      const closed = new Promise<object>(
+        (resolve) => (closes = (role) => resolve({ role })),
+      );
+      const { controller } = fakeModals({});
+      const create = controller.create.bind(controller);
+      spyOn(controller, 'create').and.callFake(async (options) =>
+        Object.assign(await create(options), {
+          onWillDismiss: () => closed as never,
+          dismiss: (_data: unknown, role?: string) => {
+            closes(role);
+            return Promise.resolve(true);
+          },
+        }),
+      );
+      const { role } = await openSheet(controller, {
+        component: TestSheetComponent,
+        props: {},
+        tablet: false,
+        end,
+      });
+      roles.push(role);
+    };
+
+    const later = new AbortController();
+    const open = opened(later.signal);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(roles).toEqual([]);
+    later.abort();
+    await open;
+    await opened(AbortSignal.abort());
+
+    expect(roles).toEqual(['cancel', 'cancel']);
+  });
+
   it('passes the guard against closing on', async () => {
     const modals = fakeModals({});
     const canDismiss = () => Promise.resolve(false);

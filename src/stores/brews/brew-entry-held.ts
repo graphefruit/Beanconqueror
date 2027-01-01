@@ -2,6 +2,7 @@ import type { MachineTold } from '../../app/brew/machines/machine-face';
 import type { LoadedShot, Shot } from '../../brew-session/brew-session';
 import type { ClockTime } from '../../brew-session/rules/timer-status';
 import type { ChoiceSources } from './brew-choice-rules';
+import type { BrewDraft } from './brew-draft';
 import type { UndoStep } from './brew-entry';
 import type { OpenedEntry, OpenSources } from './brew-entry-open-rules';
 import type { ShotNow } from './brew-entry-rules';
@@ -40,6 +41,8 @@ export interface HeldEntry extends Pick<
   readonly isChoiceGone: boolean;
   /** The last step of the grind size, for the next one. */
   readonly counted?: CountedGrind;
+  /** As it was before a choice that nobody has been told of yet, see `isUntold()`. */
+  readonly untold?: BrewDraft;
 }
 
 /** What has to go into the brew session. */

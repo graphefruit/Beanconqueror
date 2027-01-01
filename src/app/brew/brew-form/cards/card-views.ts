@@ -1,4 +1,4 @@
-import { CARD_HEADS } from '../../../../stores/brews/brew-card-heads';
+import { cardHead } from '../../../../stores/brews/brew-card-heads';
 import {
   cardsOf,
   type CardFacts,
@@ -16,6 +16,15 @@ export interface CardView {
   readonly title: string;
   readonly icon: string;
   readonly views: readonly FieldView[];
+  /** Its last line leads to the units and the calculator of the amounts. */
+  readonly endsWithUnits: boolean;
+}
+
+/** Whether there is a unit to choose for an amount now, or its calculator helps. */
+export function offersUnits(
+  views: ReadonlyMap<BrewFieldKey, FieldView>,
+): boolean {
+  return [...views.values()].some(({ tools }) => tools.includes('amounts'));
 }
 
 /** Those of the values worked out from others that there is something to show of. */
@@ -30,12 +39,17 @@ export function workedOutIn(
 /** What decides where the fields stand; `workedOut` are the values with a box, see `hasValue()`. */
 type PlacingFacts = Omit<CardFacts, 'hasValue'> & {
   readonly workedOut: readonly BrewFieldKey[];
+  /** See `offersUnits()`. */
+  readonly offersUnits: boolean;
 };
+
+/** Where the results stand: with the curve, else in a card of their own. */
+const WITH_RESULTS: ReadonlySet<BrewCard> = new Set(['graph', 'result']);
 
 /** The cards of the form in their order. `views` are those of all fields that the brew has. */
 export function cardViews(
   views: ReadonlyMap<BrewFieldKey, FieldView>,
-  { workedOut, ...facts }: PlacingFacts,
+  { workedOut, offersUnits, ...facts }: PlacingFacts,
 ): CardView[] {
   const cards = cardsOf([...views.keys()], {
     ...facts,
@@ -43,8 +57,10 @@ export function cardViews(
   });
   return cards.map(({ card, fields }) => ({
     card,
-    title: CARD_HEADS[card]?.title ?? '',
-    icon: CARD_HEADS[card]?.icon ?? '',
+    title: cardHead(card, fields)?.title ?? '',
+    icon: cardHead(card, fields)?.icon ?? '',
     views: fields.map((field) => views.get(field)),
+    // Not where the amounts are, as these can stand on the plate alone.
+    endsWithUnits: offersUnits && WITH_RESULTS.has(card),
   }));
 }
