@@ -1,7 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { IRoastingMachine } from '../../interfaces/roasting-machine/iRoastingMachine';
-import { finishedAs } from '../core/collection-store';
+import { finishedAs, withFields } from '../core/collection-store';
 import { RoastingMachineStore } from './roasting-machine.store';
 
 /**
@@ -26,13 +26,7 @@ export class RoastingMachineCommands {
    * is counted up by the storage.
    */
   public edit(machine: IRoastingMachine): Promise<boolean> {
-    const fields: Partial<IRoastingMachine> = JSON.parse(
-      JSON.stringify(machine),
-    ) as IRoastingMachine;
-    delete fields.config;
-    return this.machines.update(machine.config.uuid, (stored) => {
-      Object.assign(stored, fields);
-    });
+    return this.machines.update(machine.config.uuid, withFields(machine));
   }
 
   public archive(uuid: string): Promise<boolean> {

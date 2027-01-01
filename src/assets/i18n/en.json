@@ -2138,7 +2138,7 @@
     "PREPARATION_MACHINE_TEST_VALUES_SHOWN": "pressure {{pressure}} · {{temperature}}",
     "PREPARATION_MACHINE_TEST_PROFILES": "Profiles readable",
     "PREPARATION_MACHINE_TEST_LAST_SHOT": "Last shot readable",
-    "PREPARATION_MACHINE_TEST_NOTHING": "nothing after 5 s",
+    "PREPARATION_MACHINE_TEST_NOTHING": "nothing after 5 s",
     "PREPARATION_MACHINE_STEP_DONE": "done",
     "PREPARATION_MACHINE_STEP_RUNNING": "running",
     "PREPARATION_MACHINE_STEP_FAILED": "failed",

@@ -105,6 +105,8 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
 test('the devices group lists the devices by kind and opens a page per device', async ({
   page,
 }) => {
+  // Five pages and two checks with axe, which take 5 s each on a busy runner.
+  test.slow();
   await page.setViewportSize({ width: 320, height: 800 });
   await startOnSettings(page, withScaleAndPressureDevice);
   await showProfileHub(page);
