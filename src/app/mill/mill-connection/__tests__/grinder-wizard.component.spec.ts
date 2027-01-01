@@ -272,6 +272,21 @@ describe('GrinderWizardComponent', () => {
       expect(screen.values[0]).toBe('262 µm');
     });
 
+    it('asks to try again where Bluetooth is off in the last step, as its key is named', async () => {
+      await open(MOTTO, {}, { inModal: true, phone: 'android' });
+      await screen.press(NAME);
+      screen.radio.isOn = false;
+      screen.radio.lose(ID);
+      await screen.go(120_000);
+      await screen.press('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN');
+      await screen.go(5000);
+
+      expect(screen.shows('SCALE_SEARCH.BLUETOOTH_OFF')).toBeTrue();
+      expect(screen.shows('GRINDER.LOST_BLUETOOTH_OFF')).toBeTrue();
+      expect(screen.shows('BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON')).toBeFalse();
+      expect(screen.button('BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN')).toBeDefined();
+    });
+
     it('goes on connecting after a while in the background, with the focus on Cancel', async () => {
       screen.radio.holdsConnect = true;
       await open(MOTTO);
@@ -408,11 +423,7 @@ describe('GrinderWizardComponent', () => {
       screen.db.failingWrites.add('MILL');
       await screen.press('PREPARATION_MACHINE_DONE');
       const isSaving = () =>
-        (
-          screen.button('PREPARATION_MACHINE_DONE') as HTMLElement & {
-            disabled: boolean;
-          }
-        ).disabled;
+        screen.button('PREPARATION_MACHINE_DONE').ariaBusy === 'true';
       await screen.until(() => !isSaving());
       expect(screen.dismiss).not.toHaveBeenCalled();
       expect(screen.shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();

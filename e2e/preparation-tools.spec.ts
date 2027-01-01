@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { dialogsClosed, showTab } from './support/beans';
+import { dialogsClosed } from './support/beans';
 import {
   backToBrews,
   brewAction,
@@ -233,7 +233,9 @@ test('an accessory without brews is deleted only after the question, with Undo',
   const seeded = seededPreparation(data, PREPARATIONS.v60);
 
   await openToolsPage(page, PREPARATIONS.v60);
-  await toolsPage(page).getByText('Archive · 1 accessory').click();
+  await toolsPage(page)
+    .getByRole('button', { name: 'Archive, 1 accessory' })
+    .click();
   await toolAction(page, TOOLS.cloth, 'Delete');
   await answerQuestionOnPage(page, TOOLS.cloth, 'No');
   await expect.poll(() => toolNames(page)).toContain(TOOLS.cloth);
@@ -259,7 +261,9 @@ test('the page lists the current accessories with their brews, the archived ones
   await openToolsPage(page, PREPARATIONS.v60);
   await expect.poll(() => toolNames(page)).toEqual([TOOLS.paper, TOOLS.metal]);
   expect(await pageTools(page)).toContain(`${TOOLS.paper}, 2 brews`);
-  await toolsPage(page).getByText('Archive · 1 accessory').click();
+  await toolsPage(page)
+    .getByRole('button', { name: 'Archive, 1 accessory' })
+    .click();
   await expect
     .poll(() => toolNames(page))
     .toEqual([TOOLS.paper, TOOLS.metal, TOOLS.cloth]);
@@ -394,6 +398,39 @@ test('an accessory without a name is not stored', async ({ page }) => {
   );
 });
 
+test('an accessory added on the page is stored at once, with a name', async ({
+  page,
+}) => {
+  await startWithPreparations(page);
+
+  await openToolsPage(page, PREPARATIONS.v60);
+  await toolsPage(page).getByText('Add accessory').click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'New accessory' }),
+  ).toBeVisible();
+  const name = toolSheet(page).getByRole('textbox', {
+    name: 'Name',
+    disabled: false,
+  });
+  await expect(name).toBeFocused();
+  await toolSheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+
+  await name.fill('Sieve');
+  await toolSheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(toolSheet(page)).toHaveCount(0);
+  await expect
+    .poll(() => toolNames(page))
+    .toEqual([TOOLS.paper, TOOLS.metal, 'Sieve']);
+  const stored = await storedPreparation(page, PREPARATIONS.v60);
+  expect(stored?.tools.map((tool) => tool.name)).toEqual([
+    TOOLS.paper,
+    TOOLS.metal,
+    TOOLS.cloth,
+    'Sieve',
+  ]);
+});
+
 test('archiving and restoring an accessory is stored at once', async ({
   page,
 }) => {
@@ -409,7 +446,9 @@ test('archiving and restoring an accessory is stored at once', async ({
     [TOOLS.cloth, true],
   ]);
 
-  await toolsPage(page).getByText('Archive · 2 accessories').click();
+  await toolsPage(page)
+    .getByRole('button', { name: 'Archive, 2 accessories' })
+    .click();
   await toolAction(page, TOOLS.cloth, 'Restore');
   await expect
     .poll(async () =>
@@ -433,8 +472,11 @@ test('the order of the accessories is stored when its dialog closes', async ({
   await startWithPreparations(page);
   const sortedNames = async () =>
     (
-      await page.locator('app-preparation-sort-tools ion-label').allInnerTexts()
-    ).map((label) => label.replace(/\s+/g, ' ').trim());
+      await page
+        .locator('app-preparation-sort-tools')
+        .getByRole('listitem')
+        .allInnerTexts()
+    ).map((row) => row.replace(/\s+/g, ' ').trim());
 
   await openToolsPage(page, PREPARATIONS.v60);
   await toolsPage(page).getByRole('button', { name: 'Order' }).click();
@@ -444,13 +486,13 @@ test('the order of the accessories is stored when its dialog closes', async ({
   expect(await sortedNames()).toEqual([
     TOOLS.paper,
     TOOLS.metal,
-    `(Archived) - ${TOOLS.cloth}`,
+    `${TOOLS.cloth} Archived`,
   ]);
   await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
   await page.getByRole('button', { name: `Move ${TOOLS.cloth} up` }).click();
   await expect
     .poll(sortedNames)
-    .toEqual([`(Archived) - ${TOOLS.cloth}`, TOOLS.paper, TOOLS.metal]);
+    .toEqual([`${TOOLS.cloth} Archived`, TOOLS.paper, TOOLS.metal]);
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
 
   await expect
@@ -465,7 +507,7 @@ test('the order of the accessories is stored when its dialog closes', async ({
   ).toHaveCount(0);
 });
 
-test('the brew form offers the tools of the chosen method, the archived ones in a tab', async ({
+test('the brew form offers the tools of the chosen method, the archived ones folded below', async ({
   page,
 }) => {
   const data = createPreparationDataSetWithTools();
@@ -499,7 +541,7 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
     TOOLS.paper,
     TOOLS.metal,
   ]);
-  // The search narrows the tools of the tab.
+  // The search narrows the tools.
   await chooser
     .getByRole('searchbox', { name: 'Search accessories' })
     .fill('metal');
@@ -511,8 +553,12 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
   ]);
   await chooser.getByRole('checkbox', { name: TOOLS.metal }).click();
 
-  await showTab(chooser.getByRole('tab', { name: 'Archive' }));
-  await expect(chooser.locator('.choice-label')).toHaveText([TOOLS.cloth]);
+  await chooser.getByRole('button', { name: 'Archive, 1 accessory' }).click();
+  await expect(chooser.locator('.choice-label')).toHaveText([
+    TOOLS.paper,
+    TOOLS.metal,
+    TOOLS.cloth,
+  ]);
   await chooser.getByRole('checkbox', { name: TOOLS.cloth }).click();
   await chooser.getByRole('button', { name: 'Choose', exact: true }).click();
   await expect(chooser).toHaveCount(0);

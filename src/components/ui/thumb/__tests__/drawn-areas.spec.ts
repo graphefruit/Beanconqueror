@@ -91,7 +91,7 @@ describe('drawingOf', () => {
 
   for (const { name, path } of DRAWINGS) {
     it(`knows where ${name} is drawn in its square, and whether it needs an edge`, async () => {
-      const { place, needsEdge } = drawingOf(name);
+      const { place, needsEdge, isGlass } = drawingOf(name);
       const drawn = await measured(path);
 
       expect(place['--wide']).toBeCloseTo(drawn.wide, 1.5);
@@ -104,6 +104,7 @@ describe('drawingOf', () => {
           `outline ${drawn.outline.toFixed(2)}:1, see-through ${drawn.seeThrough.toFixed(2)}`,
         )
         .toBe(drawn.outline < 2 && drawn.seeThrough < 0.3);
+      expect(isGlass).toBe(drawn.outline < 2 && drawn.seeThrough >= 0.3);
     });
   }
 

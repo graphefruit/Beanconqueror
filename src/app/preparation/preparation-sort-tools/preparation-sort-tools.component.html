@@ -1,24 +1,25 @@
 <ion-header>
-  <app-header [title]="'SORT_PREPARATION_TOOLS' | translate">
+  <app-header [title]="'SORT_PREPARATION_TOOLS' | translate" titleId="preparation-sort-tools-title">
     <app-header-dismiss-button header-slot="start" (dismissed)="dismiss()" />
   </app-header>
 </ion-header>
 <ion-content>
-  <ion-card class="ion-padding" style="margin-top:30px;">
-    <ion-reorder-group (ionReorderEnd)="reorderTool($event)" disabled="false">
-      @for (tool of tools(); track tool; let last = $last, i = $index, count = $count) {
-        <ion-item lines="{{last?'none':''}}" tappable>
-          <ion-label>
+  <ion-list class="bq-rows" inset role="list" aria-labelledby="preparation-sort-tools-title">
+    <ion-reorder-group [disabled]="false" (ionReorderEnd)="reorderTool($event)">
+      @for (tool of tools(); track tool.config.uuid; let index = $index, last = $last) {
+        <ion-item role="listitem" [lines]="last ? 'none' : 'full'">
+          <div class="row"><span class="text">
+            <span>{{ tool.name }}</span>
             @if (tool.archived) {
-              <span><i>({{"ARCHIVED" | translate}})</i>&nbsp;-&nbsp;</span>
-              }{{tool.name}}
-            </ion-label>
-            <app-reorder-buttons slot="end" [index]="i" [count]="count" [name]="tool.name" (moved)="moveTool($event)" />
-            <ion-reorder aria-hidden="true" slot="end" />
-          </ion-item>
-        }
-      </ion-reorder-group>
-    </ion-card>
-  </ion-content>
-<!--Needs to be empty-->
-<ion-footer />
+              <span class="line">{{ 'ARCHIVED' | translate }}</span>
+            }
+          </span>
+          <app-reorder-buttons [index]="index" [count]="tools().length" [name]="tool.name" (moved)="moveTool($event)" /></div>
+          <ion-reorder slot="end" aria-hidden="true">
+            <ion-icon name="beanconqueror-grip" />
+          </ion-reorder>
+        </ion-item>
+      }
+    </ion-reorder-group>
+  </ion-list>
+</ion-content>

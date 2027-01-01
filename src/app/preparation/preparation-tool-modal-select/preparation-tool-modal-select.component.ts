@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,37 +6,35 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
 import {
-  IonButton,
-  IonCard,
   IonCheckbox,
-  IonCol,
   IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
   IonItem,
-  IonLabel,
-  IonRadio,
-  IonRadioGroup,
-  IonRow,
+  IonList,
   IonSearchbar,
-  IonSegment,
-  IonSegmentButton,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { eyeOffOutline } from 'ionicons/icons';
+import { archiveOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../components/header/header.component';
+import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
+import { foldForSearch } from '../../../components/ui/fold-section/fold-for-search';
+import { FoldSectionComponent } from '../../../components/ui/fold-section/fold-section.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import {
+  SheetKey,
+  SheetKeysComponent,
+} from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import { appText } from '../../../services/i18n/app-language';
 import {
   toolChoices,
   toolsMatching,
@@ -43,60 +42,58 @@ import {
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { selectionState, selectResult } from '../../equipment/selection-state';
 
+/**
+ * The accessories of a brew: those of its method, or of several, each with a box. The archived
+ * ones are folded below the others, and open as soon as one of them is chosen; the search looks
+ * into both. "Choose" closes the sheet with all that is ticked, "✕" changes nothing.
+ */
 @Component({
   selector: 'preparation-tool-modal-select',
   templateUrl: './preparation-tool-modal-select.component.html',
-  styleUrls: ['./preparation-tool-modal-select.component.scss'],
+  styleUrl: './preparation-tool-modal-select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
-    TabPanelDirective,
-    FormsModule,
+    NgTemplateOutlet,
     TranslatePipe,
-    IonHeader,
+    PluralKeyPipe,
+    EmptyStateComponent,
+    FoldSectionComponent,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+    SheetKeysComponent,
+    IonCheckbox,
     IonContent,
-    IonIcon,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
-    IonCard,
+    IonItem,
+    IonList,
     IonSearchbar,
     SearchbarNameDirective,
-    IonItem,
-    IonCheckbox,
-    IonRadioGroup,
-    IonRadio,
-    IonFooter,
-    IonRow,
-    IonCol,
-    IonButton,
   ],
 })
 export class PreparationToolModalSelectComponent {
   private readonly modalController = inject(ModalController);
   private readonly preparationStore = inject(PreparationStore);
+  private readonly t = appText();
 
-  public static COMPONENT_ID = 'preparation-tool-modal-select';
+  public static readonly COMPONENT_ID = 'preparation-tool-modal-select';
+  /** Made for a sheet, wherever it is opened. */
+  public static readonly IS_SHEET = true;
 
-  // Set by the preparation tool overlay directive through the modal's
-  // componentProps: the tools of one method, or of several.
-  public readonly multiple = input<boolean>(false);
+  // The tools of one method, or of several.
   public readonly selectedValues = input<readonly string[]>([]);
   public readonly showFinished = input<boolean>(false);
   public readonly preparationId = input<string | undefined>(undefined);
   public readonly preparationIds = input<readonly string[]>([]);
 
-  public readonly segment = signal<'open' | 'archive'>('open');
-  public readonly openSearch = signal('');
-  public readonly archiveSearch = signal('');
+  private readonly searchField = viewChild(IonSearchbar);
+  public readonly query = signal('');
+  protected readonly searching = computed(() => this.query().trim() !== '');
   private readonly selection = selectionState(() => this.selectedValues());
   public readonly multipleSelection = this.selection.multipleSelection;
-  public readonly radioSelection = this.selection.radioSelection;
   public readonly tick = this.selection.tick;
 
   /** The stored methods asked for; one no longer stored is left out. */
-  public readonly preparations = computed(() => {
+  private readonly preparations = computed(() => {
     const id = this.preparationId();
     const entries = this.preparationStore.entries();
     return (id ? [id] : this.preparationIds()).flatMap((uuid) => {
@@ -107,32 +104,47 @@ export class PreparationToolModalSelectComponent {
     });
   });
   private readonly tools = computed(() => toolChoices(this.preparations()));
-  public readonly openTools = computed(() =>
-    toolsMatching(this.tools().open, this.openSearch()),
+  protected readonly openTools = computed(() =>
+    toolsMatching(this.tools().open, this.query().trim()),
   );
-  public readonly archivedTools = computed(() =>
-    toolsMatching(this.tools().archive, this.archiveSearch()),
+  protected readonly archivedTools = computed(() =>
+    this.showFinished()
+      ? toolsMatching(this.tools().archive, this.query().trim())
+      : [],
   );
+  protected readonly archive = foldForSearch(this.searching, () =>
+    this.tools().archive.some((tool) =>
+      this.selectedValues().includes(tool.config.uuid),
+    ),
+  );
+  protected readonly keys = computed((): SheetKey[] => [
+    { press: 'choose', text: this.t('CHOOSE'), isMain: true },
+  ]);
 
-  constructor() {
-    addIcons({ eyeOffOutline });
+  public constructor() {
+    const translate = inject(TranslateService);
+    addIcons({ archiveOutline });
+    announceHits(
+      () => this.query(),
+      () => {
+        const count = this.openTools().length + this.archivedTools().length;
+        // That nothing is found is said by the state that shows then.
+        return this.searching() && count > 0
+          ? hitsText(translate, count)
+          : undefined;
+      },
+    );
+  }
+
+  protected resetSearch(): void {
+    this.query.set('');
+    void this.searchField()?.setFocus();
   }
 
   /** In the order of the tools, never in the order of the taps. */
   public choose(): void {
-    const all = this.tools().all;
-    let chosen: typeof all;
-    if (this.multiple()) {
-      chosen = this.selection.ticked(all);
-    } else {
-      const uuid = this.radioSelection();
-      chosen = all.filter((tool) => tool.config.uuid === uuid).slice(0, 1);
-      if (chosen.length === 0) {
-        return;
-      }
-    }
     void this.modalController.dismiss(
-      selectResult(chosen),
+      selectResult(this.selection.ticked(this.tools().all)),
       undefined,
       PreparationToolModalSelectComponent.COMPONENT_ID,
     );

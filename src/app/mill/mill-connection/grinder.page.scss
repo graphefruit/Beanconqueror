@@ -4,6 +4,37 @@ ion-content {
   --background: var(--bq-surface-page);
 }
 
+// A long name is cut before the word behind it; at large text that has a line of its own.
+.in-bar {
+  display: flex;
+  max-width: 100%;
+  font-size: var(--bq-type-head-title);
+  font-weight: 600;
+
+  .who {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .state {
+    flex: none;
+  }
+
+  &:not(.large) .state::before {
+    content: '\00a0· ';
+  }
+
+  &.large {
+    flex-direction: column;
+    align-items: center;
+
+    .who {
+      max-width: 100%;
+    }
+  }
+}
+
 // 14 below the red line of the head; the first card brings no gap of its own.
 .page {
   padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
