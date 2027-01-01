@@ -93,10 +93,11 @@ app-standing {
 
 // Explains the dot on the profile tab: the section has no entry yet.
 .setup-dot {
+  --dot: calc(var(--bq-space-1) * 2.25);
   flex: none;
-  width: 9px;
-  height: 9px;
-  margin-block-start: calc((1lh - 9px) / 2);
+  width: var(--dot);
+  height: var(--dot);
+  margin-block-start: calc((1lh - var(--dot)) / 2);
   border-radius: 50%;
   background: var(--ion-color-danger);
 }

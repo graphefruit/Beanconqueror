@@ -162,7 +162,7 @@ const tab = (name: string) => async (page: Page) => {
 
 const fromProfile = (group: string, page: string) => async (app: Page) => {
   await tab('profile')(app);
-  // eslint-disable-next-line playwright/no-raw-locators -- the row by its group, not its text
+  // By its group, not its text.
   await app.locator(`app-profile [data-row="${group}"]`).click();
   await expect(app.locator(`${page} ion-content`)).toBeVisible();
 };

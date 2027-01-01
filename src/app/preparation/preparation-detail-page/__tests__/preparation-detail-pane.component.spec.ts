@@ -65,7 +65,7 @@ describe('PreparationDetailPaneComponent', () => {
   it('has the bar of the details with Edit and "…", and the main action at its foot', async () => {
     const element = fixture.nativeElement as HTMLElement;
     const bar = element.querySelector('ion-header app-detail-bar');
-    expect(bar.querySelector('h1').textContent).toBe(
+    expect(bar.querySelector('h2').textContent).toBe(
       'BREW_DATA_PREPARATION_METHOD',
     );
     expect(

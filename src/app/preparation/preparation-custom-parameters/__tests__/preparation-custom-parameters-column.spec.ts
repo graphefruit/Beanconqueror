@@ -220,9 +220,9 @@ describe('the fields of a method in a column, and another page that changes them
     await commands().edit(renamed);
     await settle();
 
-    expect(element.querySelector('h2, [id=pane]')?.textContent).toContain(
-      'V60 glass',
-    );
+    expect(
+      element.querySelector('ion-content h2, [id=pane]')?.textContent,
+    ).toContain('V60 glass');
   });
 
   it('opens every tab of a method whose stored sets are empty, and switches in them', async () => {
