@@ -6,8 +6,10 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Preparation } from '../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { Settings } from '../../../classes/settings/settings';
 import { FilterSheetComponent } from '../../../components/ui/filter-sheet/filter-sheet.component';
+import { PREPARATION_ACTION } from '../../../enums/preparations/preparationAction';
 import { PREPARATION_SORT_AFTER } from '../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../enums/preparations/preparationSortOrder';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
@@ -17,6 +19,7 @@ import { Announcer } from '../../../services/a11y/announcer.service';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
+import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
@@ -111,6 +114,7 @@ describe('PreparationPage', () => {
         { provide: UIPreparationHelper, useValue: helper },
         { provide: PreparationActionRunner, useValue: { hidden } },
         { provide: PreparationMenu, useValue: menu },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
           provide: BrewUsageStore,
           useValue: { byPreparation: signal(new Map()) },
@@ -175,8 +179,41 @@ describe('PreparationPage', () => {
     page().search('');
     expect(page().paneKey()).toBe('V60');
 
-    await page().openMachine(entries()[0]);
-    expect(menu.machineSettings.calls.allArgs()).toEqual([[entries()[0]]]);
+    const [v60] = entries().map((entry) => ({
+      ...entry,
+      connectedPreparationDevice: {
+        ...entry.connectedPreparationDevice,
+        type: PreparationDeviceType.XENIA,
+      },
+    }));
+    await page().openMachine(v60);
+    expect(menu.machineSettings.calls.allArgs()).toEqual([[v60]]);
+  });
+
+  it('connects a machine beside the list on a wide tablet, and leads on to its page', async () => {
+    split.set(true);
+    const [v60, espresso] = entries();
+    await page().act(v60, PREPARATION_ACTION.CONNECT_DEVICE);
+    expect(page().paneKey()).toBe('V60');
+    expect(page().connecting()?.name).toBe('V60');
+    expect(menu.run.calls.any()).toBeFalse();
+    expect(menu.machineSettings.calls.any()).toBeFalse();
+
+    // Another card takes its place.
+    page().choose(espresso);
+    expect(page().connecting()).toBeUndefined();
+
+    await page().openMachine(v60);
+    await page().machineConnected(v60, true);
+    expect(page().connecting()).toBeUndefined();
+    expect(menu.machineSettings.calls.allArgs()).toEqual([[v60]]);
+  });
+
+  it('opens the wizard over everything where there is no column for it', async () => {
+    const [v60] = entries();
+    await page().openMachine(v60);
+    expect(page().connecting()).toBeUndefined();
+    expect(menu.machineSettings.calls.allArgs()).toEqual([[v60]]);
   });
 
   it('says the count anew when the language of the app changes', () => {

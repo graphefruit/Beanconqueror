@@ -21,6 +21,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { HeaderComponent } from '../../components/header/header.component';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
@@ -47,6 +48,8 @@ import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
+import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
+import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import {
@@ -59,6 +62,7 @@ import { ScreenReaderState } from '../../services/a11y/screen-reader-state.servi
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
+import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIToast } from '../../services/uiToast';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
@@ -89,6 +93,7 @@ import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { MachineWizardComponent } from './machine/machine-wizard.component';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
 import {
   PREPARATION_PANE_TITLE,
@@ -124,6 +129,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
     NgTemplateOutlet,
     SplitViewComponent,
     PreparationDetailPaneComponent,
+    MachineWizardComponent,
     HeaderComponent,
     BarTitleComponent,
     ListHeadComponent,
@@ -151,6 +157,7 @@ export class PreparationPage {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly runner = inject(PreparationActionRunner);
   private readonly menu = inject(PreparationMenu);
+  private readonly uiAnalytics = inject(UIAnalytics);
   private readonly modalController = inject(ModalController);
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
@@ -174,6 +181,8 @@ export class PreparationPage {
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
   public readonly paneTitle = PREPARATION_PANE_TITLE;
+  /** The uuid of the method whose machine is being connected in the column. */
+  private readonly toConnect = signal<string | null>(null);
   /** The terms searched last, on this device only. */
   public readonly recent = new RecentSearches('preparation');
   /** The search is used: the "+" makes room. */
@@ -218,6 +227,11 @@ export class PreparationPage {
   /** The method beside the list: the chosen card, else the first. */
   public readonly pane = computed(() => paneChoice(this.rows(), this.chosen()));
   public readonly paneKey = computed(() => this.pane()?.config.uuid ?? null);
+  /** That method, while it stands in the column. */
+  public readonly connecting = computed(() => {
+    const pane = this.pane();
+    return pane?.config.uuid === this.toConnect() ? pane : undefined;
+  });
   public readonly query = computed(() => this.state().query);
   /** No search and no sort without a method. */
   public readonly searchable = computed(() => this.shown().total > 0);
@@ -420,18 +434,57 @@ export class PreparationPage {
     }
   }
 
-  /** The settings of the machine of the method in the column. */
+  /**
+   * The settings of the machine of a method. One without a machine gets the
+   * wizard, beside the list where there is a column for it.
+   */
   public async openMachine(preparation: PreparationEntry): Promise<void> {
+    if (
+      this.split() &&
+      preparation.connectedPreparationDevice.type === PreparationDeviceType.NONE
+    ) {
+      this.uiAnalytics.trackEvent(
+        PREPARATION_TRACKING.TITLE,
+        PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
+      );
+      this.choose(preparation);
+      this.toConnect.set(preparation.config.uuid);
+      return;
+    }
     await this.menu.machineSettings(preparation);
+  }
+
+  /** The wizard in the column has ended. */
+  public async machineConnected(
+    { config: { uuid } }: PreparationEntry,
+    isConnected: boolean,
+  ): Promise<void> {
+    this.toConnect.set(null);
+    const stored = this.entries().find((entry) => entry.config.uuid === uuid);
+    if (isConnected && stored) {
+      await this.menu.machineSettings(stored);
+    } else {
+      focusAfterRender(this.injector, () =>
+        document.getElementById(this.paneTitle),
+      );
+    }
   }
 
   /** Beside the detail: a card shows its method in the column. */
   public choose(preparation: PreparationEntry): void {
+    this.toConnect.set(null);
     this.chosen.set(preparation.config.uuid);
   }
 
   /** A button of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
+    if (
+      role === (PREPARATION_ACTION.CONNECT_DEVICE as string) &&
+      this.split()
+    ) {
+      await this.openMachine(preparation);
+      return;
+    }
     const uuid = preparation.config.uuid;
     const next = this.neighbour(uuid);
     await this.menu.run(preparation, role, () => {

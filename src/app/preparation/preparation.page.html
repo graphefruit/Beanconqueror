@@ -80,7 +80,14 @@
   <!-- Projected content is built even where it is not shown: only with the column. -->
   <div bqDetail class="column">
     @if (split()) {
-      @if (pane(); as preparation) {
+      @if (connecting(); as preparation) {
+        <app-machine-wizard
+          class="ion-page"
+          inPane
+          [preparation]="preparation"
+          (closed)="machineConnected(preparation, $event)"
+        />
+      } @else if (pane(); as preparation) {
         <app-preparation-detail-pane
           [preparation]="preparation"
           (edit)="act(preparation, 'EDIT')"

@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -178,6 +180,10 @@ export class MachineWizardComponent {
   public static readonly COMPONENT_ID = 'machine-wizard';
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
+  /** Beside the list of the methods instead of over everything; it ends with `closed`. */
+  public readonly inPane = input(false, { transform: booleanAttribute });
+  /** Whether a machine was connected. */
+  public readonly closed = output<boolean>();
 
   private readonly fixed = computed(() =>
     machineOfType(this.preparation().type),
@@ -449,10 +455,15 @@ export class MachineWizardComponent {
   protected back(): void {
     this.radio.letGo();
     if (this.index() === 0) {
-      void this.hostModal?.dismiss(undefined, 'cancel');
+      void this.leave(false);
       return;
     }
     this.index.update((index) => index - 1);
+  }
+
+  private async leave(isConnected: boolean): Promise<void> {
+    this.closed.emit(isConnected);
+    await this.hostModal?.dismiss(undefined, isConnected ? 'done' : 'cancel');
   }
 
   /** The address answered, or the user takes it anyway. */
@@ -647,7 +658,7 @@ export class MachineWizardComponent {
         this.text('MACHINE_CONNECT.SET_UP', { name: this.machineName() }),
         false,
       );
-      await this.hostModal?.dismiss(undefined, 'done');
+      await this.leave(true);
     } else if (this.bluetooth()) {
       this.radio.retry();
     }

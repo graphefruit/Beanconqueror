@@ -1,6 +1,7 @@
 <ion-header>
   <app-header
     titleId="machine-wizard-title"
+    [inPane]="inPane()"
     [class.bq-head-goes-on]="!head()?.rolled()"
     [title]="'PREPARATION_MACHINE_WIZARD_TITLE' | translate"
     [rolled]="head()?.rolled()"
