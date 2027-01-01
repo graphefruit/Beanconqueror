@@ -4,27 +4,13 @@
   display: block;
 }
 
-// Room below the end of a page, not below the connection card inside it.
-:host(:not(app-device-connection)) {
+// Room below the end of a page, not below a part of it.
+:host(:not(app-device-connection, app-scale-for-all)) {
   padding-bottom: var(--bq-space-8);
 }
 
-// Connected: a filled dot; saved: a ring. The shape carries the state, the
-// text says it; the dot itself is hidden from screen readers.
-.state-dot {
-  display: inline-block;
-  flex: none;
-  width: 10px;
-  height: 10px;
-  margin-inline-end: var(--bq-space-1);
-  border: 2px solid var(--bq-text-secondary);
-  border-radius: var(--bq-radius-pill);
-  vertical-align: middle;
-
-  &.connected {
-    border-color: var(--bq-text-primary);
-    background: var(--bq-text-primary);
-  }
+:host(app-scale-device) app-scale-setup {
+  padding-bottom: 0;
 }
 
 .bq-state {
@@ -33,14 +19,15 @@
 
 // Without a device the card keeps off the head as the first one of a list.
 .known-empty {
-  margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  --empty-note-size: var(--bq-type-caption);
+  margin-block-start: var(--bq-space-3);
 }
 
 // A note at the end of a page, e.g. which devices are supported: small and
 // quiet, clear of the card above.
 .note {
   margin: 0;
-  padding: var(--bq-space-4) var(--bq-space-4) 0;
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
@@ -50,46 +37,77 @@ ion-item ion-label {
   white-space: normal;
 }
 
-// "+ Add a second scale": the sign close to its text and the row a little
-// higher than the rows of a setting, as in the concept (52).
-ion-list.bq-rows ion-item.add-second {
-  --min-height: var(--bq-row-height);
+// "+ Separate scale for espresso or filter": something to add, not a value.
+.add-second {
+  ion-icon {
+    width: 22px;
+    height: 22px;
+    margin-block: 0;
+    margin-inline: 0 var(--bq-space-3);
+    color: var(--bq-text-accent);
+  }
+
+  .adds {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .bq-state.bq-state--value {
+    margin-block-start: calc(var(--bq-space-1) / 2);
+    line-height: 1.35;
+  }
 }
 
-.add-second ion-icon[slot='start'] {
-  margin-inline-end: var(--bq-space-2);
+// The sign of a kind in a place of 40, in ink once its device is connected.
+.device-sign {
+  width: 28px;
+  height: 28px;
+  margin-block: var(--bq-space-3);
+  --sign-aside: calc(var(--bq-space-1) * 1.5);
+  margin-inline: var(--sign-aside) calc(var(--bq-space-3) + var(--sign-aside));
+  --beanconqueror-icon-color: currentColor;
+  color: var(--bq-text-secondary);
+
+  &.on {
+    color: var(--bq-text-primary);
+  }
 }
 
-// The page of one scale: its state in the letters of a row, the
-// value of "Use for" below its name, Connect and Switch device as outline
-// buttons below the card, the live weight in a card, renaming and forgetting
-// in a card of their own.
-.scale-status {
-  margin: 0;
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-  color: var(--bq-text-primary);
+.bq-large .device-sign {
+  display: none;
 }
 
-// The device in use heads its card, as the state of a card does.
-.status-name {
+.device-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: calc(var(--bq-space-1) * 1.5);
+
   font-weight: 600;
+  line-height: 1.3;
+
+  // A long name without a space stays in its row, too.
+  overflow-wrap: anywhere;
+
+  > span {
+    min-width: 0;
+  }
+
+  > .bq-state.bq-state--value {
+    order: 1;
+    flex: 1 1 100%;
+    margin-block-start: calc(var(--bq-space-1) / 2);
+    line-height: 1.35;
+  }
+
+  app-standing {
+    font-size: var(--bq-type-label);
+  }
 }
 
-// Connect, disconnect and switch: outlined pills as the last row of the card.
-.device-buttons {
-  padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
-  border-block-start: 1px solid var(--bq-card-line);
-}
-
-// Searching for it already: it stays in reach and says why nothing happens.
-.device-pill[aria-disabled='true'] {
-  opacity: 0.5;
-  cursor: default;
-}
-
-// Below the pills it belongs to, at their edge.
-.connect-note {
-  margin-block-start: calc(-1 * var(--bq-space-2));
-  padding: 0 var(--bq-section-pad) var(--bq-section-after);
+// The name of the device tells it apart from its id.
+.device-name {
+  font-weight: 500;
+  color: var(--bq-text-primary);
 }

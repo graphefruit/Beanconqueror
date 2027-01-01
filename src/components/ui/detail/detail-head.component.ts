@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -38,17 +39,19 @@ export interface DetailHeadPart {
  * trophy); what follows (`[bqBelow]`, the rest of a bag) spans it. It stands before the
  * column of the page, from edge to edge. The name is never cut: it wraps between words, and
  * where one word does not fit beside the picture, or at large text, the picture goes, and what
- * stands in for it (`[bqBare]`) comes. Only while it is typed (`typing`) it keeps one line,
- * so the page does not move under the finger.
+ * stands in for it (`[bqBare]`) comes; with `keepsLead` only at large text, and such a word
+ * breaks. Only while it is typed (`typing`) it keeps one line, so the page does not move under
+ * the finger.
  */
 @Component({
   selector: 'app-detail-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardSignComponent],
+  imports: [CardSignComponent, NgTemplateOutlet],
   styleUrl: './detail-head.component.scss',
   host: {
     class: 'bq-on-head',
     '[class.bare]': 'bare()',
+    '[class.breaks]': 'tooLong()',
     '[class.typing]': 'typing()',
     '[class.quiet]': 'quiet()',
     '[class.long]': 'long()',
@@ -57,14 +60,27 @@ export interface DetailHeadPart {
     <div #head class="head">
       <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
-        <h2
-          class="name"
-          [attr.id]="titleId()"
-          [attr.role]="ofForm() ? 'presentation' : null"
-        >
+        <ng-template #called>
           <!-- prettier-ignore -->
           @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
-        </h2>
+        </ng-template>
+        @if (level() > 2) {
+          <h3
+            class="name"
+            [attr.id]="titleId()"
+            [attr.role]="ofForm() ? 'presentation' : null"
+          >
+            <ng-container [ngTemplateOutlet]="called" />
+          </h3>
+        } @else {
+          <h2
+            class="name"
+            [attr.id]="titleId()"
+            [attr.role]="ofForm() ? 'presentation' : null"
+          >
+            <ng-container [ngTemplateOutlet]="called" />
+          </h2>
+        }
         @for (line of shownLines(); track $index) {
           <p class="lines">
             @for (part of line; track $index; let last = $last) {
@@ -92,6 +108,10 @@ export class DetailHeadComponent {
   >([]);
   /** The name follows what is typed: one line with "…". */
   public readonly typing = input(false);
+  /** The picture tells something of its own and stays beside a long word. */
+  public readonly keepsLead = input(false, { transform: booleanAttribute });
+  /** 3 where the page stands below the title of a pane. */
+  public readonly level = input(2);
   /** The name stands in for one that is not there yet. */
   public readonly quiet = input(false);
   /** In a form, whose field has the name: it is no heading there. */
@@ -124,9 +144,11 @@ export class DetailHeadComponent {
     () => this.ofForm() && this.name().length > LONG_NAME,
   );
   /** A word did not fit beside the picture when last measured. */
-  private readonly tooLong = signal(false);
+  protected readonly tooLong = signal(false);
   /** Whether the picture had to go, and with it what a tap on it does. */
-  public readonly bare = computed(() => this.tooLong() || this.large());
+  public readonly bare = computed(
+    () => this.large() || (this.tooLong() && !this.keepsLead()),
+  );
 
   public constructor() {
     afterRenderEffect(() => {

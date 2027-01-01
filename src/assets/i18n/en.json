@@ -1982,7 +1982,7 @@
         "NOT_SET_UP": "not set up",
         "NO_SCALE": "no scale",
         "SCALE_SEARCHING": "Searching for the scale …",
-        "SCALE_NOT_FOUND": "Scale not found",
+        "SCALE_NOT_FOUND": "Scale unreachable",
         "GONE": {
             "MACHINE": "{{machine}} unreachable",
             "SCALE": "Scale not connected",
@@ -2047,7 +2047,6 @@
         "STATUS": {
             "CONNECTED": "connected",
             "IN_RANGE": "in range",
-            "NOT_FOUND": "not found",
             "OTHER_PHONE": "from another phone",
             "NOT_CONNECTED": "not connected"
         },
@@ -2116,7 +2115,8 @@
         "SWAP": "Until now {{name}} – it becomes “{{role}}”.",
         "SWAPPED": "{{name}} is now used for: {{role}}",
         "ALL_TAKEN": "{{name}} is already used for everything.",
-        "ADD_SECOND": "Add a second scale",
+        "ADD_SECOND": "Separate scale for espresso or filter",
+        "ADD_SECOND_HINT": "The app picks the right one for each method.",
         "SCALE_FOR": "Scale for {{role}}",
         "SCALE_FOR_ALL": "Scale for everything",
         "USE_OTHER_SCALE": "Use {{name}}",
@@ -5063,6 +5063,7 @@
         "OPEN_APP_SETTINGS_FAILED": "The settings could not be opened.",
         "KIND": {
             "SCALE": "Scale",
+            "SCALES": "Scales",
             "PRESSURE": "Pressure sensor",
             "TEMPERATURE": "Thermometer",
             "REFRACTOMETER": "Refractometer"
@@ -5080,6 +5081,7 @@
             "ESPRESSO": "Espresso",
             "READINGS": "Readings",
             "EXPERT": "Troubleshooting & expert",
+            "ONLY_THIS_SCALE": "Only for this scale",
             "AUTOMATION": "Automation",
             "MEASURING": "Measuring",
             "FULL_SCREEN": "Full screen"
@@ -5113,15 +5115,21 @@
         "RESET_QUESTION": "The values of the {{name}} that differ from the default ({{count}}) are set back.",
         "RESET_DONE": "{{name}}: reset to defaults",
         "RESET_NOTHING": "All values already have their defaults.",
+        "SCALE_PAGE_NOW_DISCONNECTED_SCREEN_READER": "{{scaleName}}, not connected",
+        "SCALE_PAGE_NOW_CONNECTED_SCREEN_READER": "{{scaleName}}, connected",
+        "SCALE_PAGE_NOW_UNREACHABLE_SCREEN_READER": "{{scaleName}}, unreachable",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_SCREEN_READER": "{{scaleName}}, Bluetooth is off",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER": "{{scaleName}}, Bluetooth off or not allowed",
+        "SCALE_PAGE_NOW_NO_ACCESS_SCREEN_READER": "{{scaleName}}, no access allowed",
         "LIVE": {
             "WEIGHT": "{{weight}} g",
             "WEIGHT_SPOKEN": "{{weight}} grams",
             "ANNOUNCE_WEIGHT_BUTTON": "Announce",
-            "DRIP_MARK": "First drip from {{weight}} g",
-            "START_MARK": "Timer start from {{weight}} g",
+            "DRIP_MARK": "First drip from {{weight}} g",
+            "START_MARK": "Timer start from {{weight}} g",
             "START_OFF": "Timer start by weight: off",
-            "DRIP_REACHED": "First drip detected from {{weight}} g",
-            "START_REACHED": "The timer would start now (from {{weight}} g)",
+            "DRIP_REACHED": "First drip detected from {{weight}} g",
+            "START_REACHED": "The timer would start now (from {{weight}} g)",
             "NOT_CONNECTED": "When the scale is connected, its live weight shows here with your thresholds.",
             "TARE_FAILED": "The scale could not be tared."
         },

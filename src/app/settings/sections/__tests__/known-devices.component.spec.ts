@@ -188,7 +188,7 @@ describe('KnownDevicesComponent', () => {
     expect(list().getAttribute('aria-labelledby')).toBe(heading.id);
   });
 
-  it('leaves the state of the device in use to the status card of its page, and says that one is of another phone', async () => {
+  it('says on the page of its kind which device is connected, not which one is in use, as the head names that, and that one is of another phone', async () => {
     await show(
       PressureDeviceComponent,
       {
@@ -207,10 +207,11 @@ describe('KnownDevicesComponent', () => {
       },
       ['android'],
     );
+    expect(shown(0)).toEqual(['MEATER 1', 'P1']);
+
     TestBed.inject(DeviceState).setPressureDevice(new FakePressure('P1'));
     await harness.settle();
-
-    expect(shown(0)).toEqual(['MEATER 1', 'P1']);
+    expect(shown(0)).toEqual(['MEATER 1', 'P1 · connected']);
     // Dimming would cost contrast; the text says it.
     expect(getComputedStyle(rows()[1]).opacity).toBe('1');
     expect(shown(1)).toEqual(['PRS', 'P2 · from another phone']);

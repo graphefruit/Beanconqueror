@@ -5,13 +5,15 @@ import {
   inject,
 } from '@angular/core';
 
-import { IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList, IonToggle } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
+import { StandingComponent } from '../../../components/ui/standing/standing.component';
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
 import { RowLinkDirective } from '../../../directive/row-link.directive';
-import { PluralKeyPipe } from '../../../pipes/plural-key';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { devicesOverview } from '../../../stores/settings/device-rules';
@@ -20,8 +22,10 @@ import { SectionCardComponent } from '../../settings/group/section-card.componen
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
 import {
+  DEVICE_KIND_ICON,
   DEVICE_KIND_TITLE,
   DEVICE_PAGE_OF_KIND,
+  DEVICE_STATE_WORD,
   DEVICES_PATH,
   liveGraphStateKey,
 } from './devices';
@@ -40,9 +44,10 @@ import {
   imports: [
     ControlDescriptionDirective,
     SectionCardComponent,
-    PluralKeyPipe,
+    StandingComponent,
     TranslatePipe,
     RowLinkDirective,
+    IonIcon,
     IonList,
     IonItem,
     IonLabel,
@@ -51,7 +56,8 @@ import {
 })
 export class DevicesOverviewComponent {
   private readonly deviceState = inject(DeviceState);
-  private readonly translate = inject(TranslateService);
+  private readonly text = appText();
+  private readonly language = appLanguage();
 
   /** Beside the hub on a wide tablet, a row opens its page there. */
   protected readonly pane = inject(ProfilePane, { optional: true });
@@ -68,29 +74,37 @@ export class DevicesOverviewComponent {
     ),
   );
 
+  /** A screen reader hears "Scale, Acaia Lunar, 3F21, 2 scales, connected". */
   protected readonly bluetoothRows = computed(() =>
-    this.overview().bluetooth.map((row) => ({
-      ...row,
-      title: DEVICE_KIND_TITLE[row.kind],
-      ...(row.connection === 'none'
-        ? {
-            line: this.translate.instant('DEVICES.STATE.NONE') as string,
-            lead: '',
-            word: '',
-          }
-        : deviceLine(
-            row.name,
-            row.short,
-            [],
-            this.translate.instant(
-              row.connection === 'connected'
-                ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-                : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
-            ) as string,
-          )),
-      page: DEVICE_PAGE_OF_KIND[row.kind],
-      link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
-    })),
+    this.overview().bluetooth.map((row) => {
+      const title = this.text(DEVICE_KIND_TITLE[row.kind]);
+      const connection = row.connection;
+      const known = connection !== 'none';
+      const name = known ? row.name : this.text('DEVICES.STATE.NONE');
+      const word = known ? this.text(DEVICE_STATE_WORD[connection]) : '';
+      const scales =
+        row.count > 1
+          ? this.text(pluralKey('DEVICES.SCALES', row.count, this.language()), {
+              count: row.count,
+            })
+          : undefined;
+      const said = known
+        ? deviceLine(name, row.short, [scales], word).said
+        : name;
+      return {
+        kind: row.kind,
+        title,
+        icon: DEVICE_KIND_ICON[row.kind],
+        isConnected: connection === 'connected',
+        name,
+        short: row.short,
+        word,
+        scales,
+        said: `${title}, ${said}`,
+        page: DEVICE_PAGE_OF_KIND[row.kind],
+        link: `${DEVICES_PATH}/${DEVICE_PAGE_OF_KIND[row.kind]}`,
+      };
+    }),
   );
   protected readonly liveGraphState = computed(() =>
     liveGraphStateKey(this.settings()),

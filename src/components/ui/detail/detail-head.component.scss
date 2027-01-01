@@ -37,7 +37,7 @@
 }
 
 // 22/600, at most 34; broken between words only.
-h2 {
+.name {
   margin: 0;
   font-size: var(--bq-type-detail-name);
   font-weight: 600;
@@ -71,7 +71,17 @@ p {
   margin-block-start: var(--bq-space-1);
 }
 
-:host(.quiet) h2 {
+// A word goes to the next line whole and breaks only where it is wider than one.
+:host(:is(.bare, .breaks)) .word {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+:host(.quiet) .name {
   font-weight: 500;
   color: var(--bq-text-secondary);
 }
@@ -82,25 +92,18 @@ p {
     display: none;
   }
 
-  .word {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: auto;
-    hyphenate-limit-chars: 6 3 3;
-  }
-
   // The sign of a state goes down with its word; the others fill the line.
   .part:not(.signed) {
     display: inline;
   }
 }
 
-:host(.long) h2 {
+:host(.long) .name {
   font-size: calc(var(--bq-type-detail-name) * 9 / 11);
 }
 
 // As high for a long name, which is smaller: it gets long while it is typed.
-:host(.typing) h2 {
+:host(.typing) .name {
   line-height: calc(1.2 * var(--bq-type-detail-name));
   overflow: hidden;
   white-space: nowrap;
@@ -119,6 +122,7 @@ p {
   }
 
   .word {
+    max-width: none;
     white-space: nowrap;
   }
 }

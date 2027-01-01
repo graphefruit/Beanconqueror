@@ -1,3 +1,4 @@
+import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
@@ -5,8 +6,23 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { UIHelper } from '../../../../services/uiHelper';
 import { CompatibleDevicesLinkComponent } from '../compatible-devices-link.component';
 
+/** Brings the tokens and blocks of the app, whose text link this is. */
+@Component({
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: '',
+})
+class LookComponent {}
+
 describe('CompatibleDevicesLinkComponent', () => {
   let host: HTMLElement;
+
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+  });
 
   const show = async (
     width: number,
@@ -30,11 +46,12 @@ describe('CompatibleDevicesLinkComponent', () => {
       },
     });
     translate.use('de');
+    TestBed.createComponent(LookComponent);
     const fixture = TestBed.createComponent(CompatibleDevicesLinkComponent);
     host = fixture.nativeElement as HTMLElement;
     host.style.width = `${width}px`;
-    host.style.fontSize = `${fontSize}px`;
-    host.style.setProperty('--bq-space-1', '4px');
+    host.classList.add('bq-page');
+    document.documentElement.style.fontSize = `${fontSize}px`;
     fixture.detectChanges();
     await fixture.whenStable();
   };
@@ -94,6 +111,16 @@ describe('CompatibleDevicesLinkComponent', () => {
   it('moves the address to the next line whole while it fits there', async () => {
     await show(250, 16);
     expect(lines()).toEqual(['Kompatible Geräte auf', 'beanconqueror.com']);
+  });
+
+  it('is a row of its own that is high enough to tap, its words underlined', async () => {
+    await show(390, 16);
+    const link = host.querySelector('a');
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(
+      getComputedStyle(host.querySelector('.word')).textDecorationLine,
+    ).toBe('underline');
+    expect(getComputedStyle(host.querySelector('.word')).fontSize).toBe('15px');
   });
 
   for (const [text, goesOn] of [

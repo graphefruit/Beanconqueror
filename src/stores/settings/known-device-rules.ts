@@ -545,17 +545,18 @@ export type KnownRowWord = 'connected' | 'in-use' | 'other-phone';
 /**
  * Only what differs from a device lying idle gets a word. "In use" goes
  * where the role of the scale already says it (`roleShown`); on the page of
- * the kind the status card says it for the device in use (`quiet`).
+ * the kind its head names the device in use (`quiet`), and the row only says
+ * that it is connected.
  */
 export function knownRowWord(
   row: Pick<KnownDeviceRow, 'status' | 'active'>,
   { roleShown = false, quiet = false } = {},
 ): KnownRowWord | undefined {
-  if (quiet && row.active) {
-    return undefined;
-  }
   if (row.status === 'connected') {
     return 'connected';
+  }
+  if (quiet && row.active) {
+    return undefined;
   }
   if (row.status === 'other-phone') {
     return 'other-phone';

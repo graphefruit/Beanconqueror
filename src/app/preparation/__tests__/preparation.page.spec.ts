@@ -824,7 +824,11 @@ describe('PreparationPage', () => {
         await settle();
 
         expect(cards()).toEqual([]);
-        const target = focus.calls.first().object as HTMLElement;
+        // A test before may still look for its own focus.
+        const target = focus.calls
+          .all()
+          .map(({ object }) => object as HTMLElement)
+          .find((part) => element().contains(part));
         expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 
@@ -836,7 +840,11 @@ describe('PreparationPage', () => {
         await page().more(entries()[0]);
         await settle();
 
-        const target = focus.calls.first().object as HTMLElement;
+        // A test before may still look for its own focus.
+        const target = focus.calls
+          .all()
+          .map(({ object }) => object as HTMLElement)
+          .find((part) => element().contains(part));
         expect(target.matches('app-empty-state ion-button.main')).toBeTrue();
       });
 

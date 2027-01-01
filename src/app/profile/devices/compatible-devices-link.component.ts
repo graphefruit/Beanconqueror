@@ -21,21 +21,20 @@ export const COMPATIBLE_DEVICES_URL =
   selector: 'app-compatible-devices-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe, WordsPipe, IonIcon],
-  // The link is the text action of the blocks (.bq-textlink). It runs as
-  // text, so its symbol follows the last word, held to it by a word joiner
-  // (U+2060, hidden from screen readers), also where the link wraps on a
-  // narrow screen. The padding keeps a target of 44 around a line of text.
-  // It runs in the direction of its own language, as its words are boxes and a
-  // page from right to left may show it in English.
+  // The link is the text action of the blocks (.bq-textlink) in a row of its own. Its
+  // symbol follows the last word, held to it by a word joiner (U+2060, hidden from
+  // screen readers), also where the link wraps on a narrow screen.
+  // It runs in the direction of its own language, as its words are boxes and a page from
+  // right to left may show it in English.
   styles: `
     :host {
       display: block;
-      padding: var(--bq-space-3) var(--bq-gutter) 0;
+      padding: calc(var(--bq-space-1) * 2.5) var(--bq-gutter) 0;
     }
 
     a {
-      display: inline;
-      padding-block: var(--bq-space-3);
+      display: flex;
+      align-items: center;
     }
 
     /* A word goes to the next line whole. The address is wider than one at 320 and
@@ -46,17 +45,29 @@ export const COMPATIBLE_DEVICES_URL =
       overflow-wrap: anywhere;
     }
 
+    .words {
+      min-width: 0;
+      font-size: var(--bq-type-group);
+      line-height: var(--bq-leading-caption);
+    }
+
+    .words,
+    .word {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
     ion-icon {
-      width: 1em;
-      height: 1em;
-      margin-inline-start: var(--bq-space-1);
+      width: 1.2em;
+      height: 1.2em;
+      margin-inline-start: calc(var(--bq-space-1) * 1.5);
       color: inherit;
-      vertical-align: -0.125em;
+      vertical-align: -0.25em;
     }
   `,
   template: `
     <!-- prettier-ignore -->
-    <a class="bq-textlink" dir="auto" [href]="url" (click)="open($event)">@for (word of 'DEVICES.COMPATIBLE_DEVICES' | translate | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="word">@if (word === 'beanconqueror.com') {beanconqueror<wbr />.com} @else {{{ word }}}@if ($last) {<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" />}</span>}</a>
+    <a class="bq-textlink" dir="auto" [href]="url" (click)="open($event)"><span class="words">@for (word of 'DEVICES.COMPATIBLE_DEVICES' | translate | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="word">@if (word === 'beanconqueror.com') {beanconqueror<wbr />.com} @else {{{ word }}}@if ($last) {<span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" />}</span>}</span></a>
   `,
 })
 export class CompatibleDevicesLinkComponent {

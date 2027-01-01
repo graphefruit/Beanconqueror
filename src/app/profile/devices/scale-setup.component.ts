@@ -3,7 +3,9 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   untracked,
 } from '@angular/core';
@@ -13,21 +15,18 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonRange,
   IonToggle,
   ModalController,
   NavController,
-  Platform,
 } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { BluetoothTypes } from '../../../classes/devices/types';
-import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
-import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
-import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { appText } from '../../../services/i18n/app-language';
 import { SearchAccess } from '../../../services/search-access.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
@@ -37,17 +36,8 @@ import {
   problemOf,
   ScaleSearchState,
 } from '../../../stores/devices/device-state';
+import { shortId } from '../../../stores/settings/known-device-rules';
 import {
-  acaiaModeOptions,
-  effectiveAcaiaMode,
-  isAcaiaOpenMode,
-} from '../../../stores/settings/acaia-mode-rules';
-import {
-  deviceLine,
-  shortId,
-} from '../../../stores/settings/known-device-rules';
-import {
-  hasAcaiaValues,
   readSetups,
   ROLE_NAME_KEYS,
   rolePatch,
@@ -55,7 +45,6 @@ import {
   ScaleSetupSettings,
   scaleTitle,
   scaleTypeOf,
-  ScaleValues,
   scaleValuesPatch,
   setupValues,
   swapPartner,
@@ -64,23 +53,44 @@ import {
   SearchBlocked,
   toldAnew,
 } from '../../../stores/settings/search-blocked-rules';
-import { openChoice } from '../../settings/group/open-choice';
-import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionCardComponent } from '../../settings/group/section-card.component';
 import {
   KnownDeviceActions,
   KnownDeviceNames,
 } from '../../settings/known-device-actions';
+import { KnownDevicesComponent } from '../../settings/sections/known-devices.component';
 import { SettingsEditor } from '../../settings/settings-editor';
 import { ProfilePane } from '../profile-pane';
-import { DEVICE_SETTING_ID, DEVICES_PATH } from './devices';
+import { DeviceHeadComponent, DeviceKey } from './device-head.component';
+import {
+  DEVICE_KIND_ICON,
+  DEVICE_STATE_WORD,
+  deviceDetails,
+  DEVICES_PATH,
+} from './devices';
 import { LiveWeightComponent } from './live-weight.component';
 import { openScaleRoleSheet } from './scale-role-sheet.component';
+import { ScaleValuesComponent } from './scale-values.component';
 
 /** The state word of a search started here; why it could not search says `SearchBlocked`. */
 const SEARCH_KEYS: Partial<Record<ScaleSearchState, string>> = {
   searching: 'SCALE_SEARCH.SEARCHING',
-  'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
+  'not-found': 'PREPARATION_MACHINE_STATE_OFFLINE',
+};
+
+/** What is said of a scale by the word for its state. */
+const SAID_KEYS: Readonly<Record<string, string>> = {
+  [DEVICE_STATE_WORD.connected]:
+    'DEVICES.SCALE_PAGE_NOW_CONNECTED_SCREEN_READER',
+  [DEVICE_STATE_WORD.saved]:
+    'DEVICES.SCALE_PAGE_NOW_DISCONNECTED_SCREEN_READER',
+  PREPARATION_MACHINE_STATE_OFFLINE:
+    'DEVICES.SCALE_PAGE_NOW_UNREACHABLE_SCREEN_READER',
+  'SCALE_SEARCH.BLUETOOTH_OFF':
+    'DEVICES.SCALE_PAGE_NOW_BLUETOOTH_OFF_SCREEN_READER',
+  'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED':
+    'DEVICES.SCALE_PAGE_NOW_BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER',
+  'SCALE_SEARCH.NO_ACCESS': 'DEVICES.SCALE_PAGE_NOW_NO_ACCESS_SCREEN_READER',
 };
 
 /** The known device of a scale with its name, to rename and forget it. */
@@ -108,15 +118,14 @@ function knownScale(
 }
 
 /**
- * The page of a scale: a status card with the end of its id and its state
- * as a word, which opens renaming and forgetting; what it is used for, only
- * beside a second one; keeping it connected in the background, connecting
- * or disconnecting it now (it keeps its role) and "Switch device" (the new
- * one takes the role), the live weight, then the values that differ by
- * brand (those of Acaia only for an Acaia). A search started here shows as
- * the state word, "searching …" or "not found", and its end is announced.
- * Where it could not search, the word says why and "Connect" gives way to what
- * helps.
+ * The page of a scale: its head with connecting or disconnecting it now (it
+ * keeps its role) and "Switch device" (the new one takes the role), the live
+ * weight while connected; renaming and forgetting, what it is used for, only
+ * beside a second one, and keeping it connected in the background; then the
+ * values that differ by brand (those of Acaia only for an Acaia). A search
+ * started here shows as the state word, "searching …" or "unreachable", and
+ * its end is announced. Where it could not search, the word says why and
+ * "Connect" gives way to what helps.
  */
 @Component({
   selector: 'app-scale-setup',
@@ -127,221 +136,137 @@ function knownScale(
     SectionCardComponent,
     LiveWeightComponent,
     ChoiceRowComponent,
-    ButtonHintComponent,
-    SaveOnReleaseDirective,
-    RangeNameDirective,
+    DeviceHeadComponent,
+    KnownDevicesComponent,
+    ScaleValuesComponent,
     IonList,
     IonItem,
     IonLabel,
     IonToggle,
-    IonRange,
   ],
   template: `
+    @let h = head();
+    <app-device-head
+      [controlId]="controlId()"
+      [name]="h.name"
+      [details]="h.details"
+      [state]="h.state"
+      [word]="h.word"
+      [icon]="icon"
+      [first]="h.first"
+      [second]="h.second"
+      [quiet]="
+        h.search?.blocked?.settingsToo && access.settingsReachable()
+          ? ('SCAN_OPEN_SETTINGS' | translate)
+          : ''
+      "
+      [hint]="
+        h.search?.unreachable
+          ? ('BLUETOOTH_DEVICE_CHOOSER.NOTHING_FOUND_NEARBY' | translate)
+          : ''
+      "
+      [firstHint]="
+        h.leavesOther ? ('SCALE_ROLE.CONNECT_ONLY_ONE' | translate) : ''
+      "
+      (firstPressed)="act()"
+      (secondPressed)="switchDevice()"
+      (quietPressed)="openSettings()"
+    />
     @if (scale(); as s) {
+      @if (s.connected) {
+        <app-section-card>
+          <app-live-weight [scaleId]="s.id" />
+        </app-section-card>
+      }
       <app-section-card
         icon="bluetooth-outline"
         [heading]="'DEVICES.SECTION.CONNECTION' | translate"
       >
         <ion-list class="bq-rows" inset>
-          <!-- The name is the title of the page; the card opens renaming and forgetting. -->
           <ion-item
             button
             detail="true"
             id="scale.setup.status"
             aria-haspopup="dialog"
-            [attr.aria-label]="s.said"
             (click)="openSheet()"
           >
-            <ion-label class="ion-text-wrap">
-              <span class="scale-status">{{ s.line }}</span>&ngsp;
-              <p class="bq-state">
-                {{ 'KNOWN_DEVICES.RENAME_OR_FORGET' | translate }}
-              </p>
-            </ion-label>
+            <ion-label class="ion-text-wrap">{{
+              'KNOWN_DEVICES.RENAME_OR_FORGET' | translate
+            }}</ion-label>
           </ion-item>
           <!-- A scale alone is for everything: nothing to choose. -->
           @if (!s.alone) {
-            <ion-item
-              button
-              detail="true"
-              id="scale.useFor"
-              aria-haspopup="dialog"
-              [attr.aria-label]="
-                ('SCALE_ROLE.USE_FOR' | translate) +
-                ', ' +
-                (s.roleKey | translate)
-              "
-              (click)="chooseRole()"
-            >
-              <ion-label class="ion-text-wrap">
-                {{ 'SCALE_ROLE.USE_FOR' | translate }}
-                <p class="bq-state bq-state--value">
-                  {{ s.roleKey | translate }}
-                </p>
-              </ion-label>
+            <ion-item>
+              <app-choice-row
+                controlId="scale.useFor"
+                [label]="'SCALE_ROLE.USE_FOR' | translate"
+                [valueLabel]="s.roleKey | translate"
+                (opened)="chooseRole()"
+              />
             </ion-item>
           }
           <ion-item>
             <ion-toggle
               id="scale.setup.stayConnected"
               justify="space-between"
-              [checked]="s.values.stayConnected"
-              (ionChange)="
-                changeValues({ stay_connected: $event.detail.checked })
-              "
+              [checked]="s.stayConnected"
+              (ionChange)="stayConnected($event.detail.checked)"
             >
               {{ 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE' | translate }}
             </ion-toggle>
           </ion-item>
+          <!-- What else its page offers there. -->
+          <ng-content />
         </ion-list>
-        <div class="bq-btnline device-buttons">
-          @if (s.connected) {
-            <button
-              type="button"
-              class="device-pill bq-outline-pill bq-outline-pill-key"
-              id="scale.setup.disconnect"
-              (click)="disconnect()"
-            >
-              {{ 'DISCONNECT' | translate }}
-            </button>
-          } @else {
-            <button
-              type="button"
-              class="device-pill bq-outline-pill bq-outline-pill-key"
-              id="scale.setup.connect"
-              [attr.aria-disabled]="s.searching ? 'true' : null"
-              (click)="connect()"
-            >
-              {{ s.blocked?.button ?? 'CONNECT' | translate }}
-            </button>
-          }
-          <button
-            type="button"
-            class="device-pill bq-outline-pill bq-outline-pill-key"
-            aria-haspopup="dialog"
-            (click)="switchDevice()"
-          >
-            {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
-          </button>
-          @if (s.blocked?.settingsToo && access.settingsReachable()) {
-            <button
-              type="button"
-              class="bq-textlink"
-              id="scale.setup.openSettings"
-              (click)="openSettings()"
-            >
-              {{ 'SCAN_OPEN_SETTINGS' | translate }}
-            </button>
-          }
-        </div>
-        <!-- Only one scale is connected at a time. -->
-        @if (!s.alone && !s.connected) {
-          <app-button-hint
-            class="note connect-note"
-            button="scale.setup.connect"
-            [text]="'SCALE_ROLE.CONNECT_ONLY_ONE' | translate"
-          />
-        }
       </app-section-card>
-      @if (s.connected) {
-        <app-section-card>
-          <app-live-weight />
+
+      @if (!s.alone) {
+        <app-section-card
+          icon="settings-outline"
+          [heading]="'DEVICES.SECTION.ONLY_THIS_SCALE' | translate"
+        >
+          <ion-list class="bq-rows" inset>
+            <app-scale-values [scaleId]="s.id" [scrolling]="scrolling()" />
+          </ion-list>
         </app-section-card>
       }
-
-      <app-section-card
-        icon="settings-outline"
-        [heading]="'DEVICES.SECTION.EXPERT' | translate"
-      >
-        <ion-list class="bq-rows" inset>
-          <ion-item>
-            <ion-range
-              id="scale.setup.commandDelay"
-              labelPlacement="stacked"
-              [label]="'SMART_SCALE_COMMAND_DELAY' | translate"
-              [rangeLabel]="'SMART_SCALE_COMMAND_DELAY' | translate"
-              rangeUnit="ms"
-              [disabled]="scrolling()"
-              min="50"
-              max="1000"
-              step="1"
-              snaps="true"
-              #commandDelayRange="bqRange"
-              [appSaveOnRelease]="s.values.commandDelay"
-              (released)="changeValues({ command_delay: $event })"
-            >
-              <span slot="end" class="bq-figure" aria-hidden="true"
-                >{{ commandDelayRange.shown() }}<small> ms</small></span
-              >
-            </ion-range>
-          </ion-item>
-          @if (s.acaia) {
-            <ion-item>
-              <app-choice-row
-                controlId="scale.setup.acaiaConnectionMode"
-                [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
-                [valueLabel]="acaiaModeLabel() | translate"
-                [description]="
-                  'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate
-                "
-                (opened)="chooseAcaiaMode()"
-              />
-            </ion-item>
-            @if (s.acaiaHeartbeatShown) {
-              <ion-item>
-                <ion-range
-                  id="scale.setup.acaiaHeartbeat"
-                  labelPlacement="stacked"
-                  [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-                  [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-                  rangeUnit="ms"
-                  [disabled]="scrolling()"
-                  min="200"
-                  max="1000"
-                  step="1"
-                  snaps="true"
-                  #acaiaHeartbeatRange="bqRange"
-                  [appSaveOnRelease]="s.values.acaiaHeartbeat"
-                  (released)="changeValues({ acaia_heartbeat: $event })"
-                >
-                  <span slot="end" class="bq-figure" aria-hidden="true"
-                    >{{ acaiaHeartbeatRange.shown() }}<small> ms</small></span
-                  >
-                </ion-range>
-              </ion-item>
-            }
-          }
-        </ion-list>
-      </app-section-card>
     } @else {
-      <p class="note">{{ 'DEVICES.STATE.NONE' | translate }}</p>
+      <app-section-card>
+        <app-live-weight scaleId="" />
+      </app-section-card>
+      <app-known-devices [kind]="kind" [quiet]="true" />
     }
   `,
 })
 export class ScaleSetupComponent {
-  /** Which of the scales set up, in their order. */
+  /** Which of the scales set up, in their order; none there yet, it offers to connect one. */
   public readonly index = input.required<number>();
+  /** Id of the button for its connection, see `app-device-head`. */
+  public readonly controlId = input('scale.setup.connect');
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
 
   private readonly modalCtrl = inject(ModalController);
   private readonly navCtrl = inject(NavController);
   private readonly translate = inject(TranslateService);
+  private readonly text = appText();
   private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly uiToast = inject(UIToast);
   private readonly announcer = inject(Announcer);
   private readonly deviceState = inject(DeviceState);
   private readonly pane = inject(ProfilePane, { optional: true });
-  private readonly openChoice = openChoice();
   protected readonly editor = new SettingsEditor();
   private readonly devices = inject(DeviceCommands);
   protected readonly access = inject(SearchAccess);
   /** The settings of the phone were opened from here for this scale. */
   private inSettingsFor: string | undefined;
   private readonly actions = new KnownDeviceActions(this.editor);
-  private readonly isIos = inject(Platform).is('ios');
-  private readonly acaiaModes = acaiaModeOptions(this.isIos);
 
+  protected readonly kind = BluetoothTypes.SCALE;
+  protected readonly icon = DEVICE_KIND_ICON[this.kind];
+  private readonly host =
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly setups = computed(() => readSetups(this.editor.settings()));
 
   protected readonly scale = computed(() => {
@@ -356,21 +281,6 @@ export class ScaleSetupComponent {
     const search = connected
       ? undefined
       : this.searchFor(setup.id, connectedId);
-    const battery = connected ? this.deviceState.scale()?.battery() : undefined;
-    const word = this.translate.instant(
-      connected
-        ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-        : (search?.word ?? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED'),
-    ) as string;
-    const line = deviceLine(known.title, known.short, [
-      word,
-      battery === undefined
-        ? undefined
-        : (this.translate.instant('DEVICES.STATE.BATTERY', {
-            percent: battery,
-          }) as string),
-    ]);
-    const values = setupValues(settings, setup.id);
     return {
       id: setup.id,
       role: setup.role,
@@ -378,18 +288,72 @@ export class ScaleSetupComponent {
       roleKey: ROLE_NAME_KEYS[setup.role],
       alone: this.setups().length === 1,
       connected,
-      searching: search?.searching,
-      blocked: search?.blocked,
-      word,
-      line: line.line,
-      // With the words below it, so that the name holds what is shown.
-      said: `${line.said}, ${this.translate.instant('KNOWN_DEVICES.RENAME_OR_FORGET') as string}`,
+      search,
+      wordKey:
+        search?.word ?? DEVICE_STATE_WORD[connected ? 'connected' : 'saved'],
       known,
-      acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id), known.name),
-      acaiaHeartbeatShown: !isAcaiaOpenMode(values.acaiaMode),
-      values,
+      stayConnected: setupValues(settings, setup.id).stayConnected,
     };
   });
+
+  /** What its head says and offers. */
+  protected readonly head = computed(() => {
+    const scale = this.scale();
+    if (!scale) {
+      return {
+        state: 'none',
+        name: this.text('DEVICES.STATE.NONE'),
+        word: '',
+        details: [],
+        first: {
+          label: this.text('CONNECT'),
+          isMain: true,
+          opensDialog: true,
+        },
+        second: '',
+        search: undefined,
+        leavesOther: false,
+      } as const;
+    }
+    const { connected, search, known } = scale;
+    const state = connected ? 'connected' : 'saved';
+    return {
+      state,
+      name: scale.name,
+      search,
+      second: this.text('BLUETOOTH_SWITCH_DEVICE'),
+      word: this.text(scale.wordKey),
+      details: deviceDetails(
+        this.text,
+        known.short,
+        connected ? this.deviceState.scale()?.battery() : undefined,
+      ),
+      first: this.firstKey(connected, search),
+      // Only one scale is connected at a time; "Allow access" and the settings connect none.
+      leavesOther:
+        !scale.alone &&
+        !connected &&
+        (search?.blocked?.action ?? 'search') === 'search',
+    } as const;
+  });
+
+  /** What the one button for the connection does now. */
+  private firstKey(
+    connected: boolean,
+    search: ReturnType<ScaleSetupComponent['searchFor']>,
+  ): DeviceKey {
+    if (connected) {
+      return { label: this.text('DISCONNECT') };
+    }
+    const label =
+      search?.blocked?.button ??
+      (search?.unreachable && 'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN');
+    return {
+      label: this.text(label || 'CONNECT'),
+      isMain: !!label,
+      isBusy: search?.searching,
+    };
+  }
 
   /** How the search for the scale `id` stands, while it is not connected. */
   private searchFor(id: string, connectedId: string) {
@@ -401,23 +365,17 @@ export class ScaleSetupComponent {
     const blocked = problem && this.access.told(problem);
     return {
       searching: search.state === 'searching',
+      unreachable: search.state === 'not-found',
       blocked,
       word: blocked?.word ?? SEARCH_KEYS[search.state],
     };
   }
 
-  protected readonly acaiaModeLabel = computed(() =>
-    choiceLabel(
-      this.acaiaModes,
-      effectiveAcaiaMode(this.scale()?.values.acaiaMode, this.isIos),
-    ),
-  );
-
   public constructor() {
     this.access.returned.pipe(takeUntilDestroyed()).subscribe(() => {
       const id = this.inSettingsFor;
       this.inSettingsFor = undefined;
-      const before = this.scale()?.id === id && this.scale()?.blocked;
+      const before = this.scale()?.id === id && this.scale()?.search?.blocked;
       if (id !== undefined && before) {
         void this.devices
           .resumeScaleSearch(id)
@@ -428,7 +386,7 @@ export class ScaleSetupComponent {
     let before: 'searching' | 'other' = 'other';
     effect(() => {
       const scale = this.scale();
-      const now = scale?.searching ? 'searching' : 'other';
+      const now = scale?.search?.searching ? 'searching' : 'other';
       untracked(() => {
         if (before === 'searching' && now !== 'searching' && scale) {
           // As the connection message names it; the page shows the stored name.
@@ -437,7 +395,7 @@ export class ScaleSetupComponent {
             scale.id,
             this.deviceState.scale(),
           );
-          this.announcer.announce(`${name}, ${scale.word}`);
+          this.say(name, scale.wordKey);
         }
         before = now;
       });
@@ -488,27 +446,33 @@ export class ScaleSetupComponent {
     }
   }
 
-  /** Resolves whether the values were stored. */
-  protected async changeValues(values: ScaleValues): Promise<boolean> {
-    const scale = this.scale();
-    if (!scale) {
-      return false;
+  protected async stayConnected(on: boolean): Promise<void> {
+    const id = this.scale()?.id;
+    if (id) {
+      await this.editor.change((current) =>
+        scaleValuesPatch(current, id, { stay_connected: on }),
+      );
     }
-    return this.editor.change((current) =>
-      scaleValuesPatch(current, scale.id, values),
-    );
   }
 
   /**
-   * A search of its own; while it runs a second one is not started. Where the
-   * search cannot run, first what helps.
+   * Disconnects it, or connects it with a search of its own; while that runs a second one is
+   * not started. Where the search cannot run, first what helps.
    */
-  protected connect(): void {
+  protected act(): void {
     const scale = this.scale();
-    if (!scale || scale.searching) {
+    if (!scale) {
+      void this.devices.connect(this.kind);
       return;
     }
-    switch (scale.blocked?.action) {
+    if (scale.search?.searching) {
+      return;
+    }
+    if (scale.connected) {
+      void this.disconnect(scale.id);
+      return;
+    }
+    switch (scale.search?.blocked?.action) {
       case 'ask':
         void this.devices
           .allowScaleSearch(scale.id)
@@ -520,6 +484,12 @@ export class ScaleSetupComponent {
       default:
         this.devices.connectScaleNow(scale.id);
     }
+  }
+
+  private say(scaleName: string, wordKey: string): void {
+    this.announcer.announce(
+      this.translate.instant(SAID_KEYS[wordKey], { scaleName }) as string,
+    );
   }
 
   /** No search ran whose end would be spoken. */
@@ -536,10 +506,12 @@ export class ScaleSetupComponent {
     }
   }
 
-  protected async disconnect(): Promise<void> {
+  /** It keeps its role; that it is gone is said here, as no message tells of it. */
+  private async disconnect(id: string): Promise<void> {
+    await this.devices.disconnectScaleNow(id);
     const scale = this.scale();
-    if (scale) {
-      await this.devices.disconnectScaleNow(scale.id);
+    if (scale?.id === id && !scale.connected) {
+      this.say(scale.name, scale.wordKey);
     }
   }
 
@@ -551,52 +523,30 @@ export class ScaleSetupComponent {
   }
 
   /**
-   * The sheet of the scale with renaming and forgetting. Once forgotten,
-   * back to the scale page: this page is gone. On a phone the focus goes to
-   * what the scale page offers then: with the other scale left, adding a
-   * second one; else connecting one.
+   * The sheet of the scale with renaming and forgetting. One of two forgotten,
+   * back to the page of the scale that is left, with the focus on the offer of
+   * another one. The only one forgotten, this page stays and offers to
+   * connect one.
    */
   protected async openSheet(): Promise<void> {
     const scale = this.scale();
-    if (scale) {
-      const focus =
-        this.setups().length > 1
-          ? 'scale.addSecond'
-          : DEVICE_SETTING_ID[BluetoothTypes.SCALE];
-      await this.actions.open(BluetoothTypes.SCALE, scale.known, () => {
-        if (this.pane) {
-          this.pane.back();
-        } else {
-          void this.navCtrl.navigateBack(`${DEVICES_PATH}/waage`, {
-            queryParams: { focus },
-          });
-        }
-      });
-    }
-  }
-
-  /** A connection keeps the mode it began with, so a connected scale connects again. */
-  protected async chooseAcaiaMode(): Promise<void> {
-    const current = effectiveAcaiaMode(
-      this.scale()?.values.acaiaMode,
-      this.isIos,
-    );
-    const mode = await this.openChoice(
-      this.translate.instant('SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE'),
-      this.acaiaModes,
-      current,
-    );
-    if (
-      mode === undefined ||
-      mode === current ||
-      !(await this.changeValues({ acaia_mode: mode }))
-    ) {
+    if (!scale) {
       return;
     }
-    const scale = this.scale();
-    if (scale?.connected) {
-      await this.devices.disconnectScaleNow(scale.id);
-      this.devices.connectScaleNow(scale.id);
-    }
+    await this.actions.open(this.kind, scale.known, () => {
+      if (scale.alone) {
+        focusAfterRender(this.injector, () =>
+          this.host.querySelector<HTMLElement>('.device-connect'),
+        );
+      } else if (this.pane) {
+        // Opened from the search, the list of two did not lie below it.
+        this.pane.close();
+        this.pane.open('waage', 'scale.addSecond');
+      } else {
+        void this.navCtrl.navigateBack(`${DEVICES_PATH}/waage`, {
+          queryParams: { focus: 'scale.addSecond' },
+        });
+      }
+    });
   }
 }

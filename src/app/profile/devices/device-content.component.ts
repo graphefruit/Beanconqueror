@@ -1,7 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 
-import { BluetoothTypes } from '../../../classes/devices/types';
-import { DEVICE_KIND_TITLE, DevicePage } from './devices';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { DevicePage, shownDevicePage } from './devices';
 import { KnownDevicesAllComponent } from './known-devices-all.component';
 import { LiveGraphSettingsComponent } from './live-graph-settings.component';
 import { PressureDeviceComponent } from './pressure-device.component';
@@ -10,18 +16,6 @@ import { ScaleDeviceComponent } from './scale-device.component';
 import { ScaleSetupComponent } from './scale-setup.component';
 import { TemperatureDeviceComponent } from './temperature-device.component';
 
-/** The title of each page below the devices group, a translation key. */
-export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
-  waage: DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
-  'waage-1': DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
-  'waage-2': DEVICE_KIND_TITLE[BluetoothTypes.SCALE],
-  drucksensor: DEVICE_KIND_TITLE[BluetoothTypes.PRESSURE],
-  thermometer: DEVICE_KIND_TITLE[BluetoothTypes.TEMPERATURE],
-  refraktometer: DEVICE_KIND_TITLE[BluetoothTypes.TDS],
-  'bekannte-geraete': 'DEVICES.KNOWN',
-  'live-graph': 'DEVICES.LIVE_GRAPH',
-};
-
 /**
  * The content of a page below the devices group: on a page of its own on a
  * phone, beside the hub on a wide tablet.
@@ -29,6 +23,16 @@ export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
 @Component({
   selector: 'app-device-content',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    /* 14 to the first card, as below the head of a device. */
+    :host(:not(:has(app-device-head))) {
+      padding-block-start: calc(var(--bq-space-1) / 2);
+    }
+  `,
   imports: [
     ScaleDeviceComponent,
     ScaleSetupComponent,
@@ -39,7 +43,7 @@ export const DEVICE_PAGE_TITLES: Readonly<Record<DevicePage, string>> = {
     LiveGraphSettingsComponent,
   ],
   template: `
-    @switch (page()) {
+    @switch (shown()) {
       @case ('waage') {
         <app-scale-device [scrolling]="scrolling()" />
       }
@@ -71,4 +75,9 @@ export class DeviceContentComponent {
   public readonly page = input.required<DevicePage>();
   /** Sliders take no touch while the page scrolls. */
   public readonly scrolling = input(false);
+
+  private readonly settings = inject(SettingsStore).settings;
+  protected readonly shown = computed(() =>
+    shownDevicePage(this.page(), this.settings()),
+  );
 }
