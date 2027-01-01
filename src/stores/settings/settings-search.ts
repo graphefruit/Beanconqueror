@@ -83,7 +83,7 @@ export function translated(
 
 /**
  * Text as the search compares it: NFKC (full width becomes half width), lower
- * case, without accents, ß as ss and katakana as hiragana.
+ * case, without accents and soft hyphens, ß as ss and katakana as hiragana.
  */
 export function normalizeForSearch(text: string): string {
   return text
@@ -93,7 +93,7 @@ export function normalizeForSearch(text: string): string {
       String.fromCharCode(kana.charCodeAt(0) - 0x60),
     )
     .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+    .replace(/[\p{M}\u00ad]/gu, '')
     .replace(/ß/g, 'ss');
 }
 
@@ -453,9 +453,11 @@ export function markHits(text: string, query: string): TextPart[] {
   for (const word of words) {
     const found = firstOccurrence(folded, word);
     if (found !== undefined) {
-      source
-        .slice(found.at, found.at + found.length)
-        .forEach((at) => (marked[at] = true));
+      marked.fill(
+        true,
+        source[found.at],
+        source[found.at + found.length - 1] + 1,
+      );
     }
   }
   const parts: TextPart[] = [];
