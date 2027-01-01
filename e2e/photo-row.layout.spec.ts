@@ -18,18 +18,19 @@ const MIN_TARGET = 44;
 
 const PHOTO_COUNT = 5;
 
-/** Opens the form of a grinder with five photos: its card on the grinder page, then Edit. */
+/** Opens the form of a grinder with so many photos: its card on the grinder page, then Edit. */
 async function openFormWithPhotos(
   page: Page,
   baseURL: string | undefined,
   appLanguage: string,
+  count = PHOTO_COUNT,
 ) {
   const data = createMillDataSet();
   data.SETTINGS[0].language = appLanguage;
   const mill = data.MILL.find((entry) => entry.name === MILLS.electric)!;
   // Each photo its own address: the row tells photos apart by it.
   mill.attachments = Array.from(
-    { length: PHOTO_COUNT },
+    { length: count },
     (_, index) =>
       `${baseURL}/assets/img/water-presets/empirical-water-spring.png?${index}`,
   );
@@ -58,7 +59,7 @@ async function openFormWithPhotos(
     if ((await modal.count()) === 0) {
       await edit.click();
     }
-    await expect(row.getByRole('button')).toHaveCount(PHOTO_COUNT + 1, {
+    await expect(row.getByRole('button')).toHaveCount(count + 1, {
       timeout: 3000,
     });
   }).toPass({ timeout: 20_000 });
@@ -111,6 +112,39 @@ test('the photo row wraps, keeps every photo and the add tile on the screen and 
   expect(overlapping).toEqual([]);
   // Five photos and the tile do not fit in one line at 320 px.
   expect(new Set(placed.map((box) => box.top)).size).toBeGreaterThan(1);
+});
+
+test('without a photo the key to add one takes the row above the field, and both stay whole', async ({
+  page,
+  baseURL,
+  appLanguage,
+}) => {
+  const row = await openFormWithPhotos(page, baseURL, appLanguage, 0);
+  const key = row.getByRole('button');
+  /* eslint-disable playwright/no-raw-locators -- layout checks measure without the texts */
+  const field = page.locator('#mill-form-model');
+  const section = page.locator('app-mill-form .bq-form-section').first();
+  /* eslint-enable playwright/no-raw-locators */
+
+  const [keyBox] = await boxes(key);
+  const [fieldBox] = await boxes(field);
+  const [card] = await boxes(section);
+  expect(keyBox.bottom).toBeLessThan(fieldBox.top);
+  expect(keyBox.left).toBeCloseTo(fieldBox.left, 0);
+  expect(keyBox.right).toBeCloseTo(fieldBox.right, 0);
+  for (const [box, part] of [
+    [keyBox, key],
+    [fieldBox, field],
+  ] as const) {
+    expect(box.left).toBeGreaterThan(card.left);
+    expect(box.right).toBeLessThan(card.right);
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(MIN_TARGET);
+    const { scrollWidth, clientWidth } = await part.evaluate((element) => ({
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+    }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  }
 });
 
 test('a photo opened in full keeps its buttons on the screen', async ({

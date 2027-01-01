@@ -60,6 +60,21 @@ p {
   color: var(--bq-text-secondary);
 }
 
+// The line and the room that it can need lie on each other.
+.below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lines:first-child,
+.room {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
 .part {
   display: inline-block;
   max-width: 100%;

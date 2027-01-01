@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Bir isim ekleyin",
             "NOTES": "Bu öğütücü hakkında notlar ekleyin"
         }
     },
@@ -1743,5 +1742,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "Uygulama, tam hedef ağırlığa ulaşıldığında durmak yerine, akış sonrasında damlamaya devam eden kahveyi hesaba katarak biraz daha erken durdurma yapar. Bu ön süreli durdurma her shot'ta otomatik olarak öğrenilir: Örneğin 36g ayarlanır; ilk shot 38g, sonrakiler ~37g verir ve zamanla tam 36g'a oturur."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Bir isim ekleyin"
 }

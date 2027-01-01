@@ -185,11 +185,11 @@ describe('MillBurrsComponent', () => {
       'Original, 0 brews',
       'SSP, installed, 3 brews',
     ]);
+    expect(texts('button.head .name')).toEqual(['Original', 'SSP']);
+    // The word alone says which are in: no dot, no colour.
     expect(
-      texts('button.head .title').map((text) => text.replace(/\s+/g, ' ')),
-    ).toEqual(['Original', 'SSP · installed']);
-    expect(texts('button.head .tag')).toEqual(['· installed']);
-    expect(texts('button.head .sub')).toEqual(['0 brews', '3 brews']);
+      texts('button.head .sub').map((text) => text.replace(/\s+/g, ' ')),
+    ).toEqual(['0 brews', 'installed · 3 brews']);
     expect(element().textContent).not.toContain('Clicks');
     expect(element().querySelectorAll('.body').length).toBe(0);
     heads()[0].click();

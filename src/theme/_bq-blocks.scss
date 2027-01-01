@@ -1308,6 +1308,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     margin: 0 calc(-1 * var(--bq-section-pad));
     border-block-start: 1px solid var(--bq-card-line);
 
+    ion-item {
+      --min-height: var(--bq-row-height);
+    }
+
     > :not(ion-item, ion-radio-group) + app-choice-row {
       border-block-start: 1px solid var(--bq-card-line);
     }
@@ -2097,9 +2101,16 @@ $bq-page: ':where(.bq-page):is(html *)';
         font-weight: 400;
       }
 
+      // 12 above and below the words, 2 between name and hint.
       &.bq-choice-rows {
         ion-item {
-          --min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-1));
+          --min-height: calc(var(--bq-row-height) - 2 * var(--bq-space-3));
+          --padding-top: var(--bq-space-3);
+          --padding-bottom: var(--bq-space-3);
+        }
+
+        .hint {
+          margin-block-start: calc(var(--bq-space-1) / 2);
         }
 
         .label {
@@ -2230,6 +2241,21 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-content {
       --padding-start: 0;
       --padding-end: 0;
+    }
+  }
+
+  // Alone on its page the list keeps the edge of any page (app.scss), which looks for it
+  // right below the page.
+  @media (min-width: 768px) {
+    .bq-split--list > .bq-split-list:has(ion-header) {
+      ion-header {
+        --bq-head-inset: var(--bq-content-inset, 2.5%);
+      }
+
+      ion-content {
+        --padding-start: var(--bq-content-inset, 2.5%);
+        --padding-end: var(--bq-content-inset, 2.5%);
+      }
     }
   }
 

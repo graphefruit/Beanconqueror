@@ -618,7 +618,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Füge einen Namen hinzu",
             "NOTES": "Füge Notizen zu deiner Mühle hinzu"
         }
     },
@@ -2919,10 +2918,6 @@
     "GRAPH_DELETE_SHEET_DELETE_FEW": "Trotzdem löschen",
     "GRAPH_DELETE_SHEET_DELETE_MANY": "Trotzdem löschen",
     "GRAPH_DELETE_SHEET_DELETE_OTHER": "Trotzdem löschen",
-    "MILL_GRIND_DIAL_TITLE": "Mahlgrad",
-    "MILL_GRIND_DIAL_SCALE": "Mahlgrad-Skala",
-    "MILL_GRIND_FINER": "Feiner",
-    "MILL_GRIND_COARSER": "Gröber",
     "MILL_SEARCH": "Mühlen durchsuchen",
     "MILL_SEARCH_NONE": "Keine Mühle zu „{{query}}“.",
     "SEARCH_HITS_ONE": "{{count}} Treffer",
@@ -3117,7 +3112,7 @@
     "MILL_SCALE_TICKS": "Striche je Zahl",
     "MILL_SCALE_TEXT_NOTE": "Der Mahlgrad bleibt freier Text, wie bisher.",
     "MILL_SCALE_INFO_BUTTON": "Mehr zur Mahlgrad-Skala",
-    "MILL_SCALE_INFO": "Kleiner ist immer feiner. Zahl: eine Skala mit Zahlen, z. B. Niche 0 bis 50. Klicks: gezählte Klicks, z. B. Comandante. Stellen: Umdrehung, Zahl und Strich, z. B. 2.4.7 an einer 1Zpresso. µm: der Abstand der Mahlscheiben. Freitext: beliebig, wie bisher.",
+    "MILL_SCALE_INFO": "Kleiner ist immer feiner. Zahl: eine Skala mit Zahlen, z. B. Niche 0 bis 50. Klicks: gezählte Klicks, z. B. Comandante. Stellen: Umdrehung, Zahl und Strich, z. B. 2.4.7 an einer 1Zpresso. µm: der Abstand der Mahlscheiben. Freitext: beliebig, wie bisher.",
     "MILL_SCALE_PREVIEW": "Vorschau beim Brühen",
     "MILL_SCALE_OLD_VALUES_ONE": "1 alter Wert",
     "MILL_SCALE_OLD_VALUES_TWO": "{{count}} alte Werte",
@@ -3134,7 +3129,7 @@
     "MILL_SCALE_UNFITTING_TWO": "passen nicht",
     "MILL_SCALE_UNFITTING_FEW": "passen nicht",
     "MILL_SCALE_UNFITTING_MANY": "passen nicht",
-    "MILL_SCALE_UNFIT": "z. B. {{examples}}",
+    "MILL_SCALE_UNFIT": "z. B. {{examples}}",
     "MILL_SCALE_UNFIT_EXAMPLE": "„{{text}}“ {{count}}×",
     "MILL_SCALE_EXAMPLE": "Beispiel: {{example}}",
     "MILL_SCALE_EXAMPLE_MODEL": "Beispiel aus dem Modell {{model}}: {{example}}",
@@ -3177,7 +3172,7 @@
     "MILL_TIMER": "Mahl-Timer",
     "MILL_MORE_FIELDS": "Weitere Felder",
     "MILL_BURRS": "Mahlscheiben",
-    "MILL_BURRS_INTRO": "Mahlscheiben gewechselt oder umgebaut, z. B. Red Clix? Lege sie hier an; jede hat ihre eigene Statistik und Vorbelegung. Die Skala gilt für die ganze Mühle.",
+    "MILL_BURRS_INTRO": "Mahlscheiben gewechselt oder umgebaut, z. B. Red Clix? Lege sie hier an; jede hat ihre eigene Statistik und Vorbelegung. Die Skala gilt für die ganze Mühle.",
     "MILL_NOTE": "Notiz",
     "MILL_BURRS_ARCHIVED": "Archiviert ({{count}})",
     "MILL_BURR_ARCHIVED_ROW": "{{label}} (archiviert)",
@@ -5928,5 +5923,10 @@
         "BREW": "Brühung wird übernommen …",
         "BEAN": "Bohne wird geladen …",
         "PHOTOS": "Fotos übernehmen: {{done}} von {{total}}"
-    }
+    },
+    "MILL_FORM_MODEL_SCREEN_READER": "Modell, {{modelName}}",
+    "MILL_FORM_PREVIEW_SCREEN_READER": "Vorschau beim Brühen, Mahlgrad",
+    "MILL_FORM_PREVIEW_VALUE_SCREEN_READER": "Mahlgrad {{grindSize}}",
+    "MILL_SCALE_TEXT_NEW": "Mahlgrad als freier Text. Mit einem Modell stellt sich die Skala von selbst ein.",
+    "MILL_SCALE_TEXT_NEW_OF_MODEL": "Mahlgrad als freier Text."
 }

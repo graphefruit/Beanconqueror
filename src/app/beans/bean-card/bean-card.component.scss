@@ -139,10 +139,16 @@ app-bean-value-groups {
   margin-block-start: var(--bq-space-1);
 }
 
-.after-rows {
+.after-rows,
+.after-values {
   display: block;
   padding-block-start: var(--bq-space-3);
   border-block-start: 1px solid var(--bq-card-line);
+}
+
+// Without the way to the details between them; the rows of a bag keep their own room.
+.after-values {
+  margin-block-start: var(--bq-space-3);
 }
 
 // Here it is an action below the portions, no heading as in a form.

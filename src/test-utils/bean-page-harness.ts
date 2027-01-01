@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController, ModalOptions } from '@ionic/angular';
+import { IonModalToken, ModalController, ModalOptions } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -33,6 +33,9 @@ export class BeanPageHarness {
     .createSpy('showUndoToast')
     .and.resolveTo(false);
 
+  /** The modal around the page; none beside a list. To be set before it opens. */
+  public hostModal: HTMLIonModalElement | null = null;
+
   public async setUp(values: Record<string, unknown[]>): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
@@ -50,6 +53,7 @@ export class BeanPageHarness {
           },
         },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        { provide: IonModalToken, useFactory: () => this.hostModal },
         { provide: RoastOpener, useValue: { edit: this.roastEdit } },
         // Provided by the page; here also for its parts on their own.
         OriginSuggestions,

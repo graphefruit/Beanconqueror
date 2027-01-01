@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Legg til et navn",
             "NOTES": "Legg til merknader om denne kvernen"
         }
     },
@@ -1744,5 +1743,6 @@
     },
     "PREPARATION_LIST_DATE": "D.\u00a0MMM",
     "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
-    "STATISTIC_AXIS_DAY": "D."
+    "STATISTIC_AXIS_DAY": "D.",
+    "FORM_NAME_PLACEHOLDER": "Legg til et navn"
 }

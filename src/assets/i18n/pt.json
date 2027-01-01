@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Adicionar um nome",
             "NOTES": "Adicione notas sobre este moedor"
         }
     },
@@ -1743,5 +1742,6 @@
         "PREDICTIVE_MODE_TOOLTIP": "Em vez de disparar exatamente no peso desejado, o aplicativo dispara um pouco antes para compensar o gotejamento. O tempo de antecedência é aprendido automaticamente a cada extração — configurado para 36g, a primeira extração entrega 38g, a próxima extração cerca de 37g, convergindo para 36g."
     },
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "Adicionar um nome"
 }

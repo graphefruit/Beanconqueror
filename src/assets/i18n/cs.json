@@ -383,7 +383,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "Přidejte název",
             "NOTES": "Přidat poznámky k mlýnku"
         }
     },
@@ -1744,5 +1743,6 @@
     },
     "PREPARATION_LIST_DATE": "D.\u00a0MMM",
     "PREPARATION_LIST_DATE_YEAR": "D.\u00a0MMM YYYY",
-    "STATISTIC_AXIS_DAY": "D."
+    "STATISTIC_AXIS_DAY": "D.",
+    "FORM_NAME_PLACEHOLDER": "Přidejte název"
 }

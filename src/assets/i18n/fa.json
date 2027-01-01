@@ -412,7 +412,6 @@
     },
     "MILL": {
         "PLACE_HOLDER": {
-            "NAME": "نام را وارد کنید",
             "NOTES": "یادداشت‌های مربوط به این آسیاب را وارد کنید"
         }
     },
@@ -1871,5 +1870,6 @@
     "CALENDAR_GREGORIAN": "میلادی",
     "CALENDAR_PERSIAN": "هجری شمسی",
     "PREPARATION_LIST_DATE": "D\u00a0MMM",
-    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY"
+    "PREPARATION_LIST_DATE_YEAR": "D\u00a0MMM YYYY",
+    "FORM_NAME_PLACEHOLDER": "نام را وارد کنید"
 }

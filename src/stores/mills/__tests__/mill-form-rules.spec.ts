@@ -8,6 +8,7 @@ import {
   scaleForKind,
   scaleSummary,
   takenModel,
+  unfitGrindText,
   withModel,
   withoutBurr,
 } from '../mill-form-rules';
@@ -45,6 +46,14 @@ function burr(uuid: string, fields: Partial<IMillBurr> = {}): IMillBurr {
 }
 
 describe('mill form rules', () => {
+  it('writes an old number with the decimal sign of the language, and leaves other texts', () => {
+    expect(unfitGrindText('24.5', 'de')).toBe('24,5');
+    expect(unfitGrindText('24,5', 'en')).toBe('24.5');
+    for (const text of ['24', '24 fein', '2.4.7', '24.5 fein']) {
+      expect(unfitGrindText(text, 'de')).toBe(text);
+    }
+  });
+
   describe('millDraft', () => {
     it('starts a new grinder with free text and neither speed nor timer', () => {
       expect(millDraft(undefined)).toEqual({
