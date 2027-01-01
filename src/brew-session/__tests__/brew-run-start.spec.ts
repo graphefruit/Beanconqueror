@@ -108,12 +108,13 @@ describe('A brew session that starts', () => {
       },
       params: { selectedMode },
     });
-  /** It weighs the brew itself, and has no profile chosen. */
-  const connectMeticulous = () =>
+  /** It weighs the brew itself. Without a profile somebody starts it there. */
+  const connectMeticulous = (params: object = {}) =>
     hand.connectMachine({
       type: METICULOUS,
       connected: true,
       driver: { isConnected: () => !isAway },
+      params,
     });
   const phase = () => hand.run.state().phase;
   /** Something lies on it, which the start takes off. */
@@ -289,6 +290,24 @@ describe('A brew session that starts', () => {
       ]);
     });
 
+    it('waits for the shot of a machine at once, which can begin there before that would be over', async () => {
+      delayed({ bluetooth_scale_tare_on_start_timer: false });
+      connectSanremo(SanremoYOUMode.LISTENING);
+      void hand.run.start('button');
+      await advance();
+      expect(phase()).toBe('waiting');
+      expect(hand.run.busy()).toBeNull();
+    });
+
+    it('counts that down where such a machine is away, as nobody waits for it', async () => {
+      delayed({ bluetooth_scale_tare_on_start_timer: false });
+      connectMeticulous();
+      isAway = true;
+      void hand.run.start('button');
+      await advance(1000);
+      expect(hand.run.busy()?.why).toBe('delay');
+    });
+
     it('begins once that is over, not only once the message about it has gone', async () => {
       delayed();
       message = { comes: 200, goes: 300 };
@@ -312,7 +331,7 @@ describe('A brew session that starts', () => {
     it('goes without a machine that has gone by its end', async () => {
       // One that weighs the brew, which only a scale can do in its place.
       delayed({ bluetooth_scale_tare_on_start_timer: false });
-      connectMeticulous();
+      connectMeticulous({ chosenProfileId: 'a profile' });
       hand.connect(scale);
       expect(hand.run.sources().weight).toBe('machine');
 
@@ -321,7 +340,7 @@ describe('A brew session that starts', () => {
       isAway = true;
       await advance(1000);
       expect(hand.run.sources().weight).toBe('scale');
-      expect(phase()).toBe('waiting');
+      expect(phase()).toBe('running');
     });
   });
 

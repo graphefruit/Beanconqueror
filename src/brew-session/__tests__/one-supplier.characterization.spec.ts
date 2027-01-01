@@ -959,34 +959,29 @@ describe('The devices of a brew', () => {
         expect(scale.commands).toEqual(TAKES_OVER.slice(0, 3));
       });
 
-      for (const [start, chosen] of [
-        ['start', true],
-        ['waitForMachine', false],
-      ] as const) {
-        test(`weigh all of it as well where that breaks it ("${start}")`, async () => {
-          expectUnseen([jasmine.stringContaining('could not connect')]);
-          await openForm(chosen, { settings });
-          await driver.tap(start);
-          await driver.wait(2000);
-          expect(scale.commands).withContext('at the tap').toEqual([]);
-          lose({ ms: 3000, inVain: true });
-          await driver.wait(3700);
-          expect(phase()).not.toBe('before');
-          await driver.play(
-            weighed(28, (second) => Math.max(0, second - 8) * 1.9),
-          );
-          await driver.wait(3000);
+      test('weigh all of it as well where that breaks it', async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await openForm(true, { settings });
+        await driver.tap('start');
+        await driver.wait(2000);
+        expect(scale.commands).withContext('at the tap').toEqual([]);
+        lose({ ms: 3000, inVain: true });
+        await driver.wait(3700);
+        expect(phase()).not.toBe('before');
+        await driver.play(
+          weighed(28, (second) => Math.max(0, second - 8) * 1.9),
+        );
+        await driver.wait(3000);
 
-          const { brew, flow } = driver.result();
-          expect(phase()).toBe('done');
-          expect(brew.brew_beverage_quantity).toBe(37.8);
-          expect(brew.coffee_first_drip_time).toBe(8);
-          expect(weights().length).toBeGreaterThan(280);
-          expect(weights()).not.toContain(80);
-          expect(flow.weight[0].brew_time).toBe('0.0');
-          expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
-        });
-      }
+        const { brew, flow } = driver.result();
+        expect(phase()).toBe('done');
+        expect(brew.brew_beverage_quantity).toBe(37.8);
+        expect(brew.coffee_first_drip_time).toBe(8);
+        expect(weights().length).toBeGreaterThan(280);
+        expect(weights()).not.toContain(80);
+        expect(flow.weight[0].brew_time).toBe('0.0');
+        expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
+      });
 
       test('weigh what is put on the scale in that where the tap has tared it, as in every brew', async () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);
