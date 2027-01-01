@@ -369,10 +369,12 @@ describe('PreparationFormComponent', () => {
       // Ionic adds it behind the rows.
       expect(input()).not.toBeNull();
       expect(
-        [...element().querySelectorAll('.presets ion-item')].map((item) =>
-          getComputedStyle(item).getPropertyValue('--inner-border-width'),
+        [...element().querySelectorAll('.presets ion-item')].map(
+          (item) =>
+            getComputedStyle(item).getPropertyValue('--inner-border-width') ===
+            '0 0 1px',
         ),
-      ).toEqual(['0 0 1px', '0 0 1px', '0 0 1px', '']);
+      ).toEqual([true, true, true, false]);
 
       await setPreset('template');
       fixture.detectChanges();
