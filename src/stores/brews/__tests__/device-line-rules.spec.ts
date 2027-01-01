@@ -252,7 +252,6 @@ describe('the devices of a brew', () => {
       expect(cells(facts)).toEqual([
         'weight: Meticulous verbunden',
         'pressure: Meticulous verbunden',
-        'temperature: Combustion verbunden',
       ]);
       expect(warnings(facts)).toEqual([]);
       // Beans are weighed on the scale all the same.
@@ -260,7 +259,7 @@ describe('the devices of a brew', () => {
         'Meticulous · Maschine · ● verbunden · misst Gewicht und Druck',
         'Bookoo Themis · Waage · ● verbunden · Gewicht kommt von der Meticulous · onScale',
         'Popsicle · Drucksensor · ● verbunden · Druck kommt von der Meticulous',
-        'Combustion · Thermometer · ● verbunden · temperature',
+        'Combustion · Thermometer · ● verbunden · Neben der Meticulous misst kein Thermometer',
       ]);
     });
 
@@ -488,16 +487,14 @@ describe('the devices of a brew', () => {
       );
     });
 
-    it('wait for a thermometer where the machine knows only the first temperature', () => {
+    it('wait for no thermometer where the machine knows the first temperature', () => {
       expect(cells(factsOf('MOVE2 scale'))).toEqual([
         'weight: Bookoo Themis verbunden',
         'pressure: Move 2 verbunden',
       ]);
-      expect(warnings(factsOf('MOVE2 scale -thermometer'))).toEqual([
-        ['Thermometer nicht verbunden', 'Erneut versuchen'],
-      ]);
+      expect(warnings(factsOf('MOVE2 scale -thermometer'))).toEqual([]);
       expect(line(factsOf('MOVE2 thermometer'), 'Combustion')).toBe(
-        'Combustion · Thermometer · ● verbunden · temperature',
+        'Combustion · Thermometer · ● verbunden · Temperatur kommt von der Move 2, einmal beim Start gelesen',
       );
     });
 

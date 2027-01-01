@@ -121,6 +121,26 @@ describe('The parts of a brew', () => {
     expect(triggers()).toEqual({ ...NOTHING_STARTS, machine: true });
   });
 
+  it('are started by the scale in the place of a machine that is away, however that shows', () => {
+    hand.set({ bluetooth_scale_listening_threshold_active: true });
+    hand.connect(new FakeScale());
+    const machine = { type: SANREMO_YOU, driver: {} };
+    hand.connectMachine({ ...machine, connected: true });
+    expect(triggers().scaleWeight).toBeFalse();
+    expect(hand.run.offers().has('waitForScale')).toBeFalse();
+
+    // It sends nothing any more, which its connection does not say.
+    hand.run.parts.brewSources.machineLost();
+    expect(triggers().scaleWeight).toBeTrue();
+    expect(hand.run.offers().has('waitForScale')).toBeTrue();
+
+    hand.run.parts.brewSources.machineAnswered();
+    expect(triggers().scaleWeight).toBeFalse();
+
+    hand.connectMachine({ ...machine, connected: false });
+    expect(triggers().scaleWeight).toBeTrue();
+  });
+
   it('count every device as there in a browser, which has none', () => {
     hand.run.dispose();
     hand = new SessionByHand({ hasBluetooth: false });

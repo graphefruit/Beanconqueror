@@ -216,7 +216,7 @@ describe('What is measured before a brew', () => {
       standing.temperature({ actual: 88.123, old: 0 });
 
       const { weight, pressure, temperature } = hand.path.latest();
-      expect([weight, pressure, temperature]).toEqual([84, 3, 88.12]);
+      expect([weight, pressure, temperature]).toEqual([84, 3, undefined]);
     });
 
     it('of the sensors with each reading that their links tell', () => {

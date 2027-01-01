@@ -54,12 +54,12 @@ describe('BrewSources', () => {
   });
 
   it('stay also with who joined the recording, once they were told', () => {
-    connect({ machine: MOVE2 });
+    connect({ machine: MOVE2, machineAway: true });
     sources.hold();
     connect({ thermometer: true });
     expect(temperature()).toBe('thermometer');
     sources.follow();
-    connect({ thermometer: false });
+    connect({ thermometer: false, machineAway: false });
     sources.follow();
     // Its machine has a temperature of its own, but only that of the start.
     expect(temperature()).toBe('thermometer');

@@ -242,19 +242,14 @@ describe('The devices of a brew', () => {
       expect(new Set(weights())).toEqual(new Set([12]));
     });
 
-    it('leave a gap as well when they fail again, also a thermometer in place of the first value of a Move 2', async () => {
+    it('leave a gap as well when they fail again', async () => {
       const thermometer = new BleThermometer();
       thermometer.put(60);
       thermometer.switchOff();
-      await openEspresso({
-        machine: new Move2Stub(),
-        scale: undefined,
-        devices: { thermometer },
-      });
+      await openEspresso({ scale: undefined, devices: { thermometer } });
       await driver.press('start');
       await driver.wait(2000);
-      expect(temperatures().length).toBeGreaterThan(8);
-      expect(temperatures()).not.toContain(60);
+      expect(temperatures()).toEqual([]);
 
       thermometer.switchOn();
       await driver.wait(3000);
@@ -268,6 +263,23 @@ describe('The devices of a brew', () => {
       thermometer.switchOn();
       await driver.wait(6000);
       expect(temperatures().at(-1)).toBe(60);
+    });
+
+    it('never cover the temperature that a Move 2 has told as its shot began', async () => {
+      const thermometer = new BleThermometer();
+      thermometer.put(60);
+      thermometer.switchOff();
+      await openEspresso({
+        machine: new Move2Stub(),
+        scale: undefined,
+        devices: { thermometer },
+      });
+      await driver.press('start');
+      await driver.wait(2000);
+      thermometer.switchOn();
+      await driver.wait(3000);
+      expect(temperatures().length).toBeGreaterThan(8);
+      expect(temperatures()).not.toContain(60);
     });
 
     it('count for nothing where they are a machine', async () => {
