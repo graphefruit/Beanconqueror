@@ -547,6 +547,25 @@ describe('bean-freeze-rules', () => {
       expect(undo.restore).toEqual(before as IBean);
     });
 
+    it('brings a bag that went back into the group its portions joined since', () => {
+      const portion = (uuid: string) =>
+        stored({
+          config: { uuid } as IBean['config'],
+          packGroupId: 'packs',
+          favourite: true,
+        });
+      const undo = undoFreezeChanges(
+        { before, portions: ['p1', 'p2'] },
+        [portion('p1'), portion('p2')],
+        () => false,
+      );
+      expect(undo.restore).toEqual({
+        ...(before as IBean),
+        packGroupId: 'packs',
+        favourite: true,
+      });
+    });
+
     it('gives back the green bean weight unless changed since', () => {
       const roast = (grams: number) => ({
         ...stored().bean_roast_information,
