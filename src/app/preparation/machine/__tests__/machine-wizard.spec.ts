@@ -1041,7 +1041,9 @@ describe('MachineWizardComponent', () => {
     const times = () =>
       element.textContent.split('PREPARATION_MACHINE_SEARCHING').length - 1;
     expect(times()).toBe(1);
-    expect(element.querySelector('app-busy-mark.logo')).not.toBeNull();
+    expect(
+      element.querySelector('app-busy-mark[data-look=logo]'),
+    ).not.toBeNull();
 
     expect(document.activeElement).toBe(title);
     search.next({ id: 'AA', name: 'MOVE2' });
@@ -1050,7 +1052,7 @@ describe('MachineWizardComponent', () => {
     expect(element.querySelector('app-machine-nearby [role=status]')).toBe(
       status,
     );
-    expect(element.querySelector('app-busy-mark.logo')).toBeNull();
+    expect(element.querySelector('app-busy-mark[data-look=logo]')).toBeNull();
     expect(document.activeElement).toBe(title);
     expect(
       buttonNamed(element, 'PREPARATION_MACHINE_SEARCH_AGAIN'),
