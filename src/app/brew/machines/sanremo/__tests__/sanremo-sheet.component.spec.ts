@@ -355,13 +355,13 @@ describe('SanremoSheetComponent', () => {
       };
 
       expect(await off({ selectedMode: P2 })).toBe(
-        'Aus: P2 läuft vollständig durch.',
+        'Aus heißt: P2 läuft vollständig durch.',
       );
       expect(await off({ selectedMode: MANUAL })).toBe(
-        'Aus: Bezug von Hand stoppen.',
+        'Aus heißt: Du stoppst von Hand.',
       );
       expect(await off({ selectedMode: PLACE, slot: 12 })).toBe(
-        'Aus: Das Profil läuft vollständig durch.',
+        'Aus heißt: Das Profil läuft vollständig durch.',
       );
     });
 

@@ -75,20 +75,18 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
     <ion-content>
       <app-sheet-edge />
       <div class="sr-body">
-        <ion-list class="bq-rows" inset>
+        <div class="times">
           @for (time of times; track time.id) {
-            <ion-item>
-              <div class="time-row">
-                <span class="sr-label" [id]="time.id + '-label'">{{
-                  time.label | translate
-                }}</span>
-                <ion-datetime-button
-                  [attr.data-sr-focus]="$first ? '' : null"
-                  [datetime]="time.id"
-                  [datetimeLabel]="time.id + '-label'"
-                />
-              </div>
-            </ion-item>
+            <div class="time">
+              <span class="name" [id]="time.id + '-label'">{{
+                time.label | translate
+              }}</span>
+              <ion-datetime-button
+                [attr.data-sr-focus]="$first ? '' : null"
+                [datetime]="time.id"
+                [datetimeLabel]="time.id + '-label'"
+              />
+            </div>
             <ion-popover [keepContentsMounted]="true">
               <ng-template>
                 <ion-datetime
@@ -100,7 +98,7 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
               </ng-template>
             </ion-popover>
           }
-        </ion-list>
+        </div>
         <p class="bq-fgroup-title" id="sanremo-window-days">
           {{ 'SANREMO_MACHINE_DAYS' | translate }}
         </p>
@@ -158,7 +156,7 @@ import { closeSrSheet, SR_APPLY } from '../../../sanremo/sr-sheet';
           [disabled]="blank()"
           (click)="save($event.target)"
         >
-          {{ 'SAVE' | translate }}
+          {{ 'MACHINE_PAGE.SAVE_IN_MACHINE' | translate }}
         </ion-button>
       </div>
     </ion-footer>
