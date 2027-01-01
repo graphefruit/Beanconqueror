@@ -67,7 +67,7 @@ type LoadedToggle = HTMLElement & {
 
       &::part(label) {
         margin-block: 0;
-        margin-inline-end: var(--bq-space-3);
+        margin-inline-end: var(--bq-space-2);
       }
     }
 
