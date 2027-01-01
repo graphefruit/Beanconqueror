@@ -22,9 +22,8 @@ import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head
 import { SheetKeysComponent } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { appText } from '../../../services/i18n/app-language';
+import { DEVICE_LABEL_MAX } from '../../../stores/settings/known-device-rules';
 
-/** The longest name of a device; longer ones are cut on saving. */
-const LABEL_MAX = 40;
 const NAMED = 'named';
 
 /**
@@ -67,6 +66,7 @@ const NAMED = 'named';
           label="KNOWN_DEVICES.NAME"
           kind="text"
           [terms]="true"
+          [maxLength]="maxLength"
           data-sr-focus
           [(value)]="typed"
           [warnedBy]="hintId"
@@ -93,6 +93,7 @@ export class GrinderNameSheetComponent {
   /** What it calls itself. */
   public readonly ownName = input.required<string>();
 
+  protected readonly maxLength = DEVICE_LABEL_MAX;
   protected readonly hintId = 'grinder-name-hint';
   protected readonly typed = linkedSignal(() => this.label() || this.ownName());
   protected readonly keys = computed(() => [
@@ -102,7 +103,7 @@ export class GrinderNameSheetComponent {
       isMain: true,
       isAlone: true,
     },
-    { press: 'cancel', text: this.text('CANCEL') },
+    { press: 'cancel', text: this.text('CANCEL'), isQuiet: true },
   ]);
 
   /** Resolves the new name, '' for that of the grinder; undefined where it was closed. */
@@ -123,7 +124,7 @@ export class GrinderNameSheetComponent {
   }
 
   protected save(): void {
-    const name = this.typed().trim().slice(0, LABEL_MAX);
+    const name = this.typed().trim().slice(0, DEVICE_LABEL_MAX);
     void this.hostModal?.dismiss(name === this.ownName() ? '' : name, NAMED);
   }
 

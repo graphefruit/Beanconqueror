@@ -36,6 +36,9 @@ const KINDS = Object.keys(ACTIVE_FIELDS) as KnownDeviceKind[];
 /** Kept per kind; the device in use is never dropped. */
 export const MAX_KNOWN_DEVICES_PER_KIND = 10;
 
+/** The longest name of a device; longer ones are cut on saving. */
+export const DEVICE_LABEL_MAX = 40;
+
 /** A cold start sooner than this after the last connection writes nothing. */
 export const CONNECTED_REFRESH_SECONDS = 10 * 60;
 

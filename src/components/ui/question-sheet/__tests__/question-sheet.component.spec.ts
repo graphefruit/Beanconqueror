@@ -66,9 +66,10 @@ describe('QuestionSheetComponent', () => {
       answers: KEEP.answers.map((one) => ({
         ...one,
         isDanger: one.answer === 'discard',
+        isQuiet: one.answer === 'stay',
       })),
     });
-    expect(looks()).toEqual(['main alone', 'danger alone', 'alone']);
+    expect(looks()).toEqual(['main alone', 'danger alone', 'quiet alone']);
 
     TestBed.resetTestingModule();
     await show(UNSAVED);

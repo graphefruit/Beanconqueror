@@ -21,6 +21,8 @@ export interface SheetKey<Press extends string = string> {
   readonly isMain?: boolean;
   /** Something is lost with it. */
   readonly isDanger?: boolean;
+  /** Without a frame, below the main one: it only leads back. */
+  readonly isQuiet?: boolean;
   /** In a line of its own, as the first of three. */
   readonly isAlone?: boolean;
   /** It has nothing to do yet, as long as something is missing in the sheet. */
@@ -43,6 +45,7 @@ export interface SheetKey<Press extends string = string> {
         type="button"
         [class.main]="key.isMain"
         [class.danger]="key.isDanger"
+        [class.quiet]="key.isQuiet"
         [class.alone]="key.isAlone"
         [attr.aria-label]="key.said"
         [attr.aria-disabled]="key.isWaiting || null"

@@ -71,6 +71,11 @@ describe('GrinderNameSheetComponent', () => {
     });
   }
 
+  it('takes no more signs than it stores', async () => {
+    await show('Desk');
+    expect(field().maxLength).toBe(40);
+  });
+
   it('gives back nothing on Cancel', async () => {
     await show('Desk');
     press('CANCEL');

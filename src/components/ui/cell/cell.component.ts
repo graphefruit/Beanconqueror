@@ -87,6 +87,8 @@ export class CellComponent {
   public readonly literal = input(false);
   /** Names and terms: a sentence with its capitals, but the phone neither corrects nor marks a word. */
   public readonly terms = input(false);
+  /** The most signs that can be typed. */
+  public readonly maxLength = input<number>();
   /** What the empty field shows, where "–" does not say enough. */
   public readonly placeholder = input(NO_VALUE);
   /** Shown after a value, e.g. "g". */
