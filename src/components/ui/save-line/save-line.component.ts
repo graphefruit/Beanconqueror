@@ -59,6 +59,9 @@ import { HeldKeyDirective } from '../../../directive/held-key.directive';
 
     :host(.detail) ion-button {
       --border-radius: var(--bq-radius-pill);
+      /* Higher than 48 only where large text needs it. */
+      --padding-top: calc(var(--bq-space-1) * 1.5 + 0.23em);
+      --padding-bottom: calc(var(--bq-space-1) * 1.5 + 0.23em);
       max-width: 30rem;
       min-height: var(--bq-space-12);
       margin: 0;
@@ -73,6 +76,12 @@ import { HeldKeyDirective } from '../../../directive/held-key.directive';
       flex-wrap: wrap;
       gap: var(--bq-space-2);
       padding-inline: max(var(--bq-space-4), calc(50% - 15rem));
+    }
+
+    /* So narrow an edge that both stay half as wide at 320. */
+    :host(.detail.two) ion-button {
+      --padding-start: calc(var(--bq-space-1) * 2.5);
+      --padding-end: calc(var(--bq-space-1) * 2.5);
     }
 
     /* The quiet edge of an outline, not the ink of its words. */
