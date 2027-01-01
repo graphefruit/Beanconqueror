@@ -1,14 +1,12 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { bagOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FlavorListComponent } from '../../../components/ui/flavor-list/flavor-list.component';
+import { RoastSwatchComponent } from '../../../components/ui/roast-swatch/roast-swatch.component';
 import { BeanValueGroup } from './bean-card-texts';
-import { RoastSwatchComponent } from './roast-swatch.component';
 
 /**
  * The values of a bean card in the detailed view by subject: the name of each at the start,
@@ -85,6 +83,8 @@ import { RoastSwatchComponent } from './roast-swatch.component';
 
     .bq-figure {
       font-size: var(--bq-type-value);
+      /* The price of a kilogram moves below the cost where there is no room. */
+      white-space: normal;
     }
 
     .single {
@@ -134,7 +134,15 @@ import { RoastSwatchComponent } from './roast-swatch.component';
                   <!-- prettier-ignore -->
                   <span class="bq-figure">{{ figure.number }}@if (figure.unit) {<small>&#160;{{ figure.unit }}</small>}</span>
                 } @else {
-                  {{ cell.shown }}
+                  <span
+                    [attr.aria-hidden]="
+                      cell.spoken !== cell.shown ? 'true' : null
+                    "
+                    >{{ cell.shown }}</span
+                  >
+                  @if (cell.spoken !== cell.shown) {
+                    <span class="visually-hidden">{{ cell.spoken }}</span>
+                  }
                 }
               </dd>
             </div>
@@ -146,8 +154,4 @@ import { RoastSwatchComponent } from './roast-swatch.component';
 })
 export class BeanValueGroupsComponent {
   public readonly groups = input.required<readonly BeanValueGroup[]>();
-
-  public constructor() {
-    addIcons({ bagOutline });
-  }
 }

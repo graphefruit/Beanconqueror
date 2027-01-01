@@ -243,6 +243,11 @@
 
 .piece {
   white-space: nowrap;
+
+  // One value per line at large text: a long unit moves below its number.
+  :host(.list) & {
+    white-space: normal;
+  }
 }
 
 // The sign between the two values of a pair, as a unit.

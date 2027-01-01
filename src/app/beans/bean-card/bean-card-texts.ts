@@ -7,7 +7,7 @@ import { BeanCardKey } from '../../../stores/beans/bean-field-rows-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
-import { amountText, figureText } from '../../../stores/core/value-text';
+import { figureText } from '../../../stores/core/value-text';
 import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 
 /** What is left of a bag as its card and the head of its details show it. */
@@ -40,42 +40,57 @@ export interface BeanRestInput {
   readonly remaining: BeanRemaining;
   /** Compact: only what is left, not of how much. */
   readonly compact: boolean;
-  /** The grams left of each portion of a bag; one portion is a bag of its own. */
-  readonly portions?: readonly number[];
+  /** The grams left of each portion of a bag, undefined without a weight; one portion is a bag of its own. */
+  readonly portions?: readonly (number | undefined)[];
   /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
   readonly brewsLeft?: number;
   /** A frozen bean or bag. */
   readonly frozen?: boolean;
+  /** An archived bag: its portions are only counted. */
+  readonly archived?: boolean;
   readonly language: string;
   readonly t: AppText;
 }
 
 /**
  * The portions of a bag: what is left of them all, "180 g in 3 Portionen", and a piece of
- * the bar for each; "3 Portionen" where none has a weight.
+ * the bar for each; "0 g in 3 Portionen · leer" once used up; "3 Portionen" where none has
+ * a weight, and of archived ones, whose rest no longer counts.
  */
 function portionsRestLine(
   input: BeanRestInput,
-  portions: readonly number[],
+  portions: readonly (number | undefined)[],
 ): BeanRestLine {
   const { language, t } = input;
   const count = portions.length;
-  const grams =
-    Math.round(portions.reduce((sum, portion) => sum + portion, 0) * 10) / 10;
-  if (!(grams > 0)) {
+  const weighed = portions.filter((portion) => portion !== undefined);
+  if (input.archived || weighed.length === 0) {
     const counted = t(pluralKey('BEAN_CARD_PORTIONS', count, language), {
       count,
     });
     return { low: false, strong: counted, quiet: '', spoken: counted };
   }
+  const grams =
+    Math.round(weighed.reduce((sum, portion) => sum + portion, 0) * 10) / 10;
   const shown = t(pluralKey('BEAN_PACK_IN_PORTIONS', count, language), {
-    grams: amountText(grams, 'g', language, 1),
+    grams: figureText(numberText(grams, language, { max: 1 }), 'g').shown,
     count,
   });
   const line = ledByAmount(shown, grams, language);
+  if (grams === 0) {
+    return {
+      ...(input.compact ? {} : { share: 0 }),
+      low: true,
+      ...emptyLine(line, input),
+      spoken: t(
+        pluralKey('BEAN_PACK_EMPTY_PORTIONS_SCREEN_READER', count, language),
+        { count },
+      ),
+    };
+  }
   return {
     low: false,
-    parts: portions,
+    parts: weighed,
     ...line,
     quiet: input.compact ? '' : line.quiet,
     spoken: t(
@@ -117,12 +132,9 @@ function restLine(input: BeanRestInput): BeanRestLine {
     ),
   };
   if (remaining.level === 0) {
-    const empty = t('VALUE_REST_EMPTY');
     return {
       ...line,
-      ...(input.compact
-        ? { strong: empty, figure: undefined, quiet: '' }
-        : { note: empty }),
+      ...emptyLine(line, input),
       spoken: t('BEAN_CARD_REST_EMPTY_SCREEN_READER', { bagGrams: bag }),
     };
   }
@@ -137,11 +149,27 @@ function restLine(input: BeanRestInput): BeanRestLine {
             restGrams: grams,
             bagGrams: bag,
           })
-        : `${t('BEAN_CARD_REST')} ${t('VALUE_REST_SAID', { rest: grams, weight: bag })}`,
+        : t('BEAN_CARD_REST_SCREEN_READER', {
+            restGrams: grams,
+            bagGrams: bag,
+          }),
       side,
     ]),
     ...(side ? { side } : {}),
   };
+}
+
+type RestWords = Pick<BeanRestLine, 'strong' | 'figure' | 'quiet' | 'note'>;
+
+/** "0 g von 250 g · leer", in compact "leer" alone. */
+function emptyLine(
+  line: RestWords,
+  { compact, t }: Pick<BeanRestInput, 'compact' | 't'>,
+): RestWords {
+  const empty = t('VALUE_REST_EMPTY');
+  return compact
+    ? { strong: empty, figure: undefined, quiet: '' }
+    : { ...line, note: empty };
 }
 
 /** The rest as an amount that stands out where the translation starts with it. */
@@ -179,8 +207,6 @@ function enoughFor(
 /** A value of the bean card as a cell, and as it is said. */
 export interface BeanCardCell extends CardValue {
   readonly spoken: string;
-  /** The degree of roast, 1 to 5, whose colour stands before the value. */
-  readonly roast?: number;
 }
 
 /** Values of one subject in the detailed view, under their name. */
@@ -302,24 +328,26 @@ function bySubject(cells: readonly BeanCardCell[]): BeanValueGroup[] {
  * The card of a bean in `level`: the roaster and the roast category below the name, the
  * rating beside them, the rest of the bag with its age, and the other values in the order of
  * the card in one quiet line, in detailed by subject. A value the bean lacks is left out.
- * Open, the further values come first, then the `facts`.
+ * Open, the further values come first, led by the rating, so that nothing above them moves,
+ * then the `facts`.
  */
 export function beanCardView(input: BeanCardViewInput): BeanCardView {
   const { level, keys, expanded } = input;
   const filled = (key: BeanCardKey) => input.value(key).shown !== '';
-  const ratingShown =
-    (keys.short.includes('rating') ||
-      (expanded && keys.more.includes('rating'))) &&
-    filled('rating');
   const cells = keys.short
     .filter((key) => !PLACED.includes(key) && filled(key))
     .map((key) => input.value(key));
-  const further = keys.more
-    .filter((key) => key !== 'rating' && filled(key))
-    .map((key) => input.value(key));
+  const more = keys.more.filter(filled);
+  const further = [
+    ...more.filter((key) => key === 'rating'),
+    ...more.filter((key) => key !== 'rating'),
+  ].map((key) => input.value(key));
   const detailed = level === 'detailed';
   return {
-    rating: ratingShown ? input.value('rating') : undefined,
+    rating:
+      keys.short.includes('rating') && filled('rating')
+        ? input.value('rating')
+        : undefined,
     inLine: new Set(keys.short.filter((key) => IN_LINE.includes(key))),
     rest: keys.short.includes('weight'),
     quiet: detailed ? [] : cells,

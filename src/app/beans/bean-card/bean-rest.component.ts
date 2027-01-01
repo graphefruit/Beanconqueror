@@ -119,6 +119,11 @@ import { BeanRestLine } from './bean-card-texts';
       max-width: none;
     }
 
+    /* The word behind the days moves below them where the card is too narrow. */
+    :host(.wrapped) .age .bq-figure {
+      white-space: normal;
+    }
+
     :host(.large) {
       gap: calc(var(--bq-space-1) * 1.5);
 

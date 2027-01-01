@@ -43,7 +43,7 @@ describe('green bean texts', () => {
     expect(card.strong).toBe('empty');
     expect(card.quiet).toBe('');
     expect(card.note).toBe('200 g more used');
-    expect(card.spoken).toContain('200 g more used');
+    expect(card.spoken).toBe('Remaining 0 of 3,000 grams, 200 grams more used');
     expect(line(3000, 3200, true).side).toBe('recorded 3,000 g');
   });
 

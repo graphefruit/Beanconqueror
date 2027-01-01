@@ -302,6 +302,64 @@ describe('BeanCardComponent as it is drawn', () => {
       await show(stored({ weight: 0, cost: 16.9 }));
       expect(cost()).toBe('16,90 €');
     });
+
+    it('wraps a long value of the quiet line within the card', async () => {
+      choose({
+        processing: true,
+        country: true,
+        roast: false,
+        beanMix: false,
+        cost: false,
+        aromatics: false,
+      });
+      for (const width of [320, 390]) {
+        await sized(width);
+        await show(
+          stored(
+            {},
+            {
+              country: 'Demokratische Republik Kongo',
+              processing: 'Kohlensäuremaischung mit verlängerter Trocknung',
+            },
+          ),
+        );
+        const inner = part.place('app-list-row').to - 12;
+        for (const key of ['processing', 'country']) {
+          expect(
+            part.place(`app-bean-quiet-values [data-key=${key}]`).to,
+          ).toBeLessThanOrEqual(inner);
+        }
+      }
+    });
+
+    it('says a date with its month written out, in the quiet line and by subject', async () => {
+      choose({ bestDate: true });
+      const bean = stored({ bestDate: '2025-12-11T10:00:00.000Z' });
+      for (const [level, list] of [
+        ['standard', 'app-bean-quiet-values'],
+        ['detailed', 'app-bean-value-groups'],
+      ] as const) {
+        await show(bean, { level });
+        const value = `${list} [data-key=bestDate] dd`;
+        expect(text(`${value} [aria-hidden]`)).toBe('11. Dez. 2025');
+        expect(text(`${value} .visually-hidden`)).toBe('11. Dezember 2025');
+      }
+    });
+
+    it('shows that a weight was not recorded in the place of the rest', async () => {
+      await show(stored({ weight: 0 }));
+      expect(text('app-bean-rest .text')).toBe('Gewicht nicht erfasst');
+      const [rest, age, card] = ['.text', '.age']
+        .map((selector) => part.place(`app-bean-rest ${selector}`))
+        .concat(part.place('app-list-row'));
+      expect(rest.from).toBe(card.from + 12);
+      expect(age.to).toBe(card.to - 12);
+      expect(part.all('app-rest-bar').length).toBe(0);
+
+      choose({ weight: false });
+      await part.drawn();
+      expect(part.all('app-bean-rest .text').length).toBe(0);
+    });
   });
 
   describe('its picture', () => {
@@ -394,6 +452,27 @@ describe('BeanCardComponent as it is drawn', () => {
         '180 gGefroren · seit 19. Feb. · 3 Portionen',
       );
       expect(part.all('app-rest-bar').length).toBe(0);
+    });
+
+    it('counts a bag whose portions have no weight once', async () => {
+      const portions = bag(3, () => ({ weight: 0 }));
+      await show(portions[0], { level: 'compact', portions });
+
+      expect(text('app-bean-rest')).toBe('3 PortionenGefroren · seit 19. Feb.');
+    });
+
+    it('opens without moving its head, the rating first and the degree of roast with its colour and scale', async () => {
+      choose({ roast: false, roast_range: true });
+      await show(stored(), { level: 'compact' });
+      const closed = part.place('.below').bottom;
+      await show(stored(), { level: 'compact', expanded: true });
+
+      expect(part.place('.below').bottom).toBe(closed);
+      expect(part.find('.values').clientHeight).toBe(0);
+      expect(opened()[0]).toBe(`${de.BREW_DATA_RATING}: ★ 4`);
+      const degree = '.extra [data-key=roast_range]';
+      expect(text(`${degree} .piece`)).toBe('3,5 von 5');
+      expect(part.all(`${degree} app-roast-swatch`).length).toBe(1);
     });
   });
 
@@ -528,6 +607,41 @@ describe('BeanCardComponent as it is drawn', () => {
       expect(opened()).toContain('Bohnenalter: 9 Tage alt · pausiert');
     });
 
+    it('lists the paused age of a frozen bean once where its age is off the closed card', async () => {
+      const frozen = stored({ frozenDate: daysAgo(3) });
+      const ages = () => opened().filter((value) => value.includes('pausiert'));
+      const once = ['Bohnenalter: 9 Tage alt · pausiert'];
+      settings.update((each) => ({
+        ...each,
+        bean_card_view: { compact: ['weight'] },
+      }));
+      await show(frozen, { expanded: true, level: 'compact' });
+      expect(ages()).toEqual(once);
+
+      settings.update((each) => ({
+        ...each,
+        bean_card_view: { detailed: ['roastingDate'] },
+      }));
+      choose({ roastingDate: false });
+      await show(frozen, { expanded: true });
+      expect(ages()).toEqual(once);
+    });
+
+    it('names the rest of a frozen bean only where the weight is chosen', async () => {
+      settings.update((each) => ({
+        ...each,
+        bean_card_view: { detailed: ['weight'] },
+      }));
+      choose({ weight: false });
+      await show(stored({ frozenDate: daysAgo(3) }), { expanded: true });
+
+      expect(part.all('app-bean-rest .text').length).toBe(0);
+      expect(said()).not.toContain('Rest');
+      expect(opened()).toContain(
+        `${de.BEAN_SORT_WEIGHT_REMAINING}: 620 g von 1.000 g`,
+      );
+    });
+
     it('names container and note of the freezer, also thawed and with freezing off', async () => {
       const kept = {
         frozenStorageType: 'TUBE' as IBean['frozenStorageType'],
@@ -627,10 +741,71 @@ describe('BeanCardComponent as it is drawn', () => {
       ]);
     });
 
+    it('are still counted once archived, shown and said, without grams and bar', async () => {
+      const portions = bag(3, () => ({
+        finished: true,
+        unfrozenDate: daysAgo(3),
+      }));
+      for (const level of ['compact', 'standard', 'detailed'] as const) {
+        await show(portions[0], { level, portions });
+        expect(text('app-bean-rest .text'))
+          .withContext(level)
+          .toBe('3 Portionen');
+        expect(said()).withContext(level).toContain(', 3 Portionen, ');
+        expect(part.all('app-rest-bar').length).toBe(0);
+      }
+    });
+
+    it('are empty once used up, in words, with an empty bar and in their rows', async () => {
+      const portions = bag(2, () => ({ unfrozenDate: daysAgo(3) }));
+      usage.set(
+        new Map(
+          ['p1', 'p2'].map((uuid) => [
+            uuid,
+            { brews: 3, grams: 60, lastBrewAt: NOW / 1000 },
+          ]),
+        ),
+      );
+      await show(portions[0], { portions, expanded: true });
+
+      expect(text('app-bean-rest .text')).toBe('0 g in 2 Portionen · leer');
+      expect(
+        part.find('app-rest-bar').style.getPropertyValue('--bq-rest'),
+      ).toBe('0');
+      expect(said()).toContain('0 Gramm in 2 Portionen, leer');
+      expect(text('app-bean-pack-rows li:first-child .parts')).toBe(
+        'Aufgetaut · 0 g',
+      );
+    });
+
+    it('say in the row which one has no weight where the others have one', async () => {
+      const portions = bag(3, (at) => ({ weight: at === 1 ? 0 : 60 }));
+      await show(portions[0], { portions, expanded: true });
+
+      expect(text('app-bean-rest .text')).toBe('120 g in 3 Portionen');
+      expect(
+        rows().map((row) => plain(row.querySelector('.parts').textContent)),
+      ).toEqual([
+        'Gefroren · 60 g',
+        'Gefroren · Gewicht nicht erfasst',
+        'Gefroren · 60 g',
+      ]);
+      expect(
+        rows()[1].querySelector('.open').getAttribute('aria-label'),
+      ).toContain('Gewicht nicht erfasst');
+    });
+
     it('show five of seven, then all, with the focus on the first that came', async () => {
       const seven = bag(7, () => ({}));
       await show(seven[0], { portions: seven, expanded: true });
       expect(rows().length).toBe(5);
+      // "All portions" begins where the rows above it do.
+      const words = document.createRange();
+      words.selectNodeContents(part.find('app-more-row .text'));
+      expect(words.getBoundingClientRect().left).toBeCloseTo(
+        part.find('app-bean-pack-rows .name').getBoundingClientRect().left,
+        0,
+      );
 
       part.find<HTMLButtonElement>('app-more-row button').click();
       await part.drawn();
@@ -640,6 +815,31 @@ describe('BeanCardComponent as it is drawn', () => {
         /^Portion 6, /,
       );
     });
+  });
+
+  it('wraps a unit within the card at 320 with text of 200 %', async () => {
+    const dear = { weight: 12.5, cost: 1234.5 };
+    await sized(320, 200);
+    for (const level of ['compact', 'standard', 'detailed'] as const) {
+      settings.update((each) => ({
+        ...each,
+        bean_card_view: {
+          [level === 'compact' ? 'standard' : 'detailed']: ['cost'],
+        },
+      }));
+      for (const bean of [
+        stored(dear),
+        stored({ ...dear, frozenDate: daysAgo(3), roastingDate: daysAgo(14) }),
+      ]) {
+        await show(bean, { level, expanded: true });
+        const inner = part.place('app-list-row').to - 12;
+        for (const each of part.all('.bq-figure, .piece, .age, .text')) {
+          expect(part.place(each).to)
+            .withContext(`${level}: ${each.textContent}`)
+            .toBeLessThanOrEqual(inner);
+        }
+      }
+    }
   });
 
   for (const [width, size] of [

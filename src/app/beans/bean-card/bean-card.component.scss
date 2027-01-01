@@ -142,6 +142,8 @@ app-bean-value-groups {
 
 // Here it is an action below the portions, no heading as in a form.
 app-more-row {
+  --more-row-inset: 0;
+
   border-block-start: 1px solid var(--bq-card-line);
   font-size: var(--bq-type-body);
   font-weight: 600;

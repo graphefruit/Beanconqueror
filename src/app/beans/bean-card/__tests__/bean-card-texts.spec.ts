@@ -108,11 +108,38 @@ describe('beanRestLine', () => {
   });
 
   it('counts portions without a weight', () => {
-    expect(rest(0, 0, { portions: [0, 0] })).toEqual({
+    expect(rest(0, 0, { portions: [undefined, undefined] })).toEqual({
       low: false,
       strong: '2 Portionen',
       quiet: '',
       spoken: '2 Portionen',
+    });
+  });
+
+  it('calls portions that are used up empty, unlike those without a weight', () => {
+    expect(rest(60, 60, { portions: [0, 0] })).toEqual({
+      share: 0,
+      low: true,
+      strong: `0${_}g`,
+      figure: { number: '0', unit: 'g' },
+      quiet: 'in 2 Portionen',
+      note: 'leer',
+      spoken: '0 Gramm in 2 Portionen, leer',
+    });
+    const compact = rest(60, 60, { portions: [0, 0], compact: true });
+    expect([compact.strong, compact.quiet, compact.note]).toEqual([
+      'leer',
+      '',
+      undefined,
+    ]);
+  });
+
+  it('counts archived portions without what is left of them', () => {
+    expect(rest(60, 0, { portions: [60, 60, 60], archived: true })).toEqual({
+      low: false,
+      strong: '3 Portionen',
+      quiet: '',
+      spoken: '3 Portionen',
     });
   });
 
@@ -242,15 +269,20 @@ describe('beanCardView', () => {
     ]);
   });
 
-  it('shows a rating that only the open card adds in its head, not among the values', () => {
+  it('puts a rating that only the open card adds first among the values, so its head stays', () => {
     const keys = {
       short: ['weight', 'roastingDate'] as const,
       more: ['roaster', 'rating'] as const,
     };
     expect(view({ level: 'compact', keys }).rating).toBeUndefined();
     const open = view({ level: 'compact', keys, expanded: true });
-    expect(open.rating?.shown).toBe('★ 4,5');
-    expect(keysOf(open.more)).toEqual(['roaster', 'roastDate', 'brews']);
+    expect(open.rating).toBeUndefined();
+    expect(keysOf(open.more)).toEqual([
+      'rating',
+      'roaster',
+      'roastDate',
+      'brews',
+    ]);
   });
 
   it('sorts the values of the detailed view by subject and leaves out a subject without one', () => {

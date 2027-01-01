@@ -16,7 +16,6 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  bagOutline,
   chevronForwardOutline,
   documentTextOutline,
   imagesOutline,
@@ -394,7 +393,6 @@ export class BeansDetailComponent {
 
   public constructor() {
     addIcons({
-      bagOutline,
       chevronForwardOutline,
       documentTextOutline,
       imagesOutline,

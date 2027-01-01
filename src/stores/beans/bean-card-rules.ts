@@ -88,6 +88,15 @@ export function beanRemaining(
   };
 }
 
+/** The grams the brews left of a bean; undefined without a weight. */
+export function gramsLeft(
+  bean: { readonly weight: number },
+  used: number,
+): number | undefined {
+  const { level, grams } = beanRemaining(bean, { grams: used });
+  return level === undefined ? undefined : grams;
+}
+
 /**
  * The whole brews `grams` left of a bag are enough for at the mean dose of
  * the brews of the bean so far; undefined without a rest or a dose.
@@ -603,7 +612,7 @@ export function beanLevelKeys(
         (key === 'roastingDate' &&
           level !== 'detailed' &&
           !portionsDiffer(portions, key)),
-      // The rating of an open card stands in its head, not among its values.
+      // The rating of an open card leads its further values and takes the place of none.
       free: (key) => key === 'rating',
     },
   );
@@ -630,8 +639,8 @@ export interface PortionLine<T> {
   readonly portion: T;
   /** 1 for the portion frozen first. */
   readonly number: number;
-  /** 0 when the portion has no weight. */
-  readonly grams: number;
+  /** What is left of it; undefined without a weight. */
+  readonly grams: number | undefined;
 }
 
 type Portion = Pick<
@@ -658,7 +667,7 @@ export function portionLines<T extends Portion>(
     .map((portion, index) => ({
       portion,
       number: numbers.get(portion.config.uuid) ?? index + 1,
-      grams: beanRemaining(portion, { grams: used(portion) }).grams,
+      grams: gramsLeft(portion, used(portion)),
     }))
     .sort((a, b) => a.number - b.number);
 }

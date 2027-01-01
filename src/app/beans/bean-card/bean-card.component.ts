@@ -46,6 +46,7 @@ import {
   beanLine,
   beanRemaining,
   freezerLines,
+  gramsLeft,
   Part,
   perKgBasis,
   portionDifferingKeys,
@@ -80,7 +81,6 @@ import { numberText, positiveDecimal } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  amountText,
   asShown,
   costPerKgText,
   costValue,
@@ -254,7 +254,7 @@ export interface PortionAction {
           {{ line.text }}
         </p>
       }
-      @if (portions().length > 1) {
+      @if (expanded() && portions().length > 1) {
         <div bqExtra class="bag">
           @if (thawedLine(); as day) {
             <p class="thawed-on">{{ day }}</p>
@@ -458,15 +458,17 @@ export class BeanCardComponent {
     return { ...view, rating: view.rating && this.rated(view.rating) };
   });
 
-  /** What is left of the bag, where the view shows it and its weight is known; none once archived. */
+  /**
+   * What is left of the bag, where the view shows it. Of archived portions only their number;
+   * that a weight is missing only where the card shows more of the bean than its name.
+   */
   protected readonly rest = computed(() => {
     const bag = this.portions();
     const grouped = bag.length > 1;
-    const known = this.remaining().level !== undefined;
-    if (
-      this.bean().finished ||
-      !(grouped || (known && (this.view().rest || this.frozen())))
-    ) {
+    if (!grouped && (this.bean().finished || !this.view().rest)) {
+      return undefined;
+    }
+    if (!grouped && this.remaining().level === undefined && !this.showsMore()) {
       return undefined;
     }
     return beanRestLine({
@@ -474,15 +476,26 @@ export class BeanCardComponent {
       remaining: this.remaining(),
       compact: this.compact(),
       portions: grouped
-        ? bag.map(
-            (portion) =>
-              beanRemaining(portion, { grams: this.usedOf()(portion) }).grams,
-          )
+        ? bag.map((portion) => gramsLeft(portion, this.usedOf()(portion)))
         : undefined,
+      archived: this.bean().finished,
       frozen: this.frozen(),
       language: this.language(),
       t: this.t,
     });
+  });
+
+  /** The card shows more of the bean than its name and its rest. */
+  private readonly showsMore = computed(() => {
+    const { rating, quiet, groups } = this.view();
+    return (
+      !!rating ||
+      quiet.length > 0 ||
+      groups.length > 0 ||
+      !!this.age() ||
+      this.frozenState().length > 0 ||
+      this.line().length > 0
+    );
   });
 
   /** "26 Tage alt", in the freezer "· pausiert"; none without a roast date or with an age that cannot be. */
@@ -530,21 +543,18 @@ export class BeanCardComponent {
     const since = this.portions().length > 1 ? this.frozenSince() : '';
     return [...this.lineParts().state, ...(since ? [{ text: since }] : [])];
   });
-  /** That state as it is shown, of a bag with the number of its portions, which its rest says. */
+  /** That state as it is shown, of a bag with the number of its portions, where its rest shows only the grams. */
   protected readonly state = computed((): BeanLinePart[] => {
     const state = this.frozenState();
     const count = this.portions().length;
-    return state.length > 0 && count > 1
-      ? [
-          ...state,
-          {
-            text: this.t(
-              pluralKey('BEAN_CARD_PORTIONS', count, this.language()),
-              { count },
-            ),
-          },
-        ]
-      : state;
+    if (state.length === 0 || count <= 1) {
+      return state;
+    }
+    const text = this.t(
+      pluralKey('BEAN_CARD_PORTIONS', count, this.language()),
+      { count },
+    );
+    return this.rest().strong === text ? state : [...state, { text }];
   });
   protected readonly line = computed((): BeanLinePart[] => {
     const { state, others } = this.lineParts();
@@ -578,7 +588,10 @@ export class BeanCardComponent {
     const bean = this.bean();
     const usage = this.groupUsage();
     const last = usage.lastBrewAt;
-    const age = this.frozen() && !this.age() ? this.ageText() : undefined;
+    const age =
+      this.frozen() && !this.age() && !this.keys().more.includes('roastingDate')
+        ? this.ageText()
+        : undefined;
     const brews = numberText(usage.brews, this.language(), { max: 0 });
     return [
       ...(portionsDiffer(this.portions(), 'roastingDate')
@@ -679,9 +692,9 @@ export class BeanCardComponent {
       this.portions(),
       this.portionNumbers(),
       this.usedOf(),
-    ).map(({ portion, number, grams }) => {
+    ).map(({ portion, number, grams }, _index, lines) => {
       const name = this.t('BEAN_CARD_PORTION', { number });
-      const weight = amountText(grams, 'g', this.language(), 1);
+      const weight = this.portionWeight(grams, lines);
       const id = portion.frozenId;
       const main = mainAction(portion, this.freezing());
       const own = freezerLines(portion);
@@ -717,6 +730,20 @@ export class BeanCardComponent {
       };
     });
   });
+
+  /** "60 g", or that its weight is missing where another of the portions has one. */
+  private portionWeight(
+    grams: number | undefined,
+    lines: readonly { readonly grams: number | undefined }[],
+  ): string {
+    if (grams === undefined) {
+      return lines.some((line) => line.grams !== undefined)
+        ? this.t('BEAN_CARD_NO_WEIGHT')
+        : '';
+    }
+    const number = numberText(grams, this.language(), { max: 1 });
+    return figureText(number, 'g').shown;
+  }
 
   protected readonly visibleRows = computed(() =>
     this.allPortions() ? this.rows() : this.rows().slice(0, VISIBLE_PORTIONS),
@@ -785,7 +812,8 @@ export class BeanCardComponent {
     const name = spokenName([
       ...this.frozenState().map((part) => part.text),
       ...this.line().map((part) => part.text),
-      this.rest()?.spoken,
+      // A missing weight is only shown, as what else was not recorded is not said.
+      this.rest()?.strong ? this.rest().spoken : undefined,
       this.age()?.spoken,
       this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
       // Also under its head: a card reached on its own still says it.
@@ -838,8 +866,8 @@ export class BeanCardComponent {
       spoken: words?.spoken ?? '',
       figure: words?.figure,
       wide: WIDE.includes(key),
-      // A photo has taken the place of the colour of the roast.
-      ...(key === 'roast_range' && (this.photo() || this.level() === 'detailed')
+      // On the closed card only where a photo has taken the place of its colour.
+      ...(key === 'roast_range' && (this.photo() || this.named(key))
         ? { roast: positiveDecimal(bean.roast_range) }
         : {}),
     };
@@ -891,7 +919,12 @@ export class BeanCardComponent {
     }
   }
 
-  /** "3,5", in detailed "3,5 von 5". */
+  /** The value stands under its name: in detailed, or among those an open card adds. */
+  private named(key: BeanCardKey): boolean {
+    return this.level() === 'detailed' || !this.keys().short.includes(key);
+  }
+
+  /** "3,5" in the quiet line, under its name "3,5 von 5". */
   private degreeWords(
     degree: BeanCardValue | undefined,
   ): ValueText | undefined {
@@ -901,7 +934,7 @@ export class BeanCardComponent {
     const number = numberText(positiveDecimal(degree.text), this.language(), {
       max: 1,
     });
-    return this.level() === 'detailed'
+    return this.named('roast_range')
       ? countFigure(
           this.t('A11Y.RANGE_VALUE_OF_MAX', { value: number, max: 5 }),
           number,

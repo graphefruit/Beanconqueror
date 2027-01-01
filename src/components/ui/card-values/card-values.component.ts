@@ -29,6 +29,7 @@ import {
   FlavorListComponent,
   ListedFlavor,
 } from '../flavor-list/flavor-list.component';
+import { RoastSwatchComponent } from '../roast-swatch/roast-swatch.component';
 import {
   FitPlan,
   measureCardValuesGrid,
@@ -61,6 +62,8 @@ export interface CardValue {
   readonly figure?: ValueFigure;
   /** A star before the value: a rating. */
   readonly star?: boolean;
+  /** A degree of roast, 1 to 5, whose colour stands before the value. */
+  readonly roast?: number;
   /** Always the full width: a grinder, a water. */
   readonly wide?: boolean;
   /**
@@ -124,7 +127,13 @@ const NONE: ReadonlySet<string> = new Set();
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, NgTemplateOutlet, FlavorListComponent, TooltipDirective],
+  imports: [
+    IonIcon,
+    NgTemplateOutlet,
+    FlavorListComponent,
+    RoastSwatchComponent,
+    TooltipDirective,
+  ],
   styleUrl: './card-values.component.scss',
   host: {
     '[class.list]': 'listed()',
@@ -185,7 +194,7 @@ const NONE: ReadonlySet<string> = new Set();
     </dl>
     <ng-template #value let-cell>
       <!-- prettier-ignore -->
-      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
+      <span [attr.aria-hidden]="cell.said ? 'true' : null">@if (cell.star) {<ion-icon class="star" name="star" aria-hidden="true" />}@if (cell.roast; as degree) {<app-roast-swatch [degree]="degree" />}@if (cell.parts; as parts) {@for (part of parts; track $index; let last = $last) {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: part }" />@if (!last) {<span class="joint">&#160;{{ cell.joint }} </span>}}} @else {<ng-container [ngTemplateOutlet]="piece" [ngTemplateOutletContext]="{ $implicit: cell }" />}</span>
       @if (cell.said) {
         <span class="visually-hidden">{{ cell.said }}</span>
       }

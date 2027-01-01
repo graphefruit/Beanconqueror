@@ -43,7 +43,10 @@ export function greenBeanRestLine(input: GreenBeanRestInput): BeanRestLine {
       figure: undefined,
       quiet: '',
       note: over,
-      spoken: `${line.spoken.split(',')[0]}, ${over}`,
+      spoken: t('GREEN_BEAN_REST_OVER_USED_SCREEN_READER', {
+        bagGrams: numberText(input.weight, language, { max: 1 }),
+        overGrams: numberText(stock.over, language, { max: 1 }),
+      }),
       ...(input.detail
         ? { side: t('GREEN_BEAN_RECORDED', { weight: grams(input.weight) }) }
         : {}),

@@ -709,7 +709,9 @@ describe('portionLines', () => {
   });
 
   it('gives no grams to a portion without a weight', () => {
-    expect(portionLines([portion('A', 1, 0)])[0].grams).toBe(0);
+    expect(portionLines([portion('A', 1, 0)])[0].grams).toBeUndefined();
+    const [empty] = portionLines([portion('A', 1, 60)], new Map(), () => 60);
+    expect(empty.grams).toBe(0);
   });
 
   it('gives each portion what its brews left of it', () => {

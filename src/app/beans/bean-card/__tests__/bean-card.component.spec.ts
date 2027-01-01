@@ -257,7 +257,7 @@ describe('BeanCardComponent', () => {
     expect(said()).not.toContain('Favorit');
   });
 
-  it('marks a nearly empty bag red and says nothing of a weight not recorded', async () => {
+  it('marks a nearly empty bag red and shows that a weight was not recorded, without saying it', async () => {
     await show(stored({ weight: 80 }));
     expect(share()).toBe(0.1);
     expect(
@@ -266,11 +266,11 @@ describe('BeanCardComponent', () => {
 
     await show(stored({ weight: 0 }));
     expect(share()).toBeUndefined();
-    expect(text('app-bean-rest')).toBe('19 Tage alt');
+    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst19 Tage alt');
     expect(said()).not.toContain('Gewicht');
   });
 
-  it('shows only the roast category and blend of a stored bean without other values', async () => {
+  it('shows only the roast category, the blend and the missing weight of a stored bean without other values', async () => {
     await show(
       stored({
         roaster: '',
@@ -284,7 +284,7 @@ describe('BeanCardComponent', () => {
 
     expect(sub()).toBe('Filter');
     expect(element().querySelector('app-card-rating')).toBeNull();
-    expect(element().querySelector('app-bean-rest')).toBeNull();
+    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst');
     expect(cells()).toEqual(['Bohnenmischung: Single Origin']);
   });
 
@@ -401,15 +401,16 @@ describe('BeanCardComponent', () => {
       expect(text('app-bean-rest')).toBe('leer');
     });
 
-    it('opens with the rating in the head, four further values, roast date, brews and last use', async () => {
+    it('opens with the rating, four further values, roast date, brews and last use', async () => {
       const actions: string[] = [];
       let more = 0;
       fixture.componentInstance.action.subscribe((role) => actions.push(role));
       fixture.componentInstance.more.subscribe(() => more++);
       await show(stored(), { level: 'compact', expanded: true });
 
-      expect(text('app-card-rating .stars + span')).toBe('4');
-      const opened = cells('open');
+      expect(element().querySelector('app-card-rating')).toBeNull();
+      const [rating, ...opened] = cells('open');
+      expect(rating).toBe(`${de.BREW_DATA_RATING}: ★ 4`);
       expect(opened.slice(0, 4)).toEqual([
         `${de.BEAN_DATA_ROASTER}: The Barn`,
         `${de.BEAN_DATA_ROAST_NAME_TYPE}: City roast`,
@@ -813,8 +814,24 @@ describe('BeanCardComponent', () => {
       }));
       await show(archived[0], { portions: archived, expanded: true });
 
-      expect(element().querySelector('app-bean-rest .text')).toBeNull();
+      expect(text('app-bean-rest .text')).toBe('2 Portionen');
+      expect(element().querySelector('app-rest-bar')).toBeNull();
       expect(keys()).toEqual([de.BEANS_UNARCHIVE, de.BEANS_UNARCHIVE]);
+    });
+
+    it('works out the rows of its portions only once it is open', async () => {
+      const texts = spyOn(
+        TestBed.inject(TranslateService),
+        'instant',
+      ).and.callThrough();
+      const rows = () =>
+        texts.calls.allArgs().filter(([key]) => key === 'BEAN_CARD_PORTION');
+      await show(portions[0], { portions });
+      expect(texts).toHaveBeenCalled();
+      expect(rows().length).toBe(0);
+
+      await show(portions[0], { portions, expanded: true });
+      expect(rows().length).toBe(2);
     });
 
     it('numbers the portions as their whole bag does, thawed ones too', async () => {

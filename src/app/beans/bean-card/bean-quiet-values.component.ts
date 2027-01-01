@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
+import { RoastSwatchComponent } from '../../../components/ui/roast-swatch/roast-swatch.component';
 import { BeanCardCell } from './bean-card-texts';
-import { RoastSwatchComponent } from './roast-swatch.component';
 
 /** Values that say by themselves what they are; the others stand behind their name. */
 const SPEAKING: readonly string[] = [
@@ -11,7 +11,7 @@ const SPEAKING: readonly string[] = [
   'aromatics',
   'cost',
 ];
-/** A longer text wraps within the line. */
+/** A longer text, its name included, wraps within the line. */
 const LONG = 28;
 
 /**
@@ -39,7 +39,7 @@ const LONG = 28;
       white-space: nowrap;
     }
 
-    .long {
+    dl > .long {
       white-space: normal;
       overflow-wrap: anywhere;
     }
@@ -65,11 +65,15 @@ const LONG = 28;
     }
   `,
   template: `<!-- prettier-ignore -->
-    <dl>@for (cell of cells(); track cell.key) {<div [class.long]="cell.shown.length > longFrom" [attr.data-key]="cell.key"><dt [class.visually-hidden]="speaking.includes(cell.key)">{{ cell.label }}&#32;</dt><dd [class.figure]="!!cell.figure">@if (cell.roast; as degree) {<app-roast-swatch [degree]="degree" />}{{ cell.shown }}</dd></div>{{ ' ' }}}</dl>`,
+    <dl>@for (cell of cells(); track cell.key) {<div [class.long]="isLong(cell)" [attr.data-key]="cell.key"><dt [class.visually-hidden]="speaking.includes(cell.key)">{{ cell.label }}&#32;</dt><dd [class.figure]="!!cell.figure">@if (cell.roast; as degree) {<app-roast-swatch [degree]="degree" />}@if (cell.spoken !== cell.shown) {<span aria-hidden="true">{{ cell.shown }}</span><span class="visually-hidden">{{ cell.spoken }}</span>} @else {{{ cell.shown }}}</dd></div>{{ ' ' }}}</dl>`,
 })
 export class BeanQuietValuesComponent {
   public readonly cells = input.required<readonly BeanCardCell[]>();
 
   protected readonly speaking = SPEAKING;
-  protected readonly longFrom = LONG;
+
+  protected isLong({ key, label, shown }: BeanCardCell): boolean {
+    const name = SPEAKING.includes(key) ? 0 : label.length + 1;
+    return name + shown.length > LONG;
+  }
 }
