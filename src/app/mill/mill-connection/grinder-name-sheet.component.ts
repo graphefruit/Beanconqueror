@@ -45,8 +45,9 @@ const NAMED = 'named';
     SheetKeysComponent,
   ],
   styles: `
+    /* Above it there is room for the ring of the focus. */
     .field {
-      padding: 0 var(--bq-gutter);
+      padding: var(--bq-space-1) var(--bq-gutter) 0;
     }
 
     p {
