@@ -78,7 +78,10 @@ import {
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ConnectedText } from '../../equipment/connected-card.component';
-import { NearbyDevicesComponent } from '../../equipment/nearby-devices.component';
+import {
+  NearbyDevicesComponent,
+  NearbyState,
+} from '../../equipment/nearby-devices.component';
 import { ReportRow } from '../../equipment/reported-values.component';
 import { BluetoothMachine } from './bluetooth-machine';
 import {
@@ -86,6 +89,7 @@ import {
   TakenAddress,
 } from './machine-address.component';
 import {
+  DoneRooms,
   FirmwareQuestion,
   MachineDoneComponent,
 } from './machine-done.component';
@@ -304,7 +308,11 @@ export class MachineWizardComponent {
     const { url, isUnanswered, name: own } = this.link$();
     const address = shownAddress(url);
     if (this.bluetooth()) {
-      return this.saidOverBluetooth(name, this.deviceName());
+      return this.saidOverBluetooth(
+        this.radio.state(),
+        name,
+        this.deviceName(),
+      );
     }
     if (isUnanswered) {
       return {
@@ -373,6 +381,21 @@ export class MachineWizardComponent {
     return machineReport(this.machine()) === 'values'
       ? 'MACHINE_CONNECT.ONLY_READ'
       : '';
+  });
+
+  /** One over Bluetooth can report later, be lost and connect anew while the step is open. */
+  protected readonly rooms = computed<DoneRooms | undefined>(() => {
+    if (!this.bluetooth()) {
+      return undefined;
+    }
+    const states = ['connected', 'connecting', 'lost'] as const;
+    return {
+      said: states.map((state) =>
+        this.saidOverBluetooth(state, this.machineName(), this.deviceName()),
+      ),
+      report: [this.temperatureRow(100)],
+      note: 'MACHINE_CONNECT.COMPARE',
+    };
   });
 
   protected readonly settings = signal<MachineSettingsChoice>(
@@ -554,8 +577,12 @@ export class MachineWizardComponent {
     this.focusTitle();
   }
 
-  private saidOverBluetooth(name: string, device: string): ConnectedText {
-    switch (this.radio.state()) {
+  private saidOverBluetooth(
+    state: NearbyState,
+    name: string,
+    device: string,
+  ): ConnectedText {
+    switch (state) {
       case 'connected':
         return {
           title: this.text('PREPARATION_MACHINE_CONNECTED', { name }),

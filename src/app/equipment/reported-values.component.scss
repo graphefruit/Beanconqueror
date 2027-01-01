@@ -4,6 +4,12 @@
   display: block;
 }
 
+// The card fills the room its page gives it.
+app-detail-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .entry > .words {
   font-weight: 500;
 }

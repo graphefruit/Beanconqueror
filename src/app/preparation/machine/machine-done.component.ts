@@ -41,6 +41,13 @@ export interface FirmwareQuestion {
   readonly standardLine: string;
 }
 
+/** What may stand in the cards while the step is open: the highest has its room from the start. */
+export interface DoneRooms {
+  readonly said: readonly ConnectedText[];
+  readonly report: readonly ReportRow[];
+  readonly note: string;
+}
+
 const SETTINGS: readonly {
   key: keyof MachineSettingsChoice;
   label: string;
@@ -75,20 +82,38 @@ const SETTINGS: readonly {
   ],
   styleUrl: './machine-done.component.scss',
   template: `
-    <app-connected-card [said]="said()" />
+    @let room = rooms();
+    <div class="places">
+      <app-connected-card [said]="said()" />
+      @for (text of room?.said; track $index) {
+        <app-connected-card class="room" aria-hidden="true" [said]="text" />
+      }
+    </div>
     @if (report(); as rows) {
-      <app-reported-values
-        [rows]="rows"
-        [icon]="rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'"
-        [heading]="
-          rows.length
-            ? 'MACHINE_CONNECT.TELLS_NOW'
-            : 'PREPARATION_MACHINE_CONNECTION'
-        "
-        [note]="note()"
-        [isLost]="isLost()"
-        (retried)="retried.emit()"
-      />
+      <div class="places">
+        <app-reported-values
+          [rows]="rows"
+          [icon]="
+            rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
+          "
+          [heading]="
+            rows.length
+              ? 'MACHINE_CONNECT.TELLS_NOW'
+              : 'PREPARATION_MACHINE_CONNECTION'
+          "
+          [note]="note()"
+          [isLost]="isLost()"
+          (retried)="retried.emit()"
+        />
+        @if (room) {
+          <app-reported-values
+            class="room"
+            aria-hidden="true"
+            [rows]="room.report"
+            [note]="room.note"
+          />
+        }
+      </div>
     }
     @if (firmware(); as asked) {
       <app-detail-group
@@ -159,6 +184,8 @@ export class MachineDoneComponent {
   public readonly report = input<readonly ReportRow[]>();
   /** The key of a sentence below what it reports. */
   public readonly note = input('');
+  /** Of a machine whose connection goes on while the step is open. */
+  public readonly rooms = input<DoneRooms>();
   public readonly isLost = input(false);
   /** Of a Sanremo YOU only. */
   public readonly firmware = input<FirmwareQuestion>();

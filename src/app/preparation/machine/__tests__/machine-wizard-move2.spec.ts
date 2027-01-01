@@ -6,6 +6,8 @@ import { IonModalToken, Platform } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
+import german from '../../../../assets/i18n/de.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -79,6 +81,8 @@ describe('MachineWizardComponent with a Move 2', () => {
     discardPendingTimers();
     uninstallFakeClock();
     move2.remove();
+    document.documentElement.style.fontSize = '';
+    refreshTextScale(document);
   });
 
   async function go(ms = 0): Promise<void> {
@@ -111,6 +115,19 @@ describe('MachineWizardComponent with a Move 2', () => {
     await go(250);
   }
 
+  /** In the words of the app, whose lengths make its height. */
+  async function connectedIn(width: number, textSize: number): Promise<void> {
+    await connected();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', german);
+    translate.use('de');
+    document.documentElement.style.fontSize = `${textSize}%`;
+    refreshTextScale(document);
+    (fixture.nativeElement as HTMLElement).style.cssText =
+      `display: block; width: ${width}px`;
+    await go();
+  }
+
   function press(name: string): void {
     const button = [
       ...element.querySelectorAll<HTMLElement>('button, ion-button'),
@@ -122,12 +139,13 @@ describe('MachineWizardComponent with a Move 2', () => {
     button.click();
   }
 
+  /** What keeps the room of another state is not shown. */
   const shows = (text: string) =>
-    element.textContent.replaceAll('\u2011', '-').includes(text);
+    element.innerText.replaceAll('\u2011', '-').includes(text);
   const values = () =>
-    [...element.querySelectorAll('.value')].map((one) =>
-      one.textContent.replace(/\s+/g, ' ').trim(),
-    );
+    [...element.querySelectorAll<HTMLElement>('.value')]
+      .filter((one) => getComputedStyle(one).visibility === 'visible')
+      .map((one) => one.textContent.replace(/\s+/g, ' ').trim());
 
   it('is connected with the link itself and promises no values', async () => {
     let link: () => void = () => undefined;
@@ -171,6 +189,42 @@ describe('MachineWizardComponent with a Move 2', () => {
     expect(shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
     expect(shows('MACHINE_CONNECT.COMPARE')).toBeTrue();
   });
+
+  for (const [width, textSize] of [
+    [320, 100],
+    [390, 100],
+    [320, 200],
+    [390, 200],
+    [700, 100],
+  ] as const) {
+    it(`keeps the switches where they are as a temperature comes and the link is lost, at ${width} and ${textSize} %`, async () => {
+      await connectedIn(width, textSize);
+      const top = (selector: string) =>
+        element.querySelector(selector).getBoundingClientRect().top;
+      const place = () =>
+        top('app-machine-done > app-detail-group') - top('app-connected-card');
+      const before = place();
+      const expectSamePlace = (when: string) =>
+        expect(Math.abs(place() - before))
+          .withContext(when)
+          .toBeLessThanOrEqual(1);
+
+      move2.reportTemperature(93);
+      await go(250);
+      expect(values()).toEqual(['93 °C']);
+      expectSamePlace('with a temperature');
+
+      move2.ble.goOutOfReach();
+      await go(250);
+      expect(shows('Verbindung verloren')).toBeTrue();
+      expectSamePlace('once it is lost');
+
+      press('Erneut versuchen');
+      await go();
+      expect(shows('Verbinde MOVE2-4F1A')).toBeTrue();
+      expectSamePlace('while it connects again');
+    });
+  }
 
   it('lets go of it before it is stored, and has sent it nothing', async () => {
     await connected();
