@@ -11,6 +11,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   template: `
     <span [class.unseen]="second()">{{ text() }}</span>
     <span [class.unseen]="!second()">{{ other() }}</span>
+    @if (room(); as room) {
+      <span class="unseen">{{ room }}</span>
+    }
   `,
   styles: `
     :host {
@@ -33,4 +36,6 @@ export class EitherTextComponent {
   public readonly other = input.required<string>();
   /** Shows the other one. */
   public readonly second = input.required<boolean>();
+  /** A text that stood here before, whose place is kept. */
+  public readonly room = input<string>();
 }

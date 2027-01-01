@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { waitForAnimations } from './layout';
+import { PAGE_CONTENT, waitForAnimations } from './layout';
 import {
   atCardEdge,
   clippedTexts,
@@ -31,18 +31,18 @@ export async function frontPage(page: Page): Promise<Locator> {
   // The same element list as nth() below: the locator also pierces shadow roots.
   // eslint-disable-next-line playwright/no-raw-locators -- layout checks measure Ionic containers without a role
   const pages = page.locator('.ion-page');
-  const index = await pages.evaluateAll((elements) => {
+  const index = await pages.evaluateAll((elements, content) => {
     const isFront = (element: Element) =>
       element.checkVisibility() &&
       element.getBoundingClientRect().width > 0 &&
       !element.classList.contains('ion-page-hidden') &&
-      element.querySelector(':scope > ion-content') !== null;
+      element.querySelector(content)?.checkVisibility() === true;
     const front = elements.map(isFront).lastIndexOf(true);
     if (front < 0) {
       throw new Error('no visible page with content');
     }
     return front;
-  });
+  }, PAGE_CONTENT);
   return pages.nth(index);
 }
 
@@ -61,7 +61,7 @@ export async function screenParts(page: Page): Promise<Locator[]> {
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const front = await frontPage(page);
   const { scrollers, edges, viewportWidth } = await front.evaluate(
-    (frontElement) => {
+    (frontElement, content) => {
       const nameOf = (element: Element) =>
         [element.tagName.toLowerCase(), element.classList[0]]
           .filter(Boolean)
@@ -71,9 +71,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
         scrollWidth: element.scrollWidth,
         clientWidth: element.clientWidth,
       });
-      const contents = [
-        ...frontElement.querySelectorAll(':scope > ion-content'),
-      ];
+      const contents = [...frontElement.querySelectorAll(content)];
       const scrollers: Extent[] = [
         extent('html', document.documentElement),
         extent('body', document.body),
@@ -114,6 +112,7 @@ export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
         });
       return { scrollers, edges, viewportWidth: window.innerWidth };
     },
+    PAGE_CONTENT,
   );
   expect(overflowing(scrollers), 'scrolls sideways').toEqual([]);
   expect(

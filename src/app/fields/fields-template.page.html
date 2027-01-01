@@ -1,14 +1,18 @@
 <ion-header>
-  <app-fields-bar [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
-    @if (tabInDialog()) {
+  <app-fields-bar [beside]="pane() === 'beside'" [previewable]="tab() === 'form'" (previewed)="editor.showPreview()">
+    @if (pane() === 'alone') {
+      <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="closed.emit()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    } @else if (!pane() && tabInDialog()) {
       <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="close($event.currentTarget)">
         <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
       </ion-button>
-    } @else {
+    } @else if (!pane()) {
       <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" defaultHref="/home/profile/fields" />
     }
   </app-fields-bar>
 </ion-header>
 <ion-content>
-  <app-brew-fields-editor #editor [data]="data()" [(tab)]="tab" />
+  <app-brew-fields-editor #editor [data]="data()" [(tab)]="tab" [titleId]="paneTitle() ?? null" />
 </ion-content>

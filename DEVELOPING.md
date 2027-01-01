@@ -1046,6 +1046,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
   Edit and New open in the right column with the same form as the phone modal; changes there are
   asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
+- The overviews of the fields (`FieldsListPage`) open what a row chooses in the same column. On a
+  tablet with room for one column it stands there alone (`FieldsPane`), not as a page or dialog, so
+  that turning the tablet builds nothing anew; Android back then leads to the overview first
+  (`leadUpWithHardwareBack`). Beside the overview Back leaves the overview.
+  The column stays while another tab is used, so the fields of a method take over there what is
+  stored elsewhere, but not while a write of their own runs (`MethodFieldsDialog.during`). A method
+  that changes its group beside the overview moves in it only when that is opened again.
 
 ### Look, motion and speed
 
