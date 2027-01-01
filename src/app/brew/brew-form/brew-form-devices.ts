@@ -60,15 +60,17 @@ export class BrewFormDevices {
   });
 
   private readonly machine = computed<KnownMachine | undefined>(() => {
-    const connection = this.atHand?.connection();
+    const connection = this.atHand.connection();
     const isOff = faceOf(connection?.type)?.tellsPower
-      ? this.atHand?.isOff?.()
+      ? this.atHand.isOff?.()
       : undefined;
     return (
       connection && {
         type: connection.type,
         name: this.text(MACHINE_TYPE_KEYS[connection.type]),
-        connected: connection.connected,
+        connected: this.atHand.isLookedFor?.()
+          ? undefined
+          : connection.connected,
         ...(isOff !== undefined && { isOff }),
       }
     );

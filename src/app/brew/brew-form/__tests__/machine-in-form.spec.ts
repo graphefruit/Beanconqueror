@@ -44,7 +44,7 @@ describe('the row of the machine in the form of a brew', () => {
   ): Promise<void> {
     const { manage_parameters } = settings(true);
     const connected = { connectedPreparationDevice: { type } };
-    machine.isLookedFor(type);
+    machine.searches(type);
     form = new OpenedForm(
       BrewNewPage,
       { loadSpecificLastPreparation: { config: { uuid: 'espresso' } } },
@@ -79,6 +79,18 @@ describe('the row of the machine in the form of a brew', () => {
     machine.goesOutOfReach();
     await form.drawn();
     expect(row()).toBe('Sanremo YOU, Start and stop by hand, unreachable');
+  });
+
+  it('says that it is looked for once more, and in vain again', async () => {
+    await brewAt(SANREMO_YOU);
+    machine.goesOutOfReach();
+    machine.isLookedFor.set(true);
+    await form.drawn();
+    expect(row()).toContain('searching …');
+
+    machine.isLookedFor.set(false);
+    await form.drawn();
+    expect(row()).toContain('unreachable');
   });
 
   it('says "connected" of one that does not tell whether it is switched on', async () => {

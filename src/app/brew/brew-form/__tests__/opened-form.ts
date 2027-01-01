@@ -16,8 +16,10 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import english from '../../../../assets/i18n/en.json';
 import type { Measured } from '../../../../brew-session/brew-session';
+import { MachineConnections } from '../../../../brew-session/machine-connections.service';
 import { afterFrame } from '../../../../classes/angular/after-frame';
 import { Settings } from '../../../../classes/settings/settings';
+import { BrewFeedback } from '../../../../components/brews/brew-feedback';
 import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -33,6 +35,7 @@ import { SettingsCommands } from '../../../../stores/settings/settings-commands'
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { AskedQuestions } from '../../../../test-utils/asked-questions';
 import { provideStandIn } from '../../../../test-utils/provide-stand-in';
+import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryState } from '../brew-entry-state';
 import { BrewFormSources } from '../brew-form-sources';
@@ -86,6 +89,8 @@ export class OpenedForm<P> {
   public readonly stores = new StoredBrews();
   public readonly movesLess = signal(false);
   public readonly brew: BrewEntryState;
+  /** With the session and its mode, for voice, vibration and messages. */
+  public readonly followed = jasmine.createSpy('follow');
   private readonly page: ComponentFixture<P>;
 
   constructor(
@@ -100,6 +105,12 @@ export class OpenedForm<P> {
       providers: [
         provideTranslateService(),
         provideStandIn(this.session),
+        // A method with a machine is for the specs that say how that stands.
+        {
+          provide: MachineConnections,
+          useValue: { of: () => new StandInMachine() },
+        },
+        { provide: BrewFeedback, useValue: { follow: this.followed } },
         ...settingsProviders(
           sources.settings as WritableSignal<object>,
           this.changes,

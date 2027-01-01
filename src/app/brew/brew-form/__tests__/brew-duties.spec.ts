@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import type { Shot } from '../../../../brew-session/brew-session';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
 import {
@@ -100,6 +101,15 @@ describe('what the page of a brew does besides its form', () => {
         });
       });
 
+      it('tells voice, vibration and messages of it once, with what kind it is', async () => {
+        await open(page, inputs);
+        const { session } = form;
+        expect(form.followed).toHaveBeenCalledOnceWith(
+          session,
+          session.options.mode,
+        );
+      });
+
       it('stores what the shot has taught of the lag of the webhook', async () => {
         await open(page, inputs);
         form.session.start();
@@ -113,6 +123,49 @@ describe('what the page of a brew does besides its form', () => {
       });
     });
   }
+
+  describe('asks whether the webhook may be called', () => {
+    const webhook = { active: true, url: 'http://plug.test', stop_weight: 36 };
+    let asked: jasmine.Spy;
+    const isStillWanted = () =>
+      (asked.calls.mostRecent().args as [string, string, () => boolean])[2]();
+
+    beforeEach(async () => {
+      asked = jasmine.createSpy('allowedOrTold').and.resolveTo(false);
+      TestBed.overrideProvider(LocalNetworkAccess, {
+        useValue: { allowedOrTold: asked },
+      });
+      await open(BrewNewPage, {}, { brew_by_weight_webhook: webhook });
+    });
+
+    it('once it is to stop the brew, and not again', async () => {
+      expect(asked).not.toHaveBeenCalled();
+
+      for (const grams of [36, 40]) {
+        form.session.stopsAt.set({ by: 'webhook', grams });
+        await form.drawn();
+      }
+
+      expect(asked).toHaveBeenCalledOnceWith(
+        webhook.url,
+        'unasked',
+        jasmine.any(Function),
+      );
+      expect(isStillWanted()).toBeTrue();
+      form.session.start();
+      expect(isStillWanted()).toBeFalse();
+    });
+
+    it('but not in a brew, nor where a machine stops it', async () => {
+      form.session.stopsAt.set({ by: 'machine', grams: 36 });
+      await form.drawn();
+      form.session.start();
+      form.session.stopsAt.set({ by: 'webhook', grams: 36 });
+      await form.drawn();
+
+      expect(asked).not.toHaveBeenCalled();
+    });
+  });
 
   const LESSONS: readonly (readonly [string, Shot['lesson']])[] = [
     ['that teaches nothing', undefined],
