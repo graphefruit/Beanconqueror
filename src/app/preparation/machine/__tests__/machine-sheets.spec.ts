@@ -203,11 +203,17 @@ describe('machine sheets', () => {
       );
     });
 
-    it('hides a learned lag while the stop is off, and keeps the place of one that is set', () => {
+    it('keeps the place of the lag while the stop is switched, and shows no learned one where it was off', () => {
       const learned = render(stop());
       switchWeight(learned.element, false);
       learned.fixture.detectChanges();
-      expect(learned.element.querySelector('app-lag-card')).toBeNull();
+      expect(learned.element.querySelector('app-lag-card')).not.toBeNull();
+
+      const off = render(stop({ weight: 0 }));
+      expect(off.element.querySelector('app-lag-card')).toBeNull();
+      switchWeight(off.element, true);
+      off.fixture.detectChanges();
+      expect(off.element.querySelector('app-lag-card')).toBeNull();
 
       const set = render(stop({}, false));
       switchWeight(set.element, false);

@@ -73,6 +73,20 @@ app-lag-card {
   }
 }
 
+// The warning and what stands there without it, in one place.
+.meaning {
+  display: grid;
+
+  > span {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+}
+
+.room {
+  visibility: hidden;
+}
+
 // The sign in a column of its own, as in the rows of the page.
 .warn {
   display: flex;

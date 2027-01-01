@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,6 +48,7 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
@@ -98,22 +100,32 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
             'PREPARATION_MACHINE_STOP_VOLUME' | translate
           }}</span>
           <span class="bq-figure">{{ ml }}<small>&#160;ml</small></span>
-          <span class="bq-stepper-hint" aria-live="polite">
-            @if (tooSmall()) {
-              <span class="warn">
-                <ion-icon name="warning-outline" aria-hidden="true" />
-                <span>{{
-                  'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
-                }}</span>
+          <ng-template #warning>
+            <ion-icon name="warning-outline" aria-hidden="true" />
+            <span>{{
+              'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
+            }}</span>
+          </ng-template>
+          <span class="bq-stepper-hint meaning">
+            <span aria-live="polite">
+              @if (tooSmall()) {
+                <span class="warn">
+                  <ng-container [ngTemplateOutlet]="warning" />
+                </span>
+              } @else {
+                {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
+              }
+            </span>
+            @if (hasWarned()) {
+              <span class="warn room" aria-hidden="true">
+                <ng-container [ngTemplateOutlet]="warning" />
               </span>
-            } @else {
-              {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
             }
           </span>
         </div>
       }
-      <!-- Nothing is learned without the stop; a lag of one's own keeps its place. -->
-      @if (on() && entry().lag.learned) {
+      <!-- Nothing is learned without the stop. Switched here, the lag keeps its place. -->
+      @if (entry().lag.learned && entry().weight > 0) {
         <app-lag-card
           plain
           class="part"
@@ -199,6 +211,11 @@ export class MachineStopSheetComponent {
   protected readonly tooSmall = computed(
     () => this.on() && volumeTooSmall(this.volume(), this.weight()),
   );
+  /** The warning keeps its room once it was shown. */
+  protected readonly hasWarned = linkedSignal<boolean, boolean>({
+    source: this.tooSmall,
+    computation: (isShown, before) => isShown || before?.value === true,
+  });
   protected readonly resetSeconds = computed(() =>
     secondsText(this.entry().lag.reset, this.language()),
   );
