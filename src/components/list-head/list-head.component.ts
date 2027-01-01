@@ -86,6 +86,10 @@ export class ListHeadComponent implements SearchOfList {
 
   /** The bar holds the search meanwhile, so this row makes room. */
   public readonly searchInBar = signal(false);
+  /** The field in the bar, while the bar holds the search. */
+  public readonly fieldInBar = signal<ListSearchComponent | undefined>(
+    undefined,
+  );
   protected readonly rolled = rollsAwayUnderBar(this).rolled;
 
   private readonly search = viewChild(ListSearchComponent);
@@ -94,8 +98,11 @@ export class ListHeadComponent implements SearchOfList {
     addIcons({ optionsOutline });
   }
 
-  /** Into the search field, e.g. once its text was taken out from elsewhere. */
+  /**
+   * Into the search field, in the bar where that holds it, e.g. once its text was
+   * taken out from elsewhere.
+   */
   public focusSearch(): void {
-    this.search()?.focus();
+    (this.fieldInBar() ?? this.search())?.focus();
   }
 }

@@ -62,6 +62,7 @@ import { OneLineDirective } from '../../../directive/one-line.directive';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import {
   isBlank,
   RequiredFields,
@@ -514,9 +515,12 @@ export class PreparationFormComponent implements OnInit {
       (await field?.getInputElement())?.select();
       return;
     }
-    this.host.nativeElement
-      .querySelector<HTMLElement>('#preparation-form-title')
-      ?.focus();
+    // In place of the type grid it is still hidden until Ionic has drawn its head.
+    focusWhenShown(
+      this.host.nativeElement.querySelector<HTMLElement>(
+        '#preparation-form-title',
+      ),
+    );
   }
 
   /** "×", Android back and Escape: asks first when something changed. */
