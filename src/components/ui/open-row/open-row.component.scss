@@ -82,6 +82,11 @@ button.row {
   min-height: 1.35em;
 }
 
+// Until then it is no empty line: what is shown stands in the middle of the row.
+.row:has(.room) :is(.name, .value, .lines, .arrow) {
+  translate: 0 calc(0.675 * var(--bq-type-caption));
+}
+
 .warning {
   display: flex;
   gap: calc(var(--bq-space-1) * 1.5);

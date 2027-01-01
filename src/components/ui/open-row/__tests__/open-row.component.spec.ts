@@ -175,6 +175,25 @@ describe('OpenRowComponent', () => {
     expect(Math.abs(box('.row').height - height)).toBeLessThan(0.5);
   });
 
+  for (const textSize of ['', '32px']) {
+    it(`shows no empty line where the warning may come${textSize ? ', at 200 %' : ''}`, async () => {
+      document.documentElement.style.fontSize = textSize;
+      refreshTextScale(document);
+      create();
+      host.hint.set('learned from 14 shots');
+      host.warningRoom.set(true);
+      await fixture.whenStable();
+      const [name, hint] = [box('.name'), box('.line')];
+      const { top, bottom } = box('.row');
+
+      // As far from the upper edge as from the lower one, with the arrow beside the name.
+      expect(
+        Math.abs(name.top - top - (bottom - hint.bottom)),
+      ).toBeLessThanOrEqual(1);
+      expect(hint.top - name.bottom).toBeLessThanOrEqual(5);
+    });
+  }
+
   it('has a plus and no arrow where it adds something', async () => {
     create();
     host.adds.set(true);
