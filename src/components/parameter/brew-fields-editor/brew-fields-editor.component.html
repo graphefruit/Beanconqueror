@@ -1,35 +1,34 @@
-@if (follows(); as name) {
-  <p class="follows" tabindex="-1">{{ 'FIELDS_FOLLOWS_TEMPLATE' | translate: { name } }}</p>
-}
-<div class="page-tabs">
-  <ion-segment [attr.aria-label]="'FIELDS_TABS' | translate" [ngModel]="page()" (ngModelChange)="choosePage($event)">
-    <ion-segment-button value="form">
-      <span class="tab-label">{{ 'FIELDS_TAB_FORM' | translate }}</span>
-    </ion-segment-button>
-    <ion-segment-button value="card">
-      <span class="tab-label">{{ 'FIELDS_TAB_CARD' | translate }}</span>
-    </ion-segment-button>
-  </ion-segment>
-</div>
-<div appTabPanel>
-  <app-fields-preview-split listLabel="PREPARATION_FORM_FIELDS" [split]="split()" [(view)]="segment">
-    <ng-template #list>
-      @if (page() === 'form') {
-        <app-brew-field-list [data]="data()" [version]="version()" (changed)="listChanged()" />
-      } @else {
-        <app-brew-card-levels [data]="data()" [version]="version()" (changed)="listChanged()" />
-      }
-    </ng-template>
-    <ng-template #preview>
-      @if (page() === 'form') {
-        <section aria-labelledby="brew-field-preview-title">
-          <app-brew-field-preview [data]="data()" [version]="previewVersion()" />
-        </section>
-      } @else {
-        <app-brew-card-preview [data]="data()" [version]="previewVersion()" />
-      }
-    </ng-template>
-  </app-fields-preview-split>
-  <!-- What the host adds ends both tabs, below the fields and the preview. -->
+<app-detail-head class="bq-on-head" [name]="head().name" [lines]="[head().line]">
+  <app-thumb bqLead size="head" [icon]="head().picture.icon" [image]="head().picture.image" />
+  <div bqBelow>
+    <app-either-text class="takes" [text]="sentences().takes" [other]="sentences().none" [second]="takes().fresh.length === 0" />
+    <app-segment label="FIELDS_TABS" [options]="tabs" [value]="tab()" (valueChange)="tab.set($event)" />
+  </div>
+</app-detail-head>
+<div class="tab" [class.first]="!noted()">
+  @if (noted()) {
+    <app-note-card>
+      <app-either-text
+        class="follows"
+        tabindex="-1"
+        [text]="'FIELDS_CHANGE_CREATES_OWN' | translate: { name: head().name }"
+        [other]="'FIELDS_HAS_OWN' | translate: { name: head().name }"
+        [second]="!follows()"
+      />
+      <button type="button" class="bq-textlink to-template" (click)="toTemplate.emit()">{{ 'FIELDS_TO_TEMPLATE' | translate }}</button>
+    </app-note-card>
+  }
+  @switch (tab()) {
+    @case ('form') {
+      <app-brew-field-list [data]="data()" [version]="version()" (changed)="partChanged()" />
+    }
+    @case ('prefill') {
+      <app-brew-prefill-table [data]="data()" [name]="head().name" [version]="version()" (changed)="partChanged()" (toTemplate)="toTemplate.emit()" />
+    }
+    @case ('card') {
+      <app-brew-card-levels [data]="data()" [version]="version()" (changed)="partChanged()" />
+    }
+  }
+  <!-- What the host adds ends every tab. -->
   <ng-content />
 </div>

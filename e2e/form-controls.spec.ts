@@ -110,8 +110,8 @@ for (const dark of [false, true]) {
     page,
   }) => {
     // The lists and the statistics have no segments any more;
-    // the fields of the template still switch between list and preview.
-    await showScreen(page, '/home/profile/fields/template');
+    // the values of the bean card still switch between list and preview.
+    await showScreen(page, '/home/profile/fields/beans/card');
     await setDark(page, dark);
     const chosen = page.getByRole('tab', { name: 'Fields', exact: true });
     const other = page.getByRole('tab', { name: 'Preview', exact: true });

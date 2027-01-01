@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   focusAfterRender,
   focusWhenShown,
+  keepInPlace,
   revealAfterRender,
 } from '../focus-when-shown';
 
@@ -119,5 +120,75 @@ describe('focusAfterRender', () => {
     await frame();
 
     expect(document.activeElement).not.toBe(element);
+  });
+});
+
+describe('keepInPlace', () => {
+  let content: HTMLElement;
+  let scroller: HTMLElement;
+  let above: HTMLElement;
+  let tapped: HTMLElement;
+
+  beforeEach(() => {
+    scroller = document.createElement('div');
+    scroller.style.cssText = 'height:200px;overflow:auto;overflow-anchor:none';
+    above = document.createElement('div');
+    above.style.height = '100px';
+    tapped = document.createElement('button');
+    const below = document.createElement('div');
+    below.style.height = '900px';
+    const page = document.createElement('div');
+    page.append(above, tapped, below);
+    scroller.append(page);
+    content = document.createElement('ion-content');
+    Object.assign(content, {
+      getScrollElement: () => Promise.resolve(scroller),
+    });
+    content.append(scroller);
+    document.body.append(content);
+  });
+  afterEach(() => content.remove());
+
+  const frames = async (count: number) => {
+    for (let frame = 0; frame < count; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+  };
+
+  for (const [change, height] of [
+    ['comes', '180px'],
+    ['goes', '40px'],
+  ]) {
+    it(`scrolls by what ${change} above what was tapped, also some frames later`, async () => {
+      scroller.scrollTop = 80;
+      const before = tapped.getBoundingClientRect().top;
+
+      keepInPlace(tapped);
+      await frames(2);
+      above.style.height = height;
+      await frames(2);
+
+      expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
+    });
+  }
+
+  it('has scrolled by the time a change is painted that comes late in a frame', async () => {
+    scroller.scrollTop = 80;
+    const before = tapped.getBoundingClientRect().top;
+    keepInPlace(tapped);
+    await frames(2);
+
+    // Between two frames, so its turn comes after that of the page, as when Ionic draws.
+    await new Promise((later) => setTimeout(later));
+    await frames(1);
+    above.style.height = '180px';
+    await new Promise((painted) => setTimeout(painted));
+
+    expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
+  });
+
+  it('leaves the page alone where nothing was found', () => {
+    expect(() => keepInPlace(null)).not.toThrow();
+    expect(() => keepInPlace(document.createElement('p'))).not.toThrow();
   });
 });

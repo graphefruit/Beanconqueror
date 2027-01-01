@@ -121,11 +121,11 @@ export class KnownDeviceActions {
       kind === BluetoothTypes.SCALE
         ? withoutScaleSetup(settings, device.id).promoted
         : undefined;
-    const before = this.devices.inUseState(kind);
+    const before = this.devices.forgetState(kind);
     if (!(await this.devices.forget(kind, device.id))) {
       return;
     }
-    const after = this.devices.inUseState(kind);
+    const after = this.devices.forgetState(kind);
     forgotten();
     const said = promoted
       ? (this.translate.instant('SCALE_ROLE.FORGOTTEN_PROMOTED', {

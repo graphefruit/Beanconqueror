@@ -96,7 +96,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   // the first drip on.
   await shown(brewField(page, WATER), !espresso);
   await expect(brewField(page, BEVERAGE)).toBeVisible();
-  await shown(brewField(page, 'First drip time'), espresso);
+  await shown(brewField(page, 'First drip'), espresso);
   await shown(page.getByText(/Coffee Brew Time:/), espresso);
 
   // The scale fills the dose, the water and the beverage quantity.
@@ -469,6 +469,6 @@ test('the profile alone shows its field with the graph, without the time', async
   // The graph and the timer stay with the devices.
   await expect(button(page, 'Choose reference curve')).toBeVisible();
   await expect(startButton(page)).toBeVisible();
-  await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveCount(0);
+  await expect(brewField(page, 'Bloom / pre-infusion')).toHaveCount(0);
   await expect(brewField(page, 'Brew profile')).toBeVisible();
 });

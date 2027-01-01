@@ -92,7 +92,7 @@ test('Brix becomes TDS, and that leads to the chart of the extraction', async ({
 
   await brewField(page, 'Degrees Brix').fill('1.8');
   await key(page, 'Take over TDS').click();
-  await expect(brewField(page, /^Total dissolved solids/)).toHaveValue('1.43');
+  await expect(brewField(page, 'TDS percent')).toHaveValue('1.43');
 
   const chart = key(page, 'Show extraction chart');
   await chart.click();

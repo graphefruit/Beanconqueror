@@ -21,8 +21,9 @@
 }
 
 // The card keeps its own margins as in the list; the dashed edge of example
-// values goes on the card itself (.bq-sample-card).
+// values goes on the card itself (.bq-sample-card). No card follows it, and the heading
+// below brings its own room.
 .card {
+  --bq-card-gap: 0px;
   display: block;
-  margin-block-end: var(--bq-space-4);
 }

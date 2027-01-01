@@ -319,6 +319,9 @@ describe('UIExcel', () => {
         'BREW_DATA_MILL_BURR',
         'BREW_DATA_MILL_FEED',
       ]);
+      // The whole date: not headed as the field of the form, a time of day.
+      expect(header).toContain('EXCEL.BEAN.CREATION_DATE');
+      expect(header).not.toContain('BREW_CREATION_DATE');
       expect(single[1].length).toBe(header.length);
       expect(single[1].at(-3)).toBe('');
       expect(mixed[1].slice(0, -3)).toEqual(single[1].slice(0, -3));

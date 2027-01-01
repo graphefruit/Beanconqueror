@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { setDarkTheme, settle } from './support/axe';
 import { openBeanChooser } from './support/beans';
+import { showFieldsTab } from './support/brew-form';
 import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
 import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
@@ -17,8 +18,12 @@ import {
 import { MILLS, startWithMills } from './support/mills';
 import { openTab } from './support/navigation';
 import {
+  createPreparationDataSet,
+  openPreparationDetailRow,
+  preparationCardHead,
   preparationCards,
   preparationNames,
+  PREPARATIONS,
   startWithPreparations,
 } from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
@@ -162,6 +167,32 @@ test('a sheet opens as a centred panel narrower than the screen', async ({
   ).toBeLessThan(2);
 });
 
+test('the search for Bluetooth devices is a dialog of 520 on a wide screen, over the full width at the bottom of a narrower one', async ({
+  page,
+}) => {
+  await startWithFirstBrew(page);
+  await openFromProfile(page, 'Devices');
+  await page.getByRole('button', { name: /^Scale/ }).click();
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Search Bluetooth devices' }),
+  ).toBeFocused();
+
+  const { left, right, width, top, bottom, viewportWidth } =
+    await measureSheet(page);
+  const below = page.viewportSize()!.height - bottom;
+  if (viewportWidth >= SPLIT_MIN_WIDTH) {
+    expect(Math.round(width)).toBe(520);
+    expect(Math.abs(left - (viewportWidth - right))).toBeLessThan(2);
+    // As high as what it holds, as far from the top as from the bottom.
+    expect(Math.abs(top - below)).toBeLessThan(2);
+  } else {
+    expect([Math.round(left), Math.round(width)]).toEqual([0, viewportWidth]);
+    expect(Math.round(below)).toBe(0);
+  }
+  expect(bottom - top).toBeLessThan(400);
+});
+
 test('a single full-width action in a sheet stops at the button limit', async ({
   page,
 }) => {
@@ -300,6 +331,35 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(head(1)).toHaveAttribute('aria-current', 'true');
   await expect(head(0)).not.toHaveAttribute('aria-current');
   await expect(page.getByRole('region', { name: second })).toBeVisible();
+});
+
+test('the keys of a warning stand beside each other from the edge of its text', async ({
+  page,
+}) => {
+  const data = createPreparationDataSet();
+  Object.assign(data.SETTINGS[0], {
+    manage_parameters: { set_last_coffee_brew: true },
+  });
+  await startWithPreparations(page, data);
+  const wide = page.viewportSize()!.width >= SPLIT_MIN_WIDTH;
+  // It has fields of its own, in which nothing is prefilled.
+  if (wide) {
+    await preparationCardHead(page, PREPARATIONS.jebena).click();
+    await page.getByRole('button', { name: /^Fields/ }).click();
+  } else {
+    await openPreparationDetailRow(page, PREPARATIONS.jebena, /^Fields/);
+  }
+  await showFieldsTab(page, 'Prefill');
+
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const text = await box(page.getByText(/^The template switches it on/));
+  const choose = await box(page.getByRole('button', { name: 'Select here' }));
+  const lead = await box(page.getByRole('button', { name: 'Go to template' }));
+  expect(Math.abs(choose.x - text.x)).toBeLessThanOrEqual(1);
+  expect(lead.y).toBe(choose.y);
+  expect(
+    Math.abs(lead.x + lead.width - (text.x + text.width)),
+  ).toBeLessThanOrEqual(1);
 });
 
 test('"Scan pack" dims the whole camera picture around the finder, not only the column', async ({

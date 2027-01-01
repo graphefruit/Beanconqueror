@@ -1,5 +1,3 @@
-<h2 class="title" id="brew-field-preview-title">{{ 'PREPARATION_FIELDS_PREVIEW_TITLE' | translate: { name: name() } }}</h2>
-<p class="cap">{{ 'PREPARATION_FIELDS_PREVIEW_INTRO' | translate: { title: ('ADD_BREW' | translate) } }}</p>
 @if (source()) {
   <p class="cap src">{{ source() }}</p>
 }
@@ -15,7 +13,7 @@
 @for (card of form().cards; track card.id) {
   <div class="card">
     <div [class.rated]="card.rating">
-      <h3 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h3>
+      <h2 [id]="card.id"><ion-icon [name]="card.icon" aria-hidden="true" />{{ card.title | translate }}</h2>
       @if (card.rating; as rating) {
         <div class="rating">
           <span class="visually-hidden">{{ rating.said }}</span>

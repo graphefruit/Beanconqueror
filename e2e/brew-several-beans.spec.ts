@@ -12,6 +12,7 @@ import {
   saveBrew,
   setFieldSwitch,
   setParameter,
+  showFieldsTab,
 } from './support/brew-form';
 import { startWithBrews, storedBrews } from './support/brew-list';
 import { readStoredValue } from './support/stored-values';
@@ -265,7 +266,8 @@ test('the last values of a brew of two open beans prefill both beans with their 
   await saveBrew(page);
 
   await openFieldsTemplate(page);
-  await setParameter(page, 'Preset Values?', true);
+  await showFieldsTab(page, 'Prefill');
+  await setParameter(page, 'Start a new brew with the last values', true);
   await backToBrews(page);
   const before = (await storedBrews(page)).map((brew) => brew.config.uuid);
 

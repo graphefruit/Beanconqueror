@@ -105,7 +105,7 @@ describe('brewCardText', () => {
 
   it('names TDS and the bean age without a unit, as the value carries it', () => {
     const t = fileTranslator(de);
-    expect(t(brewCardLabel('tds', false))).toBe('Gelöste Stoffe (TDS)');
+    expect(t(brewCardLabel('tds', false))).toBe('TDS');
     expect(t(brewCardLabel('bean_age_by_brew_date', false))).toBe(
       'Bohnenalter',
     );
@@ -166,9 +166,9 @@ describe('brewCardText', () => {
 
   it('takes the quantity of an espresso from its beverage', () => {
     const shown = texts(fullBrew(), true);
-    expect(shown['quantity']).toBe(`36${_}ml`);
-    expect(shown['other_quantity']).toBe(`300${_}g`);
-    expect(shown['ratio']).toBe(`1${_}:${_}2,00`);
+    expect(shown.quantity).toBe(`36${_}ml`);
+    expect(shown.other_quantity).toBe(`300${_}g`);
+    expect(shown.ratio).toBe(`1${_}:${_}2,00`);
   });
 
   it('writes the grind size in the scale of the grinder', () => {

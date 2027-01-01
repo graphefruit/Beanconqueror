@@ -9,6 +9,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import {
   LIVE_REGION,
   LIVE_REGION_CLEAR_AFTER_MS,
@@ -16,20 +18,36 @@ import {
 import { ScreenReaderState } from '../../../../services/a11y/screen-reader-state.service';
 import { movedBrewFields } from '../../../../stores/brews/brew-field-order-rules';
 import { brewFieldRows } from '../../../../stores/brews/brew-field-rows-rules';
+import { takeOver } from '../../../../stores/brews/brew-takeover-rules';
 import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import type {
   BrewFieldSheetHost,
   ShownBrewField,
 } from '../../brew-field-list/brew-field-list.component';
-import { BrewFieldSheetComponent } from '../brew-field-sheet.component';
+import {
+  BrewFieldSheetComponent,
+  ON_CARD_ROLE,
+} from '../brew-field-sheet.component';
 
 /** A list of three fields that switches and moves them as the real one. */
 function host(
   preparation: Preparation,
   keys = ['grind_size', 'brew_quantity', 'note'],
+  { espresso = false, settings = new Settings() } = {},
 ) {
+  preparation.use_custom_parameters = true;
+  const takes = () =>
+    takeOver(
+      {
+        ...preparation,
+        style_type: espresso
+          ? PREPARATION_STYLE_TYPE.ESPRESSO
+          : PREPARATION_STYLE_TYPE.POUR_OVER,
+      },
+      settings,
+    );
   const shown = (): ShownBrewField[] =>
-    brewFieldRows(preparation, false, { fresh: [], repeated: [] })
+    brewFieldRows(preparation, espresso, takes())
       .filter((row) => keys.includes(row.key))
       .map((row) => ({
         ...row,
@@ -38,17 +56,35 @@ function host(
         say: '',
       }));
   const rows = signal(shown());
+  const change = (set: object, key: string, on: boolean) => {
+    Object.assign(set, { [key]: on });
+    rows.set(shown());
+    return Promise.resolve();
+  };
   const list = {
     rows,
-    toggle: jasmine
-      .createSpy('toggle')
-      .and.callFake((key: string, section: string, value: boolean) => {
-        (preparation as unknown as Record<string, Record<string, boolean>>)[
-          section
-        ][key] = value;
-        rows.set(shown());
-        return Promise.resolve();
-      }),
+    starts: () => takes().starts,
+    switchInForm: jasmine
+      .createSpy('switchInForm')
+      .and.callFake((key: string, on: boolean) =>
+        change(preparation.manage_parameters, key, on),
+      ),
+    switchTaken: jasmine
+      .createSpy('switchTaken')
+      .and.callFake((entry: string, key: string, on: boolean) =>
+        change(
+          entry === 'fresh'
+            ? preparation.default_last_coffee_parameters
+            : preparation.repeat_coffee_parameters,
+          key,
+          on,
+        ),
+      ),
+    switchNoteOnCard: jasmine
+      .createSpy('switchNoteOnCard')
+      .and.callFake((on: boolean) =>
+        change(preparation.visible_list_view_parameters, 'note', on),
+      ),
     move: jasmine
       .createSpy('move')
       .and.callFake(({ from, to }: { from: number; to: number }) => {
@@ -57,6 +93,15 @@ function host(
       }),
   };
   return list satisfies BrewFieldSheetHost;
+}
+
+/** With a choice of its own for a new and a repeated brew. */
+function choosing(): Preparation {
+  const preparation = new Preparation();
+  preparation.manage_parameters.set_last_coffee_brew = true;
+  preparation.repeat_coffee_parameters.repeat_coffee_active = true;
+  preparation.repeat_coffee_parameters.brew_quantity = true;
+  return preparation;
 }
 
 describe('BrewFieldSheetComponent', () => {
@@ -135,125 +180,138 @@ describe('BrewFieldSheetComponent', () => {
     modal.remove();
   });
 
-  // The card is chosen in its own tab: no switch for it here.
-  it('offers repeat, and presetting only while it is on, and nothing for the card', async () => {
-    const preparation = new Preparation();
-    preparation.repeat_coffee_parameters.repeat_coffee_active = true;
-    const fixture = await render(host(preparation));
+  /** Each row: its words, and whether it is switched on. */
+  const rows = (fixture: ComponentFixture<unknown>) =>
+    [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.rows > *'),
+    ].map((row) => {
+      const toggle = row.querySelector<HTMLIonToggleElement>('ion-toggle');
+      const words = row.textContent?.replace(/\s+/g, ' ').trim();
+      return toggle ? `${words}: ${toggle.checked ? 'an' : 'aus'}` : words;
+    });
+  const tap = async (fixture: ComponentFixture<unknown>, row: string) => {
+    const toggle = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLIonToggleElement>(`[data-row=${row}] ion-toggle`);
+    toggle.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: !toggle.checked } }),
+    );
+    await fixture.whenStable();
+  };
 
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
-      de.PREPARATION_FIELD_IN_FORM,
-      de.PREPARATION_FIELD_REPEAT,
+  it('has the choices of a field as switches, and its view of the card as a way on', async () => {
+    const fixture = await render(host(choosing()));
+
+    expect(rows(fixture)).toEqual([
+      'Im Formular: an',
+      'Neue Brühung: letzten Wert übernehmen: an',
+      'Beim Wiederholen übernehmen: an',
+      'Auf der Karte Ab Kompakt',
     ]);
-    expect(texts(fixture, '.fixed')).toEqual([]);
-    expect(texts(fixture, '.hints p')).toEqual([
+    expect(texts(fixture, 'p.hint').slice(0, 2)).toEqual([
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP,
       de.BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO,
     ]);
   });
 
-  it('offers a field out of the form only to switch it on, and its settings once it is on', async () => {
-    const preparation = new Preparation();
-    preparation.manage_parameters.set_last_coffee_brew = true;
-    preparation.manage_parameters.brew_quantity = false;
-    const list = host(preparation);
+  it('says that a new brew stays empty while prefilling is off', async () => {
+    const preparation = choosing();
+    preparation.manage_parameters.set_last_coffee_brew = false;
+    const fixture = await render(host(preparation));
+
+    expect(rows(fixture)[1]).toBe('Neue Brühung Vorbelegen ist aus. leer');
+  });
+
+  it('only shows what the template chooses where that counts', async () => {
+    const settings = new Settings();
+    settings.manage_parameters.set_last_coffee_brew = true;
+    settings.repeat_coffee_parameters.brew_quantity = false;
+    const list = host(new Preparation(), undefined, { settings });
     const fixture = await render(list);
 
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
-      de.PREPARATION_FIELD_IN_FORM,
+    expect(rows(fixture)).toEqual([
+      'Im Formular: an',
+      'Neue Brühung aus der Vorlage letzter Wert',
+      'Beim Wiederholen aus der Vorlage leer',
+      'Auf der Karte Ab Kompakt',
     ]);
-    expect(texts(fixture, 'ion-toggle .sub')).toEqual([
-      de.PREPARATION_FIELD_IN_FORM_OFF_HINT,
-    ]);
+  });
 
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLIonToggleElement>('ion-toggle')
-      .dispatchEvent(
-        new CustomEvent('ionChange', { detail: { checked: true } }),
-      );
-    await fixture.whenStable();
-
-    expect(list.toggle).toHaveBeenCalledOnceWith(
-      'brew_quantity',
-      'manage_parameters',
-      true,
+  it('offers a field out of the form only to switch it on, and keeps its height', async () => {
+    const list = host(choosing());
+    const fixture = await render(list);
+    const body = (fixture.nativeElement as HTMLElement).querySelector(
+      'ion-content > div',
     );
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
-      de.PREPARATION_FIELD_IN_FORM,
-      de.PREPARATION_FIELD_PRESET,
-    ]);
+    const before = body.getBoundingClientRect().height;
+
+    await tap(fixture, 'form');
+
+    expect(list.switchInForm).toHaveBeenCalledOnceWith('brew_quantity', false);
+    expect(rows(fixture)).toEqual([`Im Formular${de.FIELDS_SHEET_OFF}: aus`]);
+    expect(body.getBoundingClientRect().height).toBeGreaterThanOrEqual(before);
+
+    await tap(fixture, 'form');
+    expect(rows(fixture).length).toBe(4);
   });
 
   it('says that the bean is always in the form, and offers what does work for it', async () => {
-    const preparation = new Preparation();
-    preparation.manage_parameters.set_last_coffee_brew = true;
-    const fixture = await render(host(preparation, ['bean_type']), 'bean_type');
+    const fixture = await render(host(choosing(), ['bean_type']), 'bean_type');
 
-    expect(texts(fixture, '.fixed')).toEqual([
-      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS} ${de.PREPARATION_FIELD_ALWAYS_HINT}`,
-    ]);
-    expect(texts(fixture, 'ion-toggle .label')).toEqual([
-      de.PREPARATION_FIELD_PRESET,
-    ]);
-    // "Always" beside switches that still work: says what they are for.
-    expect(texts(fixture, '.fixed .sub')).toEqual([
-      de.PREPARATION_FIELD_ALWAYS_HINT,
+    expect(rows(fixture)).toEqual([
+      'Im Formular immer',
+      'Neue Brühung: letzten Wert übernehmen: an',
+      'Beim Wiederholen übernehmen: an',
     ]);
   });
 
-  it('says only "always" for the bean while nothing is preset or repeated', async () => {
-    const fixture = await render(
-      host(new Preparation(), ['bean_type']),
-      'bean_type',
-    );
-
-    expect(texts(fixture, '.fixed')).toEqual([
-      `${de.PREPARATION_FIELD_IN_FORM} ${de.PREPARATION_FIELDS_ALWAYS}`,
-    ]);
-    expect(texts(fixture, 'ion-toggle')).toEqual([]);
-  });
-
-  // Angular drops the line breaks between the spans; without a space
-  // TalkBack read "zeigenin" and "Brühungenimmer" as one word each.
-  it('keeps the words of a switchable row apart', async () => {
-    const preparation = new Preparation();
-    preparation.manage_parameters.set_last_coffee_brew = true;
-    const fixture = await render(host(preparation));
-    const raw = (selector: string) =>
-      [
-        ...(fixture.nativeElement as HTMLElement).querySelectorAll(selector),
-      ].map((element) => element.textContent?.trim());
-
-    expect(raw('ion-toggle')).toEqual([
-      de.PREPARATION_FIELD_IN_FORM,
-      `${de.PREPARATION_FIELD_PRESET} ${de.PREPARATION_FIELD_PRESET_HINT}`,
-    ]);
-  });
-
-  it('switches through the list and shows the new state', async () => {
-    const preparation = new Preparation();
-    preparation.manage_parameters.set_last_coffee_brew = true;
-    const list = host(preparation);
+  it('says why an espresso has no water, without anything to choose', async () => {
+    const list = host(choosing(), undefined, { espresso: true });
     const fixture = await render(list);
-    const preset = () =>
-      (
-        fixture.nativeElement as HTMLElement
-      ).querySelectorAll<HTMLIonToggleElement>('ion-toggle')[1];
-    expect(preset().checked).toBeTrue();
 
-    (
-      fixture.componentInstance as unknown as {
-        toggle(section: string, value: boolean): void;
-      }
-    ).toggle('default_last_coffee_parameters', false);
-    await fixture.whenStable();
+    expect(rows(fixture)).toEqual(['Im Formular nicht bei Espresso']);
+  });
 
-    expect(list.toggle).toHaveBeenCalledOnceWith(
-      'brew_quantity',
-      'default_last_coffee_parameters',
-      false,
-    );
-    expect(preset().checked).toBeFalse();
+  it('has the note on the open card by a switch, as it has no view', async () => {
+    const list = host(choosing());
+    const fixture = await render(list, 'note');
+    expect(rows(fixture)[3]).toBe('Auf der offenen Karte zeigen: aus');
+
+    await tap(fixture, 'note');
+
+    expect(list.switchNoteOnCard).toHaveBeenCalledOnceWith(true);
+    expect(rows(fixture)[3]).toBe('Auf der offenen Karte zeigen: an');
+  });
+
+  it('switches what a brew takes over through the list and shows the new state', async () => {
+    const list = host(choosing());
+    const fixture = await render(list);
+
+    await tap(fixture, 'fresh');
+    await tap(fixture, 'repeated');
+
+    expect(list.switchTaken.calls.allArgs()).toEqual([
+      ['fresh', 'brew_quantity', false],
+      ['repeated', 'brew_quantity', false],
+    ]);
+    expect(rows(fixture).slice(1, 3)).toEqual([
+      'Neue Brühung: letzten Wert übernehmen: aus',
+      'Beim Wiederholen übernehmen: aus',
+    ]);
+  });
+
+  it('closes to go on with the value on the card', async () => {
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    Object.assign(modal, { dismiss });
+    const fixture = await render(host(choosing()));
+    modal.append(fixture.nativeElement);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('[data-row=card]')
+      .click();
+
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, ON_CARD_ROLE);
   });
 
   it('moves the field, says its new position and follows it', async () => {
