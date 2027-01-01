@@ -35,6 +35,8 @@ export interface BurrUse {
   readonly lastGrind: string;
   /** Speed of the grinder in the same brew, where it has one. */
   readonly lastSpeed?: number;
+  /** Bean feed of the grinder in the same brew, where it has one. */
+  readonly lastFeed?: number;
   /** Ground coffee in grams, for seasoning new burrs. */
   readonly grams: number;
 }
@@ -223,6 +225,7 @@ export function burrUses(
         ...sum,
         lastGrind: last?.text ?? '',
         ...(last?.speed ? { lastSpeed: last.speed } : {}),
+        ...(last?.feed ? { lastFeed: last.feed } : {}),
       },
     ]),
   );

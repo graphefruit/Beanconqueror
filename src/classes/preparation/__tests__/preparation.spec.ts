@@ -112,6 +112,43 @@ describe('Preparation method', () => {
       expect('card_view' in new Preparation()).toBeFalse();
     });
 
+    it('shows and repeats the bean feed when its switches were stored before the field', () => {
+      const shown = {
+        brew_time: false,
+      } as IPreparation['visible_list_view_parameters'];
+      const repeated = {
+        repeat_coffee_active: true,
+      } as unknown as IPreparation['repeat_coffee_parameters'];
+
+      const preparation = loaded({
+        visible_list_view_parameters: shown,
+        repeat_coffee_parameters: repeated,
+      });
+
+      // No other switch is filled in: a card would show what it never has.
+      expect({ ...preparation.visible_list_view_parameters } as object).toEqual(
+        { brew_time: false, mill_feed: true },
+      );
+      expect({ ...preparation.repeat_coffee_parameters } as object).toEqual({
+        repeat_coffee_active: true,
+        mill_feed: true,
+      });
+    });
+
+    it('keeps the bean feed switched off', () => {
+      const off = {
+        mill_feed: false,
+      } as IPreparation['visible_list_view_parameters'];
+
+      const preparation = loaded({
+        visible_list_view_parameters: off,
+        repeat_coffee_parameters: off,
+      });
+
+      expect(preparation.visible_list_view_parameters.mill_feed).toBeFalse();
+      expect(preparation.repeat_coffee_parameters.mill_feed).toBeFalse();
+    });
+
     it('gets a connection to no machine when it was stored before machines existed', () => {
       const preparation = loaded({ name: 'Old V60' });
 

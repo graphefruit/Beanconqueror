@@ -10,7 +10,6 @@ import {
   writtenBrewOrder,
 } from '../../../stores/brews/brew-field-order-rules';
 import {
-  BREW_DETAIL_FIELDS,
   BREW_FORM_FIELDS,
   BrewFieldKey,
   brewFieldLayout,
@@ -212,31 +211,27 @@ describe('brewFieldLayout', () => {
           ...BREW_ORDER_FIELDS.filter((other) => other !== key),
         ]);
 
-        for (const table of [BREW_FORM_FIELDS, BREW_DETAIL_FIELDS]) {
-          if (!table.some((entry) => entry.key === key)) {
-            continue;
-          }
-          const context = `${key}, custom parameters: ${custom}`;
-          const shown = brewFieldLayout(table, globalSettings, preparation);
-          // Only the blocks, before a measured field, and entries placed
-          // with the same parameter (the coffee brew time with the brew time) can come
-          // first.
-          const first = shown
-            .slice(0, shown.indexOf(key))
-            .filter((entry) => entry !== 'blocks');
-          expect(shown).withContext(context).toContain(key);
-          for (const entry of first) {
-            expect(table.find((each) => each.key === entry).sortedAs)
-              .withContext(context)
-              .toBe(key);
-          }
-
-          switches(configured)[key] = false;
-          expect(brewFieldLayout(table, globalSettings, preparation))
+        const table = BREW_FORM_FIELDS;
+        const context = `${key}, custom parameters: ${custom}`;
+        const shown = brewFieldLayout(table, globalSettings, preparation);
+        // Only the blocks, before a measured field, and entries placed
+        // with the same parameter (the coffee brew time with the brew time) can come
+        // first.
+        const first = shown
+          .slice(0, shown.indexOf(key))
+          .filter((entry) => entry !== 'blocks');
+        expect(shown).withContext(context).toContain(key);
+        for (const entry of first) {
+          expect(table.find((each) => each.key === entry).sortedAs)
             .withContext(context)
-            .not.toContain(key);
-          switches(configured)[key] = true;
+            .toBe(key);
         }
+
+        switches(configured)[key] = false;
+        expect(brewFieldLayout(table, globalSettings, preparation))
+          .withContext(context)
+          .not.toContain(key);
+        switches(configured)[key] = true;
       }
     }
   });
@@ -353,18 +348,13 @@ describe('brewFieldLayout', () => {
     }
   });
 
-  it('has every parameter of the order in the brew form, and all but the custom brew time in the details', () => {
+  it('has every parameter of the order in the brew form, once', () => {
     const form: string[] = keysOf(BREW_FORM_FIELDS);
-    const details: string[] = keysOf(BREW_DETAIL_FIELDS);
     const parameters: readonly string[] = BREW_ORDER_FIELDS;
     expect(form.filter((key) => parameters.includes(key)).sort()).toEqual(
       [...parameters].sort(),
     );
-    expect(details.filter((key) => parameters.includes(key)).sort()).toEqual(
-      parameters.filter((key) => key !== 'set_custom_brew_time').sort(),
-    );
     expect(new Set(form).size).toBe(form.length);
-    expect(new Set(details).size).toBe(details.length);
   });
 
   it('has an empty layout for views that have not loaded their data yet', () => {

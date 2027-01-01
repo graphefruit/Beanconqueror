@@ -19,6 +19,7 @@ import {
   durationText,
   grindText,
   heldEmpty,
+  millFeedText,
   millSpeedText,
   noteCells,
   ratingText,
@@ -98,7 +99,7 @@ function quantity(
   return measure(value, brewQuantityUnit(type), words);
 }
 
-/** The grind size in the scale of the grinder, the burrs and the speed. */
+/** The grind size in the scale of the grinder, the burrs, the speed and the bean feed. */
 function grind(brew: Brew, words: BrewCardWords): ValueText | undefined {
   const mill = brew.mill ? brew.getMill() : undefined;
   const size = grindText(brew.grind_size, mill, words.language, words.t);
@@ -107,8 +108,9 @@ function grind(brew: Brew, words: BrewCardWords): ValueText | undefined {
     size,
     asShown(burr),
     millSpeedText(brew.mill_speed, words.language, words.t),
+    millFeedText(brew.mill_feed, words.language, words.t),
   ].filter((part) => part !== undefined);
-  // A size alone is a number; with burrs or speed a line of words.
+  // A size alone is a number; with anything else a line of words.
   if (parts.length === 1) {
     return parts[0];
   }

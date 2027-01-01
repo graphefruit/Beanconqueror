@@ -3,7 +3,7 @@ import { ManageBrewParameter } from '../../../classes/parameter/manageBrewParame
 import { RepeatBrewParameter } from '../../../classes/parameter/repeatBrewParameter';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BREW_ORDER_FIELDS, writtenBrewOrder } from '../brew-field-order-rules';
-import { brewFieldSummary } from '../brew-field-summary-rules';
+import { brewFieldListed, brewFieldSummary } from '../brew-field-summary-rules';
 import { StoredTemplateFields } from '../brew-takeover-rules';
 
 /** Only bean and method in the form, nothing preset. */
@@ -34,8 +34,9 @@ describe('brewFieldSummary', () => {
     );
 
     expect(summary.inForm).toBe(4);
-    // The temperature time is no field to choose while it is off.
-    expect(summary.total).toBe(BREW_ORDER_FIELDS.length - 1);
+    // Neither the bean feed nor, while it is off, the temperature time is one to choose.
+    expect(summary.total).toBe(BREW_ORDER_FIELDS.length - 2);
+    expect(summary.total).toBe(25);
   });
 
   it('counts the temperature time among all fields only while it is in the form', () => {
@@ -45,8 +46,18 @@ describe('brewFieldSummary', () => {
     );
 
     expect(summary).toEqual(
-      jasmine.objectContaining({ inForm: 3, total: BREW_ORDER_FIELDS.length }),
+      jasmine.objectContaining({
+        inForm: 3,
+        total: BREW_ORDER_FIELDS.length - 1,
+      }),
     );
+  });
+
+  it('has the bean feed in no list of the fields, on or off', () => {
+    for (const on of [['mill_feed'], []]) {
+      expect(brewFieldListed(sets(on), 'mill_feed')).toBeFalse();
+    }
+    expect(brewFieldListed(sets([]), 'mill_speed')).toBeTrue();
   });
 
   it('does not count the water amount of an espresso, which has none', () => {
@@ -100,7 +111,7 @@ describe('brewFieldSummary', () => {
     expect(summary).toEqual({
       // The method is always there.
       inForm: 2,
-      total: BREW_ORDER_FIELDS.length - 1,
+      total: BREW_ORDER_FIELDS.length - 2,
       prefilled: [],
     });
   });

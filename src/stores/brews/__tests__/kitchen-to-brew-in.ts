@@ -88,6 +88,7 @@ export function mill(uuid: string, changes: Partial<Mill> = {}): Mill {
     config: { uuid, unix_timestamp: 1 },
     has_timer: true,
     has_adjustable_speed: true,
+    has_adjustable_feed: true,
     burrs: [],
     ...changes,
   } as Mill;

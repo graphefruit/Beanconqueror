@@ -301,6 +301,7 @@ const NAMES_IN_BOX: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_weight: 'BREW_CARD_GRIND_WEIGHT',
   bean_weight_in: 'BREW_CARD_BEAN_WEIGHT_IN',
   mill_speed: 'BREW_FIELD.MILL_SPEED',
+  mill_feed: 'BREW_FIELD.MILL_FEED',
   calculated_coffee_brew_time: 'BREW_FIELD.COFFEE_BREW_TIME',
   tds: 'BREW_CARD_TDS',
   calculated_extraction_yield: 'BREW_CARD_EXTRACTION_YIELD',

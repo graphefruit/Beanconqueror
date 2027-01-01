@@ -1,7 +1,6 @@
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import {
-  BREW_DETAIL_FIELDS,
   BREW_FORM_FIELDS,
   brewFieldLayout,
   BrewFieldTable,
@@ -30,21 +29,17 @@ const keysOf = (table: BrewFieldTable) =>
   table.map(({ key }) => key).filter((key) => key !== 'blocks');
 
 /**
- * As long as the form of today is there, it goes by tables of its own. This list has to say
+ * As long as the form of today is there, it goes by a table of its own. This list has to say
  * the same, but for what is decided otherwise.
  */
 describe('the one list of the fields', () => {
-  it('has those of form and details, and two values that both work out besides', () => {
+  it('has those of the form, and two values that are worked out besides', () => {
     const known = KEYS.filter((key) => !NEW.includes(key));
 
     expect(byName(known)).toEqual(byName(keysOf(BREW_FORM_FIELDS)));
-    // The details say the time of the brew in their head.
-    expect(
-      byName([...keysOf(BREW_DETAIL_FIELDS), 'set_custom_brew_time']),
-    ).toEqual(byName(known));
   });
 
-  describe('shows the same as they do', () => {
+  describe('shows the same as it does', () => {
     /** What decides about other fields as well; each of the rest only about itself. */
     const TOGETHER: readonly BrewOrderField[] = [
       'grind_weight',
@@ -73,6 +68,12 @@ describe('the one list of the fields', () => {
       }
     }
 
+    /** A grinder with everything, as the list for the settings asks for none. */
+    const ABLE = {
+      has_timer: true,
+      has_adjustable_speed: true,
+      has_adjustable_feed: true,
+    };
     const fields = (
       off: readonly BrewOrderField[],
       order: BrewOrderField[],
@@ -104,7 +105,7 @@ describe('the one list of the fields', () => {
                 style_type: style,
               };
 
-              const shown = shownFields(settings, method);
+              const shown = shownFields(settings, method, ABLE);
 
               expect(shown.filter((key) => !NEW.includes(key)))
                 .withContext(`without ${off.join(', ')}`)
@@ -120,13 +121,17 @@ describe('the one list of the fields', () => {
     }
   });
 
-  it('has speed and timer when saving keeps them, which goes by the grinder', () => {
+  it('has speed, feed and timer when saving keeps them, which goes by the grinder', () => {
     const everything = Object.fromEntries(
       DRAFT_FIELDS.map((field) => [field, true]),
     );
     for (const has_timer of [true, false]) {
-      for (const has_adjustable_speed of [true, false]) {
-        const mill = { has_timer, has_adjustable_speed };
+      for (const has of [true, false]) {
+        const mill = {
+          has_timer,
+          has_adjustable_speed: has,
+          has_adjustable_feed: !has,
+        };
         const emptied = Object.keys(
           emptiedOnSave(EMPTY_VALUES, {
             parameters: everything,
@@ -140,7 +145,7 @@ describe('the one list of the fields', () => {
           mill,
         );
 
-        for (const key of ['mill_timer', 'mill_speed'] as const) {
+        for (const key of ['mill_timer', 'mill_speed', 'mill_feed'] as const) {
           expect(shown.includes(key)).toBe(!emptied.includes(key));
         }
       }
@@ -215,7 +220,8 @@ describe('the one list of the fields', () => {
         .toBe(kind === 'time' || kind === 'clock');
       expect(unit !== undefined)
         .withContext(`${field}, unit beside it`)
-        .toBe(kind === 'number');
+        // No grinder says what it counts its feed in.
+        .toBe(kind === 'number' && field !== 'mill_feed');
     }
   });
 

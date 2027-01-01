@@ -19,6 +19,7 @@ import {
   isEmpty,
   lastBrewWith,
   PrefillSwitches,
+  SavedForm,
   startsFromEarlierBrew,
   takenFields,
   takenMachine,
@@ -565,6 +566,7 @@ describe('draftFrom', () => {
     const NICHE = {
       ...LAST,
       mill_speed: 900,
+      mill_feed: 60,
       mill_timer: 12,
       mill_timer_milliseconds: 500,
     };
@@ -588,12 +590,13 @@ describe('draftFrom', () => {
     const grindOf = ({ values }: BrewDraft) => [
       values.grind_size,
       values.mill_speed,
+      values.mill_feed,
       values.mill_timer,
       values.mill_timer_milliseconds,
     ];
 
     it('takes the grind settings along with the grinder', () => {
-      expect(grindOf(from({}, COMANDANTE))).toEqual(['14', 900, 12, 500]);
+      expect(grindOf(from({}, COMANDANTE))).toEqual(['14', 900, 60, 12, 500]);
     });
 
     it('takes those last used with the grinder it has when that one is archived', () => {
@@ -601,6 +604,7 @@ describe('draftFrom', () => {
 
       expect(grindOf({ entry: 'new', values, origins })).toEqual([
         '22',
+        0,
         0,
         20,
         100,
@@ -617,7 +621,7 @@ describe('draftFrom', () => {
     it('takes none when that grinder has none yet', () => {
       const draft = from(ARCHIVED);
 
-      expect(grindOf(draft)).toEqual(['', 0, 0, 0]);
+      expect(grindOf(draft)).toEqual(['', 0, 0, 0, 0]);
       expect(draft.origins.grind_size).toBeUndefined();
     });
 
@@ -627,16 +631,23 @@ describe('draftFrom', () => {
       expect(grindOf(from({ ...ARCHIVED, values }, COMANDANTE))).toEqual([
         '14',
         900,
+        60,
         12,
         500,
       ]);
     });
 
-    it('keeps speed and timer of the brew it repeats, but not the grind size', () => {
+    it('keeps speed, feed and timer of the brew it repeats, but not the grind size', () => {
       const repeated: Partial<DraftStart> = { ...ARCHIVED, entry: 'repeat' };
 
-      expect(grindOf(from(repeated, COMANDANTE))).toEqual(['22', 900, 12, 500]);
-      expect(grindOf(from(repeated))).toEqual(['', 900, 12, 500]);
+      expect(grindOf(from(repeated, COMANDANTE))).toEqual([
+        '22',
+        900,
+        60,
+        12,
+        500,
+      ]);
+      expect(grindOf(from(repeated))).toEqual(['', 900, 60, 12, 500]);
     });
 
     it('goes by the grinder also when that is not to come along', () => {
@@ -651,7 +662,7 @@ describe('draftFrom', () => {
     it('leaves the milliseconds of the other timer where the app shows none', () => {
       const draft = from({ ...ARCHIVED, milliseconds: false }, COMANDANTE);
 
-      expect(grindOf(draft)).toEqual(['22', 0, 20, 0]);
+      expect(grindOf(draft)).toEqual(['22', 0, 0, 20, 0]);
     });
 
     it('asks no stored brew for a repeated one that keeps its burrs', () => {
@@ -724,13 +735,17 @@ describe('emptied', () => {
 });
 
 describe('emptiedOnSave', () => {
-  const GRINDER = { has_timer: true, has_adjustable_speed: true };
+  const GRINDER = {
+    has_timer: true,
+    has_adjustable_speed: true,
+    has_adjustable_feed: true,
+  };
 
   function emptiedBy(
     shown: readonly DraftField[],
     measured: readonly DraftField[] = [],
     brew: Partial<DraftValues> = {},
-    mill = GRINDER,
+    mill: SavedForm['mill'] = GRINDER,
   ): string[] {
     return Object.keys(
       emptiedOnSave(
@@ -765,14 +780,28 @@ describe('emptiedOnSave', () => {
     expect(emptiedBy(['note'])).not.toContain('note');
   });
 
-  it('empties speed and timer of a grinder that has none, also when they are shown', () => {
-    const plain = { has_timer: false, has_adjustable_speed: false };
+  it('empties speed, feed and timer of a grinder that has none, also when they are shown', () => {
+    const plain = {
+      has_timer: false,
+      has_adjustable_speed: false,
+      has_adjustable_feed: false,
+    };
 
     expect(emptiedBy(DRAFT_FIELDS, [], {}, plain)).toEqual([
       'mill_speed',
+      'mill_feed',
       'mill_timer',
       'mill_timer_milliseconds',
     ]);
+  });
+
+  it('empties the bean feed of a grinder that does not say that it has one', () => {
+    const { has_adjustable_feed: _unknown, ...old } = GRINDER;
+
+    expect(emptiedBy(DRAFT_FIELDS, [], { mill_feed: 60 }, old)).toEqual([
+      'mill_feed',
+    ]);
+    expect(emptiedBy(DRAFT_FIELDS, [], { mill_feed: 60 })).toEqual([]);
   });
 
   it('keeps the weights of several beans, which belong to its parts', () => {

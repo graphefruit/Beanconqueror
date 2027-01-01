@@ -189,6 +189,7 @@ describe('followingGrind', () => {
     expect(followingGrind('new')).toEqual([
       'grind_size',
       'mill_speed',
+      'mill_feed',
       'mill_timer',
     ]);
   });
@@ -214,6 +215,24 @@ describe('grindLeftBehind', () => {
       origins: { grind_size: set, mill_speed: set },
     });
   }
+
+  it('has the bean feed among it, which means nothing on another grinder', () => {
+    const set: Origin = {
+      kind: 'prefilled',
+      rule: 'last-brew',
+      brew: 'a',
+      at: 1,
+      grindOf: { ...HERE, mill: 'niche' },
+    };
+
+    expect(
+      grindLeftBehind({
+        entry: 'new',
+        values: { ...EMPTY_VALUES, ...HERE, mill_feed: 60 },
+        origins: { mill_feed: set },
+      }),
+    ).toEqual(['mill_feed']);
+  });
 
   it('is what was taken over for another grinder or for other burrs', () => {
     const all: GrindField[] = ['grind_size', 'mill_speed'];
