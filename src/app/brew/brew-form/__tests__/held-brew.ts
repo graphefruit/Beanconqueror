@@ -38,6 +38,7 @@ export function formSources(
     curveOf,
     brewsOf: (method) =>
       stored.brews.filter((brew) => brew.method_of_preparation === method),
+    brewsWithBean: (bean) => stored.brews.filter((brew) => brew.bean === bean),
     brewOf: (uuid) => stored.brews.find((brew) => brewRef(brew).brew === uuid),
     equipment: signal({ waters: [], vessels: [] }),
     beanUsageOf: () => undefined,

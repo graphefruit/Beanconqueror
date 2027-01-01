@@ -22,6 +22,7 @@ import { CellComponent } from '../cell.component';
     [unitSaid]="unitSaid()"
     [labelSaid]="labelSaid()"
     [scaleLabel]="scaleLabel()"
+    [scaleDisabled]="scaleDisabled()"
     [source]="source()"
     [required]="required()"
     [error]="error()"
@@ -46,6 +47,7 @@ class HostComponent {
   public readonly unitSaid = signal('');
   public readonly labelSaid = signal('');
   public readonly scaleLabel = signal('');
+  public readonly scaleDisabled = signal(false);
   public readonly source = signal('');
   public readonly required = signal(false);
   public readonly error = signal('');
@@ -204,6 +206,27 @@ describe('CellComponent', () => {
     scale.click();
     expect(host.scalePresses).toBe(1);
     expect(document.activeElement).not.toBe(field());
+  });
+
+  it('takes nothing from a scale that has nothing to give, and keeps the focus', async () => {
+    host.scaleLabel.set('BEAN_FORM_SCALE');
+    await render();
+    const scale = element().querySelector<HTMLButtonElement>('.scale');
+    expect(scale.hasAttribute('aria-disabled')).toBeFalse();
+    scale.focus();
+
+    host.scaleDisabled.set(true);
+    await render();
+    expect(scale.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(scale);
+    scale.click();
+    expect(host.scalePresses).toBe(0);
+    expect(document.activeElement).toBe(scale);
+
+    host.scaleDisabled.set(false);
+    await render();
+    scale.click();
+    expect(host.scalePresses).toBe(1);
   });
 
   it('puts the cursor in the field on a tap anywhere in the cell', () => {

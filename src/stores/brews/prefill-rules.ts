@@ -8,6 +8,7 @@ import {
   groupKey,
   millKey,
   MillTimer,
+  NewestBrews,
   PrefillIndex,
 } from './brew-prefill-index';
 
@@ -106,7 +107,7 @@ export type FoundBrew = DatedBrew & { readonly rule: BrewRule };
  * the same group with it, else the newest one with it.
  */
 export function newestWith(
-  index: PrefillIndex,
+  index: NewestBrews,
   choice: Pick<GrindChoice, 'group' | 'preparation'>,
 ): FoundBrew | undefined {
   const { group, preparation } = choice;

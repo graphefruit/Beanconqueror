@@ -3,6 +3,7 @@ import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
+import { marksOf } from '../../../stores/brews/brew-entry-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import { stopGrams } from '../../../stores/brews/brew-target-rules';
 import {
@@ -251,6 +252,11 @@ export class BrewFormView {
       ]),
     });
   });
+
+  public readonly marks = this.shown(() => marksOf(this.brew.entry()));
+  public readonly hasBest = computed(
+    () => this.stored.settings().best_brew === true,
+  );
 
   private fieldNow(key: BrewFieldKey): FieldView {
     const view = fieldView(key, this.facts.now(), this.facts.words());

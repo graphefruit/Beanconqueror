@@ -181,6 +181,7 @@ describe('shownFields', () => {
       'mill',
       'grind_size',
       'grind_weight',
+      'target_weight',
       'brew_temperature',
       'pressure_profile',
       'bean_weight_in',
@@ -305,6 +306,7 @@ describe('where the fields of a brew stand', () => {
         'grind_size',
         'grind_weight',
         'brew_quantity',
+        'target_weight',
         'brew_temperature',
         'brew_ratio',
       ],
@@ -343,6 +345,7 @@ describe('where the fields of a brew stand', () => {
         'method_of_preparation',
         'mill',
         'grind_size',
+        'target_weight',
         'brew_temperature',
       ],
       brewing: ['pressure_profile'],
@@ -446,6 +449,7 @@ describe('where the fields of a brew stand', () => {
       'grind_size',
       'grind_weight',
       'brew_quantity',
+      'target_weight',
     ]);
   });
 

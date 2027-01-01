@@ -8,6 +8,7 @@ export class ManageBrewParameter implements IManageBrewParameter {
   public mill: boolean;
   public mill_speed: boolean;
   public mill_feed: boolean;
+  public target_weight: boolean;
   public mill_timer: boolean;
   public pressure_profile: boolean;
   public method_of_preparation: boolean;
@@ -51,6 +52,7 @@ export class ManageBrewParameter implements IManageBrewParameter {
     this.rating = true;
     this.mill_speed = false;
     this.mill_feed = false;
+    this.target_weight = false;
     this.pressure_profile = false;
     this.tds = false;
     this.brew_beverage_quantity = true;

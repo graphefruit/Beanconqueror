@@ -94,6 +94,8 @@
               [views]="card.views"
               [scale]="ratingScale()"
               [photos]="photos()"
+              [marks]="view.marks()"
+              [hasBest]="view.hasBest()"
               [name]="view.beans()[0]?.name ?? ''"
               [suggestCoffeeType]="suggestions.coffee_type"
               (told)="run($event)"
