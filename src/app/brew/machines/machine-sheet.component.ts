@@ -134,6 +134,12 @@ export class MachineSheetComponent {
         untracked(() => this.close(this.host.nativeElement));
       }
     });
+    // Before the part goes, or what is being typed there would go with it.
+    effect(() => {
+      if (!this.canChoose()) {
+        untracked(() => leaveField(this.host.nativeElement));
+      }
+    });
     let could = false;
     afterRenderEffect(() => {
       const can = this.canChoose();

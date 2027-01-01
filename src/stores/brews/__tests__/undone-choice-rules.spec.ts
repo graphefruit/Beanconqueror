@@ -79,6 +79,24 @@ describe('the undo of a choice', () => {
     );
   });
 
+  it('says that the weight stays off, and nothing of beans and of weights that nobody gave', () => {
+    const typed = shown(
+      { bean: 'kenya', grind_weight: 19 },
+      {
+        stop: 0,
+      },
+    );
+    const { text } = undoneChoice(
+      ['bean_type', 'grind_weight', 'bean_weight_in', 'stop'],
+      typed,
+      typed,
+    );
+
+    expect(text).toBe(
+      'Wechsel zurückgenommen. Dosis 19 g und Stopp bei Gewicht aus bleiben.',
+    );
+  });
+
   it('says it of a single one, in English as well', () => {
     const both = { texts: english };
     const typed = shown({ grind_weight: 16.5, grind_size: '26' }, both);

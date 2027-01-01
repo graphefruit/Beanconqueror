@@ -28,6 +28,10 @@ export const open: SheetOpener = async ({ above }) => {
 
   const take = (of: ChangedOf) => {
     const row = change()?.kept.find((kept) => kept.of === of);
+    // Gone as the brew has begun in this very moment.
+    if (!row?.take) {
+      return;
+    }
     if (of === 'stop') {
       editor.takeStartStop();
     } else {

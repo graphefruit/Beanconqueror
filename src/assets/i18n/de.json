@@ -1770,6 +1770,7 @@
         "ROW": "{{name}}: vorher {{before}}, jetzt {{now}}",
         "ROW_GONE": "{{name}}: vorher {{before}}, {{now}}",
         "STAYS": "{{name}} {{value}} bleibt",
+        "STAYS_OFF": "{{name}} bleibt aus",
         "STAYS_EMPTY": "{{name}} bleibt leer",
         "MEASURED": "gemessen",
         "TAKE": "{{value}} übernehmen",

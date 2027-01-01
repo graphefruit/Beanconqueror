@@ -2,6 +2,7 @@ import type { AppText } from '../../interfaces/i18n/appText';
 import { listText } from '../core/list-text';
 import { typedNumberText } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
+import type { BeanPartWeight } from './brew-bean-form-rules';
 import type { DraftField } from './brew-draft';
 import { boxLabel } from './brew-field-rules';
 import type { BrewMoment } from './changed-value-rules';
@@ -23,6 +24,11 @@ const BY_NAME: ReadonlySet<DraftField> = new Set<DraftField>([
   'rating',
 ]);
 
+const WEIGHTS: ReadonlySet<DraftField> = new Set<DraftField>([
+  'grind_weight',
+  'bean_weight_in',
+]);
+
 interface Entry {
   readonly name: string;
   /** '' where nothing stands there. */
@@ -34,7 +40,12 @@ function entryIn(field: DraftField, { facts, words }: ShownBrew): Entry {
   if (!facts.fields.includes(field)) {
     return { name, text: '' };
   }
-  const { text, unit } = fieldView(field, facts, words);
+  // A weight that one of several beans has none of is in the draft as 0.
+  const isNoWeight =
+    WEIGHTS.has(field) && !(facts.shown.values[field as BeanPartWeight] > 0);
+  const { text, unit } = isNoWeight
+    ? { text: '', unit: '' }
+    : fieldView(field, facts, words);
   return {
     name: BY_NAME.has(field)
       ? name
@@ -43,10 +54,17 @@ function entryIn(field: DraftField, { facts, words }: ShownBrew): Entry {
   };
 }
 
-function stopIn({ stop = 0, words: { t, language } }: ShownBrew): Entry {
-  const text = stop > 0 ? typedNumberText(stop, language) : '';
+/** Undefined where nothing stops the brew by weight, and 0 where that is off. */
+function stopIn({ stop, words: { t, language } }: ShownBrew): Entry {
   const name = t('PREPARATION_MACHINE_STOP_AT_WEIGHT');
-  return { name: `${name} ${text} g`, text };
+  if (stop === undefined) {
+    return { name, text: '' };
+  }
+  const text =
+    stop > 0
+      ? `${typedNumberText(stop, language)} g`
+      : t('PREPARATION_MACHINE_STOP_OFF');
+  return { name: `${name} ${text}`, text };
 }
 
 /** In whole sentences: "Change undone. Dose 16.5 g stays. Grind size 26 is removed." */
@@ -66,6 +84,8 @@ export function undoneChoice(
   const read = (of: DraftField | 'stop', brew: ShownBrew) =>
     of === 'stop' ? stopIn(brew) : entryIn(of, brew);
   const entries = since
+    // Beans are entered with each weight of one of several, which is named itself.
+    .filter((of) => of !== 'bean_type')
     .map((of) => ({ was: read(of, before), is: read(of, after) }))
     .filter(({ was }) => was.text !== '');
   const [stays, goes] = [true, false].map((isLeft) =>

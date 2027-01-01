@@ -177,6 +177,19 @@ describe('SanremoSheetComponent', () => {
       expect(page.host.params().selectedMode).toBe(P2);
     });
 
+    it('and has the weight again that somebody has typed', async () => {
+      await has({ stopAtWeight: 42 }, { stopFrom: 'own' });
+      await control(false);
+      await control(true);
+      expect(page.host.params().stopAtWeight).toBe(42);
+
+      // One of the app is looked up anew for the program.
+      await has({ stopAtWeight: 36 }, { stopFrom: 'bean' });
+      await control(false);
+      await control(true);
+      expect(page.host.params().stopAtWeight).toBe(0);
+    });
+
     it('and begins with P1 where there was none', async () => {
       await has({ selectedMode: LISTENING });
       await control(true);

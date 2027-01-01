@@ -93,6 +93,8 @@ import {
 export class SanremoTemperaturesComponent implements OnInit {
   /** The uuid of the method that has the machine. */
   public readonly method = input.required<string>();
+  /** Asked before each value is sent: not while a shot runs. */
+  public readonly mayWrite = input<() => boolean>(() => true);
 
   private readonly machines = inject(SanremoMachines);
   private readonly destroyRef = inject(DestroyRef);
@@ -148,9 +150,11 @@ export class SanremoTemperaturesComponent implements OnInit {
 
   protected readonly write: SanremoSetpointWrite = (key, value) => {
     const machine = this.machine();
-    return machine
+    // Several are sent in turn, also while a brew begins and this closes.
+    const mayWrite = this.mayWrite()() && !this.destroyRef.destroyed;
+    return machine && mayWrite
       ? sendSetpoint(machine.device, key, value)
-      : Promise.reject(new Error('There is no machine'));
+      : Promise.reject(new Error('Nothing is sent to the machine now'));
   };
 
   protected close(from: EventTarget | null): void {

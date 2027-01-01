@@ -1,5 +1,3 @@
-import { isEqual } from 'lodash';
-
 import type { MachineParams } from '../../app/brew/machines/machine-face';
 import type { ClockTime } from '../../brew-session/rules/timer-status';
 import { positiveDecimal } from '../core/number-text';
@@ -28,6 +26,7 @@ import {
   type FieldWriting,
   type TypedField,
 } from './field-text-rules';
+import { isUnderWay } from './field-use-rules';
 import {
   steppedInBrew,
   type CountedGrind,
@@ -35,6 +34,7 @@ import {
 } from './grind-step-rules';
 import type { BrewTarget } from './live-view-rules';
 import {
+  machineStop,
   withMachineParams,
   withStartStop,
   withStop,
@@ -233,21 +233,28 @@ export function withStartStopTaken(
   sources: HeldSources,
 ): NextHeld {
   const { entry } = held;
+  // A sheet can still offer it as the brew begins.
+  if (entry.draft.brewed || isUnderWay(sources.now)) {
+    return { held };
+  }
+  const { faces } = sources;
   const next = withStartStop(entry, askedFor(held, entry.draft, sources));
-  const { machine, stopFrom, changed } = next;
-  const isOfChoice = changed && isEqual(entry.machine, changed.after.machine);
-  return withEntry(
-    held,
-    isOfChoice
-      ? {
-          ...next,
-          changed: {
-            ...changed,
-            after: { ...changed.after, machine, stopFrom },
-          },
-        }
-      : next,
-  );
+  const { stopFrom, changed } = next;
+  const gramsOf = ({ machine }: BrewEntry) =>
+    machineStop(machine, faces)?.now?.weight;
+  const isOfChoice =
+    changed &&
+    entry.stopFrom === changed.after.stopFrom &&
+    gramsOf(entry) === gramsOf(changed.after);
+  if (!isOfChoice) {
+    return withEntry(held, next);
+  }
+  // Only the weight, as something else can have been set at the machine since.
+  const after = withStop(changed.after, gramsOf(next), faces);
+  return withEntry(held, {
+    ...next,
+    changed: { ...changed, after: { ...after, stopFrom } },
+  });
 }
 
 /** The machine is stopped at a weight again, after that was switched off. */

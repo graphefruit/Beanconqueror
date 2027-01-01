@@ -201,12 +201,14 @@ function changedField(
 /** None that the change names itself: those were emptied. */
 function comeOrGoneIn(
   { comeOrGone }: ChangeFacts,
-  { fields }: DraftChange,
+  { fields, entered }: DraftChange,
 ): readonly Pick<FieldChange, 'field'>[] {
   return comeOrGone
     .filter(
       (field) =>
-        !CHOSEN.has(field) && !fields.some((other) => other.field === field),
+        !CHOSEN.has(field) &&
+        !entered.includes(field) &&
+        !fields.some((other) => other.field === field),
     )
     .map((field) => ({ field }));
 }

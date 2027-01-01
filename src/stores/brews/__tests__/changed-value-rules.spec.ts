@@ -2,6 +2,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
+import { beanPartsOfBrew } from '../brew-bean-rules';
 import type { BrewWay } from '../brew-entry-open-rules';
 import { filledFrom } from '../brew-entry-source-rules';
 import { seenChange, type SeenChange } from '../changed-value-rules';
@@ -455,6 +456,14 @@ describe('what the last choice has changed in the form of a brew', () => {
     expect(after(back, ESPRESSO, stored)).toEqual(['grind_weight: – → 7 g']);
   });
 
+  it('is not what somebody has entered since in a field that came with the choice', () => {
+    const stored = { brews: [] };
+    const typed = (brew: ChoosingBrew) =>
+      brew.method('v60').types('brew_quantity', '250').types('note', 'sweet');
+
+    expect(after(typed, ESPRESSO, stored)).toEqual([]);
+  });
+
   it('is nothing of a clock that counts right now', () => {
     const timed = [brewAt(50, { ...BREWS[2], mill_timer: 9 })];
     const brew = new ChoosingBrew(
@@ -599,6 +608,31 @@ describe('what the last choice has changed in the form of a brew', () => {
       }
     });
 
+    it('comes back as it was typed, whatever else was set at the machine since', () => {
+      const brew = new ChoosingBrew(ESPRESSO, kitchen(at('bean')))
+        .stopsAt('38,5')
+        .bean('brazil')
+        .setsAtMachine({ lag_time: 1 })
+        .takes('stop');
+      expect(told(brew.seen)).toEqual(['stop: 38,5 g → 34 g']);
+
+      const { entry, stop } = brew.undoes();
+      expect([stop, entry.stopFrom]).toEqual([38.5, 'own']);
+      expect(entry.machine.params).toEqual(
+        jasmine.objectContaining({ lag_time: 1 }),
+      );
+    });
+
+    it('is not taken any more once the brew is under way', () => {
+      const brew = new ChoosingBrew(ESPRESSO, kitchen(at('bean')))
+        .stopsAt('38,5')
+        .bean('brazil')
+        .brews({ beverage: 30 })
+        .takes('stop');
+
+      expect(brew.stop).toBe(38.5);
+    });
+
     it('goes neither by the grinder nor by another bean than the first', () => {
       const typed = (brew: ChoosingBrew) => brew.stopsAt('38,5');
       expect(
@@ -660,6 +694,52 @@ describe('what the last choice has changed in the form of a brew', () => {
         jasmine.stringContaining('stop'),
       );
     });
+  });
+});
+
+describe('the undo of a choice in a brew with several beans', () => {
+  const blend = () =>
+    new ChoosingBrew(ESPRESSO, kitchen({ mills: MILLS }))
+      .bean('kenya')
+      .adds('brazil')
+      .types('grind_weight', '10', 0)
+      .types('grind_weight', '8', 1);
+  const doses = ({ stores }: ChoosingBrew) => [
+    stores.grind_weight,
+    ...beanPartsOfBrew(stores as never).map(
+      ({ bean, grind_weight }) => `${bean} ${grind_weight}`,
+    ),
+  ];
+  const CHOICES: Record<string, (brew: ChoosingBrew) => ChoosingBrew> = {
+    'another grinder': (brew) => brew.mill('comandante'),
+    'another method': (brew) => brew.method('v60'),
+    'another grinder after the shot': (brew) =>
+      brew.brews({ beverage: 36 }).mill('comandante'),
+  };
+
+  for (const [choice, chooses] of Object.entries(CHOICES)) {
+    it(`leaves a weight that was typed since, and the others with it: ${choice}`, () => {
+      const brew = chooses(blend()).types('grind_weight', '9', 1).undoes();
+
+      expect(doses(brew)).toEqual([19, 'kenya 10', 'brazil 9']);
+    });
+  }
+
+  it('brings the beans back with their weights where a bean was the choice', () => {
+    const other = blend().bean('peru', 0).types('grind_weight', '12', 0);
+    expect(doses(other.undoes())).toEqual([18, 'kenya 10', 'brazil 8']);
+
+    const fewer = blend()
+      .adds('peru')
+      .types('grind_weight', '3', 2)
+      .takesOut(0)
+      .types('grind_weight', '5', 0);
+    expect(doses(fewer.undoes())).toEqual([
+      21,
+      'kenya 10',
+      'brazil 8',
+      'peru 3',
+    ]);
   });
 });
 

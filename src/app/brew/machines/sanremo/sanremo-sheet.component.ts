@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   output,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -110,6 +111,19 @@ export class SanremoSheetComponent implements MachineSheet<ISanremoYOUParams> {
       sanremoControls(mode) ? mode : (before?.value ?? mode),
   });
 
+  /** The same for a weight that somebody has typed: the app looks up one of its own anew. */
+  private readonly ownStop = linkedSignal<ISanremoYOUParams, number>({
+    source: this.params,
+    computation: ({ selectedMode, stopAtWeight }, before) => {
+      const isOwn = untracked(this.at).stopFrom === 'own';
+      return sanremoControls(selectedMode)
+        ? isOwn
+          ? stopAtWeight
+          : 0
+        : (before?.value ?? 0);
+    },
+  });
+
   private readonly hasPlaces = computed(
     () => this.at().names !== undefined || this.mode() === SLOT_CONTROLLING,
   );
@@ -159,7 +173,11 @@ export class SanremoSheetComponent implements MachineSheet<ISanremoYOUParams> {
   }
 
   protected control(isControlled: boolean): void {
-    this.setMode(sanremoModeFor(isControlled, this.lastProgram()));
+    const weight = this.ownStop();
+    this.setMode(
+      sanremoModeFor(isControlled, this.lastProgram()),
+      isControlled && weight > 0 ? { stopAtWeight: weight } : {},
+    );
   }
 
   /** A place without a number would start nothing: the program stays until one is chosen. */

@@ -17,12 +17,17 @@ type Held = Record<
   number | SanremoApiError
 >;
 
+interface Writes {
+  readonly write: (key: string, value: number) => Promise<unknown>;
+}
+
 describe('SanremoTemperaturesComponent', () => {
   let fixture: ComponentFixture<SanremoTemperaturesComponent>;
   let held: Held;
   let sent: string[];
   let released: number;
   let isThere: boolean;
+  let mayWrite = true;
   const telemetry = signal<SanremoTelemetry | undefined>(undefined);
 
   const read = (key: keyof Held): Promise<number> => {
@@ -81,6 +86,7 @@ describe('SanremoTemperaturesComponent', () => {
   async function open(): Promise<void> {
     fixture = TestBed.createComponent(SanremoTemperaturesComponent);
     fixture.componentRef.setInput('method', 'lever');
+    fixture.componentRef.setInput('mayWrite', () => mayWrite);
     document.body.append(element());
     await settled();
   }
@@ -161,6 +167,22 @@ describe('SanremoTemperaturesComponent', () => {
     await settled();
 
     expect(sent).toEqual(['coffeeBoiler 93.1']);
+  });
+
+  it('sends nothing more once it may not, or is closed', async () => {
+    for (const ends of [() => (mayWrite = false), () => fixture.destroy()]) {
+      sent = [];
+      mayWrite = true;
+      await open();
+      const write = (fixture.componentInstance as unknown as Writes).write;
+
+      await write('coffee', 94);
+      ends();
+      await expectAsync(write('group', 93)).toBeRejected();
+
+      expect(sent).toEqual(['coffeeBoiler 94']);
+      element().remove();
+    }
   });
 
   it('gives the machine back as it closes', async () => {

@@ -231,7 +231,7 @@ function keptRow(
     name,
     text:
       now.text === ''
-        ? t('BREW_CHANGE.STAYS_EMPTY', { name })
+        ? t(`BREW_CHANGE.STAYS_${of === 'stop' ? 'OFF' : 'EMPTY'}`, { name })
         : sentenceOf(t, 'BREW_CHANGE.STAYS', { name, value }),
     by: hint ?? t(whose),
     isForAnother: hint !== undefined,

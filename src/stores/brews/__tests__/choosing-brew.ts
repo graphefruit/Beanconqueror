@@ -32,6 +32,7 @@ import {
 import {
   entered,
   typed,
+  withParams,
   withStartStopTaken,
   withSuggestion,
   withTarget,
@@ -169,6 +170,12 @@ export class ChoosingBrew {
 
   public stopsAt(text: string): this {
     return this.becomes(withTarget(this.held, text, this.asked()));
+  }
+
+  /** In the sheet of the machine, beside what is set there. */
+  public setsAtMachine(params: object): this {
+    const next = { ...this.entry.machine.params, ...params };
+    return this.becomes(withParams(this.held, next as never, this.asked()));
   }
 
   /** Takes what the last choice offers in the place of an own value. */

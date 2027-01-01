@@ -181,6 +181,28 @@ describe('the sheet of the machine in the form of a brew', () => {
     expect(form.brew.entry().stopFrom).toBe('own');
   });
 
+  for (const [when, goes] of Object.entries({
+    'the brew begins': () => form.session.start(),
+    'the machine is lost': () => machine.goesOutOfReach(),
+  })) {
+    it(`leaves the field of a weight that is being typed before ${when}`, async () => {
+      await brewAtSanremo();
+      await open();
+      const field = sheets.top.find<HTMLInputElement>('app-stepper input');
+      field.focus();
+      let wasLeftInPlace = false;
+      field.addEventListener(
+        'blur',
+        () => (wasLeftInPlace = field.isConnected),
+      );
+
+      goes();
+      await settled();
+
+      expect(wasLeftInPlace).toBeTrue();
+    });
+  }
+
   it('begins with the weight of a new brew where the stop is switched on again', async () => {
     await brewAtSanremo();
     await open();
@@ -334,7 +356,10 @@ describe('the sheet of the machine in the form of a brew', () => {
     await tap('Temperatures and steam');
     await areOpen(2);
 
-    expect(sheets.top.options.componentProps).toEqual({ method: 'espresso' });
+    expect(sheets.top.options.componentProps).toEqual({
+      method: 'espresso',
+      mayWrite: jasmine.any(Function),
+    });
     expect(form.closed).toBe(0);
   });
 

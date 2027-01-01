@@ -667,8 +667,16 @@ export function undoChange(
   ) {
     goes.push('grind_size');
   }
+  // The weights of several beans are in the beans: both stay, or go with the bean that was chosen.
+  const staysWithBeans =
+    change.of !== 'bean_type' && change.entered.includes('bean_type');
+  if (!staysWithBeans) {
+    goes.push('bean_type');
+  }
   return difference(change.entered, goes)
-    .filter((field) => !isOfParts(field, change.before.values))
+    .filter(
+      (field) => staysWithBeans || !isOfParts(field, change.before.values),
+    )
     .reduce(
       (restored, field) => withEntered(restored, field, draft),
       change.before,
