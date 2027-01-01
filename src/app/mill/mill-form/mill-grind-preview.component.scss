@@ -17,12 +17,14 @@
 .label {
   flex: 1 1 7rem;
   min-width: 0;
-  font-size: var(--bq-type-caption);
+  // Small enough for one line beside the number of a phone.
+  font-size: var(--bq-type-label);
   line-height: 1.3;
   color: var(--bq-text-secondary);
 
   b {
     display: block;
+    font-size: var(--bq-type-caption);
     font-weight: 600;
     color: var(--bq-text-primary);
   }

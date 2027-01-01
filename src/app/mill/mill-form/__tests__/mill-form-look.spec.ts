@@ -206,6 +206,32 @@ describe('The form of a grinder, as it is drawn', () => {
     }
   });
 
+  it('names the preview in two lines on a phone', async () => {
+    const turns = { kind: 'turns', turns: 3, numbers: 10, ticks: 10 } as const;
+    for (const [grind_scale, longest] of [
+      [MILL.grind_scale, '89,75'],
+      [MICRONS, '2000'],
+      [turns, '2.9.9'],
+    ] as const) {
+      await open({ grind_scale });
+      await page.resize(390);
+      const label = page.find('.preview .label');
+      const { top, bottom } = page.place(label);
+      const line = parseFloat(getComputedStyle(label).lineHeight);
+      expect(Math.round((bottom - top) / line))
+        .withContext(grind_scale.kind)
+        .toBe(2);
+
+      // The room it keeps is that of its longest number, so a step moves nothing.
+      const value = page.find('.preview .value');
+      const room = value.clientWidth;
+      value.style.minWidth = '0';
+      const digits = value.querySelector('span');
+      digits.textContent = longest;
+      expect(value.clientWidth).toBeLessThanOrEqual(room);
+    }
+  });
+
   it('keeps the fields in place at large text while the name is typed', async () => {
     const top = () =>
       page.place('.bq-form-section').top - page.place('app-detail-head').top;
