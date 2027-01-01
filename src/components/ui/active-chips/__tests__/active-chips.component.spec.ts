@@ -103,6 +103,15 @@ describe('ActiveChipsComponent', () => {
     expect(reset()?.textContent.trim()).toBe('Filter zurücksetzen');
   });
 
+  it('leaves "Reset filters" to the page where that has a button for it', async () => {
+    await show(three);
+    expect(reset()).not.toBeNull();
+
+    fixture.componentRef.setInput('resetElsewhere', true);
+    await settle();
+    expect(reset()).toBeNull();
+  });
+
   it('wraps "Reset filters" rather than cutting it off where it is wider than the screen', async () => {
     document.body.appendChild(element());
     await show(three);

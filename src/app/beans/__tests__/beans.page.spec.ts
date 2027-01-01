@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -9,6 +10,7 @@ import { cloneDeep } from 'lodash';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Settings } from '../../../classes/settings/settings';
+import { AddButtonComponent } from '../../../components/ui/add-button/add-button.component';
 import {
   FilterSheetComponent,
   FilterSheetModel,
@@ -702,18 +704,52 @@ describe('BeansPage', () => {
     ]);
   });
 
-  it('says there is no hit and resets the search with its main button', async () => {
+  it('says there is no hit and clears only the search with its button', async () => {
     page().search('nothing like it');
 
     expect(page().empty()).toEqual({
       text: 'BEAN_LIST_NO_HITS',
       note: '',
-      action: 'LIST_FILTER_RESET_ALL',
+      action: 'LIST_SEARCH_RESET',
+      second: '',
       live: true,
     });
 
     await page().emptyAction();
     expect(page().query()).toBe('');
+    expect(toast.showUndoToast.calls.count()).toBe(0);
+  });
+
+  it('clears first the search, then the filters, where both leave nothing', async () => {
+    sheet((state) => ({ ...state, picked: ['roaster:The Barn'] }));
+    await page().openFilter();
+    entries.set(BEANS.filter((bean) => bean.name !== 'Alpha'));
+    page().search('nothing like it');
+
+    expect(page().empty()?.action).toBe('LIST_SEARCH_RESET');
+    expect(page().emptyResetsFilters()).toBeFalse();
+    await page().emptyAction();
+    expect(page().query()).toBe('');
+    expect(page().filters()).toBe(1);
+
+    expect(page().empty()?.action).toBe('LIST_FILTER_RESET_ALL');
+    expect(page().emptyResetsFilters()).toBeTrue();
+    await page().emptyAction();
+    expect(page().filters()).toBe(0);
+    expect(keys()).toEqual(['Beta']);
+    expect(toast.showUndoToast.calls.count()).toBe(1);
+  });
+
+  it('finds what matches one of several words parted by a comma', () => {
+    entries.set([
+      ...BEANS,
+      storedBean('Kenia AA'),
+      storedBean('Sidamo', { aromatics: 'Beere' }),
+    ]);
+
+    page().search('kenia, beere');
+
+    expect(keys()).toEqual(['Kenia AA', 'Sidamo']);
   });
 
   it('names the archived beans when only they match the filters', async () => {
@@ -733,10 +769,67 @@ describe('BeansPage', () => {
       text: 'BEAN_LIST_EMPTY',
       note: '',
       action: 'ADD_BEAN',
+      second: '',
       live: false,
     });
     await page().emptyAction();
     expect(helper.openBeanForm.calls.count()).toBe(1);
+  });
+
+  it('offers to add the first bean also with a filter stored from before', async () => {
+    sheet((state) => ({ ...state, picked: ['roaster:The Barn'] }));
+    await page().openFilter();
+    entries.set([]);
+
+    expect(page().empty()?.text).toBe('BEAN_LIST_EMPTY');
+    await page().emptyAction();
+    expect(helper.openBeanForm.calls.count()).toBe(1);
+    expect(page().filters()).toBe(1);
+  });
+
+  describe('with no bean in stock', () => {
+    beforeEach(() => entries.set(BEANS.filter((bean) => bean.finished)));
+
+    it('says how many are in the archive and shows them', () => {
+      expect(page().empty()).toEqual({
+        text: 'PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS',
+        note: 'BEAN_LIST_IN_ARCHIVE_ONE',
+        action: 'ADD_BEAN',
+        second: 'GREEN_BEAN_LIST_SHOW_ARCHIVE',
+        live: false,
+      });
+
+      page().showArchive();
+
+      expect(keys()).toEqual(['Delta Archive']);
+      expect(page().chips()).toEqual([
+        { key: 'state:archive', label: 'ARCHIVED' },
+      ]);
+    });
+
+    it('says nothing of the archive where the settings hide it', () => {
+      settings.update((value) => ({ ...value, show_archived_beans: false }));
+
+      expect(page().empty()).toEqual({
+        text: 'PAGE_BEANS_LIST_YOU_GOT_NO_FRESH_BEANS',
+        note: '',
+        action: 'ADD_BEAN',
+        second: '',
+        live: false,
+      });
+    });
+
+    it('brings back the "+" with the first bean', async () => {
+      const plus = () =>
+        fixture.debugElement.query(By.directive(AddButtonComponent))
+          .componentInstance as AddButtonComponent;
+      await fixture.whenStable();
+      expect(plus().absent()).toBeTrue();
+
+      entries.set(BEANS);
+      await fixture.whenStable();
+      expect(plus().absent()).toBeFalse();
+    });
   });
 
   describe('the button "View"', () => {
