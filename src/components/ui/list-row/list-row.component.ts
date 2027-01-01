@@ -131,7 +131,9 @@ export interface SublineGroup {
         [attr.aria-checked]="checked() ?? null"
         [attr.aria-expanded]="expands() ? expanded() : null"
         [attr.aria-current]="current() ? 'true' : null"
-        [attr.aria-controls]="expanded() ? panelId() : null"
+        [attr.aria-controls]="
+          expanded() && current() !== false ? panelId() : null
+        "
         (click)="toggled.emit()"
       >
         @if (!leadFill() && !flow()) {
@@ -142,9 +144,10 @@ export interface SublineGroup {
         <span class="text" [class.with-amount]="!!amount()">
           <span class="line">
             <!-- Words apart, so that only one wider than its line is
-                 hyphenated; a line break here would add a space. -->
+                 hyphenated, in the order of the script of the name; a line
+                 break here would add a space. -->
             <!-- prettier-ignore -->
-            <span class="title"><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}<span class="visually-hidden">{{ said() }}</span></span>
+            <span class="title"><bdi><span class="first">{{ words().first }}</span>@for (word of words().rest; track $index) {{{ ' ' }}<span class="word">{{ word }}</span>}</bdi><span class="visually-hidden">{{ said() }}</span></span>
             @if (side()) {
               <span class="side" aria-hidden="true">{{ side() }}</span>
             }
@@ -297,12 +300,11 @@ export class ListRowComponent {
   public readonly panelId = input.required<string>();
   public readonly toggled = output<void>();
 
-  /** A tap opens or closes the card, or it is open. */
+  /** A tap opens or closes the card; on one not shown beside the list it only chooses, also while open. */
   protected readonly expands = computed(
     () =>
       this.checked() === undefined &&
-      (this.current() === undefined ||
-        (this.folds() && (this.current() || this.expanded()))),
+      (this.current() === undefined || (this.folds() && this.current())),
   );
   /** 200 % text, where the values become a list. */
   protected readonly largeText = computed(() => valuesAsList(this.textScale()));
