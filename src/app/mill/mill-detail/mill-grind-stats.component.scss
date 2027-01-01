@@ -17,8 +17,8 @@ app-filter-strip {
   margin-block: calc(var(--bq-space-1) / -2) var(--bq-space-1);
 }
 
-app-detail-group > app-fold-section.burrs:first-child {
-  display: block;
+// Where no strip lies between it and the heading.
+app-fold-section.burrs:first-child {
   margin-block-start: var(--bq-space-3);
 }
 

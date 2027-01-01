@@ -174,6 +174,16 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
     });
   }
 
+  it('keeps 12 between the heading and the part of the first burrs where no strip lies between', () => {
+    expect(part.all('app-filter-strip').length).toBe(0);
+    const heading = part.find('[data-group="grind"] .bq-section-head');
+
+    expect(part.place('.burrs').top - part.place(heading).bottom).toBeCloseTo(
+      12,
+      0,
+    );
+  });
+
   it('breaks long names with a hyphen, in the burrs, their part and the rows of beans', () => {
     for (const selector of ['.burr .name', '.burrs .text', '.line .bean']) {
       expect(getComputedStyle(part.find(selector)).hyphens)
