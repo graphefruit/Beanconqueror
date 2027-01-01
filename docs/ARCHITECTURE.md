@@ -1601,8 +1601,8 @@ weight stops the machine, and then until the scale has stopped its timer.
 
 A Bluetooth grinder is no setting but belongs to its mill (`connectedMillDevice`), and
 `GrinderConnection` (`grinder-connection.ts` beside the service) connects it only when
-something needs it, never at the start of the app; no screen uses it yet. Whoever needs it
-says so with `hold()`, until `release()`:
+something needs it, never at the start of the app. Whoever needs it says so with `hold()`,
+until `release()`:
 
 - A brew `before` its start has the grinder of its mill connected without being asked, and
   lets go of it when it closes or takes another mill. At most one is connected.
@@ -1619,6 +1619,15 @@ Its search is `searchBehindOthers()` of the service: it begins when nobody else 
 other search waits for it, and a new one displaces it. `DeviceState` has the grinder
 (`grinder`, once it has told its values) and the search (`grinderSearch`);
 `grinderStanding()` makes one word of both for a mill.
+
+Two screens in `src/app/mill/mill-connection/` are about it, each a page, a dialog or beside
+the list: `GrinderWizardComponent` connects a grinder to a mill, `GrinderPage` shows and
+changes what is connected. Both reach the connection through `GrinderLink`
+(`src/services/grinder-link.service.ts`), which holds it while they are in sight. The wizard
+connects what was picked before it is stored at the mill, and stores it, with the scale and
+the fields of its model where the user wants that, in one save with its last key. Whoever
+leaves before that disconnects it again. Nothing leads to either screen yet; their
+addresses are `/home/profile/mills/<uuid>/connect` and `…/connection`.
 
 ### Scale of a brew
 

@@ -1,0 +1,144 @@
+@use '../../equipment/connect' as *;
+
+ion-content {
+  --background: var(--bq-surface-page);
+}
+
+// 14 below the red line of the head; the first card brings no gap of its own.
+.page {
+  padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
+    var(--bq-gutter) var(--bq-space-4);
+}
+
+// How it stands: a full dot or a ring before its word.
+.standing {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 1.5);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+
+  &.on {
+    color: var(--bq-text-primary);
+    font-weight: 600;
+  }
+}
+
+.lamp {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--bq-space-1) * 3.25);
+  height: calc(var(--bq-space-1) * 3.25);
+  border: calc(var(--bq-space-1) / 2) solid currentColor;
+  border-radius: 50%;
+
+  .on > & {
+    background: currentColor;
+  }
+}
+
+// On the head, below the picture: the one button for its connection.
+.keys {
+  flex-direction: column;
+  margin-block-start: var(--bq-space-3);
+
+  > p {
+    margin: 0;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+    line-height: var(--bq-leading-caption);
+  }
+
+  > button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bq-space-2);
+    width: 100%;
+
+    &.main {
+      border-color: transparent;
+      background: var(--bq-action-primary);
+      color: var(--bq-action-primary-contrast);
+
+      &:active {
+        background: var(--bq-action-primary-shade);
+      }
+    }
+
+    // It works: its word stays as readable as before.
+    &[aria-busy] {
+      opacity: 1;
+    }
+  }
+}
+
+.title {
+  display: block;
+  font-weight: 500;
+}
+
+.waits {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--bq-space-1) * 2.5);
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.4;
+
+  ion-icon {
+    flex: none;
+    width: calc(var(--bq-space-1) * 5.5);
+    height: calc(var(--bq-space-1) * 5.5);
+    color: var(--bq-brass);
+  }
+
+  p {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.forget {
+  > ion-icon {
+    flex: none;
+    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: var(--bq-text-secondary);
+  }
+
+  .name {
+    color: var(--bq-text-accent);
+  }
+}
+
+.trouble {
+  app-more-row {
+    --more-row-inset: var(--bq-section-pad);
+    font-size: var(--bq-type-body);
+    font-weight: 600;
+  }
+}
+
+.tips {
+  padding: 0 var(--bq-section-pad) var(--bq-space-3);
+  padding-inline-start: calc(var(--bq-section-pad) + 1.1em);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-group);
+  line-height: 1.45;
+  list-style: disc;
+
+  li {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  li + li {
+    margin-block-start: var(--bq-space-1);
+  }
+}

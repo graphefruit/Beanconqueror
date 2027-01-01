@@ -1,0 +1,54 @@
+@use '../../equipment/connect' as *;
+
+ion-content {
+  --background: var(--bq-surface-page);
+}
+
+.counter {
+  font-size: var(--bq-type-head-counter);
+  color: var(--bq-text-secondary);
+  white-space: nowrap;
+  // No button, whose target would reach beyond the edge.
+  margin-inline-end: var(--bq-head-outset);
+}
+
+// 14 below the red line of the head; the first card brings no gap of its own.
+.page {
+  padding: calc(var(--bq-space-3) + var(--bq-space-1) / 2 - var(--bq-card-gap))
+    var(--bq-gutter) var(--bq-space-4);
+
+  app-connected-card {
+    margin-block-start: var(--bq-card-gap);
+  }
+}
+
+ion-footer {
+  background: var(--bq-surface-page);
+}
+
+// Its one or two answers below each other, as wide as the main one.
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  app-save-line {
+    align-self: stretch;
+  }
+
+  > button {
+    width: calc(100% - 2 * var(--bq-space-4));
+    max-width: 30rem;
+    min-height: var(--bq-space-12);
+    margin-block-end: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+
+    &:first-child {
+      margin-block-start: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
+    }
+
+    &.quiet {
+      margin-block: calc(-1 * (var(--bq-space-2) + var(--bq-space-1) / 2))
+        var(--bq-space-2);
+    }
+  }
+}

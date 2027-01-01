@@ -1,0 +1,161 @@
+<ion-header>
+  <app-header
+    titleId="grinder-wizard-title"
+    [inPane]="inPane()"
+    [class.bq-head-goes-on]="!head()?.rolled()"
+    [title]="'GRINDER.CONNECT' | translate"
+    [rolled]="head()?.rolled()"
+    [runningName]="millName()"
+    (runningPressed)="toTop()"
+  >
+    <app-header-button
+      header-slot="start"
+      [icon]="isFirst() ? 'close-outline' : 'chevron-back-outline'"
+      buttonClass="back"
+      [ariaLabel]="
+        (isFirst() ? 'PREPARATION_MACHINE_WIZARD_CLOSE' : 'BACK') | translate
+      "
+      (clicked)="back()"
+    />
+    <span header-slot="end" class="counter">{{
+      'PREPARATION_MACHINE_WIZARD_STEP'
+        | translate: { step: index() + 1, count: steps().length }
+    }}</span>
+  </app-header>
+</ion-header>
+
+<ion-content>
+  @if (mill(); as mill) {
+    <app-detail-head [name]="millName()" [lines]="headLines()">
+      <app-thumb bqLead size="head" icon="beanconqueror-mill-electric" />
+    </app-detail-head>
+    <div class="page">
+      @switch (step()) {
+        @case ('type') {
+          <app-detail-group
+            rows
+            icon="beanconqueror-nodo-coffee-grinder"
+            [heading]="'GRINDER.WHICH_TYPE' | translate"
+          >
+            <!-- A press goes on, so a row is a button, no radio. -->
+            <ul
+              [attr.aria-label]="
+                'GRINDER.CHOOSE_TYPE_LIST_SCREEN_READER' | translate
+              "
+            >
+              <li>
+                <button type="button" class="entry" (click)="next()">
+                  <span class="words">
+                    <span class="name">{{ kindName }}</span>
+                    <span class="hint">{{
+                      'PREPARATION_MACHINE_LINK_BLUETOOTH' | translate
+                    }}</span>
+                    <span class="visually-hidden"
+                      >, {{ 'PREPARATION_MACHINE_NEXT_STEP' | translate }}</span
+                    >
+                  </span>
+                  <ion-icon
+                    class="arrow"
+                    name="chevron-forward-outline"
+                    [flipRtl]="true"
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
+            </ul>
+          </app-detail-group>
+          <p class="aside">{{ 'GRINDER.ONLY_THESE' | translate }}</p>
+        }
+        @case ('connect') {
+          <app-nearby-devices
+            [kindName]="kindName"
+            [texts]="nearbyTexts"
+            [search]="search"
+            [noteOf]="ownerNote()"
+            [state]="standing()"
+            [name]="deviceName()"
+            (picked)="pick($event)"
+            (cancelled)="letGo()"
+            (retried)="reconnect()"
+            (focusLost)="focusTitle()"
+          />
+        }
+        @case ('done') {
+          <app-connected-card [said]="said()" />
+          @if (asksForModel()) {
+            <app-grinder-model
+              [mill]="mill"
+              [model]="model"
+              [hasBrews]="brews().length > 0"
+            />
+          }
+          <app-reported-values
+            note="GRINDER.HOW_IT_WORKS"
+            [rows]="report()"
+            [isLost]="standing() === 'silent'"
+            (retried)="reconnect()"
+          />
+          <app-detail-group
+            rows
+            icon="bluetooth-outline"
+            [heading]="'PREPARATION_MACHINE_CONNECTION' | translate"
+          >
+            <app-switch-row
+              [name]="'GRINDER.STAY_CONNECTED' | translate"
+              [hint]="'GRINDER.STAY_CONNECTED_HINT' | translate"
+              [on]="staysConnected()"
+              (switched)="staysConnected.set($event)"
+            />
+          </app-detail-group>
+        }
+      }
+    </div>
+    @if (footFlows()) {
+      <ng-container [ngTemplateOutlet]="foot" />
+    }
+  }
+</ion-content>
+
+@if (hasFoot() && !footFlows()) {
+  <ion-footer class="ion-no-border">
+    <ng-container [ngTemplateOutlet]="foot" />
+  </ion-footer>
+}
+
+<ng-template #foot>
+  @if (hasFoot()) {
+    <div #footLine class="foot">
+      @if (step() !== 'done') {
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="leave(false)"
+        >
+          {{ 'GRINDER.LATER' | translate }}
+        </button>
+      } @else if (asksForModel()) {
+        <app-save-line
+          detail
+          label="GRINDER.MODEL_TAKE"
+          [busy]="saving()"
+          (save)="done(true)"
+        />
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key quiet"
+          [attr.aria-disabled]="saving() || null"
+          (click)="done(false)"
+        >
+          {{ 'GRINDER.MODEL_SKIP' | translate }}
+        </button>
+      } @else {
+        <app-save-line
+          detail
+          label="PREPARATION_MACHINE_DONE"
+          [busy]="saving()"
+          (save)="done(false)"
+        />
+      }
+    </div>
+  }
+</ng-template>

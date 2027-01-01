@@ -163,6 +163,15 @@ export const routes: Routes = [
     loadComponent: () => import('../mill/mill-detail/mill-detail.page'),
   },
   {
+    path: 'profile/mills/:uuid/connect',
+    loadComponent: () =>
+      import('../mill/mill-connection/grinder-wizard.component'),
+  },
+  {
+    path: 'profile/mills/:uuid/connection',
+    loadComponent: () => import('../mill/mill-connection/grinder.page'),
+  },
+  {
     path: 'profile/green-beans',
     loadComponent: () => import('../green-beans/green-beans.page'),
     // A form beside the list on a wide tablet asks before its input is lost.

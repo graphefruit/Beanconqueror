@@ -1,0 +1,84 @@
+import { Mill } from '../../../classes/mill/mill';
+import { IMill } from '../../../interfaces/mill/iMill';
+import {
+  grinderWizardSteps,
+  MODEL_OF_GRINDER,
+  neutralNote,
+  syncNotes,
+} from '../grinder-view-rules';
+import { modelPreset } from '../mill-models';
+
+const MICRON = { kind: 'micron', step: 1, min: 0, max: 1000 } as const;
+
+function mill(fields: Partial<IMill> = {}): IMill {
+  return Object.assign(new Mill(), { has_adjustable_speed: false }, fields);
+}
+
+describe('grinder-view-rules', () => {
+  it('knows the model of each grinder that can be connected', () => {
+    for (const model of Object.values(MODEL_OF_GRINDER)) {
+      expect(modelPreset(model)).toBeDefined();
+    }
+  });
+
+  it('asks for the kind of grinder unless the model tells it', () => {
+    expect(grinderWizardSteps(mill({ model: 'bookoo-motto-80' }))).toEqual([
+      'connect',
+      'done',
+    ]);
+    for (const model of [undefined, '', 'comandante-c40']) {
+      expect(grinderWizardSteps(mill({ model }))).toEqual([
+        'type',
+        'connect',
+        'done',
+      ]);
+    }
+  });
+
+  it('takes the first reason why a value is not synced', () => {
+    const on = { grind_size: true, mill_speed: true, mill_feed: true };
+    expect(syncNotes(mill(), {})).toEqual({
+      grind: 'GRINDER.SCALE_NOT_MICRON',
+      speed: 'GRINDER.OFF_AT_MILL',
+      feed: 'GRINDER.OFF_AT_MILL',
+    });
+    const able = mill({
+      grind_scale: MICRON,
+      has_adjustable_speed: true,
+      has_adjustable_feed: true,
+    });
+    expect(syncNotes(able, { ...on, mill_speed: undefined })).toEqual({
+      grind: 'GRINDER.GRIND_BY_HAND',
+      speed: 'GRINDER.OFF_IN_TEMPLATE',
+      feed: 'GRINDER.GOES_THERE',
+    });
+  });
+
+  for (const { speed, feed, key } of [
+    { speed: true, feed: true, key: 'BOTH' },
+    { speed: true, feed: false, key: 'SPEED' },
+    { speed: false, feed: true, key: 'FEED' },
+  ]) {
+    it(`names what goes to the grinder on N alone: ${key}`, () => {
+      const able = mill({
+        has_adjustable_speed: speed,
+        has_adjustable_feed: feed,
+      });
+      for (const takesValues of [true, undefined]) {
+        expect(neutralNote(able, takesValues)).toEqual({
+          key: `GRINDER.ONLY_ON_N_${key}`,
+          isWaiting: false,
+        });
+      }
+      expect(neutralNote(able, false)).toEqual({
+        key: `GRINDER_SYNC.WAITS_FOR_N_${key}`,
+        isWaiting: true,
+      });
+    });
+  }
+
+  it('says nothing of N where neither goes there', () => {
+    expect(neutralNote(mill(), true)?.key).toBe('');
+    expect(neutralNote(mill(), false)?.key).toBe('');
+  });
+});
