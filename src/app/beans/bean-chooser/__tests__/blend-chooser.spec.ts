@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 
+import { accessibleName } from '../../../../test-utils/accessible-name';
 import { ADD_PRESS } from '../bean-chooser-keys';
 import type { Blend } from '../blend';
 import { FROZEN, OpenedBeanChooser, storedBean } from './opened-bean-chooser';
@@ -48,7 +49,7 @@ describe('the beans of a brew in their chooser', () => {
       null,
       0,
     ]);
-    expect(kiambu.ariaLabel).toMatch(/^Kiambu, .*, dazunehmen$/);
+    expect(accessibleName(kiambu)).toMatch(/^Kiambu .* dazunehmen$/);
 
     await chooser.tap(kiambu);
 
@@ -75,6 +76,10 @@ describe('the beans of a brew in their chooser', () => {
       chooser.stored.update((beans) => [...beans, storedBean('New')]);
     await chooser.tap(chooser.button('Neue Bohne'));
     expect(inBrew()).toEqual(['Daterra', 'New']);
+
+    chooser.addBean = () => undefined;
+    await chooser.tap(chooser.button('Neue Bohne'));
+    expect(document.activeElement).toBe(chooser.button('Neue Bohne'));
 
     await chooser.tap(chooser.button('Fertig'));
     expect(chooser.answers).toEqual([{ uuids: [], pressed: 'done' }]);

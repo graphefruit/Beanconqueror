@@ -104,7 +104,7 @@ export class ChangeSheetComponent {
             text: this.text('TOAST_UNDO_BUTTON'),
             icon: 'arrow-undo-outline',
           },
-          { press: 'close', text: this.text('FINISHED'), isMain: true },
+          { press: 'close', text: this.text('BREW_CHANGE.DONE'), isMain: true },
         ],
   );
 

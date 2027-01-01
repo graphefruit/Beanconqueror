@@ -1642,10 +1642,11 @@
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
     "BEAN_BLEND": {
+        "DONE": "Done",
         "IN_BREW": "In this brew",
         "TITLE": "Beans",
         "ANOTHER": "Add another bean",
-        "ADD_SAID": "{{bean}}, add",
+        "ADD_SAID": "add",
         "ADDED": "{{bean}} added",
         "REMOVED": "{{bean}} removed",
         "NEW": "New bean",
@@ -1688,7 +1689,7 @@
         "MADE_WITH": "Made with"
     },
     "BREW_BURR": {
-        "ONLY_THIS": "{{burr}} count for this brew only",
+        "ONLY_THIS": "{{burr}}: for this brew only",
         "INSTALL": "Install",
         "INSTALL_NAMED": "Install {{burr}}"
     },
@@ -1797,6 +1798,7 @@
         "ANEW": "Start anew"
     },
     "BREW_CHANGE": {
+        "DONE": "Done",
         "INSTALLED": "{{burr}} installed",
         "TO": "to",
         "PROGRAM": "Program",

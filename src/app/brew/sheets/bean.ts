@@ -5,6 +5,7 @@ import { addOutline } from 'ionicons/icons';
 
 import { EntityChooser } from '../../../services/entity-chooser';
 import { appText } from '../../../services/i18n/app-language';
+import { ADD_PRESS } from '../../beans/bean-chooser/bean-chooser-keys';
 import { beansOfOpenBrew } from './beans-of-brew';
 import { injectChoose } from './choosing';
 import { setUpFirst } from './first-one';
@@ -32,15 +33,19 @@ export const open: SheetOpener = async ({ above }) => {
     {
       selectedValues: bean ? [bean] : [],
       showFinished: withArchive(),
-      keys: hasMore()
-        ? [
-            {
-              press: 'another',
-              text: t('BEAN_BLEND.ANOTHER'),
-              icon: 'add-outline',
-            },
-          ]
-        : [],
+      keys: [
+        ...(hasMore()
+          ? [
+              {
+                press: 'another',
+                text: t('BEAN_BLEND.ANOTHER'),
+                icon: 'add-outline',
+                isAlone: true,
+              },
+            ]
+          : []),
+        { press: ADD_PRESS, text: t('BEAN_BLEND.NEW'), icon: 'add-outline' },
+      ],
     },
     above,
   );

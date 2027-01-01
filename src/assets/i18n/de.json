@@ -1642,10 +1642,11 @@
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
     "BEAN_BLEND": {
+        "DONE": "Fertig",
         "IN_BREW": "In dieser Brühung",
         "TITLE": "Bohnen",
         "ANOTHER": "Weitere Bohne dazu",
-        "ADD_SAID": "{{bean}}, dazunehmen",
+        "ADD_SAID": "dazunehmen",
         "ADDED": "{{bean}} ist dabei",
         "REMOVED": "{{bean}} entfernt",
         "NEW": "Neue Bohne",
@@ -1797,6 +1798,7 @@
         "ANEW": "Neu beginnen"
     },
     "BREW_CHANGE": {
+        "DONE": "Fertig",
         "INSTALLED": "{{burr}} eingebaut",
         "TO": "zu",
         "PROGRAM": "Programm",

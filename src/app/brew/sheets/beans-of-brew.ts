@@ -42,8 +42,13 @@ export function beansOfOpenBrew(above?: HTMLElement): BeansOfBrew {
   const { inBrew } = blend;
   const withArchive = () => brew.entry().stored !== undefined;
   const keys: readonly SheetKey[] = [
-    { press: ADD_PRESS, text: t('BEAN_BLEND.NEW'), icon: 'add-outline' },
-    { press: 'done', text: t('FINISHED'), isMain: true },
+    {
+      press: ADD_PRESS,
+      text: t('BEAN_BLEND.NEW'),
+      icon: 'add-outline',
+      isAlone: true,
+    },
+    { press: 'done', text: t('BEAN_BLEND.DONE'), isMain: true },
   ];
   const swap = swapOfOpenBrew(blend, withArchive, above);
 

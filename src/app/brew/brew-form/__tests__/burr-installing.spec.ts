@@ -111,7 +111,7 @@ describe('other burrs for a brew', () => {
 
   it('count for it alone, until somebody installs them from the message', async () => {
     await chooses('Nitro Blade');
-    expect(asked).toEqual(['Nitro Blade count for this brew only']);
+    expect(asked).toEqual(['Nitro Blade: for this brew only']);
     expect(row()).toContain('Nitro Blade · not installed');
 
     answer(true);

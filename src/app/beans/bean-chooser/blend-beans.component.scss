@@ -97,8 +97,8 @@ app-thumb {
 
 // What is in the brew ends here.
 .more {
-  margin-block-start: var(--bq-space-2);
-  padding-block-start: var(--bq-space-5);
+  margin-block: var(--bq-space-2) var(--bq-space-1);
+  padding-block-start: calc(var(--bq-space-1) * 5);
   border-block-start: 2px solid var(--bq-border-field);
 }
 

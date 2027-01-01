@@ -9,6 +9,8 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmark } from 'ionicons/icons';
 
+import { TranslatePipe } from '@ngx-translate/core';
+
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import type { IBean } from '../../../interfaces/bean/iBean';
@@ -26,12 +28,12 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
 @Component({
   selector: 'app-bean-choice-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon, PiecesComponent, ThumbComponent],
+  imports: [IonIcon, PiecesComponent, ThumbComponent, TranslatePipe],
   styleUrl: './bean-choice-row.component.scss',
   host: {
     '[attr.role]': "adds() ? 'button' : isMultiple() ? 'checkbox' : 'radio'",
     '[attr.aria-checked]': 'adds() ? null : isPicked()',
-    '[attr.aria-label]': 'adds() || row().said',
+    '[attr.aria-label]': 'adds() ? null : row().said',
     '[attr.data-bean]': 'row().uuid',
   },
   template: `
@@ -50,10 +52,13 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
     />
     <span class="words">
       <span class="name">{{ row().name }}</span>
-      <app-pieces class="facts" [pieces]="facts()" [accentAt]="lowAt()" />
+      &ngsp;<app-pieces class="facts" [pieces]="facts()" [accentAt]="lowAt()" />
     </span>
     @if (adds()) {
-      <ion-icon class="plus" name="add-outline" />
+      &ngsp;<span class="visually-hidden">{{
+        'BEAN_BLEND.ADD_SAID' | translate
+      }}</span>
+      <ion-icon class="plus" name="add-outline" aria-hidden="true" />
     }
   `,
 })
@@ -66,11 +71,8 @@ export class BeanChoiceRowComponent {
   public readonly isPicked = input(false);
   public readonly isMultiple = input(false);
 
-  /** What a screen reader says of a tap that takes one more; '' for a choice between them. */
-  public readonly addsAs = input<(said: string) => string>();
-  protected readonly adds = computed(
-    () => this.addsAs()?.(this.row().said) ?? '',
-  );
+  /** A tap takes one more, in the place of a choice between them. */
+  public readonly adds = input(false);
 
   protected readonly row = computed(() =>
     beanChoiceRow(this.bean(), this.usage(), this.words(), this.isApart()),

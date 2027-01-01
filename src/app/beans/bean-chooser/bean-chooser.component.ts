@@ -126,10 +126,9 @@ export class BeanChooserComponent {
     const choose = this.multiple() ? 'CHOOSE_BEANS' : 'BREW_BEAN_PART_CHOOSE';
     return this.title() || this.t(choose);
   });
-  protected readonly addsAs = computed(() =>
-    this.blend()
-      ? (bean: string) => this.t('BEAN_BLEND.ADD_SAID', { bean })
-      : undefined,
+  /** At the foot, or else as a line at the end of the list. */
+  protected readonly hasAddKey = computed(() =>
+    this.keys().some(({ press }) => press === ADD_PRESS),
   );
   protected readonly swapKey = swapKey;
 
@@ -214,8 +213,16 @@ export class BeanChooserComponent {
       this.take(added.config.uuid);
     }
     if (!added || this.multiple()) {
-      this.addKey()?.nativeElement.focus();
+      this.focusAddKey();
     }
+  }
+
+  private focusAddKey(): void {
+    const at = this.keys().findIndex(({ press }) => press === ADD_PRESS);
+    const keys = this.host.nativeElement.querySelectorAll<HTMLElement>(
+      'app-sheet-keys button',
+    );
+    (this.addKey()?.nativeElement ?? keys[at])?.focus();
   }
 
   protected press(pressed: string): void {

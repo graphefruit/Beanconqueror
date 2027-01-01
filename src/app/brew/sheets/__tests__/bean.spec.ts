@@ -134,7 +134,9 @@ describe('the beans of a brew in their sheet', () => {
           press: 'another',
           text: 'Weitere Bohne dazu',
           icon: 'add-outline',
+          isAlone: true,
         },
+        { press: 'add', text: 'Neue Bohne', icon: 'add-outline' },
       ],
     });
     expect(inBrew()).toEqual(['kenya']);
@@ -241,7 +243,7 @@ describe('the beans of a brew in their sheet', () => {
     brew.editor.addBean('kenya');
     brew.editor.removeBean(1);
     await chooseBean();
-    expect(presses(asked[0])).toEqual(['another']);
+    expect(presses(asked[0])).toEqual(['another', 'add']);
   });
 
   it('has the archive for a brew that is stored', async () => {

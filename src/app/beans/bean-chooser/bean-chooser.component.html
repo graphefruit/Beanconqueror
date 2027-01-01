@@ -53,7 +53,7 @@
       [words]="beans.words()"
       [picked]="picked()"
       [isMultiple]="multiple()"
-      [addsAs]="addsAs()"
+      [adds]="blend() !== undefined"
       (taken)="take($event)"
     />
   }
@@ -76,13 +76,13 @@
           [words]="beans.words()"
           [picked]="picked()"
           [isMultiple]="multiple()"
-      [addsAs]="addsAs()"
+      [adds]="blend() !== undefined"
           (taken)="take($event)"
         />
       }
     </app-fold-section>
   }
-  @if (!blend()) {
+  @if (!hasAddKey()) {
   <button #addKey type="button" class="way" (click)="add()">
     {{ 'BEAN_CHOICE.NEW' | translate }}
     <ion-icon name="chevron-forward-outline" aria-hidden="true" />

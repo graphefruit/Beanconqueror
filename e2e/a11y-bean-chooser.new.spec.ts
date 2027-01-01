@@ -167,8 +167,8 @@ test('another bean joins the brew from the foot of the sheet', async ({
     page.getByRole('heading', { level: 1, name: 'Add another bean' }),
   ).toBeVisible();
   await expectScreenContract(page, { heading: 'Add another bean' });
-  const other = page.getByRole('button', { name: /, add$/ }).first();
-  const [second] = (await other.getAttribute('aria-label'))!.split(',');
+  const other = page.getByRole('button', { name: / add$/ }).first();
+  const second = (await other.innerText()).split('\n')[0].trim();
   await other.click();
 
   // It stays open, now with both of them.
@@ -194,7 +194,7 @@ test('a bean that is added in the sheet is that of the brew at once', async ({
   await startWithBeans(page);
   await openBeanChooser(page);
   const add = page.getByRole('button', {
-    name: 'Create a new bean',
+    name: 'New bean',
     exact: true,
   });
 
