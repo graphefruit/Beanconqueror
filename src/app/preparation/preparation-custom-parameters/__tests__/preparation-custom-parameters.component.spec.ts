@@ -521,6 +521,23 @@ describe('PreparationCustomParametersComponent', () => {
       expect(warning(element)).toBeUndefined();
     });
 
+    it('lets the first choice for repeating count also where an old template has its own switch for it off', async () => {
+      template.repeat_coffee_parameters.repeat_coffee_active = false;
+      const { fixture, element } = await render(
+        storedMethod(false),
+        undefined,
+        'prefill',
+      );
+      element
+        .querySelector<HTMLElement>('#prefill-repeated-grind_size')
+        .click();
+      await settle(fixture);
+      template.repeat_coffee_parameters.repeat_coffee_active = true;
+
+      const box = element.querySelector('#prefill-repeated-grind_size');
+      expect(box?.getAttribute('aria-checked')).toBe('false');
+    });
+
     it('takes own fields with the first choice in the table, which then counts, and "Undo" takes both back', async () => {
       const copies: Preparation[] = [];
       saveCustomParameters.and.callFake((_uuid: string, patch: Preparation) => {
