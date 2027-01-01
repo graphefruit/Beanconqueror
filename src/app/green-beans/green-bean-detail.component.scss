@@ -8,7 +8,7 @@
 
 // The stock below the head over the width of the card, as at a bean.
 .rest {
-  margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  margin-block-start: var(--bq-space-2);
 }
 
 .none {

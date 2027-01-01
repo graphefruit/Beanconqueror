@@ -3,6 +3,11 @@
 
 // At least 56 high, its name on top, the value on the lower edge.
 @mixin box {
+  // What the smallest box leaves its name and its value.
+  --least-parts: calc(
+    var(--bq-field-height) - 2.25 * var(--bq-space-1) - 2 *
+      var(--bq-field-border-width)
+  );
   box-sizing: border-box;
   max-width: 100%;
   min-height: var(--bq-field-height);

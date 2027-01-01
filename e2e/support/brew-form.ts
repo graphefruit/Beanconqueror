@@ -192,6 +192,14 @@ export async function finishBrew(page: Page): Promise<void> {
 }
 
 /** Lets a stopped brew go on. */
+/**
+ * The shot ends while somebody is busy elsewhere in the form, as with a scale or a machine that ends
+ * it: no tap takes the focus away. The readings of a browser never end a shot.
+ */
+export async function endShotByItself(page: Page): Promise<void> {
+  await doneButton(page).evaluate((button: HTMLElement) => button.click());
+}
+
 export async function resumeBrew(page: Page): Promise<void> {
   await resumeButton(page).click();
   await expectBrewRuns(page);

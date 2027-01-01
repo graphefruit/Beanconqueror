@@ -10,10 +10,11 @@ export interface MachineOfBrew extends MachineAtHand {
   readonly names?: Signal<MachineTold['names']>;
   /** It answers, but is switched off; false also of one that does not tell that. */
   readonly isOff?: Signal<boolean>;
+  /** Also where it is looked for once more, and was in vain before. */
+  readonly isLookedFor?: Signal<boolean>;
 }
 
-/** Undefined as long as nobody connects the machine of a method for the form. */
-export const MACHINE_OF_BREW = new InjectionToken<MachineOfBrew | undefined>(
+export const MACHINE_OF_BREW = new InjectionToken<MachineOfBrew>(
   'machine of the brew in a form',
 );
 

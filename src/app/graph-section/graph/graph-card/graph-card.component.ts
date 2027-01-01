@@ -71,6 +71,7 @@ import { graphCardBar } from '../../../../stores/graphs/graph-action-rules';
   `,
   template: `
     <app-list-row
+      leadFill
       [title]="graph().name"
       [subtitle]="subtitle()"
       [said]="said()"
@@ -79,7 +80,7 @@ import { graphCardBar } from '../../../../stores/graphs/graph-action-rules';
       (toggled)="toggled.emit()"
       (held)="more.emit()"
     >
-      <app-thumb bqLead icon="analytics-outline" />
+      <app-thumb bqLead size="edge" icon="analytics-outline" />
       <!-- Projected content is built even where it is not shown: only on an
            open card. -->
       @if (expanded()) {

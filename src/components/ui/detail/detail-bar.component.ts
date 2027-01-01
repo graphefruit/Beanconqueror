@@ -29,6 +29,7 @@ import { DetailHeadComponent } from './detail-head.component';
   imports: [TranslatePipe, HeaderComponent, IonButton, IonIcon],
   template: `
     <app-header
+      [class.bq-head-goes-on]="goesOn()"
       [title]="title()"
       [inPane]="inPane()"
       [runningName]="name()"
@@ -93,6 +94,8 @@ export class DetailBarComponent {
 
   private readonly head = headBelowBar(DetailHeadComponent);
   protected readonly rolled = computed(() => this.head()?.rolled());
+  /** The head of the entry ends in the red line while it is in sight. */
+  protected readonly goesOn = computed(() => this.rolled() === false);
 
   public constructor() {
     addIcons({ ellipsisHorizontal, createOutline });

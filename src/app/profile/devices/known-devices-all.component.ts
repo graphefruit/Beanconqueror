@@ -35,6 +35,7 @@ import { DEVICE_KIND_TITLE } from './devices';
       <!-- No heading of its own beside the page title; its button takes focus when the last known device was forgotten. -->
       <app-empty-state
         class="known-empty"
+        unheaded
         icon="bluetooth-outline"
         [text]="'DEVICES.KNOWN_EMPTY' | translate"
         [note]="'DEVICES.KNOWN_NOTE' | translate"

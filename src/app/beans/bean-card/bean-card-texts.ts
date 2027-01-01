@@ -1,5 +1,6 @@
 import { CardValue } from '../../../components/ui/card-values/card-values.component';
 import { AppText } from '../../../interfaces/i18n/appText';
+import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import {
   BeanRemaining,
   ORIGIN_KEYS,
@@ -10,7 +11,7 @@ import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import {
   amountText,
-  heldEmpty,
+  amountValue,
   noteCells,
   restText,
 } from '../../../stores/core/value-text';
@@ -19,16 +20,18 @@ import { spokenName } from '../../../stores/preparations/preparation-card-rules'
 /** The line of the rest of a bag below the head of a bean card. */
 export interface BeanRestLine {
   /**
-   * How full each of the four segments is (`beanRemaining`); none for a bean
-   * without a weight or a bag of several portions.
+   * The share that is left (`beanRemaining`); none for a bean without a weight or a
+   * bag of several portions.
    */
-  readonly fills?: readonly number[];
+  readonly share?: number;
   /** A quarter or less left: the line turns red. */
   readonly low: boolean;
   /** The line counts portions ("3 Portionen · 180 g"), never a missing weight. */
   readonly portions: boolean;
   /** "213 g", "leer", "3 Portionen"; '' where there is only a note. */
   readonly strong: string;
+  /** Where that is an amount: its number and unit. */
+  readonly figure?: ValueFigure;
   /** "von 250 g", "Beutel 250 g", "180 g", "Gewicht nicht erfasst". */
   readonly quiet: string;
   /** A dot between the two: "leer · Beutel 250 g". */
@@ -37,7 +40,7 @@ export interface BeanRestLine {
   readonly spoken: string;
   /** "reicht für 11 Brühungen" at the end, in the details. */
   readonly side?: string;
-  /** Frozen: a snowflake leads the line. */
+  /** Frozen: the bar in the colour of ice. */
   readonly frozen?: true;
 }
 
@@ -55,8 +58,8 @@ export interface BeanRestInput {
   /** The brews the rest is enough for (`beanBrewsLeft`), in the details. */
   readonly brewsLeft?: number;
   /**
-   * A frozen bean or bag: a snowflake leads; a bean frozen on its own shows
-   * only what is left of it, without segments.
+   * A frozen bean or bag; a bean frozen on its own shows only what is left of it,
+   * without a bar.
    */
   readonly frozen?: boolean;
   readonly language: string;
@@ -86,7 +89,7 @@ function portionsRestLine(
   const grams = portions.grams;
   const bar =
     portions.count === 1 && remaining.level !== undefined
-      ? { fills: remaining.fills, low: remaining.low }
+      ? { share: remaining.share, low: remaining.low }
       : { low: false };
   return {
     ...bar,
@@ -102,7 +105,7 @@ function portionsRestLine(
 }
 
 /**
- * The rest of a bag as its card shows it: four segments and "213 g von
+ * The rest of a bag as its card shows it: the bar and "213 g von
  * 250 g", "leer · Beutel 250 g" for an empty bag, the portions and grams of
  * a frozen bag, and "Gewicht nicht erfasst" for a bean without a weight;
  * said after "Rest".
@@ -129,11 +132,12 @@ function frozenRestLine(input: BeanRestInput): BeanRestLine {
   const label = t('BEAN_CARD_REST');
   if (remaining.level === 0) {
     const empty = restLine({ ...input, compact: false });
-    return { ...empty, fills: undefined, low: false };
+    return { ...empty, share: undefined, low: false };
   }
   return {
     ...plain,
     strong: amountText(remaining.grams, 'g', language, 1),
+    figure: amountValue(remaining.grams, 'g', language, 1)?.figure,
     quiet: '',
     spoken: `${label} ${gramsSaid(remaining.grams, language, t)}`,
   };
@@ -155,7 +159,7 @@ function restLine(input: BeanRestInput): BeanRestLine {
     return { ...plain, strong: '', quiet: missing, spoken: missing };
   }
   const label = t('BEAN_CARD_REST');
-  const line = { ...plain, fills: remaining.fills, low: remaining.low };
+  const line = { ...plain, share: remaining.share, low: remaining.low };
   if (remaining.level === 0) {
     const bag = input.compact
       ? ''
@@ -173,17 +177,29 @@ function restLine(input: BeanRestInput): BeanRestLine {
       spoken: spokenName([`${label} ${rest.spoken}`, bagSaid]),
     };
   }
-  // The rest in bold where the translation starts with it.
-  const lead = amountText(remaining.grams, 'g', language, 1);
-  const led = rest.shown.startsWith(lead);
   const side = enoughFor(input.brewsLeft, language, t);
   return {
     ...line,
-    strong: led ? lead : rest.shown,
-    quiet: led ? rest.shown.slice(lead.length).trim() : '',
+    ...ledByAmount(rest.shown, remaining.grams, language),
     spoken: spokenName([`${label} ${rest.spoken}`, side]),
     ...(side ? { side } : {}),
   };
+}
+
+/** The rest as an amount that stands out where the translation starts with it. */
+function ledByAmount(
+  shown: string,
+  grams: number,
+  language: string,
+): Pick<BeanRestLine, 'strong' | 'figure' | 'quiet'> {
+  const amount = amountValue(grams, 'g', language, 1);
+  return amount && shown.startsWith(amount.shown)
+    ? {
+        strong: amount.shown,
+        figure: amount.figure,
+        quiet: shown.slice(amount.shown.length).trim(),
+      }
+    : { strong: shown, quiet: '' };
 }
 
 /** "reicht für 11 Brühungen", "reicht für keine ganze Brühung"; '' unknown. */
@@ -216,6 +232,8 @@ export interface BeanCardViewInput {
     readonly short: readonly BeanCardKey[];
     readonly more: readonly BeanCardKey[];
   };
+  /** Every value chosen for the closed card, also those the bean lacks: they give the columns. */
+  readonly chosen: readonly BeanCardKey[];
   /** The value of a key; its texts are empty where the bean has none. */
   readonly value: (key: BeanCardKey) => BeanCardCell;
   /** "Herkunft": the whole origin as one cell. */
@@ -247,20 +265,20 @@ const IN_LINE: readonly BeanCardKey[] = ['roaster', 'roast', 'country'];
 
 /**
  * The cells of `keys`. Where open or detailed show a value of the origin
- * (`!marked`), the whole origin is one cell "Herkunft" over the width, after
+ * (`!apart`), the whole origin is one cell "Herkunft" over the width, after
  * the short values and before the other long ones; compact and standard
  * keep each value at its place.
  */
 function withOrigin(
   keys: readonly BeanCardKey[],
   input: BeanCardViewInput,
-  marked: boolean,
+  apart: boolean,
 ): BeanCardCell[] {
   const cells = keys
-    .filter((key) => marked || !ORIGIN_KEYS.includes(key))
+    .filter((key) => apart || !ORIGIN_KEYS.includes(key))
     .map((key) => input.value(key));
   const joined =
-    !marked && keys.some((key) => ORIGIN_KEYS.includes(key))
+    !apart && keys.some((key) => ORIGIN_KEYS.includes(key))
       ? input.origin()
       : undefined;
   if (!joined?.shown) {
@@ -278,22 +296,17 @@ function withOrigin(
  * roast type and country below it (in detailed the roast type has a cell),
  * the rating in the head and the rest of the bag below it. Compact shows the
  * age in the line below the name, standard and detailed as a cell with the
- * other values. Compact and standard mark a value the bean lacks with "–"
- * at its place ("not recorded"); detailed and an open card leave it out.
+ * other values. A value the bean lacks is left out.
  * Open, the further values come first, then roast date (compact only, as
  * standard shows the age), brews and last use, the long texts last. The
  * note stands only in detailed, in two lines.
  */
 export function beanCardView(input: BeanCardViewInput): BeanCardView {
   const { level, keys, expanded, t } = input;
-  const marked = level !== 'detailed';
   const filled = (key: BeanCardKey) => input.value(key).shown !== '';
-  const inLine = new Set(
-    keys.short.filter(
-      (key) =>
-        IN_LINE.includes(key) && (level !== 'detailed' || key === 'roaster'),
-    ),
-  );
+  const belowName = (key: BeanCardKey) =>
+    IN_LINE.includes(key) && (level !== 'detailed' || key === 'roaster');
+  const inLine = new Set(keys.short.filter(belowName));
   const ageInLine = level === 'compact' && keys.short.includes('roastingDate');
   const ratingShown =
     (keys.short.includes('rating') ||
@@ -301,14 +314,22 @@ export function beanCardView(input: BeanCardViewInput): BeanCardView {
     filled('rating');
   const placed = (key: BeanCardKey) =>
     key === 'rating' ||
-    inLine.has(key) ||
+    belowName(key) ||
     key === 'weight' ||
     (ageInLine && key === 'roastingDate');
+  const apart = level !== 'detailed';
+  // Each value in the column it has on every card of the list, whatever a bean lacks.
+  const columns = input.chosen.filter(
+    (key) => !placed(key) && !input.value(key).wide,
+  );
   const cells = withOrigin(
-    keys.short.filter((key) => !placed(key) && (marked || filled(key))),
+    keys.short.filter((key) => !placed(key) && filled(key)),
     input,
-    marked,
-  ).map((one) => (marked ? heldEmpty(one, t('VALUE_NOT_RECORDED')) : one));
+    apart,
+  ).map((cell) => {
+    const column = apart ? columns.findIndex((key) => key === cell.key) : -1;
+    return column < 0 ? cell : { ...cell, column };
+  });
   const notes = noteCells(input.note, t('NOTES'), level === 'detailed');
   const further = withOrigin(
     keys.more.filter((key) => key !== 'rating' && filled(key)),

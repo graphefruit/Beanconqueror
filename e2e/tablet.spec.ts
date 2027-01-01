@@ -6,7 +6,7 @@ import { openBeanChooser } from './support/beans';
 import { showFieldsTab } from './support/brew-form';
 import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
-import { startWithSkippedFirstRun } from './support/first-run';
+import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
 import {
   measureLayout,
   measureSheet,
@@ -65,9 +65,7 @@ const areas: { name: string; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'home',
     open: async (page) => {
-      await expect(
-        page.getByRole('button', { name: 'New brew' }),
-      ).toBeVisible();
+      await expect(homeStartButton(page)).toBeVisible();
     },
   },
   {
@@ -167,6 +165,32 @@ test('a sheet opens as a centred panel narrower than the screen', async ({
   expect(
     Math.abs(panel.left - (panel.viewportWidth - panel.right)),
   ).toBeLessThan(2);
+});
+
+test('the search for Bluetooth devices is a dialog of 520 on a wide screen, over the full width at the bottom of a narrower one', async ({
+  page,
+}) => {
+  await startWithFirstBrew(page);
+  await openFromProfile(page, 'Devices');
+  await page.getByRole('button', { name: /^Scale/ }).click();
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Search Bluetooth devices' }),
+  ).toBeFocused();
+
+  const { left, right, width, top, bottom, viewportWidth } =
+    await measureSheet(page);
+  const below = page.viewportSize()!.height - bottom;
+  if (viewportWidth >= SPLIT_MIN_WIDTH) {
+    expect(Math.round(width)).toBe(520);
+    expect(Math.abs(left - (viewportWidth - right))).toBeLessThan(2);
+    // As high as what it holds, as far from the top as from the bottom.
+    expect(Math.abs(top - below)).toBeLessThan(2);
+  } else {
+    expect([Math.round(left), Math.round(width)]).toEqual([0, viewportWidth]);
+    expect(Math.round(below)).toBe(0);
+  }
+  expect(bottom - top).toBeLessThan(400);
 });
 
 test('a single full-width action in a sheet stops at the button limit', async ({

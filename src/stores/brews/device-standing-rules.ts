@@ -5,10 +5,11 @@ import type {
 } from '../../brew-session/brew-session';
 import type { SilentDevice } from '../../brew-session/rules/deviceSilenceHint';
 import { readingsOf } from '../../brew-session/rules/machine-capabilities';
-import type {
-  MeasureSources,
-  SourceDevice,
-  UnusedReason,
+import {
+  whyNoThermometer,
+  type MeasureSources,
+  type SourceDevice,
+  type UnusedReason,
 } from '../../brew-session/rules/measure-sources';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ScaleSearchState } from '../devices/device-state';
@@ -133,7 +134,11 @@ function isMissed(value: CellValue, facts: DeviceFacts): boolean {
     // Known only of a scale that has been connected.
     return facts.sources.secondWeight !== null && isMissed('weight', facts);
   }
-  if (isAwaited(value, facts)) {
+  const { machine, machineMissing } = facts.sources;
+  if (
+    isAwaited(value, facts) ||
+    (value === 'temperature' && whyNoThermometer(machine, machineMissing))
+  ) {
     return false;
   }
   const isAway = sendsNothing(BESIDE[value], facts);
@@ -248,6 +253,12 @@ export function unusedReason(
   const unused = sources.unused.find((one) => one.device === device);
   if (unused || device === 'machine' || facts.devices[device]?.connected) {
     return unused?.why;
+  }
+  const reason =
+    device === 'thermometer' &&
+    whyNoThermometer(sources.machine, sources.machineMissing);
+  if (reason) {
+    return reason;
   }
   const suppliers = liveSuppliers(state.phase, sources);
   if (suppliers[VALUE_OF[device]] === 'machine') {

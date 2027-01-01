@@ -19,8 +19,10 @@ import { DetailHeadComponent } from '../detail-head.component';
       (edit)="edits = edits + 1"
     />
     <div [style.width.px]="width()">
-      <app-detail-head [name]="name()" [lines]="[['The Barn', 'Day 16']]">
+      <app-detail-head [name]="name()" [typing]="typing()" [lines]="lines">
         <span bqLead class="tile" style="display: block; width: 40px"></span>
+        <span bqRating class="stars">★ 4</span>
+        <button bqMarks type="button" class="heart">Favourite</button>
       </app-detail-head>
     </div>
     <app-detail-group heading="Recipe"><p>values</p></app-detail-group>
@@ -30,6 +32,10 @@ class HostComponent {
   public readonly inPane = signal(false);
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
+  public readonly typing = signal(false);
+  public readonly lines = [
+    ['The Barn', { text: 'Frozen', sign: 'frozen' as const }],
+  ];
   public edits = 0;
 }
 
@@ -148,20 +154,68 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
-  it('keeps no place for marks that there are none of once the picture has gone', async () => {
-    const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.width.set(120);
-    fixture.componentInstance.name.set('Ausserordentlichkeitsmischung');
-    await fixture.whenStable();
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+  it('keeps no place for marks that there are none of', async () => {
+    const fixture = TestBed.createComponent(PageHostComponent);
     await fixture.whenStable();
     const marks = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-detail-head.bare .marks',
+      'app-detail-head .marks',
     );
 
     expect(getComputedStyle(marks).display).toBe('none');
     marks.append('5');
     expect(getComputedStyle(marks).display).toBe('flex');
+  });
+
+  it('breaks a long word of a head without a picture with a hyphen, and keeps a state with its sign together', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.name.set('Rohrzuckerkaffeespezialitätenmischung');
+    await fixture.whenStable();
+    const head = host.querySelector('app-detail-head');
+
+    expect(head.classList).toContain('bare');
+    expect(getComputedStyle(head.querySelector('.word')).hyphens).toBe('auto');
+    const [plain, signed] = [...head.querySelectorAll('.part')];
+    expect(getComputedStyle(plain).display).toBe('inline');
+    expect(getComputedStyle(signed).display).toBe('inline-block');
+  });
+
+  it('lies on the dark ground with its rating below the lines, read after them, and the sign of a state', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    await fixture.whenStable();
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
+
+    expect(head.classList).toContain('bq-on-head');
+    expect(
+      [...head.querySelectorAll('h2, .lines, .stars, .heart')].map(
+        (part) => part.classList[0],
+      ),
+    ).toEqual(['name', 'lines', 'stars', 'heart']);
+    const state = head.querySelector('app-card-sign');
+    expect(state.getAttribute('aria-hidden')).toBe('true');
+    expect(state.parentElement.textContent.trim()).toBe('Frozen');
+  });
+
+  it('keeps its height while the name is typed, and wraps it afterwards', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
+    const host = fixture.componentInstance;
+    const height = async (name: string) => {
+      host.name.set(name);
+      await fixture.whenStable();
+      return head.getBoundingClientRect().height;
+    };
+    const long = 'Ethiopia Gesha Village Lot 74 Anaerobic Natural';
+    host.width.set(260);
+    host.typing.set(true);
+
+    expect(await height(long)).toBe(await height('K'));
+    host.typing.set(false);
+    expect(await height(long)).toBeGreaterThan(await height('K'));
   });
 
   it('lets the picture go where a word of the name does not fit beside it', async () => {
@@ -187,6 +241,6 @@ describe('detail building blocks', () => {
 
     const heading = section.querySelector('h3');
     expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
-    expect(heading.textContent).toBe('Recipe');
+    expect(heading.textContent.trim()).toBe('Recipe');
   });
 });

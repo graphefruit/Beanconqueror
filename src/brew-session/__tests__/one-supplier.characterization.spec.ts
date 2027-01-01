@@ -242,19 +242,14 @@ describe('The devices of a brew', () => {
       expect(new Set(weights())).toEqual(new Set([12]));
     });
 
-    it('leave a gap as well when they fail again, also a thermometer in place of the first value of a Move 2', async () => {
+    it('leave a gap as well when they fail again', async () => {
       const thermometer = new BleThermometer();
       thermometer.put(60);
       thermometer.switchOff();
-      await openEspresso({
-        machine: new Move2Stub(),
-        scale: undefined,
-        devices: { thermometer },
-      });
+      await openEspresso({ scale: undefined, devices: { thermometer } });
       await driver.press('start');
       await driver.wait(2000);
-      expect(temperatures().length).toBeGreaterThan(8);
-      expect(temperatures()).not.toContain(60);
+      expect(temperatures()).toEqual([]);
 
       thermometer.switchOn();
       await driver.wait(3000);
@@ -268,6 +263,23 @@ describe('The devices of a brew', () => {
       thermometer.switchOn();
       await driver.wait(6000);
       expect(temperatures().at(-1)).toBe(60);
+    });
+
+    it('never cover the temperature that a Move 2 has told as its shot began', async () => {
+      const thermometer = new BleThermometer();
+      thermometer.put(60);
+      thermometer.switchOff();
+      await openEspresso({
+        machine: new Move2Stub(),
+        scale: undefined,
+        devices: { thermometer },
+      });
+      await driver.press('start');
+      await driver.wait(2000);
+      thermometer.switchOn();
+      await driver.wait(3000);
+      expect(temperatures().length).toBeGreaterThan(8);
+      expect(temperatures()).not.toContain(60);
     });
 
     it('count for nothing where they are a machine', async () => {
@@ -947,34 +959,29 @@ describe('The devices of a brew', () => {
         expect(scale.commands).toEqual(TAKES_OVER.slice(0, 3));
       });
 
-      for (const [start, chosen] of [
-        ['start', true],
-        ['waitForMachine', false],
-      ] as const) {
-        test(`weigh all of it as well where that breaks it ("${start}")`, async () => {
-          expectUnseen([jasmine.stringContaining('could not connect')]);
-          await openForm(chosen, { settings });
-          await driver.tap(start);
-          await driver.wait(2000);
-          expect(scale.commands).withContext('at the tap').toEqual([]);
-          lose({ ms: 3000, inVain: true });
-          await driver.wait(3700);
-          expect(phase()).not.toBe('before');
-          await driver.play(
-            weighed(28, (second) => Math.max(0, second - 8) * 1.9),
-          );
-          await driver.wait(3000);
+      test('weigh all of it as well where that breaks it', async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await openForm(true, { settings });
+        await driver.tap('start');
+        await driver.wait(2000);
+        expect(scale.commands).withContext('at the tap').toEqual([]);
+        lose({ ms: 3000, inVain: true });
+        await driver.wait(3700);
+        expect(phase()).not.toBe('before');
+        await driver.play(
+          weighed(28, (second) => Math.max(0, second - 8) * 1.9),
+        );
+        await driver.wait(3000);
 
-          const { brew, flow } = driver.result();
-          expect(phase()).toBe('done');
-          expect(brew.brew_beverage_quantity).toBe(37.8);
-          expect(brew.coffee_first_drip_time).toBe(8);
-          expect(weights().length).toBeGreaterThan(280);
-          expect(weights()).not.toContain(80);
-          expect(flow.weight[0].brew_time).toBe('0.0');
-          expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
-        });
-      }
+        const { brew, flow } = driver.result();
+        expect(phase()).toBe('done');
+        expect(brew.brew_beverage_quantity).toBe(37.8);
+        expect(brew.coffee_first_drip_time).toBe(8);
+        expect(weights().length).toBeGreaterThan(280);
+        expect(weights()).not.toContain(80);
+        expect(flow.weight[0].brew_time).toBe('0.0');
+        expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
+      });
 
       test('weigh what is put on the scale in that where the tap has tared it, as in every brew', async () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);

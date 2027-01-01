@@ -15,6 +15,7 @@ import { star, trophy } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { StarTextComponent } from '../../../components/ui/card-marks/star-text.component';
 import { ChipGroupComponent } from '../../../components/ui/chip-group/chip-group.component';
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { IGrindScale, IMill } from '../../../interfaces/mill/iMill';
@@ -102,6 +103,7 @@ const ALL = '';
     TranslatePipe,
     SectionTitleComponent,
     ChipGroupComponent,
+    StarTextComponent,
     IonIcon,
     IonItem,
     IonLabel,
@@ -167,7 +169,7 @@ const ALL = '';
                     <span
                       >{{ line.range }}
                       @if (line.best) {
-                        · {{ line.best }}
+                        · <app-star-text [text]="line.best" />
                       }
                     </span>
                   </span>

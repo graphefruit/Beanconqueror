@@ -1,9 +1,8 @@
-// A row of its own after the last card: 8 below the card gap, 48 high, lower
-// than a card so it reads as a way on and not as one more entry; the symbol
-// in the middle of the column of the pictures, the text at the text edge.
+// A row of its own after the last card: 52 high, lower than a card so it reads as a
+// way on and not as one more entry; its words as strong as the name of a card.
 :host {
   display: block;
-  margin-block: var(--bq-space-2) var(--bq-card-gap);
+  margin-block: 0 var(--bq-card-gap);
   margin-inline: var(--bq-gutter);
 }
 
@@ -13,7 +12,7 @@
   gap: var(--bq-space-3);
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--bq-space-12);
+  min-height: var(--bq-row-height);
   padding: var(--bq-space-2) var(--bq-space-4);
   border: 0;
   border-radius: var(--bq-radius-card);
@@ -24,6 +23,7 @@
   color: var(--bq-text-primary);
   font: inherit;
   font-size: var(--bq-type-body);
+  font-weight: 600;
   line-height: var(--bq-leading-caption);
   text-align: start;
   cursor: pointer;
@@ -33,15 +33,12 @@
     outline-offset: var(--bq-focus-ring-offset);
   }
 
-  // The symbol grows with the text up to 30, in its column of 40.
+  // The symbol grows with the text up to 30.
   ion-icon {
     --size: clamp(20px, 1.25rem, 30px);
 
     flex: none;
     box-sizing: content-box;
-    padding-inline: calc(
-      (var(--bq-space-8) + var(--bq-space-2) - var(--size)) / 2
-    );
     font-size: var(--size);
     color: var(--bq-text-secondary);
   }

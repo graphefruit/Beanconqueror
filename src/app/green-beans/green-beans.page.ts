@@ -186,6 +186,7 @@ export class GreenBeansPage {
   );
   private readonly paneForm = viewChild(BeanFormComponent);
   public readonly recent = new RecentSearches('green-bean');
+  private readonly listHead = viewChild(ListHeadComponent);
   public readonly typing = signal(false);
   private readonly scroll = new ScrollAway();
   private readonly screenReader = inject(ScreenReaderState).on;
@@ -280,24 +281,22 @@ export class GreenBeansPage {
     if (query) {
       return {
         text: this.t('GREEN_BEAN_LIST_NO_HITS', { query }),
-        action: '',
-        live: true,
+        action: this.t('LIST_SEARCH_RESET'),
+        second: '',
+        adds: false,
       };
     }
-    if (this.entries().length > 0) {
-      return {
-        text: this.t('GREEN_BEAN_LIST_ALL_ARCHIVED'),
-        action: this.archiveShown()
+    const archived = this.entries().length > 0;
+    return {
+      text: this.t(
+        archived ? 'GREEN_BEAN_LIST_ALL_ARCHIVED' : 'GREEN_BEAN_LIST_EMPTY',
+      ),
+      action: this.t('A11Y.ADD_GREEN_BEAN'),
+      second:
+        archived && this.archiveShown()
           ? this.t('GREEN_BEAN_LIST_SHOW_ARCHIVE')
           : '',
-        live: false,
-      };
-    }
-    // Beside the right column, which says it, the list only offers adding.
-    return {
-      text: this.split() ? '' : this.t('GREEN_BEAN_LIST_EMPTY'),
-      action: this.split() ? '' : this.t('A11Y.ADD_GREEN_BEAN'),
-      live: false,
+      adds: true,
     };
   });
 
@@ -348,10 +347,11 @@ export class GreenBeansPage {
 
   /** The button of the empty list: add a green bean, or show the archive. */
   public async emptyAction(): Promise<void> {
-    if (this.entries().length > 0) {
-      this.setArchive(true);
-    } else {
+    if (this.empty()?.adds) {
       await this.add();
+    } else {
+      this.search('');
+      this.listHead()?.focusSearch();
     }
   }
 

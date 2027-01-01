@@ -126,8 +126,11 @@ export class BrewSources {
     this.held.set(sourcesOf({ ...untracked(this.now), ...kind }));
   }
 
+  /** That the machine has gone stays known, as its connection does not say so. */
   public release(): void {
-    this.machineNews.set(undefined);
+    if (untracked(this.machineNews) !== 'lost') {
+      this.machineNews.set(undefined);
+    }
     this.held.set(undefined);
   }
 }

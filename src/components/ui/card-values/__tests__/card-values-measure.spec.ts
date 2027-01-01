@@ -44,7 +44,12 @@ describe('card-values-measure', () => {
   });
 
   it('returns empty cut for non-positive width and FitMeasure on cache miss', () => {
-    const metrics = { gap: 12, fontSize: '16px', rootFontSize: '16px' };
+    const metrics = {
+      gap: 12,
+      fontSize: '16px',
+      fontWeight: '400',
+      rootFontSize: '16px',
+    };
     expect(
       planCardValues(
         [{ key: 'dose', label: 'Dosis', shown: '18 g' }],
@@ -65,7 +70,12 @@ describe('card-values-measure', () => {
   });
 
   it('plans without the cells a form leaves out, and without a grid seen before', () => {
-    const metrics = { gap: 12, fontSize: '16px', rootFontSize: '16px' };
+    const metrics = {
+      gap: 12,
+      fontSize: '16px',
+      fontWeight: '400',
+      rootFontSize: '16px',
+    };
     const hidden = [
       { key: 'dose', label: 'Dosis', shown: '18 g', hiddenIn: ['narrow'] },
     ];

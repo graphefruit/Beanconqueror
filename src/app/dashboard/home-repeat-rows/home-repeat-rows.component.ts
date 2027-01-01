@@ -115,7 +115,12 @@ export interface RepeatRowView {
           [attr.aria-label]="row.said"
           (click)="chosen.emit(row.key)"
         >
-          <app-thumb slot="start" [icon]="row.icon" [image]="row.image" />
+          <app-thumb
+            slot="start"
+            size="small"
+            [icon]="row.icon"
+            [image]="row.image"
+          />
           <ion-label aria-hidden="true">
             <p class="name">{{ row.name }}</p>
             <p class="line">

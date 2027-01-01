@@ -9,7 +9,6 @@ import {
 
 import {
   IonBackButton,
-  IonButton,
   IonContent,
   IonHeader,
   ModalController,
@@ -78,7 +77,6 @@ type VesselEntry = DeepReadonly<IVessel>;
     DetailBarComponent,
     IonHeader,
     IonBackButton,
-    IonButton,
     IonContent,
     BarTitleComponent,
     ListHeadComponent,

@@ -59,7 +59,7 @@ function appTargets(card: string): Targets {
     heart: `${card} .marks .heart`,
     chevron: `${card} .marks .chevron`,
     rest: `${card} app-bean-rest`,
-    bars: `${card} app-bean-rest .bars`,
+    bars: `${card} app-bean-rest app-rest-bar`,
     restText: `${card} app-bean-rest .text`,
     line: `${card} .rule`,
     grid: `${card} .values app-card-values dl`,

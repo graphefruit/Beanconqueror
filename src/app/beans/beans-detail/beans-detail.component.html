@@ -10,14 +10,10 @@
   />
 </ion-header>
 <ion-content>
-  <div class="detail">
     <app-detail-head [name]="shown().name" [lines]="lines()">
-      <app-thumb bqLead icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
-      @for (sign of signs(); track sign.icon) {
-        <app-card-sign bqMarks [icon]="sign.icon" [said]="sign.said" />
-      }
+      <app-thumb bqLead size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
       @if (rating(); as shown) {
-        <app-card-rating bqMarks [rating]="shown" />
+        <app-card-rating bqRating [rating]="shown" />
       }
       <app-card-heart
         bqMarks
@@ -32,8 +28,9 @@
         </div>
       }
     </app-detail-head>
+  <div class="detail">
     @for (group of groups(); track group.id) {
-      <app-detail-group [heading]="group.heading" [attr.data-group]="group.id">
+      <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [attr.data-group]="group.id">
         @switch (group.id) {
           @case ('note') {
             <p class="note">{{ note() }}</p>

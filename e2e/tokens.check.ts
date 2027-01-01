@@ -446,6 +446,27 @@ describe('what lies on the dark head', () => {
   });
 });
 
+// The tile of a bean without a photo is as dark as its roast (app-thumb).
+describe('the sign of a bean on the colour of its roast', () => {
+  const ON_ROAST: Pair[] = [
+    ['--bq-on-roast-light', ['--bq-roast-1', '--bq-roast-2'], UI],
+    [
+      '--bq-on-roast-dark',
+      ['--bq-roast-3', '--bq-roast-4', '--bq-roast-5'],
+      UI,
+    ],
+  ];
+
+  for (const mode of MODES) {
+    test(`is seen in ${mode} mode`, () => {
+      assert.deepEqual(
+        tooFaint(ON_ROAST, (name) => token(mode, name)),
+        [],
+      );
+    });
+  }
+});
+
 describe('a brew that goes on behind a sheet above its bar', () => {
   /** A colour as it is seen through the scrim. */
   function dimmed(mode: Mode, name: string): string {

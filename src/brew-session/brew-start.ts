@@ -6,6 +6,8 @@ import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { BrewBusy } from './brew-session';
 import {
   isTap,
+  shotStart,
+  startAtMachine,
   timeAtStart,
   type StandingTime,
   type StartCause,
@@ -107,7 +109,7 @@ export class BrewStart {
     this.brew.starts(time === 'makesWay');
     try {
       await this.getReady(by, start);
-      if (isTap(by) && this.settings().brew_timer_start_delay_active) {
+      if (this.isDelayed(by)) {
         await this.delay(start);
       }
       if (!start.closed) {
@@ -312,6 +314,16 @@ export class BrewStart {
     } catch (error) {
       this.options.app.logError('Brew - Automatic start failed', error);
     }
+  }
+
+  /** Not where the shot begins at the machine: nobody would hear one that is quicker than the delay. */
+  private isDelayed(by: StartCause): boolean {
+    const shot = shotStart(this.parts.machineLink.chosen());
+    return (
+      isTap(by) &&
+      this.settings().brew_timer_start_delay_active &&
+      (startAtMachine(by, shot) !== 'awaited' || this.machineIsAway())
+    );
   }
 
   /** The machine can go in it although it was there at the tap. */

@@ -31,7 +31,9 @@ import PREPARATION_TRACKING from '../../../data/tracking/preparationTracking';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { PREPARATION_TYPES } from '../../../enums/preparations/preparationTypes';
 import { environment } from '../../../environments/environment';
+import { appLanguage } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
+import { countKey } from '../../../stores/core/count-key';
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import {
@@ -39,6 +41,7 @@ import {
   typeGroups,
   typeNameKey,
   typesMatching,
+  type TypeGroup,
 } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
 
@@ -72,6 +75,7 @@ export class PreparationAddComponent {
   private readonly hostModal = inject(IonModalToken, { optional: true });
   private readonly translate = inject(TranslateService);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly language = appLanguage();
 
   public static readonly COMPONENT_ID = 'preparation-add';
 
@@ -96,6 +100,7 @@ export class PreparationAddComponent {
       this.nameOf,
     ).map(({ group, types }) => ({
       title: this.translate.instant(styleKey(group)) as string,
+      said: this.groupSaid(group, types.length),
       tiles: types.map((type) => {
         const link = machineLink(type);
         return {
@@ -111,6 +116,19 @@ export class PreparationAddComponent {
       }),
     })),
   );
+
+  /** "Pour-over, 21 types". */
+  private groupSaid(group: TypeGroup['group'], count: number): string {
+    const text = countKey(
+      'PREPARATION_TYPE_GROUP_SCREEN_READER',
+      count,
+      this.language(),
+    );
+    return this.translate.instant(text.key, {
+      ...text.params,
+      groupName: this.translate.instant(styleKey(group)) as string,
+    }) as string;
+  }
 
   public constructor() {
     addIcons({ chevronBackOutline, closeOutline });

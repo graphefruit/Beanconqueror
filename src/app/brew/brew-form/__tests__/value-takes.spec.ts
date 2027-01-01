@@ -328,6 +328,8 @@ describe('what the refractometer reads', () => {
 
   describe('or does not', () => {
     useFakeClock();
+    // A change that is still to be drawn leaves a timer behind.
+    afterEach(() => form.drawn());
 
     it('is said after five seconds, until something else stands in the field', async () => {
       ask();

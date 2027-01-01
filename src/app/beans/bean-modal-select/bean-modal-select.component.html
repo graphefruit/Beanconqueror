@@ -81,13 +81,10 @@
 <ng-template #beanInformationCard let-row='row'>
   @let bean = row.bean;
   <div class="choice-label no-overflow-ellipsis">
-    @if (bean.frozenId) {
-      @let thawed = bean.frozenDate && bean.unfrozenDate;
-      <ion-icon [attr.aria-label]="(thawed ? 'A11Y.UNFROZEN' : 'FROZEN_BEANS') | translate" style="top: 3px;position: relative;"
-                [name]="thawed ? 'beanconqueror-iconoven-thaw' : 'beanconqueror-nodo-snowflake'" />&nbsp;
-    }{{ bean.name }}
+    {{ bean.name }}
   </div>
   @if (bean?.frozenId) {
+    <p><app-card-sign [kind]="bean.frozenDate && bean.unfrozenDate ? 'thawed' : 'frozen'" /></p>
     <p>{{ "BEAN_DATA_FROZEN_ID" | translate }}: {{ bean.frozenId }}</p>
   }
   @if (bean?.frozenDate) {

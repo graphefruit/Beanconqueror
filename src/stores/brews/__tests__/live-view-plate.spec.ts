@@ -528,7 +528,7 @@ describe('the number plate of a brew', () => {
       [
         'a Move 2 and a thermometer',
         { ...MOVE2, ...THERMOMETER },
-        'time pressure: temperature',
+        'time pressure',
       ],
       ['a Sanremo YOU and a scale', { ...SANREMO, ...SCALE }, ALL],
       ['a scale and both sensors', ALL_THREE, ALL],
@@ -546,7 +546,7 @@ describe('the number plate of a brew', () => {
       [
         'a Meticulous, a scale and both sensors',
         { ...METICULOUS, ...ALL_THREE },
-        ALL,
+        'weight time: flow pressure ratio',
       ],
       // The fifth is a refractometer, which measures only once the brew is done.
       ['a Xenia, a scale and all sensors', { ...XENIA, ...ALL_THREE }, ALL],
@@ -743,10 +743,12 @@ describe('the number plate of a brew', () => {
             }),
           );
       }
-      const measured = sourcesWith({ ...MOVE2, ...THERMOMETER });
-      expect(liveSuppliers('running', measured).temperature).toBe(
-        'thermometer',
+      const beside = { ...MOVE2, ...THERMOMETER };
+      expect(liveSuppliers('running', sourcesWith(beside)).temperature).toBe(
+        null,
       );
+      const away = sourcesWith({ ...beside, machineAway: true });
+      expect(liveSuppliers('running', away).temperature).toBe('thermometer');
     });
   });
 

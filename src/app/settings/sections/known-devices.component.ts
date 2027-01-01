@@ -154,7 +154,7 @@ export class KnownDevicesComponent {
       return (
         rows[Math.min(index, rows.length - 1)] ??
         page?.querySelector<HTMLElement>(
-          '.device-connect, .known-row, .known-empty button',
+          '.device-connect, .known-row, .known-empty ion-button',
         )
       );
     });

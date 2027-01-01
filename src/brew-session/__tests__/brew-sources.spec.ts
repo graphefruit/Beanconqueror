@@ -54,12 +54,12 @@ describe('BrewSources', () => {
   });
 
   it('stay also with who joined the recording, once they were told', () => {
-    connect({ machine: MOVE2 });
+    connect({ machine: MOVE2, machineAway: true });
     sources.hold();
     connect({ thermometer: true });
     expect(temperature()).toBe('thermometer');
     sources.follow();
-    connect({ thermometer: false });
+    connect({ thermometer: false, machineAway: false });
     sources.follow();
     // Its machine has a temperature of its own, but only that of the start.
     expect(temperature()).toBe('thermometer');
@@ -70,6 +70,18 @@ describe('BrewSources', () => {
     sources.hold();
     connect({ machine: SANREMO_YOU });
     sources.hold();
+    expect(pressure()).toBe('machine');
+  });
+
+  it('know after a release as well that the machine has gone, which its connection does not say', () => {
+    connect({ machine: SANREMO_YOU, pressureSensor: true });
+    sources.machineLost();
+    sources.hold(true);
+    sources.release();
+    expect(sources.current().machineMissing).toBeTrue();
+    expect(pressure()).toBe('pressureSensor');
+
+    sources.machineAnswered();
     expect(pressure()).toBe('machine');
   });
 
@@ -183,7 +195,7 @@ describe('BrewSources', () => {
       expect(machineIs()).toBe('gone');
     });
 
-    it('that answers no more say so until it sends something again, or the recording is thrown away', () => {
+    it('that answers no more say so until it sends something again, also once the recording is thrown away', () => {
       sources.hold();
       sources.machineLost();
       expect(machineIs()).toBe('gone');
@@ -196,7 +208,7 @@ describe('BrewSources', () => {
 
       sources.machineLost();
       sources.release();
-      expect(machineIs()).toBe('there');
+      expect(machineIs()).toBe('missing');
     });
 
     it('that goes in the brew say that it is there once its connection does, though it has sent nothing since', () => {

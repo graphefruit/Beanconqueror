@@ -114,10 +114,10 @@ describe('BeanCardPreviewComponent', () => {
     // The card draws the rest of the bag itself: 220 of 250 g; only to
     // look at, the heart of a favourite shows but takes no tap.
     expect(
-      [...card().querySelectorAll<HTMLElement>('app-bean-rest .bars b')].map(
-        (bar) => bar.style.getPropertyValue('--fill'),
-      ),
-    ).toEqual(['1', '1', '1', '0.52']);
+      card()
+        .querySelector<HTMLElement>('app-bean-rest app-rest-bar')
+        .style.getPropertyValue('--bq-rest'),
+    ).toBe('0.88');
     expect(card()?.querySelector('app-card-favourite-mark')).not.toBeNull();
     expect(card()?.querySelector('button.heart')).toBeNull();
     expect(words(card())).not.toContain(de.BEAN_DATA_COST);
