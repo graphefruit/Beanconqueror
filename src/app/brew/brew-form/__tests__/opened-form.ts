@@ -46,6 +46,15 @@ import { PhotoFiles } from './photo-files';
 import { ShownMessages } from './shown-messages';
 import { StoredBrews } from './stored-brews';
 
+/** Nobody has brewed with anything, and nothing is changed in a grinder. */
+const QUIET_STORES: Provider[] = [
+  {
+    provide: MillCommands,
+    useValue: { installBurr: () => Promise.resolve(false) },
+  },
+  { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+];
+
 function settingsIn(stored: Kitchen) {
   return {
     ...new Settings(),
@@ -134,11 +143,7 @@ export class OpenedForm<P> {
         },
         { provide: ReducedMotion, useValue: { on: this.movesLess } },
         // The axes of the live view begin at the weights of the last brews.
-        {
-          provide: MillCommands,
-          useValue: { installBurr: () => Promise.resolve(false) },
-        },
-        { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        ...QUIET_STORES,
         {
           provide: IonModalToken,
           useValue: this.modal.element,
