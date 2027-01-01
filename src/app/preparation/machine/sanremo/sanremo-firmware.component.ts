@@ -1,5 +1,4 @@
 import {
-  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   input,
@@ -8,7 +7,11 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkOutline, warningOutline } from 'ionicons/icons';
+import {
+  checkmarkOutline,
+  ellipseOutline,
+  warningOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -21,27 +24,20 @@ let nextId = 0;
 
 /**
  * The firmware of a Sanremo YOU: Standard or
- * Custom as radios, and below them whether YOUmod has reported. Used on the
- * machine page and in the last step of the wizard.
+ * Custom as radios, and below them whether YOUmod has reported. In a card under its heading,
+ * on the machine page and in the last step of the wizard.
  */
 @Component({
   selector: 'app-sanremo-firmware',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.plain]': 'plain()' },
   imports: [TranslatePipe, IonIcon],
   styleUrl: './sanremo-rows.scss',
   template: `
-    @if (!plain()) {
-      <h2 class="bq-section-title">
-        {{ 'SANREMO_MACHINE_FIRMWARE' | translate }}
-      </h2>
-    }
     <div
       role="radiogroup"
-      [class.m-card]="!plain()"
       [attr.aria-label]="'SANREMO_MACHINE_FIRMWARE' | translate"
     >
-      <label class="m-row radio">
+      <label class="radio">
         <input
           type="radio"
           value="standard"
@@ -53,10 +49,10 @@ let nextId = 0;
           <span class="m-plain">{{
             'SANREMO_MACHINE_FIRMWARE_STANDARD' | translate
           }}</span>
-          <span class="m-value">{{ standardLine() }}</span>
+          <span class="m-value board">{{ standardLine() }}</span>
         </span>
       </label>
-      <label class="m-row radio">
+      <label class="radio">
         <input
           type="radio"
           value="custom"
@@ -78,7 +74,7 @@ let nextId = 0;
           <div class="m-state" role="status">
             <ion-icon name="checkmark-outline" aria-hidden="true" />
             <span class="m-texts">
-              <span class="m-state-title m-state-title--plain">{{
+              <span class="m-state-title">{{
                 'SANREMO_MACHINE_DETECTED' | translate
               }}</span>
               <!-- The group temperature changes each second: seen, not spoken. -->
@@ -87,28 +83,38 @@ let nextId = 0;
           </div>
         }
         @case ('notDetected') {
-          <div class="m-state warn" role="status">
-            <ion-icon name="warning-outline" aria-hidden="true" />
-            <span class="m-texts">
-              <span class="m-state-title">{{
-                'SANREMO_MACHINE_NOT_DETECTED' | translate
-              }}</span>
-              <span class="m-value">{{
-                'SANREMO_MACHINE_NOT_DETECTED_TEXT' | translate
-              }}</span>
-              <span>
-                <button
-                  type="button"
-                  class="m-outline"
-                  data-machine-focus
-                  [attr.aria-disabled]="checking()"
-                  (click)="recheck.emit()"
-                >
-                  {{ 'SANREMO_MACHINE_CHECK_AGAIN' | translate }}
-                </button>
+          @if (waiting(); as why) {
+            <div class="m-state">
+              <ion-icon name="ellipse-outline" aria-hidden="true" />
+              <span class="m-texts">
+                <span class="m-state-title">YOUmod</span>
+                <span class="m-value">{{ why }}</span>
               </span>
-            </span>
-          </div>
+            </div>
+          } @else {
+            <div class="m-state warn" role="status">
+              <ion-icon name="warning-outline" aria-hidden="true" />
+              <span class="m-texts">
+                <span class="m-state-title">{{
+                  'SANREMO_MACHINE_NOT_DETECTED' | translate
+                }}</span>
+                <span class="m-value">{{
+                  'SANREMO_MACHINE_NOT_DETECTED_TEXT' | translate
+                }}</span>
+                <span>
+                  <button
+                    type="button"
+                    class="bq-outline-pill bq-outline-pill-key"
+                    data-machine-focus
+                    [attr.aria-disabled]="checking()"
+                    (click)="recheck.emit()"
+                  >
+                    {{ 'SANREMO_MACHINE_CHECK_AGAIN' | translate }}
+                  </button>
+                </span>
+              </span>
+            </div>
+          }
         }
       }
     </div>
@@ -121,15 +127,15 @@ export class SanremoFirmwareComponent {
   public readonly standardLine = input.required<string>();
   /** The line under "YOUmod erkannt". */
   public readonly detail = input('');
+  /** Why nothing is known of YOUmod yet, in place of the warning. */
+  public readonly waiting = input('');
   public readonly checking = input(false);
-  /** In a card that has its heading. */
-  public readonly plain = input(false, { transform: booleanAttribute });
   public readonly chose = output<SanremoFirmware>();
   public readonly recheck = output<void>();
 
   protected readonly titleId = `sanremo-firmware-${nextId++}`;
 
   public constructor() {
-    addIcons({ checkmarkOutline, warningOutline });
+    addIcons({ checkmarkOutline, ellipseOutline, warningOutline });
   }
 }

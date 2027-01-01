@@ -147,22 +147,18 @@ describe('Sanremo profile texts of the screens', () => {
     expect(parts(profileLine(profile, [], false))).toBe('2 Stufen · Fluss');
   });
 
-  it('marks a shipped profile whose ceiling was lowered', () => {
+  it('describes a shipped profile by its tags and stages', () => {
     expect(
       parts(
         libraryLine(
           {
             tag: 'Med-Dark | Lever | 1:2.5',
             profile: sanremoTestProfile(),
-            ceilingLowered: true,
-            originalCeiling: 100,
           },
           'de',
         ),
       ),
-    ).toBe(
-      'Med-Dark · Lever · 1:2,5 · 2 Stufen · Druckdecke 10 bar, gespeichert 9 bar',
-    );
+    ).toBe('Med-Dark · Lever · 1:2,5 · 2 Stufen');
   });
 
   it('shows the profile values with their notes', () => {

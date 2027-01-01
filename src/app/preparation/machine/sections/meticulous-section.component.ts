@@ -13,6 +13,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { DetailGroupComponent } from '../../../../components/ui/detail/detail-group.component';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { languageTag } from '../../../../stores/core/number-text';
@@ -32,36 +33,36 @@ type ProfilesState =
 @Component({
   selector: 'app-machine-meticulous-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, DetailGroupComponent],
   styleUrl: './machine-section.scss',
   template: `
-    <h2 class="bq-section-title">
-      {{ 'PREPARATION_MACHINE_PROFILES' | translate }}
-    </h2>
-    <div class="m-card">
-      <div class="m-row">
-        <span class="m-texts" id="meticulous-profiles">
-          <span class="m-plain" role="status">{{
+    <app-detail-group
+      rows
+      icon="beanconqueror-nodo-chart-line-multiple"
+      [heading]="'PREPARATION_MACHINE_PROFILES' | translate"
+    >
+      <div class="entry">
+        <span class="words" id="meticulous-profiles">
+          <span class="name" role="status">{{
             countKey() | translate: { count: count() }
           }}</span>
-          <span class="m-value">{{
-            noteKey() | translate: { time: at() }
-          }}</span>
+          <span class="hint">{{ noteKey() | translate: { time: at() } }}</span>
         </span>
         <button
           type="button"
-          class="m-text"
+          class="bq-outline-pill bq-outline-pill-key quiet"
           aria-describedby="meticulous-profiles"
-          [attr.aria-disabled]="loading()"
+          [attr.aria-disabled]="loading() || null"
           [attr.aria-label]="
-            'PREPARATION_MACHINE_PROFILES_REFRESH_SAID' | translate
+            'MACHINE_PAGE.PROFILES_REFRESH_SCREEN_READER' | translate
           "
-          (click)="refresh()"
+          (click)="tapped()"
         >
           {{ 'PREPARATION_MACHINE_PROFILES_REFRESH' | translate }}
         </button>
       </div>
-    </div>
+      <p class="note below">{{ 'MACHINE_PAGE.PROFILE_IN_BREW' | translate }}</p>
+    </app-detail-group>
   `,
 })
 export class MachineMeticulousSectionComponent {
@@ -71,8 +72,8 @@ export class MachineMeticulousSectionComponent {
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
 
-  /** Whether the machine answered. */
-  public readonly reached = output<boolean>();
+  /** Whether the machine answered; undefined while it is asked. */
+  public readonly reached = output<boolean | undefined>();
 
   private readonly url = computed(
     () => this.preparation().connectedPreparationDevice.url,
@@ -116,9 +117,16 @@ export class MachineMeticulousSectionComponent {
     });
   }
 
+  protected tapped(): void {
+    if (!this.loading()) {
+      void this.refresh();
+    }
+  }
+
   public async refresh(): Promise<void> {
     const url = this.url();
     this.state.set({ kind: 'loading' });
+    this.reached.emit(undefined);
     const count = await this.link.profileCount(this.preparation());
     // The answer of an address left behind, or of a page left behind.
     if (this.destroyRef.destroyed || url !== this.url()) {

@@ -42,6 +42,7 @@ import {
 import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.directive';
 import { MillCardComponent } from './mill-card/mill-card.component';
 import { MillDetailComponent } from './mill-detail/mill-detail.component';
+import { MillStatsView } from './mill-detail/mill-stats-view';
 import {
   MillFormComponent,
   MillFormFocus,
@@ -59,6 +60,8 @@ type MillEntry = DeepReadonly<IMill>;
   // The equipment lists look alike.
   styleUrl: '../equipment/equipment-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The form takes the place of the detail in the column.
+  providers: [MillStatsView],
   host: { class: 'bq-page', '[class.bq-split-page]': 'columns()' },
   imports: [
     NgTemplateOutlet,

@@ -32,6 +32,25 @@ class HostComponent {
   ];
 }
 
+@Component({
+  imports: [DetailGroupComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<app-detail-group rows heading="Firmware" />
+    <app-detail-group
+      rows
+      heading="Own · 3"
+      said="Own, 3 profiles"
+      [lined]="false"
+      ><span bqTag>Brew</span></app-detail-group
+    >
+    <app-detail-group [headingLevel]="2" heading="Time windows" />`,
+})
+class WordedHostComponent {}
+
 describe('DetailGroupComponent with the tokens of the app', () => {
   async function draw(): Promise<HTMLElement> {
     refreshTextScale(document);
@@ -109,5 +128,37 @@ describe('DetailGroupComponent with the tokens of the app', () => {
     );
 
     expect(body.paddingInline).toBe('14px');
+  });
+
+  it('can go on from its heading without a line, with a word at its end and a name of its own', async () => {
+    refreshTextScale(document);
+    const fixture = TestBed.createComponent(WordedHostComponent);
+    await fixture.whenStable();
+    const [plain, worded] = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('h3'),
+    ];
+
+    expect(getComputedStyle(plain).borderBlockEndWidth).toBe('1px');
+    expect(getComputedStyle(worded).borderBlockEndWidth).toBe('0px');
+    const heard = [...worded.children]
+      .filter((part) => part.getAttribute('aria-hidden') !== 'true')
+      .map((part) => part.textContent.trim());
+    expect(heard).toEqual(['Own, 3 profiles', 'Brew']);
+  });
+
+  it('is a heading of the second level right below the bar of a page, with the same look', async () => {
+    refreshTextScale(document);
+    const fixture = TestBed.createComponent(WordedHostComponent);
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const second = page.querySelector('h2');
+
+    expect(second.textContent.trim()).toBe('Time windows');
+    const look = (heading: Element) => {
+      const { fontSize, fontWeight, padding, margin } =
+        getComputedStyle(heading);
+      return [fontSize, fontWeight, padding, margin];
+    };
+    expect(look(second)).toEqual(look(page.querySelectorAll('h3')[1]));
   });
 });

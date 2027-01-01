@@ -151,6 +151,18 @@ describe('PreparationPage', () => {
     return fixture.componentInstance;
   }
 
+  /** Every method has a Xenia from now on. */
+  const connectXenia = () =>
+    entries.set(
+      entries().map((entry) => ({
+        ...entry,
+        connectedPreparationDevice: {
+          ...entry.connectedPreparationDevice,
+          type: PreparationDeviceType.XENIA,
+        },
+      })),
+    );
+
   const kinds = () =>
     page()
       .rows()
@@ -195,15 +207,11 @@ describe('PreparationPage', () => {
     page().search('');
     expect(page().paneKey()).toBe('V60');
 
-    const [v60] = entries().map((entry) => ({
-      ...entry,
-      connectedPreparationDevice: {
-        ...entry.connectedPreparationDevice,
-        type: PreparationDeviceType.XENIA,
-      },
-    }));
+    connectXenia();
+    const [v60] = entries();
     await page().openMachine(v60);
-    expect(menu.machineSettings.calls.allArgs()).toEqual([[v60]]);
+    expect(page().settingUp()?.name).toBe('V60');
+    expect(menu.machineSettings.calls.any()).toBeFalse();
   });
 
   it('connects a machine beside the list on a wide tablet, and leads on to its page', async () => {
@@ -220,9 +228,28 @@ describe('PreparationPage', () => {
     expect(page().connecting()).toBeUndefined();
 
     await page().openMachine(v60);
+    connectXenia();
     await page().machineConnected(v60, true);
     expect(page().connecting()).toBeUndefined();
-    expect(menu.machineSettings.calls.allArgs()).toEqual([[v60]]);
+    expect(page().settingUp()?.name).toBe('V60');
+    expect(menu.machineSettings.calls.any()).toBeFalse();
+  });
+
+  it('sets a machine up beside the list on a wide tablet, until it is closed or another card is chosen', async () => {
+    split.set(true);
+    connectXenia();
+    const [v60, espresso] = entries();
+    await page().act(v60, PREPARATION_ACTION.EDIT_DEVICE_CONNECTION);
+    expect(page().paneKey()).toBe('V60');
+    expect(page().settingUp()?.name).toBe('V60');
+    expect(menu.run.calls.any()).toBeFalse();
+
+    page().machineClosed();
+    expect(page().settingUp()).toBeUndefined();
+    await page().openMachine(v60);
+    page().choose(espresso);
+    expect(page().settingUp()).toBeUndefined();
+    expect(menu.machineSettings.calls.any()).toBeFalse();
   });
 
   it('opens the wizard over everything where there is no column for it', async () => {
@@ -982,6 +1009,19 @@ describe('PreparationPage', () => {
         await settle();
         page().search('');
         expect(page().connecting()).toBeUndefined();
+      });
+
+      it('begins anew for another method, so none gets what was found for the one before', async () => {
+        await page().openMachine(entries()[0]);
+        await settle();
+        const wizard = () => element().querySelector('app-machine-wizard');
+        const before = wizard();
+        expect(before).not.toBeNull();
+
+        await page().openMachine(entries()[1]);
+        await settle();
+        expect(wizard()).not.toBeNull();
+        expect(wizard()).not.toBe(before);
       });
 
       it('is searched for only while the page is in sight', async () => {

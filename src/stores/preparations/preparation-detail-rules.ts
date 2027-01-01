@@ -6,7 +6,11 @@ import {
   brewFieldSummary,
 } from '../brews/brew-field-summary-rules';
 import { StoredTemplateFields } from '../brews/brew-takeover-rules';
-import { EquipmentUsage, lastUseOf } from '../brews/brew-usage-rules';
+import {
+  EquipmentUsage,
+  kilograms,
+  lastUseOf,
+} from '../brews/brew-usage-rules';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { MachineState, machineState } from './preparation-card-rules';
@@ -154,8 +158,7 @@ export function usageParts(facts: PreparationUsageFacts): UsagePart[] {
   if (facts.beans > 0) {
     parts.push({ kind: 'beans', value: facts.beans });
   }
-  // Below 50 g it would read "0.0 kg".
-  const kg = Math.round(facts.grams / 100) / 10;
+  const kg = kilograms(facts.grams);
   if (kg > 0) {
     parts.push({ kind: 'kg', value: kg });
   }

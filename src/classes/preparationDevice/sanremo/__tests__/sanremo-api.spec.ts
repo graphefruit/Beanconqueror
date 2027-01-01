@@ -236,6 +236,9 @@ describe('Sanremo official Local API', () => {
       expect(scheduler.slots[5]).toBeNull();
       expect(parseSanremoScheduler({ enabled: 0 }).enabled).toBeFalse();
       expect(errorCode(() => parseSanremoScheduler([]))).toBe('BAD_ANSWER');
+      expect(errorCode(() => parseSanremoScheduler({ nothing: 'x' }))).toBe(
+        'BAD_ANSWER',
+      );
     });
 
     it('writes a window with the same numbers it reads', () => {

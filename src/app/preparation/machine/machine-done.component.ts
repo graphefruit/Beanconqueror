@@ -95,7 +95,6 @@ const SETTINGS: readonly {
           </div>
         } @else {
           <app-sanremo-firmware
-            plain
             [choice]="asked.choice"
             [state]="firmwareShown()"
             [standardLine]="asked.standardLine"
