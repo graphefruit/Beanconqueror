@@ -2,8 +2,10 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { setDarkTheme, settle } from './support/axe';
+import { pressHardwareBack } from './support/back-button';
 import { openBeanChooser } from './support/beans';
 import { showFieldsTab } from './support/brew-form';
+import { openCardViews } from './support/card-level';
 import { answerDiscardQuestion } from './support/discard';
 import { startWithFirstBrew } from './support/first-brew';
 import { homeStartButton, startWithSkippedFirstRun } from './support/first-run';
@@ -25,6 +27,7 @@ import {
   preparationNames,
   PREPARATIONS,
   startWithPreparations,
+  storedPreparation,
 } from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import { fakeCamera, fakeNfc, openScan } from './support/scan';
@@ -35,6 +38,30 @@ import { fakeCamera, fakeNfc, openScan } from './support/scan';
  * --bq-button-max-width, sheets are a centred panel no wider than --bq-sheet-max-width,
  * and nothing scrolls sideways. The phone counterpart is phone-landscape.spec.ts.
  */
+
+async function openFields(page: Page): Promise<void> {
+  await showProfileHub(page);
+  await profileHub(page)
+    .getByRole('button', { name: /^Fields / })
+    .click();
+}
+
+/** The words in the first column of `table` that stand on more than one line. */
+function brokenWords(table: Locator): Promise<string[]> {
+  return table.evaluate((element) =>
+    [...element.querySelectorAll('tbody th')].flatMap((name) => {
+      const text = name.firstChild as Text;
+      return [...text.data.matchAll(/\S+/g)]
+        .filter((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return range.getClientRects().length > 1;
+        })
+        .map(([word]) => word);
+    }),
+  );
+}
 
 async function expectTabletLayout(page: Page): Promise<void> {
   await waitForAnimations(page);
@@ -335,6 +362,203 @@ test('methods: the list beside the detail, a card chooses the method shown', asy
   await expect(head(1)).toHaveAttribute('aria-current', 'true');
   await expect(head(0)).not.toHaveAttribute('aria-current');
   await expect(page.getByRole('region', { name: second })).toBeVisible();
+});
+
+test('fields: the overview beside what a row opens, which stays with its tab when the tablet is turned', async ({
+  page,
+}) => {
+  const { width, height } = page.viewportSize()!;
+  const across = { width: Math.max(width, height), height: 768 };
+  const upright = { width: 768, height: across.width };
+  await page.setViewportSize(across);
+  await startWithPreparations(page);
+  await openFields(page);
+
+  const list = page.getByRole('button', { name: /^Template / });
+  const row = page.getByRole('button', {
+    name: new RegExp(`^${PREPARATIONS.v60} `),
+  });
+  const pane = page.getByRole('region', { name: PREPARATIONS.v60 });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await expect(
+    page.getByRole('region', { name: 'Choose template, method or bean' }),
+  ).toBeVisible();
+
+  await row.click();
+  await expect(pane).toBeVisible();
+  await expect(row).toHaveAccessibleName(/Shown beside the list\.$/);
+  await expect(row).toBeFocused();
+  // One way back: that of the overview.
+  await expect(back).toHaveCount(1);
+  const split = await measureSplit(pane);
+  expect([split.hub.sideways, split.group.sideways, split.outside]).toEqual([
+    false,
+    false,
+    0,
+  ]);
+  // The cards keep their gutter only, as those of the list.
+  expect(
+    Math.abs(split.group.right - split.groupCardRight - split.gutter),
+  ).toBeLessThan(2);
+  await showFieldsTab(page, 'Prefill');
+
+  // The focus does not go with the list.
+  await row.focus();
+  // Upright it stands alone with a Back of its own, to the row it was opened from.
+  await page.setViewportSize(upright);
+  await expect(list).toBeHidden();
+  const tab = (name: string) => pane.getByRole('radio', { name, exact: true });
+  await expect(tab('Prefill')).toBeChecked();
+  await expect(
+    pane.getByRole('heading', { name: 'Fields', exact: true }),
+  ).toBeFocused();
+  await back.click();
+  await expect(row).toBeFocused();
+  await expect(pane).toBeHidden();
+
+  // Opened upright and turned: beside the overview, at the tab it was left at.
+  await row.click();
+  await expect(
+    pane.getByRole('heading', { name: 'Fields', exact: true }),
+  ).toBeFocused();
+  await expect(tab('Form')).toBeChecked();
+  await showFieldsTab(page, 'Card');
+  await page.setViewportSize(across);
+  await expect(list).toBeVisible();
+  await expect(tab('Card')).toBeChecked();
+
+  // The key of Android leaves the overview, not the column first.
+  await pressHardwareBack(page);
+  await expect(page).toHaveURL(/\/home\/profile$/);
+});
+
+test('fields: what the views store for a method is shown beside the overview and stays with the next switch there', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await startWithPreparations(page);
+  await openFields(page);
+  const row = page.getByRole('button', {
+    name: new RegExp(`^${PREPARATIONS.v60} `),
+  });
+  const pane = page.getByRole('region', { name: PREPARATIONS.v60 });
+  await row.click();
+  await expect(
+    pane.getByText('As the template', { exact: true }),
+  ).toBeVisible();
+
+  await openCardViews(page);
+  await row.click();
+  await pane
+    .getByRole('button', { name: /^All of Standard one level down/ })
+    .click();
+  await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
+  const method = async () =>
+    (await storedPreparation(page, PREPARATIONS.v60)) as unknown as Record<
+      string,
+      Record<string, boolean>
+    >;
+  await expect
+    .poll(async () => (await method()).use_custom_parameters)
+    .toBe(true);
+  const { visible_list_view_parameters: before } = await method();
+
+  await openTab(page, 'Profile');
+  await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
+  await pane.getByRole('switch', { name: 'Rating in the form' }).click();
+  await expect
+    .poll(async () => (await method()).manage_parameters.rating)
+    .toBe(false);
+  expect((await method()).visible_list_view_parameters).toEqual(before);
+});
+
+for (const width of [951, 1024]) {
+  test(`fields: beside the overview at ${width} every name of the table stays whole, and the first change moves no row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 951 ? 669 : 768 });
+    // With a column for a new brew beside that for a repeated one.
+    const data = createPreparationDataSet();
+    Object.assign(data.SETTINGS[0], {
+      manage_parameters: { set_last_coffee_brew: true },
+    });
+    await startWithPreparations(page, data);
+    await openFields(page);
+    await page
+      .getByRole('button', { name: new RegExp(`^${PREPARATIONS.v60} `) })
+      .click();
+    const pane = page.getByRole('region', { name: PREPARATIONS.v60 });
+
+    await showFieldsTab(page, 'Prefill');
+    const table = pane.getByRole('table');
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('columnheader')).toHaveCount(2);
+    expect(await brokenWords(table)).toEqual([]);
+
+    await showFieldsTab(page, 'Form');
+    await settle(page);
+    const list = pane.getByRole('list').last();
+    await expect(
+      list.getByText('without own fields only for espresso').first(),
+    ).toBeVisible();
+    const places = () =>
+      list
+        .getByRole('listitem')
+        .evaluateAll((rows) =>
+          rows.map((row) => Math.round(row.getBoundingClientRect().height)),
+        );
+    const before = await places();
+    const line = (region: Locator) =>
+      region.evaluate((column) =>
+        [...column.querySelectorAll('app-header')].map(
+          (bar) =>
+            getComputedStyle(bar.closest('ion-header')!, '::after').display,
+        ),
+      );
+    expect(await line(pane)).toEqual(['none']);
+    await pane.getByRole('switch', { name: 'Rating in the form' }).click();
+    await expect(pane.getByText('Own fields', { exact: true })).toBeVisible();
+    await settle(page);
+    expect(await places()).toEqual(before);
+
+    // Once its head has rolled away, the bar ends in the line, as that of the list beside it.
+    await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
+    await expect.poll(() => line(pane)).toEqual(['block']);
+  });
+}
+
+test('fields: alone in the place of the overview, the key of Android leads to it first', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await startWithPreparations(page);
+  await openFields(page);
+  const list = page.getByRole('button', { name: /^Template / });
+  await list.click();
+  await expect(list).toBeHidden();
+
+  await pressHardwareBack(page);
+  await expect(list).toBeFocused();
+  await expect(page).toHaveURL(/\/home\/profile\/fields$/);
+  await pressHardwareBack(page);
+  await expect(page).toHaveURL(/\/home\/profile$/);
+});
+
+test('fields: opened from the form of a method they stand alone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await startWithPreparations(page);
+  await preparationCardHead(page, PREPARATIONS.v60).click();
+  await page
+    .getByRole('region', { name: PREPARATIONS.v60 })
+    .getByRole('button', { name: 'Edit preparation' })
+    .click();
+  await page.getByRole('button', { name: /^Fields, / }).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: PREPARATIONS.v60 }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Template / })).toHaveCount(0);
 });
 
 test('the keys of a warning stand beside each other from the edge of its text', async ({

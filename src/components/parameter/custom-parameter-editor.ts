@@ -113,6 +113,11 @@ export interface MethodFieldsDialog {
    * nothing else: it goes on following it.
    */
   switchOffStored(): Promise<void>;
+  /**
+   * Runs a write of the method. While one runs, the dialog shows its own copy, which is ahead
+   * of what is stored, and takes nothing over from there.
+   */
+  during<T>(write: () => Promise<T>): Promise<T>;
 }
 
 export const METHOD_FIELDS_DIALOG = new InjectionToken<MethodFieldsDialog>(
@@ -206,7 +211,7 @@ export class CustomParameterEditor {
       for (const [section, values] of Object.entries(change)) {
         Object.assign(data[section as BrewParameterSection], values);
       }
-      return this.store(data, change);
+      return this.during(() => this.store(data, change));
     }
     return this.settingsEditor().change(change);
   }
@@ -218,7 +223,14 @@ export class CustomParameterEditor {
    * fails, the copy shows the stored views again. A method that follows the
    * template takes the shown fields as its own with it, in one write.
    */
-  public async changeCardView(
+  public changeCardView(
+    data: CustomParameters,
+    make: (sets: BrewCardSets) => BrewCardPatch | undefined,
+  ): Promise<boolean> {
+    return this.during(() => this.writeCardView(data, make));
+  }
+
+  private async writeCardView(
     data: CustomParameters,
     make: (sets: BrewCardSets) => BrewCardPatch | undefined,
   ): Promise<boolean> {
@@ -247,7 +259,7 @@ export class CustomParameterEditor {
     );
     data.card_view = { ...data.card_view, ...jsonCopy(patch.card_view) };
     if (!own || this.dialog?.adding()) {
-      return this.store(data, {});
+      return this.store(data, {}, patch);
     }
     const stored = await storedOrReported(this.uiAlert, () =>
       this.preparationCommands.saveCardView(data.config.uuid, patch),
@@ -326,7 +338,9 @@ export class CustomParameterEditor {
         SETTINGS_TRACKING.ACTIONS.REORDER_BREW,
       );
     }
-    const written = this.writing.then(() => this.writeOrder(data, fields));
+    const written = this.during(() =>
+      this.writing.then(() => this.writeOrder(data, fields)),
+    );
     const queue = written.catch(() => false);
     this.writing = queue;
     void queue.then(() => {
@@ -372,12 +386,14 @@ export class CustomParameterEditor {
 
   /**
    * Stores `patch`, what changed. A method that follows the template takes
-   * the shown fields as its own first, so then all of them are written. When
-   * storing fails, the copy shows what is stored again.
+   * the shown fields as its own first, so then all of them are written, `card`
+   * among them, unless it got own fields elsewhere. When storing fails, the
+   * copy shows what is stored again.
    */
   private async store(
     preparation: Preparation,
     patch: CustomParametersPatch,
+    card?: BrewCardPatch,
   ): Promise<boolean> {
     const following = !preparation.use_custom_parameters;
     const takeBack = this.dialog?.adopt();
@@ -386,10 +402,16 @@ export class CustomParameterEditor {
     }
     const adopted = following && preparation.use_custom_parameters;
     const stored = await storedOrReported(this.uiAlert, () =>
-      this.preparationCommands.saveCustomParameters(
-        preparation.config.uuid,
-        adopted ? ownFieldsOf(preparation) : patch,
-      ),
+      adopted
+        ? this.preparationCommands.saveCustomParameters(
+            preparation.config.uuid,
+            ownFieldsOf(preparation),
+            { sets: patch, card },
+          )
+        : this.preparationCommands.saveCustomParameters(
+            preparation.config.uuid,
+            patch,
+          ),
     );
     if (!stored) {
       if (adopted) {
@@ -399,6 +421,10 @@ export class CustomParameterEditor {
       }
     }
     return stored;
+  }
+
+  private during<T>(write: () => Promise<T>): Promise<T> {
+    return this.dialog ? this.dialog.during(write) : write();
   }
 
   private settingsEditor(): SettingsEditor {

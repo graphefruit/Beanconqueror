@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   forwardRef,
   inject,
@@ -10,7 +11,9 @@ import {
   input,
   model,
   OnInit,
+  output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -38,6 +41,7 @@ import {
   MethodFieldsDialog,
 } from '../../../components/parameter/custom-parameter-editor';
 import { FieldsBarComponent } from '../../../components/parameter/fields-bar/fields-bar.component';
+import { FieldsPane } from '../../../components/parameter/fields-bar/fields-pane';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
@@ -52,12 +56,26 @@ import {
 import {
   OwnFields,
   ownFieldsOf,
+  sameOwnFields,
   shownOwnFields,
 } from '../../../stores/preparations/preparation-form-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { FieldsTemplatePage } from '../../fields/fields-template.page';
+
+/** A copy to change; an old entry can lack a whole set, in which nothing is on then. */
+function copyOf(preparation: DeepReadonly<IPreparation>): Preparation {
+  const copy = toLegacyPreparation(preparation);
+  for (const set of [
+    'manage_parameters',
+    'visible_list_view_parameters',
+    'repeat_coffee_parameters',
+  ] as const) {
+    Object.assign(copy, { [set]: copy[set] ?? {} });
+  }
+  return copy;
+}
 
 /**
  * The fields of a method. A method without fields of its own shows those of
@@ -120,6 +138,14 @@ export class PreparationCustomParametersComponent
   public readonly adding = input<Preparation>();
   /** The tab shown, at first "Card" from the page of the views. */
   public readonly tab = model<FieldsTab>('form');
+  /** In a column of the overview; not set in its dialog. */
+  public readonly pane = input<FieldsPane>();
+  /** The id for its name, which names the column. */
+  public readonly paneTitle = input<string | null>(null);
+  /** Back of what stands alone in the place of the overview. */
+  public readonly closed = output<void>();
+  /** Asks for the template in the same column, at the tab shown now. */
+  public readonly templateAsked = output<FieldsTab>();
   /**
    * A copy of the dialog's own, which the list changes and stores field by
    * field; it needs the model for its labels.
@@ -142,15 +168,42 @@ export class PreparationCustomParametersComponent
   });
   /** The first change took the template's fields as the method's own. */
   private adopted = false;
+  /** The writes from here that are not done yet. */
+  private readonly writes = signal(0);
+  /** What the copy was last made of. */
+  private madeOf?: readonly unknown[];
 
   constructor() {
     addIcons({ refreshOutline });
+    // The column outlives a visit to another page, where the method or the template can change
+    // as well. A dialog covers everything else.
+    effect(() => {
+      const sources = [this.preparation(), this.settingsStore.settings()];
+      if (
+        this.pane() &&
+        this.writes() === 0 &&
+        sources.some((source, index) => source !== this.madeOf?.[index])
+      ) {
+        untracked(() => this.takeStored());
+        this.madeOf = sources;
+      }
+    });
   }
 
   public ngOnInit(): void {
-    this.data = this.adding() ?? toLegacyPreparation(this.preparation());
+    this.madeOf = [this.preparation(), this.settingsStore.settings()];
+    this.data = this.adding() ?? copyOf(this.preparation());
     if (!this.data.use_custom_parameters) {
       this.follow();
+    }
+  }
+
+  public async during<T>(write: () => Promise<T>): Promise<T> {
+    this.writes.update((count) => count + 1);
+    try {
+      return await write();
+    } finally {
+      this.writes.update((count) => count - 1);
     }
   }
 
@@ -181,9 +234,14 @@ export class PreparationCustomParametersComponent
 
   /**
    * The template over the fields of the method, at the same tab. Back from it, the method is
-   * as it was left: same tab, same place, also one that is still being added.
+   * as it was left: same tab, same place, also one that is still being added. Beside the
+   * overview the template takes its column instead.
    */
   protected async openTemplate(): Promise<void> {
+    if (this.pane() === 'beside') {
+      this.templateAsked.emit(this.tab());
+      return;
+    }
     const modal = await this.modalController.create({
       component: FieldsTemplatePage,
       componentProps: { tabInDialog: this.tab() },
@@ -210,9 +268,14 @@ export class PreparationCustomParametersComponent
         { until: this.destroyRef },
       ))
     ) {
-      Object.assign(this.data, before);
-      await this.store(before);
-      this.follow();
+      // Own fields that came from elsewhere since stay stored.
+      const back =
+        this.followed === before ? before : { use_custom_parameters: false };
+      await this.during(async () => {
+        Object.assign(this.data, back);
+        await this.store(back);
+        this.follow();
+      });
       this.focusTemplateSentence();
       this.uiToast.announceUndone();
     }
@@ -222,11 +285,17 @@ export class PreparationCustomParametersComponent
   protected async backToTemplate(): Promise<void> {
     const own = ownFieldsOf(this.data);
     this.data.use_custom_parameters = false;
-    if (!(await this.store({ use_custom_parameters: false }))) {
+    const stored = await this.during(async () => {
+      if (await this.store({ use_custom_parameters: false })) {
+        this.follow();
+        return true;
+      }
       this.data.use_custom_parameters = true;
+      return false;
+    });
+    if (!stored) {
       return;
     }
-    this.follow();
     this.focusTemplateSentence();
     if (
       await this.uiToast.showUndoToast(
@@ -257,6 +326,24 @@ export class PreparationCustomParametersComponent
       undefined,
       PreparationCustomParametersComponent.COMPONENT_ID,
     );
+  }
+
+  /**
+   * Shows what is stored now in the same copy, which the tabs and an open sheet hold. "Undo" of
+   * the first change does not bring back what was before fields that came from elsewhere.
+   */
+  private takeStored(): void {
+    const stored = copyOf(this.preparation());
+    if (!this.following() && !sameOwnFields(copyOf(this.data), stored)) {
+      this.followed = undefined;
+    }
+    Object.assign(this.data, stored, { card_view: stored.card_view });
+    if (this.data.use_custom_parameters) {
+      this.following.set(false);
+      this.version.update((version) => version + 1);
+    } else {
+      this.follow();
+    }
   }
 
   /** Shows the template's fields; the method keeps its own until a change. */
