@@ -308,11 +308,7 @@ export class MachineWizardComponent {
     const { url, isUnanswered, name: own } = this.link$();
     const address = shownAddress(url);
     if (this.bluetooth()) {
-      return this.saidOverBluetooth(
-        this.radio.state(),
-        name,
-        this.deviceName(),
-      );
+      return this.saidOverBluetooth(this.radio.state());
     }
     if (isUnanswered) {
       return {
@@ -390,9 +386,7 @@ export class MachineWizardComponent {
     }
     const states = ['connected', 'connecting', 'lost'] as const;
     return {
-      said: states.map((state) =>
-        this.saidOverBluetooth(state, this.machineName(), this.deviceName()),
-      ),
+      said: states.map((state) => this.saidOverBluetooth(state)),
       report: [this.temperatureRow(100)],
       note: 'MACHINE_CONNECT.COMPARE',
     };
@@ -577,11 +571,9 @@ export class MachineWizardComponent {
     this.focusTitle();
   }
 
-  private saidOverBluetooth(
-    state: NearbyState,
-    name: string,
-    device: string,
-  ): ConnectedText {
+  private saidOverBluetooth(state: NearbyState): ConnectedText {
+    const name = this.machineName();
+    const device = this.deviceName();
     switch (state) {
       case 'connected':
         return {
