@@ -1,0 +1,7 @@
+// Beside the list the cards are as wide as in any pane, in the middle of their column; a form
+// alone on a tablet held upright keeps the width of a page.
+app-split-view:not(.bq-split--detail) .pane {
+  --bq-content-max-width: calc(
+    var(--bq-pane-max-width) + 2 * var(--bq-content-gutter)
+  );
+}

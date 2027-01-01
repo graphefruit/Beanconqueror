@@ -1039,11 +1039,13 @@ description. Lint suppressions follow [Running tests](#running-tests).
 **List | detail on a wide tablet (first used by the grinders).**
 
 - `app-split-view` holds the list and the detail region side by side from 900 wide on a tablet
-  (`TabletLayoutService.split`); the profile hub and the grinders use it. A list with its own
+  (`TabletLayoutService.split`); the profile hub, the grinders and the beans use it. A list with its own
   `ion-content` (virtual list) keeps it in the list column, so the list is built once for phone and
   tablet; `show` keeps the columns in place when only one shows. Projected content is built even
   where it is not shown, so the detail column renders its content only when it shows.
 - A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
+  With `folds` the chosen one opens and closes as well (the beans). Which bean stands there while
+  the list changes is a rule of its own, `beanBeside()`; the details from elsewhere stay a dialog.
   Edit and New open in the right column with the same form as the phone modal; changes there are
   asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
 - The overviews of the fields (`FieldsListPage`) open what a row chooses in the same column. On a

@@ -14,6 +14,7 @@ describe('BeansPage after the AI import', () => {
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     page = Object.assign(Object.create(BeansPage.prototype), {
       aiImportFlow: { run: () => Promise.resolve(outcome) },
+      beanStore: { byUuid: () => new Map() },
       uiBeanHelper: { openBeanForm },
       router: { navigate },
     }) as BeansPage;

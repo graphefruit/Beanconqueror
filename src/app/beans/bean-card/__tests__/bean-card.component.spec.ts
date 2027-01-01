@@ -889,6 +889,30 @@ describe('BeanCardComponent', () => {
     });
   });
 
+  it('beside the details says how it opens only on the card they show, and leaves out the way to them', async () => {
+    const head = () => element().querySelector('button.head');
+    await show(stored({}), { current: false });
+    expect(head().getAttribute('aria-current')).toBeNull();
+    // A tap chooses it, so nothing promises that it opens.
+    expect(head().getAttribute('aria-expanded')).toBeNull();
+
+    fixture.componentRef.setInput('current', true);
+    await fixture.whenStable();
+    expect(head().getAttribute('aria-current')).toBe('true');
+    expect(head().getAttribute('aria-expanded')).toBe('false');
+    expect(element().querySelector('ion-icon.chevron')).not.toBeNull();
+
+    fixture.componentRef.setInput('expanded', true);
+    await fixture.whenStable();
+    expect(head().getAttribute('aria-expanded')).toBe('true');
+    expect(text('app-card-actions')).toContain(de.BEAN_ACTION_BREW);
+    expect(text('app-card-actions')).not.toContain(de.DETAIL_ALL);
+
+    fixture.componentRef.setInput('current', undefined);
+    await fixture.whenStable();
+    expect(text('app-card-actions')).toContain(de.DETAIL_ALL);
+  });
+
   it('shows only the values chosen for the card, in the order of the card', async () => {
     const set = toPlainData<IBeanParameter>(new BeanListViewParameter());
     settings.update((each) => ({

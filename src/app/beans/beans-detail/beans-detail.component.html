@@ -2,15 +2,16 @@
   <app-detail-bar
     [title]="'BEAN_DETAIL_TITLE' | translate"
     [name]="shown().name"
-    [menuOpen]="menuOpen()"
+    [menuOpen]="menuOpen() || sheetOpen()"
     editLabel="BEAN_DETAIL_EDIT"
+    [inPane]="inPane()"
     (back)="dismiss()"
     (edit)="edit()"
     (more)="more()"
   />
 </ion-header>
 <ion-content>
-    <app-detail-head [name]="shown().name" [lines]="lines()">
+    <app-detail-head [titleId]="titleId()" [name]="shown().name" [lines]="lines()">
       @if (photo()) {
         <button bqLead type="button" class="photo" [attr.aria-label]="photosSaid()" (click)="showPhotos($event)">
           <app-thumb size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" />
