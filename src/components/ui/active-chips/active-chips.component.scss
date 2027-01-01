@@ -95,23 +95,36 @@
   }
 }
 
-// A text button, set apart from the chips. Wider than the screen at the
-// largest text, it wraps rather than being cut off at the edge.
+// The count and "Reset filters" stay together: beside the chips, or on a line below them.
+.foot {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-2) calc(var(--bq-space-2) + var(--bq-space-1) / 2);
+  padding-inline: var(--bq-gutter);
+}
+
+// A text button at the end of its line, which takes only 32 of its 44. Wider than the
+// screen at the largest text, it wraps rather than being cut off.
 .reset {
-  max-inline-size: calc(100vw - 2 * var(--bq-gutter, 16px));
-  white-space: normal;
-  text-align: start;
-  padding: var(--bq-space-1) var(--bq-space-2);
+  max-width: 100%;
+  margin-block: calc(-1 * var(--ring-room));
+  margin-inline-start: auto;
+  padding: 0;
   border: 0;
   border-radius: var(--bq-radius-pill);
   background: transparent;
   color: var(--bq-text-accent);
   font-weight: 600;
+  white-space: normal;
+  text-align: end;
 }
 
 .status {
   margin: 0;
-  padding-inline: var(--bq-gutter);
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);

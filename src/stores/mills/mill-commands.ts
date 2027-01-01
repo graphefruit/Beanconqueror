@@ -12,6 +12,7 @@ import {
   activeBurrs,
   installedBurr,
   keptBurrs,
+  NewBurr,
   withInstalled,
 } from './burr-rules';
 import {
@@ -23,7 +24,7 @@ import {
   withoutGrinder,
 } from './grinder-link-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
-import { takenModel, withoutTakenModel } from './mill-form-rules';
+import { withoutTakenModel, withTakenModel } from './mill-form-rules';
 import { MillStore, toLegacyMill } from './mill.store';
 
 /** A grinder picked to become burrs of another, with the name of the burrs. */
@@ -101,13 +102,15 @@ export class MillCommands {
 
   /**
    * `device` becomes the Bluetooth device of the grinder, with `model` also
-   * the scale, speed and bean feed of that model. Every other grinder that
+   * the scale, speed and bean feed of that model, and `rebuilt`, the burrs it
+   * got with another scale. Every other grinder that
    * has the device loses it in the same save, archived ones too.
    */
   public connectGrinder(
     uuid: string,
     device: FoundGrinder,
     model?: string,
+    rebuilt?: NewBurr,
   ): Promise<boolean> {
     const identity = { id: device.bluetoothId, name: device.bluetoothName };
     return this.changeMill(uuid, (mill, mills) => {
@@ -115,7 +118,7 @@ export class MillCommands {
         ? mill
         : ownerOf(mills, identity, uuid);
       const connected = jsonCopy({
-        ...(model === undefined ? mill : takenModel(mill, model)),
+        ...(model === undefined ? mill : withTakenModel(mill, model, rebuilt)),
         connectedMillDevice: linkedGrinder(device, storedGrinder(known)),
       }) as IMill;
       if (!storedGrinder(connected)) {
@@ -177,9 +180,10 @@ export class MillCommands {
     uuid: string,
     before: DeepReadonly<IMill>,
     model: string,
+    rebuilt?: NewBurr,
   ): Promise<boolean> {
     return this.changeMill(uuid, (mill) => [
-      withoutTakenModel(mill, before, model),
+      withoutTakenModel(mill, before, model, rebuilt),
     ]);
   }
 

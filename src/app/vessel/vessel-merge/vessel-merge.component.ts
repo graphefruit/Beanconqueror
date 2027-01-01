@@ -144,7 +144,7 @@ interface Row {
     }
 
     .lead.failure {
-      color: var(--ion-color-danger);
+      color: var(--bq-text-accent);
     }
 
     .label,

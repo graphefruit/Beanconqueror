@@ -108,7 +108,7 @@ import { BeanRestLine } from './bean-card-texts';
       }
     }
 
-    :host(.small.barred) .text {
+    :host(.small.barred:not(.wrapped)) .text {
       margin-inline-start: 0;
     }
 
@@ -119,8 +119,11 @@ import { BeanRestLine } from './bean-card-texts';
       max-width: none;
     }
 
-    /* The word behind the days moves below them where the card is too narrow. */
+    /* The word behind the days moves below them where the card is too narrow, in a line
+       as high as its letters, not as the larger number. */
     :host(.wrapped) .age .bq-figure {
+      display: inline-block;
+      line-height: 0.8;
       white-space: normal;
     }
 

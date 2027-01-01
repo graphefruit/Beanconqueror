@@ -8,12 +8,11 @@ import {
 } from '@angular/core';
 
 import {
-  IonCard,
   IonContent,
-  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
-  IonLabel,
+  IonList,
   IonReorder,
   IonReorderGroup,
   ItemReorderEventDetail,
@@ -31,10 +30,17 @@ import {
 } from '../../../components/reorder-buttons/reorder-buttons.component';
 import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTool';
 
+/**
+ * "Sort accessories": all accessories of a method, each with a handle to drag it and, as
+ * dragging is never the only way, buttons that move it one place up or down. It closes with
+ * the new order.
+ */
 @Component({
   selector: 'app-preparation-sort-tools',
   templateUrl: './preparation-sort-tools.component.html',
+  styleUrl: '../../equipment/order-rows.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     ReorderButtonsComponent,
     TranslatePipe,
@@ -42,12 +48,11 @@ import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTo
     IonContent,
     HeaderComponent,
     HeaderDismissButtonComponent,
-    IonCard,
     IonReorderGroup,
+    IonIcon,
     IonItem,
-    IonLabel,
+    IonList,
     IonReorder,
-    IonFooter,
   ],
 })
 export class PreparationSortToolsComponent {

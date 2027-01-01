@@ -453,11 +453,11 @@ describe('PreparationFormComponent', () => {
         // Angular sets the name as a property, not as an attribute.
         (
           element().querySelector(
-            '#preparation-form-type .bq-illu ion-icon',
+            '#preparation-form-type app-thumb ion-icon',
           ) as { name?: string } | null
         )?.name,
         element()
-          .querySelector('#preparation-form-type .bq-illu img')
+          .querySelector('#preparation-form-type app-thumb img')
           ?.getAttribute('src'),
       ];
       expect(picture()).toEqual(['beanconqueror-preparation-v60', undefined]);
@@ -465,8 +465,9 @@ describe('PreparationFormComponent', () => {
       sheetAnswers(PREPARATION_TYPES.SANREMO_YOU);
       await click('#preparation-form-type');
 
+      // The drawing of its kind shows only until the photo has loaded.
       expect(picture()).toEqual([
-        undefined,
+        'beanconqueror-preparation-portafilter',
         'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
       ]);
     });

@@ -273,7 +273,7 @@ test('thawing a whole frozen bean makes it available again and keeps the filters
   await expect(
     sheet.getByText(/^200 frozen days count as 2 days$/),
   ).toBeVisible();
-  await expect(sheet.getByText(/^12 Days$/)).toBeVisible();
+  await expect(sheet.getByText(/^12 days$/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Thaw', exact: true }).click();
 
   await expect(toast(page, `“${BEANS.frozen}” thawed`)).toBeVisible();

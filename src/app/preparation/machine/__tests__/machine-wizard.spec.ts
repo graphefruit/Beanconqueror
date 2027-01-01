@@ -912,16 +912,12 @@ describe('MachineWizardComponent', () => {
     const input = element.querySelector('input');
     input.value = 'gaggimate.local';
     input.dispatchEvent(new Event('input'));
-    buttonNamed(element, 'PREPARATION_MACHINE_CHECK').click();
+    const check = buttonNamed(element, 'PREPARATION_MACHINE_CHECK');
+    check.click();
     await settle(fixture);
-    expect(
-      (
-        buttonNamed(
-          element,
-          'PREPARATION_MACHINE_CHECK',
-        ) as HTMLIonButtonElement
-      ).disabled,
-    ).toBeTrue();
+    expect(check.ariaBusy).toBe('true');
+    check.click();
+    expect(link.reachable.calls.count()).toBe(1);
 
     element.querySelector<HTMLElement>('ion-buttons ion-button').click();
     await settle(fixture);
@@ -1037,7 +1033,7 @@ describe('MachineWizardComponent', () => {
     const { fixture, element } = open(method('MOVE2'));
     const title = element.querySelector('#machine-wizard-title');
     await until(fixture, () => document.activeElement === title);
-    const status = element.querySelector('app-machine-nearby [role=status]');
+    const status = element.querySelector('app-nearby-devices [role=status]');
     const times = () =>
       element.textContent.split('PREPARATION_MACHINE_SEARCHING').length - 1;
     expect(times()).toBe(1);
@@ -1049,7 +1045,7 @@ describe('MachineWizardComponent', () => {
     search.next({ id: 'AA', name: 'MOVE2' });
     await settle(fixture);
     expect(times()).toBe(1);
-    expect(element.querySelector('app-machine-nearby [role=status]')).toBe(
+    expect(element.querySelector('app-nearby-devices [role=status]')).toBe(
       status,
     );
     expect(element.querySelector('app-busy-mark[data-look=logo]')).toBeNull();

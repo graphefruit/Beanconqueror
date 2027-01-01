@@ -269,12 +269,14 @@ export function methodName(
 
 /**
  * The groups with the types whose name, as `nameOf` gives it in the
- * language, has a word starting with `query`; all for an empty query.
+ * language, has a word starting with `query`; all for an empty query. Where the
+ * name of a group matches, as `groupNameOf` gives it, all its types belong to it.
  */
 export function typesMatching(
   groups: readonly TypeGroup[],
   query: string,
   nameOf: (type: PREPARATION_TYPES) => string,
+  groupNameOf: (group: PREPARATION_STYLE_TYPE) => string,
 ): readonly TypeGroup[] {
   if (query.trim() === '') {
     return groups;
@@ -282,7 +284,9 @@ export function typesMatching(
   return groups
     .map(({ group, types }) => ({
       group,
-      types: types.filter((type) => nameMatches(nameOf(type), query)),
+      types: nameMatches(groupNameOf(group), query)
+        ? types
+        : types.filter((type) => nameMatches(nameOf(type), query)),
     }))
     .filter((group) => group.types.length > 0);
 }
