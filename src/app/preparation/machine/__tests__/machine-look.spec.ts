@@ -5,17 +5,19 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { NEVER } from 'rxjs';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
-import { MachineLink } from '../../../../services/machine-link.service';
 import { SearchAccess } from '../../../../services/search-access.service';
+import {
+  NearbyDevicesComponent,
+  NearbyTexts,
+} from '../../../equipment/nearby-devices.component';
 import {
   FirmwareQuestion,
   MachineDoneComponent,
   ReportRow,
 } from '../machine-done.component';
-import { MachineNearbyComponent } from '../machine-nearby.component';
 
 @Component({
-  imports: [MachineDoneComponent, MachineNearbyComponent],
+  imports: [MachineDoneComponent, NearbyDevicesComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrls: [
     '../../../../theme/bq-tokens.scss',
@@ -33,11 +35,31 @@ import { MachineNearbyComponent } from '../machine-nearby.component';
         stopOnNoWeightChange: false,
       }"
     />
-    <app-machine-nearby machineName="Move 2" state="connecting" name="MOVE2" />
+    <app-nearby-devices
+      kindName="Move 2"
+      state="connecting"
+      name="MOVE2"
+      [texts]="texts"
+      [search]="search"
+      [longest]="20"
+    />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(288);
+  protected readonly search = () => NEVER;
+  protected readonly texts: NearbyTexts = {
+    searchHint: 'Switch it on',
+    severalHint: 'Which one?',
+    nothingTitle: 'Nothing found',
+    nothingItems: [],
+    connecting: 'Connecting',
+    connectingAside: 'It only reads',
+    failed: { title: 'Not connected', text: 'It refused' },
+    silent: { title: 'No values', text: 'It tells nothing' },
+    other: 'Another one',
+    found: (count) => `${count} found`,
+  };
   protected readonly report: ReportRow[] = [
     { key: 'Temperature', value: [{ number: '93', unit: '°C' }] },
   ];
@@ -59,7 +81,6 @@ describe('The steps of connecting a machine with the tokens of the app', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        { provide: MachineLink, useValue: {} },
         {
           provide: SearchAccess,
           useValue: {

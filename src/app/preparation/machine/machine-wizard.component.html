@@ -83,8 +83,11 @@
       }
       @case ('connect') {
         @if (bluetooth()) {
-          <app-machine-nearby
-            [machineName]="machineName()"
+          <app-nearby-devices
+            [kindName]="machineName()"
+            [texts]="nearbyTexts"
+            [search]="searchMachines"
+            [longest]="longestConnect"
             [state]="radio.state()"
             [name]="deviceName()"
             (picked)="pick($event)"

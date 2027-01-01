@@ -1,6 +1,6 @@
-// What the steps of connecting a machine share: rows in a card under its heading
+// What the steps of connecting a machine or a grinder share: rows in a card under its heading
 // (app-detail-group rows), what runs, buttons and the quiet sentences between the cards.
-@use '../../../theme/row-key';
+@use '../../theme/row-key';
 
 // A row: its name and what belongs to it, 52 at least. Not `row`, a class of `app-busy-mark`.
 .entry {

@@ -80,6 +80,7 @@ import {
 } from '../../../stores/sanremo/sanremo-machine-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { NearbyDevicesComponent } from '../../equipment/nearby-devices.component';
 import { BluetoothMachine } from './bluetooth-machine';
 import {
   MachineAddressComponent,
@@ -91,8 +92,7 @@ import {
   MachineDoneComponent,
   ReportRow,
 } from './machine-done.component';
-import { MachineNearbyComponent } from './machine-nearby.component';
-import { figureOf, NO_VALUE } from './machine-texts';
+import { figureOf, MACHINE_NEARBY_TEXTS, NO_VALUE } from './machine-texts';
 import { MachineWifiSearchComponent } from './machine-wifi-search.component';
 import { MachineWrites } from './machine-writes';
 import { SanremoAnswer } from './sanremo/sanremo-answer';
@@ -143,8 +143,8 @@ interface WifiReport {
     DetailHeadComponent,
     MachineAddressComponent,
     MachineDoneComponent,
-    MachineNearbyComponent,
     MachineWifiSearchComponent,
+    NearbyDevicesComponent,
     SaveLineComponent,
     ThumbComponent,
     IonHeader,
@@ -292,6 +292,9 @@ export class MachineWizardComponent {
 
   private readonly link$ = signal<ChosenLink>({});
   private readonly wifiReport = signal<WifiReport>({});
+  protected readonly nearbyTexts = MACHINE_NEARBY_TEXTS;
+  protected readonly longestConnect = BLUETOOTH_CONNECT_MS / 1000;
+  protected readonly searchMachines = () => this.link.searchMachines();
   /** The machine pressed in the search, as the phone names it. */
   protected readonly deviceName = computed(() => {
     const device = this.radio.machine();
@@ -373,7 +376,7 @@ export class MachineWizardComponent {
 
   private readonly address = viewChild(MachineAddressComponent);
   private readonly wifiSearch = viewChild(MachineWifiSearchComponent);
-  private readonly nearby = viewChild(MachineNearbyComponent);
+  private readonly nearby = viewChild(NearbyDevicesComponent);
   protected readonly head = viewChild(DetailHeadComponent);
   private readonly content = viewChild.required(IonContent);
   private readonly footLine = viewChild<
@@ -526,6 +529,7 @@ export class MachineWizardComponent {
 
   /** A machine found over Bluetooth was pressed. */
   protected pick(machine: FoundMachine): void {
+    this.link.justFound(machine);
     const link = { bluetoothId: machine.id, bluetoothName: machine.name };
     this.radio.connect(
       machine,
@@ -556,7 +560,7 @@ export class MachineWizardComponent {
         return {
           title: this.text('MACHINE_CONNECT.CONNECTING', { name: device }),
           text: this.text('MACHINE_CONNECT.AT_MOST', {
-            seconds: BLUETOOTH_CONNECT_MS / 1000,
+            seconds: this.longestConnect,
           }),
           sign: 'busy',
         };
