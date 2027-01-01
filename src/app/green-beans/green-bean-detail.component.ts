@@ -7,6 +7,9 @@ import {
   output,
 } from '@angular/core';
 
+import { addIcons } from 'ionicons';
+import { bagOutline, documentTextOutline, imagesOutline } from 'ionicons/icons';
+
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { PhotoViewComponent } from '../../components/photo-view/photo-view.component';
@@ -27,6 +30,7 @@ import { appLanguage, appText } from '../../services/i18n/app-language';
 import { UIHelper } from '../../services/uiHelper';
 import { Part } from '../../stores/beans/bean-card-rules';
 import {
+  BEAN_DETAIL_ICONS,
   BeanDetailGroupId,
   beanDetailGroups,
   BeanDetailKey,
@@ -109,25 +113,31 @@ interface ShownGroup {
   ],
   styleUrl: './green-bean-detail.component.scss',
   template: `
+    <app-detail-head
+      [name]="greenBean().name"
+      [lines]="lines()"
+      [titleId]="titleId()"
+    >
+      @if (photo(); as path) {
+        <app-thumb
+          bqLead
+          size="head"
+          icon="beanconqueror-nodo-sack"
+          [photo]="path"
+        />
+      }
+      @if (rating(); as shown) {
+        <app-card-rating bqRating [rating]="shown" />
+      }
+      <div bqBelow class="rest">
+        <app-bean-rest large aria-hidden="true" [rest]="rest()" />
+        <span class="visually-hidden">{{ rest().spoken }}</span>
+      </div>
+    </app-detail-head>
     <div class="detail">
-      <app-detail-head
-        [name]="greenBean().name"
-        [lines]="lines()"
-        [titleId]="titleId()"
-      >
-        @if (photo(); as path) {
-          <app-thumb bqLead icon="beanconqueror-nodo-sack" [photo]="path" />
-        }
-        @if (rating(); as shown) {
-          <app-card-rating bqMarks [rating]="shown" />
-        }
-        <div bqBelow class="rest">
-          <app-bean-rest large aria-hidden="true" [rest]="rest()" />
-          <span class="visually-hidden">{{ rest().spoken }}</span>
-        </div>
-      </app-detail-head>
       <app-detail-group
         [heading]="'BEAN_TAB_LINKED_ROASTS' | translate"
+        icon="beanconqueror-nodo-flame"
         data-group="roasts"
       >
         @if (history().total > 0) {
@@ -150,6 +160,7 @@ interface ShownGroup {
       @for (group of groups(); track group.id) {
         <app-detail-group
           [heading]="group.heading"
+          [icon]="icons[group.id]"
           [attr.data-group]="group.id"
         >
           @switch (group.id) {
@@ -249,6 +260,7 @@ export class GreenBeanDetailComponent {
     String(this.greenBean().note ?? '').trim(),
   );
 
+  protected readonly icons = BEAN_DETAIL_ICONS;
   protected readonly groups = computed((): ShownGroup[] => {
     const greenBean = this.greenBean();
     const origins = greenBean.bean_information ?? [];
@@ -277,6 +289,10 @@ export class GreenBeanDetailComponent {
         values: group.keys.flatMap((key) => this.valuesOf(key)),
       }));
   });
+
+  public constructor() {
+    addIcons({ bagOutline, documentTextOutline, imagesOutline });
+  }
 
   /** The cells of `key`; none where the green bean has no value. */
   private valuesOf(key: BeanDetailKey): CardValue[] {

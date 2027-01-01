@@ -104,6 +104,7 @@ const GRAPH_HEIGHT = 120;
     >
       <app-thumb
         bqLead
+        size="small"
         [icon]="picture().icon"
         [image]="picture().image"
         [photo]="photo()"
@@ -112,7 +113,7 @@ const GRAPH_HEIGHT = 120;
         <ion-icon bqMarks class="best" name="trophy" aria-hidden="true" />
       }
       @if (view().rating; as rating) {
-        <app-card-rating bqMarks [rating]="rating" />
+        <app-card-rating bqRating [rating]="rating" />
       }
       @if (brew().favourite) {
         <app-card-favourite-mark bqMarks />

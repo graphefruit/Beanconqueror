@@ -28,9 +28,7 @@ class HostComponent {
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly icon = signal('beanconqueror-preparation-v60');
   public readonly image = signal<string | undefined>(undefined);
-  public readonly size = signal<'small' | 'row' | 'head' | 'edge' | null>(
-    'row',
-  );
+  public readonly size = signal<'small' | 'row' | 'head' | 'edge'>('row');
   public readonly fill = signal(false);
   public readonly roast = signal(0);
 }
@@ -87,7 +85,7 @@ describe('ThumbComponent in a size of its own', () => {
 
   afterEach(() => (fixture.nativeElement as HTMLElement).remove());
 
-  it('is 40, 48, 76 or 84, on the ground and with the corners of all tiles', async () => {
+  it('is 40, 48, 96 for a drawing in the head of a page, or 84, on the ground and with the corners of all tiles', async () => {
     const sides: number[][] = [];
     for (const size of ['small', 'row', 'head', 'edge'] as const) {
       host.size.set(size);
@@ -98,7 +96,7 @@ describe('ThumbComponent in a size of its own', () => {
     expect(sides).toEqual([
       [40, 40],
       [48, 48],
-      [76, 76],
+      [96, 96],
       [84, 84],
     ]);
     const { borderRadius, backgroundColor } = getComputedStyle(
@@ -108,8 +106,19 @@ describe('ThumbComponent in a size of its own', () => {
     expect(backgroundColor).toBe('rgb(243, 233, 220)');
   });
 
+  it('is 76 in the head of a page with a sign or a picture of a pack', async () => {
+    host.size.set('head');
+    host.image.set('/assets/img/water-presets/empirical-water-spring.png');
+    await render();
+    expect(side()).toEqual([76, 76]);
+
+    host.image.set(undefined);
+    host.icon.set('beanconqueror-nodo-coffee-bean');
+    await render();
+    expect(side()).toEqual([76, 76]);
+  });
+
   it('fills its place, which rounds its corners', async () => {
-    host.size.set(null);
     host.fill.set(true);
     await render();
 

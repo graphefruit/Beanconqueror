@@ -91,7 +91,7 @@ describe('a card of rows and the heading above it', () => {
     );
   });
 
-  it('keeps the order of the headings at large text', async () => {
+  it('keeps the heading of a state larger than the names it leads at large text, the others below the title', async () => {
     document.documentElement.style.fontSize = '200%';
     const host = await show(
       ['page-title', 'section', 'state-head', 'form-head']
@@ -103,7 +103,7 @@ describe('a card of rows and the heading above it', () => {
     );
     document.documentElement.style.fontSize = '';
 
-    expect(sizes).toEqual(['32px', '30px', '28px', '26px']);
+    expect(sizes).toEqual(['32px', '30px', '36px', '26px']);
   });
 
   describe('beside each other while they fit', () => {

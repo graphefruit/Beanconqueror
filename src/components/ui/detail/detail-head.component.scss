@@ -1,0 +1,104 @@
+@use '../../../theme/head-band';
+
+// Right below the bar; 12 to the red line that ends it.
+:host {
+  @include head-band.band;
+  display: block;
+  padding: calc(var(--bq-space-1) / 2) var(--bq-gutter)
+    calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
+.lead:empty,
+.rating:empty,
+.marks:empty {
+  display: none;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+// The heart at the height of the name, its symbol in line with the edge of the page.
+.marks {
+  --bq-heart-to-edge: 1;
+
+  display: flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: calc(1.2 * var(--bq-type-detail-name));
+  margin-inline-start: calc(-1 * var(--bq-space-2));
+}
+
+// 22/600, at most 34; broken between words only.
+h2 {
+  margin: 0;
+  font-size: var(--bq-type-detail-name);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--bq-text-primary);
+  hyphens: manual;
+  overflow-wrap: normal;
+}
+
+.word {
+  white-space: nowrap;
+}
+
+// 14 in the second ink; a part keeps its line.
+p {
+  margin: calc(var(--bq-space-1) / 2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.part {
+  white-space: nowrap;
+}
+
+.rating {
+  display: block;
+  margin-block-start: var(--bq-space-1);
+}
+
+// Too narrow for a word of the name: the name takes the width.
+:host(.bare) {
+  .lead {
+    display: none;
+  }
+
+  :is(.word, .part) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+:host(.typing) h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:host(.typing) .word {
+  white-space: nowrap;
+}
+
+// While measuring: the head beside the picture, each word on one line; as strong as the
+// rules of a bare head, after them.
+:host .head.measuring {
+  .lead:not(:empty) {
+    display: block;
+  }
+
+  .word {
+    white-space: nowrap;
+  }
+}

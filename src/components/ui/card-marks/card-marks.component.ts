@@ -10,6 +10,10 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { heart, heartOutline } from 'ionicons/icons';
 
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { StarTextComponent } from './star-text.component';
+
 /** A rating as the head of a card shows and says it. */
 export interface CardRating {
   readonly label: string;
@@ -24,6 +28,7 @@ export interface CardRating {
 @Component({
   selector: 'app-card-rating',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [StarTextComponent],
   styles: `
     /* 15/600. */
     :host {
@@ -34,26 +39,15 @@ export interface CardRating {
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
-
-    .star {
-      color: var(--bq-brass);
-    }
   `,
   template: `<!-- prettier-ignore -->
-    <span aria-hidden="true">@if (parts().star) {<span class="star">{{ parts().star }}</span>}{{ parts().rest }}</span
-    ><span class="visually-hidden"
+    <app-star-text aria-hidden="true" [text]="rating().shown"/><span
+      class="visually-hidden"
       >{{ rating().label }} {{ rating().spoken }}</span
     >`,
 })
 export class CardRatingComponent {
   public readonly rating = input.required<CardRating>();
-
-  /** The star of "★ 4" apart from the rest, for a colour of its own. */
-  protected readonly parts = computed(() => {
-    const { shown } = this.rating();
-    const star = shown.startsWith('★') ? '★' : '';
-    return { star, rest: shown.slice(star.length) };
-  });
 }
 
 /**
@@ -88,50 +82,55 @@ export class CardFavouriteMarkComponent {
   }
 }
 
-/** The icon of a sign among the marks: frozen or self-roasted. */
-export type CardSignIcon =
-  'beanconqueror-nodo-snowflake' | 'beanconqueror-nodo-flame';
+/** A state of a bean that its card and its details name with a sign. */
+export type CardSignKind = 'frozen' | 'thawed' | 'selfRoasted';
+
+const SIGNS: Readonly<
+  Record<CardSignKind, { readonly icon: string; readonly word: string }>
+> = {
+  frozen: { icon: 'beanconqueror-nodo-snowflake', word: 'FROZEN_BEANS' },
+  thawed: { icon: 'beanconqueror-iconoven-thaw', word: 'BEAN_CARD_THAWED' },
+  selfRoasted: { icon: 'beanconqueror-nodo-flame', word: 'A11Y.SELF_ROASTED' },
+};
 
 /**
- * A sign among the marks of a bean card or detail, the snowflake of a
- * frozen bean or the flame of a self-roasted one: only to look at, as the
- * heart beside it. The card says it with its name; the head of a detail
- * says `said` where its lines do not.
+ * The sign of a state of a bean with its word. Without `word` it is the sign alone, for a
+ * line that goes on with the word itself.
  */
 @Component({
   selector: 'app-card-sign',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon],
+  imports: [IonIcon, TranslatePipe],
+  // The widths of a line with signs are worked out from these (subline-measure.ts).
   styles: `
-    :host {
-      display: inline-grid;
-      place-items: center;
-      margin-inline-start: var(--bq-space-1);
+    ion-icon {
+      margin-inline-end: 0.25em;
+      font-size: 1.15em;
+      vertical-align: -0.16em;
+      color: var(--bq-brass);
     }
 
-    /* 18 as the heart, in the second ink, so the heart stays the accent. */
-    ion-icon {
-      font-size: 1.125rem;
-      color: var(--bq-text-secondary);
+    .frozen {
+      color: var(--bq-ice);
     }
   `,
-  template: `
-    <ion-icon [name]="icon()" aria-hidden="true" />
-    @if (said()) {
-      <span class="visually-hidden">{{ said() }}</span>
-    }
-  `,
+  template: `<!-- prettier-ignore -->
+    <ion-icon [class.frozen]="kind() === 'frozen'" [name]="sign().icon" aria-hidden="true" />
+    @if (word()) {
+      <span>{{ sign().word | translate }}</span>
+    }`,
 })
 export class CardSignComponent {
-  public readonly icon = input.required<CardSignIcon>();
-  public readonly said = input('');
+  public readonly kind = input.required<CardSignKind>();
+  public readonly word = input(true);
+
+  protected readonly sign = computed(() => SIGNS[this.kind()]);
 }
 
 /**
- * The heart at the end of the head of a brew or bean detail: a toggle named
- * `label`, filled while `on`. 28 seen in the line of the marks, a tap of 44
- * from the edge of the card down, into its padding at the end; the arrow
- * keeps 8 below it.
+ * The heart of a brew or bean in the head of its card and its details: a toggle
+ * named `label`, filled while `on`. 22 seen in the line of the title, a tap of 44
+ * over its button around it.
  */
 @Component({
   selector: 'app-card-heart',
@@ -139,6 +138,8 @@ export class CardSignComponent {
   imports: [IonIcon],
   styles: `
     :host {
+      --symbol: min(1.375rem, 32px);
+
       display: contents;
     }
 
@@ -148,19 +149,13 @@ export class CardSignComponent {
       place-items: center;
       width: var(--bq-touch-target);
       height: var(--bq-touch-target);
-      margin-block: calc(-1 * var(--bq-card-pad))
-        calc(
-          var(--bq-space-6) + var(--bq-space-1) - var(--bq-touch-target) +
-            var(--bq-card-pad)
-        );
-      /* The symbol fills its button as the text grows, so it takes less of the
-         room before it, and from 24 on it keeps off the rating. */
-      margin-inline: clamp(
-          -1 * var(--bq-space-1),
-          1rem - 20px,
-          var(--bq-space-1)
-        )
-        calc(-1 * var(--bq-space-3));
+      /* No higher than the line it stands in. */
+      margin-block: calc((var(--bq-space-6) - var(--bq-touch-target)) / 2);
+      /* A head may set the symbol in line with its edge. */
+      margin-inline-end: calc(
+        var(--bq-heart-to-edge, 0) * (var(--symbol) - var(--bq-touch-target)) /
+          2
+      );
       padding: 0;
       border: 0;
       border-radius: var(--bq-radius-pill);
@@ -173,8 +168,12 @@ export class CardSignComponent {
 
     /* As the button, over the colour of all icons (app.scss). */
     ion-icon {
-      font-size: 1.375rem;
+      font-size: var(--symbol);
       color: inherit;
+    }
+
+    .off {
+      color: var(--bq-text-primary);
     }
 
     .heart:focus-visible {
@@ -189,7 +188,11 @@ export class CardSignComponent {
       [attr.aria-label]="label()"
       (click)="toggled.emit()"
     >
-      <ion-icon [name]="on() ? 'heart' : 'heart-outline'" aria-hidden="true" />
+      <ion-icon
+        [class.off]="!on()"
+        [name]="on() ? 'heart' : 'heart-outline'"
+        aria-hidden="true"
+      />
     </button>
   `,
 })

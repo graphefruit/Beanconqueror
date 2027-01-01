@@ -10,7 +10,14 @@ import { RestBarComponent } from '../rest-bar.component';
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../../theme/bq-tokens.scss',
   template: `<div style="width: 209px" [dir]="dir()">
-    <app-rest-bar [value]="value()" [waiting]="waiting()" [large]="large()" />
+    <app-rest-bar
+      [value]="value()"
+      [waiting]="waiting()"
+      [large]="large()"
+      [parts]="pieces()"
+      [tone]="tone()"
+      [after]="after()"
+    />
   </div>`,
 })
 class HostComponent {
@@ -18,6 +25,9 @@ class HostComponent {
   public readonly value = signal<number | undefined>(undefined);
   public readonly waiting = signal(false);
   public readonly large = signal(false);
+  public readonly pieces = signal<readonly number[] | undefined>(undefined);
+  public readonly tone = signal<'plain' | 'low' | 'frozen'>('plain');
+  public readonly after = signal<number | undefined>(undefined);
 }
 
 describe('RestBarComponent', () => {
@@ -83,6 +93,64 @@ describe('RestBarComponent', () => {
       expect(filled()).toEqual(widths);
     });
   }
+
+  describe('with what is left afterwards', () => {
+    type Piece = [from: number, to: number] | null;
+    /** Where the hatched piece of each part begins and ends, of 50. */
+    const going = () =>
+      parts().map((part): Piece => {
+        const piece = part.querySelector('.going')?.getBoundingClientRect();
+        const { left } = part.getBoundingClientRect();
+        return piece && piece.width > 0.01
+          ? [Math.round(piece.left - left), Math.round(piece.right - left)]
+          : null;
+      });
+    const NONE: Piece[] = [null, null, null, null];
+    const ALL: Piece[] = [[0, 50], [0, 50], [0, 20], null];
+    const cases: [number | undefined, Piece[], string][] = [
+      [0.35, [null, [20, 50], [0, 20], null], 'the piece that goes'],
+      [0, ALL, 'all of it at 0'],
+      [-0.5, ALL, 'all of it below 0'],
+      [0.6, NONE, 'nothing where as much is left'],
+      [0.9, NONE, 'nothing where more is left'],
+      [undefined, NONE, 'nothing without it'],
+    ];
+    for (const [after, pieces, name] of cases) {
+      it(`hatches ${name}`, async () => {
+        host.value.set(0.6);
+        host.after.set(after);
+        await render();
+
+        expect(going()).toEqual(pieces);
+        expect(filled()).toEqual([50, 50, 20, 0]);
+      });
+    }
+  });
+
+  it('is one whole piece for each share given, as wide as it, 6 apart', async () => {
+    host.pieces.set([60, 60, 30, 0]);
+    await render();
+
+    // 209 less two gaps.
+    expect(filled()).toEqual([79, 79, 39]);
+    const [first, second] = parts().map((part) => part.getBoundingClientRect());
+    expect(second.left - first.right).toBeCloseTo(6, 1);
+  });
+
+  it('has its colour from its tone', async () => {
+    const colours: string[] = [];
+    for (const tone of ['plain', 'low', 'frozen'] as const) {
+      host.tone.set(tone);
+      await render();
+      colours.push(getComputedStyle(bar().querySelector('i')).backgroundColor);
+    }
+
+    expect(colours).toEqual([
+      'rgb(130, 86, 52)',
+      'rgb(199, 53, 69)',
+      'rgb(47, 96, 120)',
+    ]);
+  });
 
   it('fills from the start of the line, also from right to left', async () => {
     host.value.set(0.3);

@@ -1,10 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
 import {
   CardHeartComponent,
   CardRatingComponent,
   CardSignComponent,
+  CardSignKind,
 } from '../card-marks.component';
 
 @Component({
@@ -66,22 +69,42 @@ describe('card marks', () => {
 });
 
 describe('card sign', () => {
-  it('shows its icon only to the eye and says `said` where given', async () => {
-    const fixture = TestBed.createComponent(CardSignComponent);
-    fixture.componentRef.setInput('icon', 'beanconqueror-nodo-snowflake');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const host = fixture.nativeElement as HTMLElement;
+  const WORDS = {
+    FROZEN_BEANS: 'Gefroren',
+    BEAN_CARD_THAWED: 'Aufgetaut',
+    A11Y: { SELF_ROASTED: 'Selbst geröstet' },
+  };
+  const SIGNS: [CardSignKind, string, string, string][] = [
+    ['frozen', 'nodo-snowflake', 'Gefroren', '--bq-ice'],
+    ['thawed', 'iconoven-thaw', 'Aufgetaut', '--bq-brass'],
+    ['selfRoasted', 'nodo-flame', 'Selbst geröstet', '--bq-brass'],
+  ];
 
-    const icon = host.querySelector('ion-icon');
-    expect(icon.getAttribute('name')).toBe('beanconqueror-nodo-snowflake');
-    expect(icon.getAttribute('aria-hidden')).toBe('true');
-    expect(host.querySelector('.visually-hidden')).toBeNull();
+  for (const [kind, name, word, colour] of SIGNS) {
+    it(`leads "${word}" with its sign, or stands alone before a line that names it`, async () => {
+      TestBed.configureTestingModule({
+        providers: [provideTranslateService()],
+      });
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', WORDS);
+      translate.use('de');
+      const fixture = TestBed.createComponent(CardSignComponent);
+      fixture.componentRef.setInput('kind', kind);
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.setProperty(colour, 'rgb(1, 2, 3)');
+      const icon = host.querySelector('ion-icon');
 
-    fixture.componentRef.setInput('said', 'Gefroren');
-    fixture.detectChanges();
-    expect(host.querySelector('.visually-hidden')?.textContent).toBe(
-      'Gefroren',
-    );
-  });
+      expect((icon as HTMLElement & { name: string }).name).toBe(
+        `beanconqueror-${name}`,
+      );
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
+      expect(getComputedStyle(icon).color).toBe('rgb(1, 2, 3)');
+      expect(host.textContent.trim()).toBe(word);
+
+      fixture.componentRef.setInput('word', false);
+      await fixture.whenStable();
+      expect(host.textContent.trim()).toBe('');
+    });
+  }
 });

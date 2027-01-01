@@ -82,6 +82,43 @@
   }
 }
 
+// Fixed places: the value 22 over its label, a fine line before each but the first. A
+// value too long for its place wraps there.
+:host(.places) {
+  .bq-card-values {
+    grid-template-columns: repeat(var(--places), minmax(0, 1fr));
+    column-gap: 0;
+  }
+
+  .bq-card-value {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    grid-row: 1;
+
+    &.text .bq-card-value-text {
+      padding-block-start: 0.2rem;
+      font-size: var(--bq-type-group);
+      font-weight: 600;
+    }
+  }
+
+  .bq-card-value + .bq-card-value {
+    padding-inline-start: calc(var(--bq-space-2) + var(--bq-space-1) / 4);
+    border-inline-start: 1px solid var(--bq-card-line);
+  }
+
+  .figure {
+    font-size: var(--bq-type-card-value);
+    line-height: 1.15;
+  }
+}
+
+@container (width < 17.5em) {
+  :host(.places) .figure {
+    font-size: var(--bq-type-lead);
+  }
+}
+
 // At 200 % text one value per line, its label above it.
 :host(.list) .bq-card-values {
   display: flex;
@@ -111,9 +148,9 @@
 
 // No colon; a label breaks between words only, never inside one.
 .bq-card-value-label {
-  font-size: var(--bq-type-caption);
+  font-size: var(--bq-type-label);
   line-height: var(--bq-leading-caption);
-  color: var(--bq-text-placeholder);
+  color: var(--bq-text-secondary);
   hyphens: manual;
   overflow-wrap: normal;
 }

@@ -1,3 +1,5 @@
+@use '../../theme/head-band';
+
 // The search row of 54 with its red line; the list starts 14 below, also while the
 // bar holds the search.
 :host {
@@ -9,37 +11,15 @@
 }
 
 .search-row {
-  position: relative;
-  isolation: isolate;
+  @include head-band.band;
   display: flex;
   align-items: flex-start;
   gap: var(--bq-space-1);
   padding: 0 var(--bq-gutter) calc(var(--bq-space-2) + var(--bq-space-1) / 2);
-  background: none;
 
   &[hidden] {
     display: none;
   }
-}
-
-// The band goes from edge to edge, also where the list keeps to a column, and on
-// above the screen: pulled down past its start, the list shows no light gap. The
-// content of the page clips it.
-.search-row::before,
-.search-row::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--bq-head);
-  border-image: conic-gradient(var(--bq-head) 0 0) fill 0 / 0 / 100vh 100vw 0;
-}
-
-.search-row::after {
-  inset-block-start: auto;
-  height: 2px;
-  background: var(--bq-head-line);
-  border-image: conic-gradient(var(--bq-head-line) 0 0) fill 0 / 0 / 0 100vw;
 }
 
 // In line with the edge of the cards, as its target reaches 10 beyond the symbol.

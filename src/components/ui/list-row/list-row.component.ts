@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   booleanAttribute,
@@ -20,7 +21,12 @@ import { checkmark, chevronDownOutline } from 'ionicons/icons';
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { LongPressDirective } from '../../../directive/long-press.directive';
+import {
+  CardSignComponent,
+  CardSignKind,
+} from '../card-marks/card-marks.component';
 import { valuesAsList } from '../card-values/card-values-rules';
+import { largeTextOfApp } from '../cell-grid/large-text';
 import { SublineFit, sublineFit } from './subline-fit';
 import {
   measureQueuedTexts,
@@ -42,6 +48,8 @@ export interface SublineGroup {
   readonly unit: string;
   /** A shorter form of a single piece, where the line is tight. */
   readonly short?: string;
+  /** A state of the bean, whose sign leads its word. */
+  readonly sign?: CardSignKind;
   /** Left out first where the line is tight even so (a roaster). */
   readonly yields?: boolean;
 }
@@ -68,7 +76,7 @@ export interface SublineGroup {
 @Component({
   selector: 'app-list-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonIcon],
+  imports: [IonIcon, NgTemplateOutlet, CardSignComponent],
   styleUrl: './list-row.component.scss',
   hostDirectives: [
     { directive: LongPressDirective, outputs: ['long-press: held'] },
@@ -82,12 +90,20 @@ export interface SublineGroup {
     '[class.one-line]': 'titleLines() === 1',
     '[class.two-lines]': 'titleLines() === 2',
     '[class.bare]': '!tileAtLargeText()',
+    '[class.lead-fill]': 'leadFills()',
     '[class.large-text]': 'largeText()',
     '[class.fit-sub]': 'fitSubline()',
     '[class.no-sub]': 'subtitle().length === 0',
     '[class.fit-large]': 'fitSubline() && fitAtLargeText()',
   },
   template: `
+    <ng-template #lead><ng-content select="[bqLead]" /></ng-template>
+    @if (leadFills()) {
+      <!-- From the top of the card down to what an open one adds. -->
+      <span class="edge" aria-hidden="true"
+        ><ng-container [ngTemplateOutlet]="lead"
+      /></span>
+    }
     <!-- The button is named by its title and by \`said\`, the values in
          words; what is only shown is hidden from screen readers. -->
     <div class="top">
@@ -103,9 +119,11 @@ export interface SublineGroup {
         [attr.aria-controls]="expanded() ? panelId() : null"
         (click)="toggled.emit()"
       >
-        <span class="lead" aria-hidden="true"
-          ><ng-content select="[bqLead]"
-        /></span>
+        @if (!leadFill()) {
+          <span class="lead" aria-hidden="true"
+            ><ng-container [ngTemplateOutlet]="lead"
+          /></span>
+        }
         <span class="text">
           <span class="line">
             <!-- Words apart, so that only one wider than its line is
@@ -126,7 +144,7 @@ export interface SublineGroup {
               ><span class="parts">
                 @for (part of parts(); track $index) {
                   <!-- prettier-ignore -->
-                  <span class="part" [class.yields]="!!part.yields">@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
+                  <span class="part" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
                 }
               </span></span
             >
@@ -164,6 +182,7 @@ export interface SublineGroup {
               aria-hidden="true"
             />
           }
+          <span class="rating"><ng-content select="[bqRating]" /></span>
         </span>
       }
     </div>
@@ -200,8 +219,8 @@ export class ListRowComponent {
   public readonly checked = input<boolean | undefined>(undefined);
   /**
    * The card of a brew or a bean: the title in bold, at its end what
-   * `[bqMarks]` projects (rating, heart) with the arrow below, and a line
-   * between the head and the values.
+   * `[bqMarks]` projects (trophy, heart) before the arrow, the rating
+   * (`[bqRating]`) below them, and a line between the head and the values.
    */
   public readonly objectCard = input(false, { transform: booleanAttribute });
   /** The line below the head of such a card; the compact view has none. */
@@ -223,6 +242,11 @@ export class ListRowComponent {
    */
   public readonly tileAtLargeText = input(true);
   /**
+   * The picture fills the card from its edge, 84 wide, 60 on a narrow card and 56
+   * in the compact view; from large text on there is none.
+   */
+  public readonly leadFill = input(false, { transform: booleanAttribute });
+  /**
    * The line below the title in at most two lines: where they are too
    * few, parts with a short form take it, then parts that yield are left
    * out. At large text it takes as many lines as it needs.
@@ -238,6 +262,10 @@ export class ListRowComponent {
 
   /** 200 % text, where the values become a list. */
   protected readonly largeText = computed(() => valuesAsList(this.textScale()));
+  private readonly isLarge = largeTextOfApp();
+  protected readonly leadFills = computed(
+    () => this.leadFill() && !this.isLarge(),
+  );
   private readonly textScale = appTextScale();
   private readonly windowSize = windowSizes();
   private readonly sub = viewChild<ElementRef<HTMLElement>>('sub');

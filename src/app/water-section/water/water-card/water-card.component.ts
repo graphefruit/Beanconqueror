@@ -51,6 +51,7 @@ interface Fact {
   styles: ':host { display: block; }',
   template: `
     <app-list-row
+      leadFill
       [title]="water().name"
       [subtitle]="subtitle()"
       [said]="said()"
@@ -62,6 +63,7 @@ interface Fact {
     >
       <app-thumb
         bqLead
+        size="edge"
         [icon]="picture().icon"
         [image]="picture().image"
         [photo]="picture().photo"

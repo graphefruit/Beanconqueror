@@ -11,8 +11,7 @@ import {
   beanCardSigns,
   beanFilterButton,
   beanNames,
-  beanRestFills,
-  beanRestSigns,
+  beanRestShare,
   dialogsClosed,
   longPress,
   openBeanFilter,
@@ -232,17 +231,17 @@ test('roast type Filter with only the beans in stock shows no frozen bean, but a
   await expect
     .poll(async () => (await beanNames(page)).slice(0, 6))
     .toEqual(STOCK.slice(0, 6));
-  // The thawed bag is in stock again; it keeps its frozen id and says so,
-  // without the snowflake of a frozen one.
+  // The thawed bag is in stock again; it keeps its frozen id and says so, with the
+  // sign of a thawed one.
   await expect(beanCardHead(page, BEANS.thawed)).toHaveAccessibleName(
     new RegExp(`^${BEANS.thawed} ?, Thawed, TA1,`),
   );
   await expect
     .poll(() => beanCardSigns(beanCard(page, BEANS.thawed)))
-    .toEqual([]);
+    .toEqual(['beanconqueror-iconoven-thaw']);
 });
 
-test('a frozen bean leads its rest with a snowflake and shows what is left without segments; several portions only their count', async ({
+test('a frozen bean is marked by a snowflake and shows what is left without a bar; several portions only their count', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -250,12 +249,11 @@ test('a frozen bean leads its rest with a snowflake and shows what is left witho
 
   const frost = beanCard(page, BEANS.frozen);
   await expect
-    .poll(() => beanRestSigns(frost))
+    .poll(() => beanCardSigns(frost))
     .toEqual(['beanconqueror-nodo-snowflake']);
-  expect(await beanCardSigns(frost)).toEqual([]);
-  // It waits in the freezer: what is left, no segments.
-  expect(await beanRestFills(frost)).toEqual([]);
-  expect(await beanRestFills(beanCard(page, BEANS.portion))).toEqual([]);
+  // It waits in the freezer: what is left, no bar.
+  expect(await beanRestShare(frost)).toBeNull();
+  expect(await beanRestShare(beanCard(page, BEANS.portion))).toBeNull();
   // Said once, with the line below the name: frozen with its id.
   await expect(beanCardHead(page, BEANS.frozen)).toHaveAccessibleName(
     new RegExp(`^${BEANS.frozen} ?, Frozen, EF1, Remaining 250 grams$`),
@@ -274,8 +272,8 @@ test('"Only self-roasted" keeps the beans roasted from own green beans, each wit
   await expect
     .poll(() => beanCardSigns(alpha))
     .toEqual(['beanconqueror-nodo-flame']);
-  // 213.5 g of 250 g: three segments and 42 % of the fourth.
-  expect(await beanRestFills(alpha)).toEqual([1, 1, 1, 0.42]);
+  // 213.5 g of 250 g.
+  expect(await beanRestShare(alpha)).toBeCloseTo(0.854, 3);
   expect(await beanCardSigns(beanCard(page, BEANS.ethiopia))).toEqual([]);
   await openBeanFilter(page);
   await sheet(page)

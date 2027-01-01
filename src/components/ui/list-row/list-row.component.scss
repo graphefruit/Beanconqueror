@@ -2,8 +2,7 @@
 // what an open card adds and its actions as the last line, each group 16
 // below the one before; 12 apart, 12 inside, on the page gutter, no
 // lines.
-// A closed row without values is 72 high: 8 above and below a
-// head of at least 56, 16 at the sides; an open one keeps 16 below.
+// A closed row without values is 72 high: 12 around a head of at least 48.
 :host {
   // 16 grows with the text up to 24 (large text).
   --chevron-size: clamp(var(--bq-space-4), 1rem, var(--bq-space-6));
@@ -17,7 +16,9 @@
   container-type: inline-size;
   margin-block: 0 var(--bq-card-gap);
   margin-inline: var(--bq-gutter);
-  padding: var(--bq-space-2) var(--bq-space-4);
+  box-sizing: border-box;
+  min-height: calc(var(--bq-space-12) + 2 * var(--bq-card-pad));
+  padding: var(--bq-card-pad);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-card);
   box-shadow:
@@ -27,7 +28,6 @@
 }
 
 :host(.open) {
-  padding-bottom: var(--bq-space-4);
   background: var(--bq-surface-card-open);
   box-shadow: var(--bq-shadow-card-open);
 }
@@ -45,7 +45,7 @@
   align-items: center;
   gap: var(--bq-space-3);
   min-width: 0;
-  min-height: calc(var(--bq-space-12) + var(--bq-space-2));
+  min-height: var(--bq-space-12);
   padding: 0;
   border: 0;
   background: transparent;
@@ -260,14 +260,98 @@
   }
 }
 
-// The card shown beside the list keeps its area and gets a 2px ink frame
-// inside its edge and the fill of a chosen row: a shape, not a colour alone
-// (frame and fill; every list beside its detail).
-:host(.current) {
-  background: var(--bq-surface-icon);
-  box-shadow:
-    var(--bq-shadow-card),
-    inset 0 0 0 2px var(--bq-text-primary);
+// The card shown beside the list keeps its area and gets a frame of 2 inside its
+// edge, also over a picture there: a shape, not a colour alone.
+:host(.current)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid var(--bq-selected-fill);
+  border-radius: var(--bq-radius-card);
+  pointer-events: none;
+}
+
+// ── A card whose picture fills its edge ───────────────────────────────────
+// The picture stands beside the closed part, the words 10 off it; what an open
+// card adds goes below it over the whole width.
+:host(.lead-fill) {
+  --title-size: 1rem;
+
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 0;
+  padding: 0;
+
+  > :not(.edge) {
+    grid-column: 2;
+    margin-inline: calc(var(--bq-space-2) + var(--bq-space-1) / 2)
+      var(--bq-card-pad);
+  }
+
+  > .top {
+    grid-row: 1;
+    margin-block: var(--bq-card-pad);
+  }
+
+  .head {
+    align-items: flex-start;
+  }
+
+  .text {
+    gap: calc(var(--bq-space-1) / 2);
+  }
+
+  .chevron {
+    --chevron-size: min(1.25rem, var(--bq-space-8));
+    align-self: flex-start;
+    padding-inline: 0;
+  }
+
+  > .below,
+  > .values {
+    margin-block: calc(var(--bq-stack) - var(--bq-card-pad)) var(--bq-card-pad);
+  }
+
+  > .extra,
+  > .panel {
+    grid-column: 1 / -1;
+    margin-inline: var(--bq-card-pad);
+    margin-block-start: var(--bq-space-4);
+  }
+
+  > .panel {
+    margin-block-end: var(--bq-card-pad);
+  }
+}
+
+.edge {
+  --bq-lead-width: 100%;
+  --bq-lead-height: 100%;
+  --bq-lead-radius: 0;
+
+  grid-row: 1 / span 4;
+  grid-column: 1;
+  width: 84px;
+  overflow: hidden;
+  border-start-start-radius: var(--bq-radius-card);
+  border-end-start-radius: var(--bq-radius-card);
+}
+
+:host(.open) .edge {
+  border-end-start-radius: 0;
+}
+
+@container (max-width: 20em) {
+  .edge {
+    width: 60px;
+  }
+}
+
+:host(.dense) .edge {
+  width: 56px;
 }
 
 // Large text (from about 150 % at 320 pt, as the actions below): the
@@ -340,18 +424,6 @@
 @container (max-width: 12.5em) {
   @include large-text(':not(.bare)');
 
-  // 12 at the sides instead of 16 (--bq-card-pad), so a long name keeps a
-  // word more per line beside the picture; the card itself is the container
-  // and keeps its padding, so its content reaches 4 into it.
-  :host(:not(.bare)) {
-    .head,
-    .panel,
-    .extra,
-    .values {
-      margin-inline: calc(var(--bq-card-pad) - var(--bq-space-4));
-    }
-  }
-
   :host(:not(.object)) .title::before {
     content: '';
     float: inline-end;
@@ -372,12 +444,9 @@
 }
 
 // ── The card of a brew or bean ────────────────────────────────────────────
-// 12 above and below, 16 at the sides; the title 17/700
-// and the line below it in one block of 44 beside the tile, which is 2 lower
-// than the title. In dark mode an edge, as the surface alone is too close to
-// the page.
+// The title 17/600 and the line below it beside the tile. In dark mode an edge,
+// as the surface alone is too close to the page.
 :host(.object) {
-  padding: var(--bq-card-pad) var(--bq-space-4);
   box-shadow:
     var(--bq-shadow-card),
     inset 0 0 0 1px var(--bq-list-card-edge);
@@ -389,7 +458,6 @@
 }
 
 :host(.object.open) {
-  padding-block-end: var(--bq-space-4);
   box-shadow:
     var(--bq-shadow-card-open),
     inset 0 0 0 1px var(--bq-list-card-edge);
@@ -397,60 +465,44 @@
 
 :host(.object) .head {
   align-items: flex-start;
-  min-height: var(--bq-touch-target);
-}
-
-:host(.object) .lead {
-  margin-block-start: calc(var(--bq-space-1) / 2);
+  min-height: 0;
 }
 
 :host(.object) .text {
   gap: 0;
 }
 
-:host(.object) .title {
-  font-weight: 700;
-}
-
-// Rating and heart in a line of 28, the arrow of 20 below at the same end.
-// Above the button of the card, but only a button among the marks takes a
-// tap (it sets pointer-events: auto itself); a tap on the rating, a trophy
-// or the arrow falls through to the card. The tap of 44 of a heart reaches
-// from the edge of the card 32 down; the arrow keeps 8 below that.
+// The heart and the arrow of 20 in the line of the title, the rating in that of the
+// line below it. Above the button of the card, but only a button among the marks
+// takes a tap (it sets pointer-events: auto itself); a tap on the rating, a trophy
+// or the arrow falls through to the card.
 .marks {
-  --marks-line: calc(var(--bq-space-6) + var(--bq-space-1));
-
   position: relative;
   z-index: 1;
-  display: flex;
+  display: grid;
   flex: none;
-  flex-direction: column;
-  align-items: flex-end;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  align-self: flex-start;
   pointer-events: none;
 
   .chevron {
     --chevron-size: min(1.25rem, var(--bq-space-8));
 
-    align-self: flex-end;
-    margin-block-start: calc(
-      var(--bq-touch-target) - var(--bq-card-pad) - var(--marks-line) +
-        var(--bq-space-2)
-    );
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
     padding-inline: 0;
   }
 }
 
-// A closed card without marks: the arrow on the middle of the head, which
-// it does not make higher.
-:host(.object:not(.open, .large-text)) .marks:has(> .marks-line:empty) {
-  align-self: center;
+.rating {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: end;
 
-  .marks-line {
+  &:empty {
     display: none;
-  }
-
-  .chevron {
-    margin-block-start: 0;
   }
 }
 
@@ -482,8 +534,9 @@
 .marks-line {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: calc(var(--bq-space-1) / 2);
-  min-height: var(--marks-line);
+  min-height: calc(var(--title-size) * var(--bq-leading-caption));
 }
 
 // Marks beside a word at the end of the title line, such as "Archived", keep
@@ -514,17 +567,24 @@
   background: var(--bq-card-line);
 }
 
-// Without a line below the title the arrow stands at the end of the marks
-// in their line, so no empty line is left below the title.
+// Without a line below the title the rating stands before the heart, so no empty
+// line is left there.
 @container (min-width: 12.5em) {
   :host(.object.no-sub:not(.large-text)) .marks {
-    flex-direction: row;
-    align-items: center;
+    grid-template-columns: repeat(3, auto);
     gap: var(--bq-space-1);
 
+    .rating {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    .marks-line {
+      grid-column: 2;
+    }
+
     .chevron {
-      align-self: center;
-      margin-block-start: 0;
+      grid-column: 3;
     }
   }
 }
@@ -544,19 +604,21 @@
     // The heart keeps its tap of 44 inside the row.
     .marks-line {
       min-height: var(--bq-touch-target);
+
+      &:empty {
+        display: none;
+      }
     }
 
     .marks {
+      display: flex;
       flex-basis: 100%;
-      flex-direction: row;
-      align-items: center;
       gap: var(--bq-space-3);
       margin-block-start: var(--bq-space-1);
     }
 
     .marks .chevron {
-      align-self: center;
-      margin-block-start: 0;
+      order: 1;
       margin-inline-start: auto;
     }
   }

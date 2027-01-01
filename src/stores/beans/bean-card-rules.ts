@@ -1,4 +1,4 @@
-import type { CardSignIcon } from '../../components/ui/card-marks/card-marks.component';
+import type { CardSignKind } from '../../components/ui/card-marks/card-marks.component';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -34,11 +34,8 @@ export type RemainingLevel = 0 | 1 | 2 | 3 | 4;
 
 export interface BeanRemaining {
   readonly level: RemainingLevel | undefined;
-  /**
-   * How full each of the four segments of the bar is, 0–1 from the first:
-   * 232 g of 250 g fill three and 71 % of the fourth. None without a weight.
-   */
-  readonly fills: readonly number[];
+  /** The share of the bag that is left, 0 to 1. None without a weight. */
+  readonly share: number | undefined;
   /** Grams left, never below 0. */
   readonly grams: number;
   /** A quarter of the bag or less left: the bar turns red. */
@@ -48,14 +45,13 @@ export interface BeanRemaining {
 /** The share of the bag at or below which it is nearly empty. */
 const LOW_SHARE = 0.25;
 
-const SEGMENTS = [0, 1, 2, 3] as const;
-/** The least part of the first segment a rest fills. */
-const MIN_FILL = 0.1;
+/** The least share a rest shows, a tenth of the first of the four parts of the bar. */
+const MIN_SHARE = 0.025;
 
 /**
  * What is left of the bag of `bean` after the `grams` of its brews. The
- * four segments fill in proportion to the rest, each a quarter of the bag;
- * any rest fills at least a tenth of the first. `level` rounds it to the
+ * bar fills in proportion to the rest, any rest at least a sliver, so that only an
+ * empty bag reads as empty. `level` rounds it to the
  * nearest quarter, where only a bag not yet opened is 4 and any rest at
  * least 1, so only an empty bag is 0. A bean without a weight has no bar.
  */
@@ -65,7 +61,7 @@ export function beanRemaining(
 ): BeanRemaining {
   const weight = bean.weight;
   if (!(weight > 0) || !Number.isFinite(weight)) {
-    return { level: undefined, fills: [], grams: 0, low: false };
+    return { level: undefined, share: undefined, grams: 0, low: false };
   }
   // To a tenth of a gram, as it is shown: a sum of doses in floating point
   // leaves a trace of a gram in a bag that is empty.
@@ -79,13 +75,12 @@ export function beanRemaining(
   } else {
     level = Math.min(3, Math.max(1, Math.round(share * 4))) as RemainingLevel;
   }
-  const fills = SEGMENTS.map((index) => {
-    const fill = Math.min(1, Math.max(0, share * 4 - index));
-    // A sliver for any rest, so that only an empty bag reads as empty.
-    const shown = index === 0 && grams > 0 ? Math.max(fill, MIN_FILL) : fill;
-    return Math.round(shown * 100) / 100;
-  });
-  return { level, fills, grams, low: share <= LOW_SHARE };
+  return {
+    level,
+    share: grams > 0 ? Math.max(share, MIN_SHARE) : 0,
+    grams,
+    low: share <= LOW_SHARE,
+  };
 }
 
 /**
@@ -168,28 +163,39 @@ function roasterPart(bean: SublineFields): Part | undefined {
   return bean.roaster ? { text: bean.roaster } : undefined;
 }
 
-/** A sign at the end of the head of a bean card or detail: its icon and name. */
-export interface BeanSign {
-  readonly icon: CardSignIcon;
-  readonly key: string;
+/** The words that a sign leads. */
+const SIGNS: Readonly<Record<string, CardSignKind>> = {
+  FROZEN_BEANS: 'frozen',
+  [THAWED_KEY]: 'thawed',
+  [SELF_ROASTED_KEY]: 'selfRoasted',
+};
+
+/** The sign that leads `part` of a line below the name. */
+export function signOf(
+  part: object & { readonly key?: string },
+): CardSignKind | undefined {
+  return part.key === undefined ? undefined : SIGNS[part.key];
 }
 
 /**
- * The signs of a bean in the head of its card and its details: a snowflake
- * while it is frozen, a flame for one roasted from own green beans.
+ * The line below the name of a bean with the states that it does not name yet, so each
+ * is there in words: frozen, where a portion names its id instead, and roasted from own
+ * green beans, where the card shows no roaster.
  */
-export function beanSigns(
+export function withStates<P extends object>(
   bean: Pick<SublineFields, 'frozenDate' | 'unfrozenDate'> & {
     readonly bean_roast_information?: { readonly bean_uuid?: string };
   },
-): BeanSign[] {
+  line: readonly P[],
+): (P | { readonly key: string })[] {
+  const missing = (holds: boolean, key: string) =>
+    holds && !line.some((part) => 'key' in part && part.key === key)
+      ? [{ key }]
+      : [];
   return [
-    ...(isFrozen(bean)
-      ? [{ icon: 'beanconqueror-nodo-snowflake' as const, key: 'FROZEN_BEANS' }]
-      : []),
-    ...(isSelfRoasted(bean)
-      ? [{ icon: 'beanconqueror-nodo-flame' as const, key: SELF_ROASTED_KEY }]
-      : []),
+    ...missing(isFrozen(bean), 'FROZEN_BEANS'),
+    ...line,
+    ...missing(isSelfRoasted(bean), SELF_ROASTED_KEY),
   ];
 }
 
@@ -586,19 +592,18 @@ export function beanLevelKeys(
   level: CardLevel,
   portions: readonly CardBean[] = [],
 ): { short: BeanCardKey[]; more: BeanCardKey[] } {
-  // Compact and standard keep a fixed place for a value the bean lacks, so
-  // every card of the list is alike; detailed and an open card leave it out,
-  // but still say that the weight of the bag was not recorded.
-  const holds = level !== 'detailed';
   return cardLevelKeys(
     beanCardSource(settings),
     level,
     (key) => bagCardValue(bean, portions, key) !== undefined,
     {
-      // A value the portions hold differently has no place on their card:
-      // it is not missing, each row names its own.
+      // The card says that the weight of the bag or its roast date was not recorded;
+      // any other value the bean lacks is left out.
       held: (key) =>
-        (holds && !portionsDiffer(portions, key)) || key === 'weight',
+        key === 'weight' ||
+        (key === 'roastingDate' &&
+          level !== 'detailed' &&
+          !portionsDiffer(portions, key)),
       // The rating of an open card stands in its head, not among its values.
       free: (key) => key === 'rating',
     },

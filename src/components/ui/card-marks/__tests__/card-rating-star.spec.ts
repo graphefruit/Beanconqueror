@@ -56,17 +56,14 @@ describe('CardRatingComponent with the tokens of the app', () => {
 class HeartHostComponent {}
 
 describe('CardHeartComponent with the tokens of the app', () => {
-  afterEach(() => (document.documentElement.style.fontSize = ''));
-
-  it('comes closer to the rating at normal text and keeps off it at large text', async () => {
+  it('takes a tap of 44 without making its line higher', async () => {
     const fixture = TestBed.createComponent(HeartHostComponent);
     await fixture.whenStable();
     const heart = (fixture.nativeElement as HTMLElement).querySelector(
       'button.heart',
     );
+    const { width, height, marginBlock } = getComputedStyle(heart);
 
-    expect(getComputedStyle(heart).marginInlineStart).toBe('-4px');
-    document.documentElement.style.fontSize = '200%';
-    expect(getComputedStyle(heart).marginInlineStart).toBe('4px');
+    expect([width, height, marginBlock]).toEqual(['44px', '44px', '-10px']);
   });
 });

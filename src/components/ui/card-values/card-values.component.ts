@@ -97,6 +97,8 @@ interface CardValueCell extends CardValue {
   readonly said?: string;
   /** The name of a link: its term and its value. */
   readonly named?: string;
+  /** Its column where the card has fixed places. */
+  readonly place?: number;
   /** Over the full width of two columns, of a narrow card and of three. */
   readonly full2: boolean;
   readonly fullNarrow: boolean;
@@ -116,14 +118,19 @@ const NONE: ReadonlySet<string> = new Set();
  * cell can hold two values (the recipe) and be left out of some
  * forms of the grid, where its parts stand as cells of their own. A label or value that does not fit its column on one line takes the
  * full width, as does a single cell left over in a row. Numbers 17/600 with
- * their unit smaller, texts 16/400, labels 14 in the quietest text colour.
+ * their unit smaller, texts 16/400, labels 13 in the second ink. With `places` the values
+ * stand large over their labels, a line between them.
  */
 @Component({
   selector: 'app-card-values',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, NgTemplateOutlet, FlavorListComponent, TooltipDirective],
   styleUrl: './card-values.component.scss',
-  host: { '[class.list]': 'listed()' },
+  host: {
+    '[class.list]': 'listed()',
+    '[class.places]': 'places() !== undefined && !listed()',
+    '[style.--places]': 'places()',
+  },
   template: `
     <dl #grid class="bq-card-values">
       @for (cell of rows(); track cell.key) {
@@ -138,6 +145,8 @@ const NONE: ReadonlySet<string> = new Set();
           [class.hide-list]="cell.hidden.list"
           [class.clamp]="!!cell.clamp"
           [class.linked]="!!cell.link"
+          [class.text]="!cell.figure && !cell.parts"
+          [style.grid-column]="cell.place"
           [attr.data-key]="cell.key"
         >
           <!-- prettier-ignore -->
@@ -185,6 +194,11 @@ const NONE: ReadonlySet<string> = new Set();
 })
 export class CardValuesComponent {
   public readonly values = input.required<readonly CardValue[]>();
+  /**
+   * Two or three fixed places, one for each of `values`: every card of a list has a value
+   * in the same column. An empty one (`shown` is '') keeps its place free.
+   */
+  public readonly places = input<2 | 3 | undefined>(undefined);
   /** A value that is a link was tapped: its key. */
   public readonly opened = output<string>();
 
@@ -200,7 +214,9 @@ export class CardValuesComponent {
   private readonly cut = signal(NONE);
 
   protected readonly rows = computed((): CardValueCell[] => {
-    const values = this.values();
+    const fixed = this.places() !== undefined && !this.listed();
+    const places = this.places() === undefined ? undefined : this.values();
+    const values = this.values().filter((value) => !places || value.shown);
     const cut = this.cut();
     const wide = values.map(
       (value) => !!value.wide || !!value.clamp || cut.has(value.key),
@@ -212,6 +228,7 @@ export class CardValuesComponent {
     const three = fullAmong(shownIn('three'), wide, 3);
     return values.map((value, index) => ({
       ...value,
+      place: fixed ? places.indexOf(value) + 1 : undefined,
       said: value.spoken !== value.shown ? value.spoken : undefined,
       named: value.link
         ? `${value.labelSaid ?? value.label}, ${value.spoken ?? value.shown}`

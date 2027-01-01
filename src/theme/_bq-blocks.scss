@@ -1,6 +1,7 @@
 @use 'field-box';
 @use 'bq-mode-colours' as mode;
 @use 'on-head';
+@use 'paper-card';
 
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
@@ -792,6 +793,46 @@ $bq-page: ':where(.bq-page):is(html *)';
     ion-button {
       flex: 1 1 8em;
       min-width: fit-content;
+    }
+  }
+
+  // ── A section of a page as a card of its own ─────────────────────────────
+  // <section class="bq-section-card"><h2 class="bq-section-head"><ion-icon/>Words</h2>
+  // and then either content, in a .bq-section-body with room around it, or rows, a
+  // list.bq-rows that a line sets apart from the heading. At large text the sign goes.
+  .bq-section-card {
+    @include paper-card.surface;
+    margin-block-start: var(--bq-card-gap);
+  }
+
+  .bq-section-head {
+    @include paper-card.section-heading;
+
+    &:has(+ .bq-rows) {
+      padding-block-end: var(--bq-space-3);
+      border-block-end: 1px solid var(--bq-card-line);
+    }
+  }
+
+  .bq-large .bq-section-head ion-icon {
+    display: none;
+  }
+
+  .bq-section-body {
+    padding: var(--bq-space-3) var(--bq-section-pad) var(--bq-section-after);
+  }
+
+  .bq-section-card ion-list.bq-rows {
+    margin: 0;
+    border: 0;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    background: none;
+    box-shadow: none;
+
+    ion-item {
+      --padding-start: var(--bq-section-pad);
+      --inner-padding-end: var(--bq-section-pad);
     }
   }
 

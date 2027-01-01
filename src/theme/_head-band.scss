@@ -1,0 +1,26 @@
+// The ground of what goes on below the bar of a page in its content: a band from edge to
+// edge, also where the page keeps to a column, and on above the screen, so that a page
+// pulled down past its start shows no light gap; a red line ends it. The content of the
+// page clips it.
+@mixin band {
+  position: relative;
+  isolation: isolate;
+  background: none;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--bq-head);
+    border-image: conic-gradient(var(--bq-head) 0 0) fill 0 / 0 / 100vh 100vw 0;
+  }
+
+  &::after {
+    inset-block-start: auto;
+    height: 2px;
+    background: var(--bq-head-line);
+    border-image: conic-gradient(var(--bq-head-line) 0 0) fill 0 / 0 / 0 100vw;
+  }
+}

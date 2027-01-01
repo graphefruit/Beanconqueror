@@ -73,12 +73,13 @@ describe('RoastingMachineCardComponent', () => {
     expect(sub()).toBe('0 roasts');
   });
 
-  it('shows the photo as a tile only when it has one', async () => {
+  it('shows its photo, and a flame without one', async () => {
     await show(NANO);
-    expect(element().querySelector('app-thumb')).not.toBeNull();
+    expect(element().querySelector('app-thumb async-image')).not.toBeNull();
 
     await show(GENE);
-    expect(element().querySelector('app-thumb')).toBeNull();
+    expect(element().querySelector('app-thumb async-image')).toBeNull();
+    expect(element().querySelector('app-thumb ion-icon')).not.toBeNull();
   });
 
   it('opened, shows the green coffee roasted and edit with details', async () => {
