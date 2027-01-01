@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { IonModalToken, ModalController } from '@ionic/angular';
+import { IonModalToken, ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
@@ -13,12 +13,20 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { LocalNetworkAccess } from '../../../../services/local-network-access.service';
 import {
   FoundMachine,
   MachineLink,
 } from '../../../../services/machine-link.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UILog } from '../../../../services/uiLog';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import {
+  FakeBluetoothAccess,
+  fakePlatform,
+} from '../../../../test-utils/fake-bluetooth-access';
+import { drainMicrotasks } from '../../../../test-utils/fake-clock';
 import { DISCOVER_SERVICES } from '../machine-wifi-search.component';
 import { MachineWizardComponent } from '../machine-wizard.component';
 import { MachineWrites } from '../machine-writes';
@@ -47,11 +55,13 @@ describe('MachineWizardComponent', () => {
   let update: jasmine.Spy;
   let settings: Partial<ISettings>;
   let dismiss: jasmine.Spy;
+  let phone: FakeBluetoothAccess;
+  let platform: ReturnType<typeof fakePlatform>;
+  let openSettings: jasmine.Spy;
 
   beforeEach(() => {
     link = jasmine.createSpyObj<MachineLink>('MachineLink', [
       'reachable',
-      'searchProblem',
       'searchMachines',
     ]);
     writes = jasmine.createSpyObj<MachineWrites>('MachineWrites', [
@@ -70,11 +80,20 @@ describe('MachineWizardComponent', () => {
         return Promise.resolve(true);
       });
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    phone = new FakeBluetoothAccess();
+    platform = fakePlatform('android');
+    openSettings = jasmine.createSpy('openSettings').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: MachineLink, useValue: link },
+        { provide: CoffeeBluetoothDevicesService, useValue: phone },
+        { provide: Platform, useValue: platform },
+        {
+          provide: LocalNetworkAccess,
+          useValue: { openSettings, allowed: () => Promise.resolve(true) },
+        },
         { provide: MachineWrites, useValue: writes },
         {
           provide: SettingsStore,
@@ -85,6 +104,7 @@ describe('MachineWizardComponent', () => {
           useValue: { showMessage: () => Promise.resolve() },
         },
         { provide: Announcer, useValue: { announce: () => undefined } },
+        { provide: UILog, useValue: { error: () => undefined } },
         { provide: IonModalToken, useValue: { dismiss } },
       ],
     });
@@ -101,6 +121,7 @@ describe('MachineWizardComponent', () => {
   }
 
   async function settle(fixture: ComponentFixture<MachineWizardComponent>) {
+    await drainMicrotasks();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -405,7 +426,6 @@ describe('MachineWizardComponent', () => {
   });
 
   it('lets the user choose the machine and finds a Move 2 over Bluetooth', async () => {
-    link.searchProblem.and.resolveTo(undefined);
     link.searchMachines.and.returnValue(
       of<FoundMachine>({ id: 'AA', name: 'MOVE2' }),
     );
@@ -427,34 +447,130 @@ describe('MachineWizardComponent', () => {
     expect(stored.bluetoothName).toBe('MOVE2');
   });
 
-  it('tells what keeps the search from finding a machine', async () => {
-    link.searchProblem.and.resolveTo('permission');
-    const { fixture, element } = open(method('MOVE2'));
-    await settle(fixture);
+  describe('where the search cannot run', () => {
+    /** Title, sentence and buttons of the card. */
+    async function told(
+      fixture: ComponentFixture<MachineWizardComponent>,
+    ): Promise<string[]> {
+      await drainMicrotasks();
+      await settle(fixture);
+      const card = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-machine-problem',
+      );
+      return [...(card?.querySelectorAll('h3, p, button') ?? [])].map((each) =>
+        each.textContent.trim(),
+      );
+    }
 
-    expect(element.querySelector('app-machine-problem h3')?.textContent).toBe(
+    const press = (element: HTMLElement, text: string) =>
+      buttonNamed(element, text).click();
+    const NO_ACCESS = [
       'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE',
+      'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT',
+    ];
+
+    beforeEach(() =>
+      link.searchMachines.and.returnValue(new Subject<FoundMachine>()),
     );
+
+    it('says on Android that Bluetooth is off and searches again', async () => {
+      phone.on = false;
+      const { fixture, element } = open(method('MOVE2'));
+      expect(await told(fixture)).toEqual([
+        'SCALE_SEARCH.BLUETOOTH_OFF',
+        'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON',
+        'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+      ]);
+
+      phone.on = true;
+      press(element, 'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN');
+      expect(await told(fixture)).toEqual([]);
+      expect(link.searchMachines.calls.count()).toBe(1);
+    });
+
+    it('says on an iPhone the one sentence for off and not allowed, with the settings beside it', async () => {
+      Object.assign(platform, fakePlatform('ios'));
+      phone.on = false;
+      const { fixture, element } = open(method('MOVE2'));
+      expect(await told(fixture)).toEqual([
+        'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED',
+        'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
+        'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+        'SCAN_OPEN_SETTINGS',
+      ]);
+
+      // They do not open: then the button is of no use.
+      openSettings.and.resolveTo(false);
+      press(element, 'SCAN_OPEN_SETTINGS');
+      expect(await told(fixture)).toEqual([
+        'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED',
+        'BLUETOOTH_DEVICE_CHOOSER_HINT.TURN_ON_OR_ALLOW',
+        'BLUETOOTH_DEVICE_CHOOSER.SEARCH_AGAIN',
+      ]);
+    });
+
+    it('leads into the settings after a refusal for good, and searches once on the way back', async () => {
+      phone.nearby = false;
+      phone.answer = () => (phone.askable = false);
+      const { fixture, element } = open(method('MOVE2'));
+      expect(await told(fixture)).toEqual([...NO_ACCESS, 'SCAN_OPEN_SETTINGS']);
+      expect(phone.asked).toEqual(['nearby']);
+
+      // On Android both the settings and the app tell of the return.
+      openSettings.and.callFake(() => {
+        phone.nearby = true;
+        platform.resume.next();
+        return Promise.resolve(true);
+      });
+      press(element, 'SCAN_OPEN_SETTINGS');
+      expect(await told(fixture)).toEqual([]);
+
+      expect(openSettings).toHaveBeenCalledTimes(1);
+      expect(link.searchMachines.calls.count()).toBe(1);
+      expect(phone.asked).toEqual(['nearby']);
+    });
+
+    it('asks nothing by itself when the user comes back without having allowed it', async () => {
+      phone.nearby = false;
+      const { fixture, element } = open(method('MOVE2'));
+      expect(await told(fixture)).toEqual([
+        ...NO_ACCESS,
+        'PREPARATION_MACHINE_ALLOW_ACCESS',
+      ]);
+
+      phone.askable = false;
+      platform.resume.next();
+      expect(await told(fixture)).toEqual([...NO_ACCESS, 'SCAN_OPEN_SETTINGS']);
+      expect(phone.asked).toEqual(['nearby']);
+      expect(link.searchMachines.calls.count()).toBe(0);
+
+      // Asked for with a press only.
+      phone.askable = true;
+      platform.resume.next();
+      await told(fixture);
+      phone.answer = () => (phone.nearby = true);
+      press(element, 'PREPARATION_MACHINE_ALLOW_ACCESS');
+      expect(await told(fixture)).toEqual([]);
+      expect(phone.asked).toEqual(['nearby', 'nearby']);
+      expect(link.searchMachines.calls.count()).toBe(1);
+    });
   });
 
   it('starts no search once the wizard is closed during the permission check', async () => {
-    let allow: (problem: undefined) => void = () => undefined;
-    link.searchProblem.and.returnValue(
-      new Promise((resolve) => (allow = resolve)),
-    );
+    let allow: (allowed: boolean) => void = () => undefined;
+    phone.hasLocationPermission = () =>
+      new Promise((resolve) => (allow = resolve));
     link.searchMachines.and.returnValue(new Subject<FoundMachine>());
     const { fixture } = open(method('MOVE2'));
 
     fixture.destroy();
-    allow(undefined);
-    await Promise.resolve();
-    await Promise.resolve();
+    allow(true);
+    await drainMicrotasks();
 
     expect(link.searchMachines.calls.count()).toBe(0);
   });
 
   it('says that nothing was found when the search ends empty', async () => {
-    link.searchProblem.and.resolveTo(undefined);
     const search = new Subject<FoundMachine>();
     link.searchMachines.and.returnValue(search);
     const { fixture, element } = open(method('MOVE2'));

@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { AppLauncher } from '@capacitor/app-launcher';
+import { AppLauncherWeb } from '@capacitor/app-launcher/dist/esm/web';
 import { Capacitor } from '@capacitor/core';
 
 import { NetworkAccess } from '../../native/local-network-plugin';
@@ -32,7 +34,7 @@ describe('LocalNetworkAccess', () => {
     plugin = {
       access: jasmine.createSpy('access'),
       requestAccess: jasmine.createSpy('requestAccess'),
-      openSettings: jasmine.createSpy('openSettings').and.resolveTo(),
+      openSettings: jasmine.createSpy('openSettings').and.resolveTo(true),
     };
     alert = {
       showMessage: jasmine.createSpy('showMessage').and.resolveTo(),
@@ -186,15 +188,45 @@ describe('LocalNetworkAccess', () => {
     alert.showConfirmWithYesNoTranslation.and.resolveTo('YES');
     plugin.openSettings.and.callFake(() => {
       plugin.access.and.resolveTo(answer('free'));
-      return Promise.resolve();
+      return Promise.resolve(true);
     });
     expect(await access.allowedOrTold('http://10.0.0.2', 'unasked')).toBeTrue();
   });
 
-  it('goes on when the settings do not open', async () => {
-    plugin.openSettings.and.rejectWith(new Error('none'));
+  it('says on Android that the settings did not open', async () => {
+    const access = on('android');
+    expect(await access.openSettings()).toBeTrue();
+    expect(alert.showMessage).not.toHaveBeenCalled();
 
-    await expectAsync(on('android').openSettings()).toBeResolved();
+    plugin.openSettings.and.rejectWith(new Error('none'));
+    expect(await access.openSettings()).toBeFalse();
     expect(logError).toHaveBeenCalled();
+    expect(alert.showMessage).toHaveBeenCalledOnceWith(
+      'DEVICES.OPEN_APP_SETTINGS_FAILED',
+      undefined,
+      undefined,
+      true,
+    );
+  });
+
+  it('leaves it to the caller on an iPhone, where the way can be left out', async () => {
+    plugin.openSettings.and.resolveTo(false);
+
+    expect(await on('ios').openSettings()).toBeFalse();
+    expect(alert.showMessage).not.toHaveBeenCalled();
+  });
+
+  it('opens the page of the app on an iPhone by its address', async () => {
+    TestBed.resetTestingModule();
+    // Loaded before the spy; the plugin looks up its web part on first use.
+    await AppLauncher.canOpenUrl({ url: 'app-settings:' });
+    const openUrl = spyOn(AppLauncherWeb.prototype, 'openUrl').and.resolveTo({
+      completed: true,
+    });
+
+    spyOn(Capacitor, 'getPlatform').and.returnValue('ios');
+
+    expect(await TestBed.inject(LOCAL_NETWORK).openSettings()).toBeTrue();
+    expect(openUrl).toHaveBeenCalledOnceWith({ url: 'app-settings:' });
   });
 });

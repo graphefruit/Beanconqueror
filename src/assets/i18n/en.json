@@ -1806,12 +1806,11 @@
         "FROM_NEXT_BREW": "Counts from the next brew on"
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
-        "BLUETOOTH_OFF": "Bluetooth is off.",
-        "BLUETOOTH_OFF_OR_NOT_ALLOWED": "Bluetooth is off or not allowed.",
+        "TURN_ON": "Turn Bluetooth on, then search again.",
         "TURN_ON_OR_ALLOW": "Turn it on or allow it in the settings.",
-        "NO_NEARBY_DEVICES": "No access to nearby devices.",
-        "NO_LOCATION": "No access to location.",
-        "ALLOW": "Allow it in the settings."
+        "BLUETOOTH_OFF_SCREEN_READER": "Bluetooth is off. Turn Bluetooth on, then search again.",
+        "BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER": "Bluetooth is off or not allowed. Turn it on or allow it in the settings.",
+        "NO_ACCESS_SCREEN_READER": "Access missing. The app needs the permission for Bluetooth and, depending on the Android version, location."
     },
     "BLUETOOTH_DEVICE_CHOOSER": {
         "KNOWN_DEVICES": "Known devices",
@@ -2098,8 +2097,6 @@
     "PREPARATION_MACHINE_ERROR_FAILED_TITLE": "The machine does not answer",
     "PREPARATION_MACHINE_ERROR_ADDRESS_TITLE": "Address incomplete",
     "PREPARATION_MACHINE_ERROR_ADDRESS_TEXT": "Enter an IP address or a name, e.g. 192.168.178.40.",
-    "PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TITLE": "Bluetooth is off",
-    "PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TEXT": "Turn Bluetooth on, then search again.",
     "PREPARATION_MACHINE_ERROR_PERMISSION_TITLE": "Access missing",
     "PREPARATION_MACHINE_ERROR_PERMISSION_TEXT": "The app needs the permission for Bluetooth and, depending on the Android version, location.",
     "LOCAL_NETWORK_ASK_TITLE": "Access to your Wi-Fi",
@@ -4690,6 +4687,7 @@
     "TOAST_UNDO_BUTTON": "Undo",
     "TOAST_UNDONE_A11Y": "Undone",
     "DEVICES": {
+        "OPEN_APP_SETTINGS_FAILED": "The settings could not be opened.",
         "KIND": {
             "SCALE": "Scale",
             "PRESSURE": "Pressure sensor",

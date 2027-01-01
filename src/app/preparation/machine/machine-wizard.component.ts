@@ -13,6 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonButton,
@@ -51,8 +52,8 @@ import { appText } from '../../../services/i18n/app-language';
 import {
   FoundMachine,
   MachineLink,
-  SearchProblem,
 } from '../../../services/machine-link.service';
+import { SearchAccess } from '../../../services/search-access.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -72,6 +73,7 @@ import {
   SanremoFirmware,
   suggestedFirmware,
 } from '../../../stores/sanremo/sanremo-machine-rules';
+import { SearchBlocked } from '../../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MachineAddressComponent } from './machine-address.component';
@@ -85,8 +87,6 @@ const LINK_KEYS = {
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
   import: 'PREPARATION_MACHINE_LINK_WIFI_IMPORT',
 } as const;
-
-type BluetoothProblem = SearchProblem | 'nothing';
 
 const SETTINGS: readonly {
   key: keyof MachineSettingsChoice;
@@ -127,6 +127,7 @@ const SETTINGS: readonly {
 })
 export class MachineWizardComponent implements OnInit {
   private readonly link = inject(MachineLink);
+  protected readonly access = inject(SearchAccess);
   private readonly writes = inject(MachineWrites);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settingsCommands = inject(SettingsCommands);
@@ -231,7 +232,9 @@ export class MachineWizardComponent implements OnInit {
 
   protected readonly found = signal<readonly FoundMachine[]>([]);
   protected readonly searching = signal(false);
-  protected readonly problem = signal<BluetoothProblem | undefined>(undefined);
+  /** Why the search cannot run. */
+  protected readonly blocked = signal<SearchBlocked | undefined>(undefined);
+  protected readonly nothingFound = signal(false);
   private search?: Subscription;
   /** Counts the searches, so one asked before a close or a newer search does not start. */
   private searchRun = 0;
@@ -255,6 +258,9 @@ export class MachineWizardComponent implements OnInit {
       closeOutline,
     });
     inject(DestroyRef).onDestroy(() => this.stopSearch());
+    this.access.returned
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => void this.lookAgain());
     // Each step starts with its heading, so a screen reader starts there too.
     effect(() => {
       this.step();
@@ -346,16 +352,17 @@ export class MachineWizardComponent implements OnInit {
   protected async startSearch(): Promise<void> {
     this.stopSearch();
     this.found.set([]);
-    this.problem.set(undefined);
+    this.blocked.set(undefined);
+    this.nothingFound.set(false);
     this.searching.set(true);
     const run = this.searchRun;
-    const problem = await this.link.searchProblem();
+    const problem = await this.access.ask();
     if (run !== this.searchRun) {
       return;
     }
     if (problem) {
       this.searching.set(false);
-      this.problem.set(problem);
+      this.blocked.set(this.access.told(problem));
       return;
     }
     this.search = this.link.searchMachines().subscribe({
@@ -376,10 +383,35 @@ export class MachineWizardComponent implements OnInit {
     });
   }
 
+  /** What the reason offers: the settings, or a search that asks before. */
+  protected act(blocked: SearchBlocked): void {
+    void (blocked.action === 'settings'
+      ? this.access.openSettings()
+      : this.startSearch());
+  }
+
+  /** Back in the app: searches on once nothing stands in the way any more. */
+  private async lookAgain(): Promise<void> {
+    const blocked = this.blocked();
+    const run = this.searchRun;
+    if (!blocked) {
+      return;
+    }
+    const problem = await this.access.read();
+    if (run !== this.searchRun || blocked !== this.blocked()) {
+      return;
+    }
+    if (problem) {
+      this.blocked.set(this.access.told(problem));
+    } else {
+      await this.startSearch();
+    }
+  }
+
   private endSearch(): void {
     this.searching.set(false);
     if (this.found().length === 0) {
-      this.problem.set('nothing');
+      this.nothingFound.set(true);
     }
   }
 

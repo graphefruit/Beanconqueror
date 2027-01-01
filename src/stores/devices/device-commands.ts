@@ -14,6 +14,7 @@ import {
 } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { focusWhenShown } from '../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { SearchAccess } from '../../services/search-access.service';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
@@ -36,12 +37,14 @@ import {
   setupOf,
   withoutScaleSetup,
 } from '../settings/scale-role-rules';
+import { SearchBlocked, SearchProblem } from '../settings/search-blocked-rules';
 import {
   SettingsChange,
   SettingsCommands,
 } from '../settings/settings-commands';
 import { forgottenDevice, SettingsPatch } from '../settings/settings-rules';
 import { SettingsStore } from '../settings/settings.store';
+import { blockedSearch, DeviceState } from './device-state';
 
 type DeviceType =
   | BluetoothTypes.SCALE
@@ -95,6 +98,8 @@ export class DeviceCommands {
   private readonly commands = inject(SettingsCommands);
   private readonly settings = inject(SettingsStore).settings;
   private readonly tabletLayout = inject(TabletLayoutService);
+  private readonly deviceState = inject(DeviceState);
+  private readonly access = inject(SearchAccess);
 
   /** The chooser connects the device and stores it. */
   public async connect(type: DeviceType): Promise<void> {
@@ -202,6 +207,34 @@ export class DeviceCommands {
       .catch((error: unknown) =>
         this.uiLog.error('Scale could not be connected', error),
       );
+  }
+
+  /** "Allow access": asks for what the search for the scale lacks, then connects it. Resolves what still keeps it from searching. */
+  public allowScaleSearch(id: string): Promise<SearchBlocked | undefined> {
+    return this.searchOn(id, () => this.access.ask());
+  }
+
+  /** Back from the settings of the app: connects the scale if that helped, and asks nothing. Resolves as above. */
+  public resumeScaleSearch(id: string): Promise<SearchBlocked | undefined> {
+    return this.searchOn(id, () => this.access.read());
+  }
+
+  private async searchOn(
+    id: string,
+    look: () => Promise<SearchProblem | undefined>,
+  ): Promise<SearchBlocked | undefined> {
+    const search = this.deviceState.scaleSearch();
+    const problem = await look();
+    // Another search, e.g. of a brew, or a connection may have come meanwhile.
+    if (search !== this.deviceState.scaleSearch()) {
+      return undefined;
+    }
+    if (problem) {
+      this.deviceState.setScaleSearch(blockedSearch(id, problem));
+      return this.access.told(problem);
+    }
+    this.connectScaleNow(id);
+    return undefined;
   }
 
   /** Disconnects one of two scales; it keeps its role. */
