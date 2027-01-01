@@ -1,7 +1,10 @@
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { beanRemaining } from '../../../../stores/beans/bean-card-rules';
-import { BeanCardKey } from '../../../../stores/beans/bean-field-rows-rules';
+import {
+  BEAN_CARD_KEYS,
+  BeanCardKey,
+} from '../../../../stores/beans/bean-field-rows-rules';
 import { fileTranslator } from '../../../../test-utils/translator';
 import {
   BeanCardCell,
@@ -34,8 +37,6 @@ describe('beanRestLine', () => {
     expect(rest(250, 37)).toEqual({
       share: 0.852,
       low: false,
-      portions: false,
-      dot: false,
       strong: `213${_}g`,
       figure: { number: '213', unit: 'g' },
       quiet: `von 250${_}g`,
@@ -43,126 +44,86 @@ describe('beanRestLine', () => {
     });
   });
 
-  it('turns red from a quarter left and shows any rest', () => {
+  it('turns red from a quarter left, says so in words and shows any rest', () => {
     const line = rest(1000, 999.5);
     expect(line.share).toBe(0.025);
     expect(line.low).toBeTrue();
     expect(line.strong).toBe(`0,5${_}g`);
+    expect(line.note).toBe('fast leer');
+    expect(line.spoken).toBe('Rest 0,5 von 1.000 Gramm, fast leer');
+    expect(rest(250, 187).note).toBeUndefined();
   });
 
-  it('calls an empty bag empty, with the size of the bag but in compact', () => {
-    expect(rest(250, 250)).toEqual(
+  it('calls an empty bag empty', () => {
+    expect(rest(250, 300)).toEqual(
       jasmine.objectContaining({
         share: 0,
         low: true,
-        strong: 'leer',
-        quiet: `Beutel 250${_}g`,
-        dot: true,
-        spoken: 'Rest leer, Beutel 250 Gramm',
+        strong: `0${_}g`,
+        quiet: `von 250${_}g`,
+        note: 'leer',
+        spoken: 'Rest 0 von 250 Gramm, leer',
       }),
     );
-    expect(rest(250, 300, { compact: true })).toEqual(
-      jasmine.objectContaining({
-        strong: 'leer',
-        quiet: '',
-        dot: false,
-        spoken: 'Rest leer',
-      }),
-    );
+  });
+
+  it('shows in compact only what is left, and of an empty bag only that it is empty', () => {
+    const line = rest(250, 230, { compact: true });
+    expect([line.strong, line.quiet, line.note]).toEqual([
+      `20${_}g`,
+      '',
+      undefined,
+    ]);
+    expect(line.spoken).toBe('Rest 20 von 250 Gramm, fast leer');
+    const empty = rest(250, 250, { compact: true });
+    expect([empty.strong, empty.figure, empty.quiet, empty.note]).toEqual([
+      'leer',
+      undefined,
+      '',
+      undefined,
+    ]);
   });
 
   it('says a weight was not recorded', () => {
     expect(rest(0, 0)).toEqual({
       low: false,
-      portions: false,
-      dot: false,
       strong: '',
       quiet: 'Gewicht nicht erfasst',
       spoken: 'Gewicht nicht erfasst',
     });
   });
 
-  it('counts the portions of a frozen bag with the grams left of them', () => {
-    expect(rest(0, 0, { portions: { count: 3, grams: 180 } })).toEqual({
+  it('sums the portions of a bag with a piece of the bar for each', () => {
+    const three = { portions: [60, 60, 60], frozen: true };
+    expect(rest(60, 0, three)).toEqual({
       low: false,
-      portions: true,
-      dot: true,
-      strong: '3 Portionen',
-      quiet: `180${_}g`,
-      spoken: '3 Portionen, 180 Gramm',
-    });
-  });
-
-  it('calls a bean frozen on its own empty, or without a weight, like any bag', () => {
-    expect(rest(250, 250, { portions: { count: 1, grams: 0 } })).toEqual(
-      jasmine.objectContaining({
-        portions: false,
-        strong: 'leer',
-        quiet: `Beutel 250${_}g`,
-        dot: true,
-        spoken: 'Rest leer, Beutel 250 Gramm',
-      }),
-    );
-    expect(rest(0, 0, { portions: { count: 1, grams: 0 } })).toEqual(
-      jasmine.objectContaining({
-        strong: '',
-        quiet: 'Gewicht nicht erfasst',
-      }),
-    );
-    // A bag of several stays counted, even when empty.
-    expect(rest(0, 0, { portions: { count: 2, grams: 0 } }).strong).toBe(
-      '2 Portionen',
-    );
-  });
-
-  it('shows the share of one frozen portion, none for a bag of several', () => {
-    expect(rest(250, 18, { portions: { count: 1, grams: 232 } })).toEqual({
-      share: 0.928,
-      low: false,
-      portions: true,
-      dot: true,
-      strong: '1 Portion',
-      quiet: `232${_}g`,
-      spoken: '1 Portion, 232 Gramm',
-    });
-    expect(rest(50, 45, { portions: { count: 1, grams: 5 } }).low).toBeTrue();
-    expect(
-      rest(250, 0, { portions: { count: 3, grams: 750 } }).share,
-    ).toBeUndefined();
-    expect(
-      rest(0, 0, { portions: { count: 1, grams: 0 } }).share,
-    ).toBeUndefined();
-  });
-
-  it('marks a frozen bean and shows only what is left of it', () => {
-    expect(rest(250, 50, { frozen: true })).toEqual({
-      low: false,
-      portions: false,
-      dot: false,
-      strong: `200${_}g`,
-      figure: { number: '200', unit: 'g' },
-      quiet: '',
-      spoken: 'Rest 200 Gramm',
+      parts: [60, 60, 60],
+      strong: `180${_}g`,
+      figure: { number: '180', unit: 'g' },
+      quiet: 'in 3 Portionen',
+      spoken: '180 Gramm in 3 Portionen',
       frozen: true,
     });
-    expect(rest(250, 250, { frozen: true, compact: true })).toEqual(
+    expect(rest(60, 0, { ...three, compact: true }).quiet).toBe('');
+  });
+
+  it('counts portions without a weight', () => {
+    expect(rest(0, 0, { portions: [0, 0] })).toEqual({
+      low: false,
+      strong: '2 Portionen',
+      quiet: '',
+      spoken: '2 Portionen',
+    });
+  });
+
+  it('marks a frozen bean and keeps its bar', () => {
+    expect(rest(250, 50, { frozen: true })).toEqual(
       jasmine.objectContaining({
-        share: undefined,
-        strong: 'leer',
-        quiet: `Beutel 250${_}g`,
+        share: 0.8,
+        strong: `200${_}g`,
+        quiet: `von 250${_}g`,
         frozen: true,
       }),
-    );
-    expect(rest(0, 0, { frozen: true })).toEqual(
-      jasmine.objectContaining({
-        quiet: 'Gewicht nicht erfasst',
-        frozen: true,
-      }),
-    );
-    expect(
-      rest(0, 0, { frozen: true, portions: { count: 3, grams: 180 } }),
-    ).toEqual(
-      jasmine.objectContaining({ strong: '3 Portionen', frozen: true }),
     );
     expect(rest(250, 50).frozen).toBeUndefined();
   });
@@ -179,11 +140,8 @@ describe('beanRestLine', () => {
     expect(rest(250, 245, { brewsLeft: 0 }).side).toBe(
       'reicht für keine ganze Brühung',
     );
-    // An empty bag and a frozen one say nothing of it.
+    // An empty bag says nothing of it.
     expect(rest(250, 250, { brewsLeft: 0 }).side).toBeUndefined();
-    expect(
-      rest(0, 0, { portions: { count: 2, grams: 90 }, brewsLeft: 4 }).side,
-    ).toBeUndefined();
     expect(rest(250, 37).side).toBeUndefined();
   });
 
@@ -215,25 +173,23 @@ describe('beanCardView', () => {
     roast: 'City roast',
     bean_roasting_type: 'Filter',
     beanMix: 'Single Origin',
+    country: 'Kenia',
     cost: `18,90${_}€`,
     aromatics: 'Schwarze Johannisbeere',
   };
-  function cell(
-    key: BeanCardKey,
-    values: Partial<Record<BeanCardKey, string>>,
-  ): BeanCardCell {
-    const shown = values[key] ?? '';
-    return {
-      key,
-      label: key,
-      shown,
-      spoken: shown,
-      wide: key === 'aromatics',
-    };
-  }
   const FACTS: BeanCardCell[] = [
     { key: 'roastDate', label: 'Röstdatum', shown: '18. Nov.', spoken: '' },
     { key: 'brews', label: 'Brühungen', shown: '4', spoken: '4' },
+  ];
+  const SHORT: readonly BeanCardKey[] = [
+    'roaster',
+    'country',
+    'weight',
+    'rating',
+    'roastingDate',
+    'roast',
+    'bean_roasting_type',
+    'cost',
   ];
   function view(
     changes: Partial<BeanCardViewInput>,
@@ -242,161 +198,110 @@ describe('beanCardView', () => {
     return beanCardView({
       level: 'standard',
       expanded: false,
-      keys: {
-        short: [
-          'roaster',
-          'weight',
-          'rating',
-          'roastingDate',
-          'roast',
-          'bean_roasting_type',
-        ],
-        more: ['beanMix', 'cost', 'aromatics'],
-      },
-      chosen: [],
-      value: (key) => cell(key, values),
+      keys: { short: SHORT, more: ['beanMix', 'aromatics'] },
+      value: (key) => ({
+        key,
+        label: key,
+        shown: values[key] ?? '',
+        spoken: values[key] ?? '',
+      }),
       facts: FACTS,
-      note: '',
-      origin: () => ({ key: 'origin', label: '', shown: '', spoken: '' }),
-      t,
       ...changes,
     });
   }
   const keysOf = (cells: readonly { key: string }[]) =>
     cells.map((one) => one.key);
 
-  it('puts roaster and roast type below the name, the rating in the head, the rest below it and age and category in cells', () => {
+  it('puts roaster and roast category below the name, and what has no place of its own in the quiet line', () => {
     const shown = view({});
-    expect([...shown.inLine]).toEqual(['roaster', 'roast']);
+    expect([...shown.inLine]).toEqual(['roaster', 'bean_roasting_type']);
     expect(shown.rating?.shown).toBe('★ 4,5');
     expect(shown.rest).toBeTrue();
-    expect(shown.ageInLine).toBeFalse();
-    expect(keysOf(shown.cells)).toEqual(['roastingDate', 'bean_roasting_type']);
+    expect(keysOf(shown.quiet)).toEqual(['country', 'roast', 'cost']);
+    expect(shown.groups).toEqual([]);
     expect(shown.more).toEqual([]);
   });
 
+  it('keeps the order of the user in the quiet line', () => {
+    const keys = { short: ['cost', 'roast', 'country'] as const, more: [] };
+    expect(keysOf(view({ keys }).quiet)).toEqual(['cost', 'roast', 'country']);
+  });
+
   it('leaves out a value the bean lacks', () => {
-    const shown = view({}, { bean_roasting_type: 'Filter' });
+    const shown = view({}, { cost: '3 €' });
     expect(shown.rating).toBeUndefined();
-    expect(keysOf(shown.cells)).toEqual(['bean_roasting_type']);
+    expect(keysOf(shown.quiet)).toEqual(['cost']);
   });
 
-  it('opens with the further values first, brews and the long texts last, without the roast date and the note', () => {
-    const shown = view({ expanded: true, note: 'Saftig.' });
-    expect(keysOf(shown.more)).toEqual([
+  it('opens with the further values first, then the facts', () => {
+    expect(keysOf(view({ expanded: true }).more)).toEqual([
       'beanMix',
-      'cost',
-      'brews',
       'aromatics',
-    ]);
-  });
-
-  it('shows the age below the name in compact, and the roast date when open', () => {
-    const shown = view({
-      level: 'compact',
-      expanded: true,
-      keys: {
-        short: ['weight', 'roastingDate'],
-        more: ['roaster', 'rating', 'roast', 'bean_roasting_type', 'beanMix'],
-      },
-    });
-    expect(shown.ageInLine).toBeTrue();
-    expect([...shown.inLine]).toEqual([]);
-    expect(shown.cells).toEqual([]);
-    expect(shown.rating?.shown).toBe('★ 4,5');
-    expect(keysOf(shown.more)).toEqual([
-      'roaster',
-      'roast',
-      'bean_roasting_type',
-      'beanMix',
       'roastDate',
       'brews',
     ]);
   });
 
-  it('joins the whole origin as one cell "Herkunft" after the short values in detailed and when open', () => {
-    const values = {
-      ...VALUES,
-      country: 'Kenia',
-      region: 'Kiambu',
-      processing: 'Gewaschen',
+  it('shows a rating that only the open card adds in its head, not among the values', () => {
+    const keys = {
+      short: ['weight', 'roastingDate'] as const,
+      more: ['roaster', 'rating'] as const,
     };
-    // The whole origin, whichever of its values the view names.
-    const origin = (): BeanCardCell => ({
-      key: 'origin',
-      label: 'Herkunft',
-      shown: 'Kenia · Kiambu · SL28 · Gewaschen',
-      spoken: 'Kenia, Kiambu, SL28, Gewaschen',
-      wide: true,
-    });
-    const detailed = view(
-      {
-        level: 'detailed',
-        origin,
-        keys: {
-          short: [
-            'roaster',
-            'country',
-            'weight',
-            'roastingDate',
-            'cost',
-            'region',
-            'processing',
-            'aromatics',
-          ],
-          more: [],
-        },
-      },
-      values,
-    );
-    expect([...detailed.inLine]).toEqual(['roaster']);
-    expect(keysOf(detailed.cells)).toEqual([
-      'roastingDate',
-      'cost',
-      'origin',
-      'aromatics',
-    ]);
-    expect(detailed.cells[2].shown).toBe('Kenia · Kiambu · SL28 · Gewaschen');
-
-    const open = view(
-      {
-        expanded: true,
-        origin,
-        keys: {
-          short: ['roaster', 'weight', 'roastingDate'],
-          more: ['region', 'cost', 'variety'],
-        },
-      },
-      values,
-    );
-    // Only the values recorded; long texts last.
-    expect(keysOf(open.more)).toEqual(['cost', 'brews', 'origin']);
-    expect(open.more[2].shown).toBe('Kenia · Kiambu · SL28 · Gewaschen');
+    expect(view({ level: 'compact', keys }).rating).toBeUndefined();
+    const open = view({ level: 'compact', keys, expanded: true });
+    expect(open.rating?.shown).toBe('★ 4,5');
+    expect(keysOf(open.more)).toEqual(['roaster', 'roastDate', 'brews']);
   });
 
-  it('gives the roast type a cell in detailed, leaves out values the bean lacks and clamps the note', () => {
-    const shown = view(
-      {
-        level: 'detailed',
-        note: 'Saftig.',
-        keys: {
-          short: [
-            'roaster',
-            'weight',
-            'rating',
-            'roastingDate',
-            'roast',
-            'cost',
-          ],
-          more: [],
-        },
+  it('sorts the values of the detailed view by subject and leaves out a subject without one', () => {
+    const shown = view({
+      level: 'detailed',
+      keys: {
+        short: [
+          ...SHORT,
+          'beanMix',
+          'aromatics',
+          'region',
+          'purchasing_price',
+          'buyDate',
+        ],
+        more: [],
       },
-      { ...VALUES, roastingDate: '' },
+    });
+    expect(shown.quiet).toEqual([]);
+    expect(
+      shown.groups.map((group) => [group.id, group.name, keysOf(group.cells)]),
+    ).toEqual([
+      ['roast', 'BEAN_DETAIL_GROUP_ROAST', ['roast', 'beanMix']],
+      ['tasting', 'BEAN_CARD_GROUP_AROMAS', ['aromatics']],
+      ['origin', 'BEAN_DETAIL_GROUP_ORIGIN', ['country']],
+      ['purchase', 'BEAN_DETAIL_GROUP_PURCHASE', ['cost']],
+    ]);
+  });
+
+  it('names a score without aromas a cupping', () => {
+    const keys = { short: ['cupping_points'] as const, more: [] };
+    const [group] = view(
+      { level: 'detailed', keys },
+      { cupping_points: '86' },
+    ).groups;
+    expect(group.name).toBe('POPOVER_BREWS_OPTION_CUPPING');
+  });
+
+  it('has a place for every value the card can show', () => {
+    const every = Object.fromEntries(BEAN_CARD_KEYS.map((key) => [key, 'x']));
+    const shown = view(
+      { level: 'detailed', keys: { short: BEAN_CARD_KEYS, more: [] } },
+      every,
     );
-    expect([...shown.inLine]).toEqual(['roaster']);
-    expect(keysOf(shown.cells)).toEqual(['roast', 'cost', 'note']);
-    expect(shown.cells[2]).toEqual(
-      jasmine.objectContaining({ label: 'Notizen', clamp: true }),
-    );
+    expect(
+      [
+        ...shown.groups.flatMap((group) => keysOf(group.cells)),
+        ...shown.inLine,
+        'weight',
+        'rating',
+        'roastingDate',
+      ].sort(),
+    ).toEqual([...BEAN_CARD_KEYS].sort());
   });
 });

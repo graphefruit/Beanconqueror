@@ -41,8 +41,8 @@ describe('green bean texts', () => {
   it('never shows a rest below 0, but how much more was roasted and the weight recorded', () => {
     const card = line(3000, 3200, false);
     expect(card.strong).toBe('empty');
-    expect(card.quiet).toBe('200 g more used');
-    expect(card.dot).toBeTrue();
+    expect(card.quiet).toBe('');
+    expect(card.note).toBe('200 g more used');
     expect(card.spoken).toContain('200 g more used');
     expect(line(3000, 3200, true).side).toBe('recorded 3,000 g');
   });

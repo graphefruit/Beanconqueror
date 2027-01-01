@@ -1,5 +1,7 @@
 :host {
   display: block;
+  // Keeps the second edge of a bag above the page.
+  isolation: isolate;
 }
 
 // Lifted while its menu is open, as an open card.
@@ -9,33 +11,138 @@
     inset 0 0 0 1px var(--bq-list-card-edge);
 }
 
-// The portions of a bag: the day they were frozen once above
-// them, then a row each with a line between, which opens its sheet.
-.bag {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-1);
+// A card for several beans: the edge of a second one below it.
+.stacked {
+  margin-block-end: calc(var(--bq-card-gap) + var(--bq-space-1) / 2);
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-inline: calc(var(--bq-space-1) * 2.25);
+    inset-block-end: calc(var(--bq-space-1) * -1.25);
+    height: calc(var(--bq-space-1) * 5.5);
+    border-radius: 0 0 var(--bq-radius-card) var(--bq-radius-card);
+    background: var(--bq-surface-fill);
+    box-shadow:
+      var(--bq-shadow-card),
+      inset 0 0 0 1px var(--bq-list-card-edge);
+  }
 }
 
-.frozen-on {
+// The line below the name with the rating at its end, which takes a line of its own where
+// both do not fit.
+.second {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+  min-height: 1.25rem;
+
+  app-bean-card-line {
+    flex: 1;
+  }
+
+  app-card-rating {
+    flex: none;
+    margin-block-start: calc(var(--bq-space-1) / 4);
+  }
+}
+
+.large .second {
+  flex-wrap: wrap;
+
+  app-bean-card-line {
+    flex-basis: 100%;
+  }
+}
+
+// In compact below the rest, as quiet as the values there.
+.lower {
+  --bean-line-size: var(--bq-type-label);
+}
+
+.second + app-bean-quiet-values {
+  margin-block: var(--bq-space-1) calc(var(--bq-space-1) / -2);
+}
+
+// What opens: values 14 below each other, as in the details.
+app-card-values {
+  --bq-values-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+  --bq-values-weight: 600;
+  --bq-values-figure: 1.1875rem;
+  --bq-values-unit: var(--bq-type-label);
+  --bq-values-unit-weight: 500;
+}
+
+app-bean-value-groups {
+  margin-block: calc(var(--bq-space-1) * 1.75) calc(var(--bq-space-1) * -2.5);
+}
+
+.note {
+  display: flex;
+  gap: calc(var(--bq-space-1) * 1.5);
+  margin: calc(var(--bq-space-1) * 2.5) 0 calc(var(--bq-space-1) * -1.5);
+  padding-block: calc(var(--bq-space-1) * 1.25);
+  border-block-start: 1px solid var(--bq-card-line);
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+
+  ion-icon {
+    font-size: 1.0625rem;
+    color: var(--bq-brass);
+  }
+
+  dd {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+}
+
+.freezer,
+.thawed-on {
   margin: 0;
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
 
-.portions {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.freezer {
+  margin-block-start: var(--bq-space-1);
+  overflow-wrap: anywhere;
 
-  > li + li {
-    border-top: 1px solid var(--bq-border-subtle);
+  > span::after {
+    content: ':';
   }
+}
+
+.noted {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+// The rows of a bag begin and end with a line, its keys below the last.
+.bag {
+  margin-block-start: var(--bq-space-1);
+}
+
+.after-rows {
+  display: block;
+  padding-block-start: var(--bq-space-3);
+  border-block-start: 1px solid var(--bq-card-line);
 }
 
 // Here it is an action below the portions, no heading as in a form.
 app-more-row {
+  border-block-start: 1px solid var(--bq-card-line);
   font-size: var(--bq-type-body);
   font-weight: 600;
 }

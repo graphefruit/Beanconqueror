@@ -78,11 +78,6 @@ export interface CardValue {
   /** A note: at most two lines, then "…". */
   readonly clamp?: boolean;
   /**
-   * Its place among the values chosen for all cards of a list: it keeps its column where a
-   * value before it is left out. Without, the values of a card close up.
-   */
-  readonly column?: number;
-  /**
    * Aromas: a list with the colours of the wheel, cut after four lines;
    * with `flavorsAll` a button below reads all (`opened` with "key:all").
    */
@@ -152,8 +147,6 @@ const NONE: ReadonlySet<string> = new Set();
           [class.linked]="!!cell.link"
           [class.text]="!cell.figure && !cell.parts"
           [style.grid-column]="cell.place"
-          [style.--in-two]="inColumns(cell.column, 2)"
-          [style.--in-three]="inColumns(cell.column, 3)"
           [attr.data-key]="cell.key"
         >
           <!-- prettier-ignore -->
@@ -230,10 +223,8 @@ export class CardValuesComponent {
     );
     const shownIn = (form: CardForm) =>
       values.map((value) => !value.hiddenIn?.includes(form));
-    // A value that keeps its column takes the full width only for a long text.
-    const keeps = values.some((value) => value.column !== undefined);
     const fullIn = (form: CardForm, columns: 2 | 3) =>
-      keeps ? wide : fullAmong(shownIn(form), wide, columns);
+      fullAmong(shownIn(form), wide, columns);
     const two = fullIn('two', 2);
     const narrow = fullIn('narrow', 2);
     const three = fullIn('three', 3);
@@ -322,13 +313,6 @@ export class CardValuesComponent {
         }),
       );
     });
-  }
-
-  protected inColumns(
-    column: number | undefined,
-    columns: number,
-  ): number | undefined {
-    return column === undefined ? undefined : (column % columns) + 1;
   }
 
   private plan(

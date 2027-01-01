@@ -57,7 +57,6 @@ import {
   beanBrewsLeft,
   beanCardValue,
   beanRemaining,
-  portionsRest,
   signOf,
   withStates,
 } from '../../../stores/beans/bean-card-rules';
@@ -318,19 +317,12 @@ export class BeansDetailComponent {
     if (!this.parameters().weight) {
       return undefined;
     }
-    const usage = this.usageStore.usage();
     const remaining = beanRemaining(bean, this.usage());
     return beanRestLine({
       weight: bean.weight,
       remaining,
       compact: false,
       brewsLeft: beanBrewsLeft(remaining.grams, this.usage()),
-      portions: isFrozen(bean)
-        ? portionsRest(
-            [bean],
-            (portion) => (usage.get(portion.config.uuid) ?? NO_USAGE).grams,
-          )
-        : undefined,
       frozen: isFrozen(bean),
       language: this.language(),
       t: this.t,

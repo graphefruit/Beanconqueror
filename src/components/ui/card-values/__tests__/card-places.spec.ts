@@ -83,32 +83,6 @@ describe('the fixed places of a card', () => {
     host.remove();
   });
 
-  it('keeps the column of a value where one before it is left out, without places', async () => {
-    const at = (column: number, value: CardValue) => ({ ...value, column });
-    refreshTextScale(document);
-    const fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.places.set(undefined);
-    fixture.componentInstance.cards.set([
-      [
-        at(0, number('age', '19')),
-        at(1, number('roast', '3')),
-        at(2, number('cost', '12')),
-      ],
-      [at(1, number('roast', '2')), at(2, number('cost', '9'))],
-      [at(2, number('cost', '9'))],
-    ]);
-    document.body.append(fixture.nativeElement as HTMLElement);
-    await fixture.whenStable();
-    const host = fixture.nativeElement as HTMLElement;
-
-    for (const key of ['roast', 'cost']) {
-      const at = lefts(host, key);
-      expect(new Set(at).size).withContext(key).toBe(1);
-    }
-    expect(lefts(host, 'roast')[0]).toBeGreaterThan(lefts(host, 'cost')[0]);
-    host.remove();
-  });
-
   it('becomes a list of what there is at large text', async () => {
     document.documentElement.style.fontSize = '200%';
     const host = await show();

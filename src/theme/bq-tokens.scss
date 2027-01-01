@@ -63,6 +63,9 @@ $bq-on-action-primary: #ffffff;
   // there instead of one: 5.9:1 (dark 5.2:1).
   --bq-tile: #f3e9dc;
   --bq-tile-symbol: #6b5344;
+  // The same place for what is frozen, in both modes as well: 5.3:1.
+  --bq-tile-ice: #d6e4ec;
+  --bq-tile-ice-symbol: #2f6078;
   // Around a drawing whose own outline is as light as the sand: 2.0:1 (dark
   // 1.9:1), quiet enough to leave it as it was painted.
   --bq-tile-edge: rgba(122, 95, 74, 0.5);

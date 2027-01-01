@@ -72,6 +72,16 @@ describe('CardActionsComponent with a main action and symbols', () => {
     ).toEqual(['true', undefined, 'true', 'true']);
   });
 
+  it('keeps the longest words of a bean, "Nachkaufen" and "Auftauen", in one line with both symbols', async () => {
+    part.host.actions.set([
+      REBUY,
+      { ...BREW, label: 'BEAN_ACTION_THAW' },
+      EDIT,
+    ]);
+    await part.drawn();
+    expect(new Set(keys().map((key) => part.place(key).top)).size).toBe(1);
+  });
+
   it('fills one key in red, the first of two that ask for it', async () => {
     spyOn(console, 'warn');
     part.host.actions.set([{ ...REBUY, primary: true }, BREW, EDIT]);

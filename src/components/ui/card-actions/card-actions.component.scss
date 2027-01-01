@@ -106,7 +106,8 @@
   .pill {
     flex: 1 1 auto;
     gap: var(--bq-space-2);
-    padding-inline: calc(var(--bq-space-1) * 2.5);
+    // No more, or "Nachkaufen" and "Auftauen" take two lines on a phone 390 wide.
+    padding-inline: var(--bq-space-2);
 
     ion-icon {
       flex: none;
@@ -119,8 +120,9 @@
     flex: 1 1 auto;
   }
 
-  :is(.more, .symbol) ion-icon {
-    font-size: min(1.25rem, 30px);
+  .more,
+  .symbol {
+    --more-icon: min(1.25rem, 30px);
   }
 
   .bq-primary {

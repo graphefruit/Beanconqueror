@@ -36,7 +36,7 @@ import { openSheet } from '../../ui/sheet/open-sheet';
 /** Where a value with a fixed place stands on the card, said below its name. */
 const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
   roaster: 'BEAN_CARD_LEVELS_FIXED_SUBLINE',
-  country: 'BEAN_CARD_LEVELS_FIXED_SUBLINE',
+  country: 'BEAN_CARD_LEVELS_FIXED',
   weight: 'BEAN_CARD_LEVELS_FIXED_BAR',
   rating: 'BEAN_CARD_LEVELS_FIXED',
   roastingDate: 'BEAN_CARD_LEVELS_FIXED',

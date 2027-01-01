@@ -31,6 +31,7 @@ import { drawingOf } from './drawn-areas';
     'aria-hidden': 'true',
     '[class.fill]': 'fill()',
     '[class.drawn]': 'isDrawn()',
+    '[class.frozen]': 'frozen()',
     '[attr.data-size]': 'fill() ? null : size()',
     '[attr.data-roast]': 'stage()',
   },
@@ -74,6 +75,8 @@ export class ThumbComponent {
   public readonly fill = input(false, { transform: booleanAttribute });
   /** The degree of roast of a bean, 1 to 5, which colours the tile; 0 for none. */
   public readonly roast = input(0);
+  /** A frozen bean: its sign on the tile of ice. */
+  public readonly frozen = input(false, { transform: booleanAttribute });
 
   protected readonly stage = computed(() =>
     this.roast() > 0 ? Math.min(5, Math.ceil(this.roast())) : null,
