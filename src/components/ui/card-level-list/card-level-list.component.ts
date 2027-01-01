@@ -33,12 +33,6 @@ import { largeTextOfApp } from '../cell-grid/large-text';
 
 export type { CardLevelMove, CardLevelName };
 
-/** Said below the title of a view: what it shows besides its own values. */
-const GROUP_NOTES: Readonly<Partial<Record<CardGroup, string>>> = {
-  standard: 'CARD_LEVEL_STANDARD_NOTE',
-  detailed: 'CARD_LEVEL_DETAILED_NOTE',
-};
-
 /** The button that moves all values of a group, shown and said. */
 const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
   compact: { shown: 'CARD_LEVEL_DOWN', say: 'CARD_LEVEL_DOWN_SAY' },
@@ -61,8 +55,9 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
  * detailed, "Add all" off the card) while the group has a value, and the
  * values in the order of the card. A value out of the form stays grey at its
  * place, counts and moves with "all". A tap on a value asks the page for its
- * sheet, which changes its group and moves it without dragging; the handle
- * moves it within its group. A value with no other place there has an arrow
+ * sheet, which changes its group and moves it without dragging, and so does one on
+ * an empty group for the first value off the card; the handle moves a value within
+ * its group. A value with no other place there has an arrow
  * instead. The headings are `idPrefix` and the group, the rows `idPrefix` and
  * the key.
  */
@@ -127,12 +122,25 @@ const ALL_TEXTS: Readonly<Record<CardGroup, { shown: string; say: string }>> = {
             </button>
           }
         </div>
-        @if (section.note) {
-          <p class="note">{{ section.note | translate }}</p>
-        }
         @if (section.rows.length === 0) {
-          <!-- An empty view keeps the place of a row, so it reads as a slot. -->
-          <p class="empty">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
+          <!-- An empty view keeps the place of a row, so it reads as a slot: it leads
+               to a value that can go there. -->
+          @if (unplaced(); as key) {
+            <button
+              type="button"
+              class="empty"
+              aria-haspopup="dialog"
+              [attr.aria-label]="
+                'CARD_LEVEL_EMPTY_CHOOSE_SCREEN_READER'
+                  | translate: { levelName: (section.title | translate) }
+              "
+              (click)="opened.emit(key)"
+            >
+              {{ 'CARD_LEVEL_EMPTY' | translate }}
+            </button>
+          } @else {
+            <p class="empty">{{ 'CARD_LEVEL_EMPTY' | translate }}</p>
+          }
         } @else {
           <ion-list
             class="bq-rows level-rows"
@@ -207,8 +215,6 @@ export class CardLevelListComponent<K extends string> {
   public readonly sections = input.required<readonly CardLevelSection<K>[]>();
   /** The name of each value; a value without one shows its key. */
   public readonly names = input.required<ReadonlyMap<K, CardLevelName>>();
-  /** What compact shows besides its values: "Bean, time, method, and:". */
-  public readonly compactNote = input.required<string>();
   public readonly idPrefix = input.required<string>();
   /** The row of `key` asks for its sheet. */
   public readonly opened = output<K>();
@@ -216,6 +222,12 @@ export class CardLevelListComponent<K extends string> {
   public readonly movedAll = output<CardGroup>();
   /** A value was dragged within its group. */
   public readonly moved = output<CardLevelMove<K>>();
+
+  /** The first value off the card, if there is one. */
+  protected readonly unplaced = computed(
+    () =>
+      this.sections().find((section) => section.group === 'none')?.rows[0]?.key,
+  );
 
   protected readonly shown = computed(() =>
     this.sections().map((section) => {
@@ -230,10 +242,6 @@ export class CardLevelListComponent<K extends string> {
         title: CARD_GROUP_NAMES[section.group],
         choice: CARD_GROUP_CHOICE_NAMES[section.group],
         ...this.counted(section),
-        note:
-          section.group === 'compact'
-            ? this.compactNote()
-            : GROUP_NOTES[section.group],
         all:
           section.rows.length > 0
             ? {

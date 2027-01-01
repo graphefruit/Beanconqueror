@@ -12,6 +12,7 @@ import {
   OnInit,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -22,9 +23,9 @@ import {
   IonFooter,
   IonIcon,
   IonItem,
+  IonList,
   IonRadio,
   IonRadioGroup,
-  IonSpinner,
   ModalController,
   Platform,
 } from '@ionic/angular';
@@ -43,10 +44,13 @@ import {
   sleep,
 } from '../../classes/devices';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { BusyMarkComponent } from '../../components/ui/busy-mark/busy-mark.component';
 import { SheetEdgeComponent } from '../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../components/ui/sheet-head/sheet-head.component';
+import { isInSight } from '../../components/ui/sheet/in-sight';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
+import { PlainListDirective } from '../../directive/plain-list.directive';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { focusAfterRender } from '../../services/a11y/focus-when-shown';
@@ -54,9 +58,11 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { SearchAccess } from '../../services/search-access.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
+import { UILog } from '../../services/uiLog';
 import { pluralKey } from '../../stores/core/plural-key';
 import { DeviceState } from '../../stores/devices/device-state';
 import { SensorPairs } from '../../stores/devices/sensor-pairs';
+import { leaveTriedScale } from '../../stores/devices/tried-scale';
 import { PreparationCommands } from '../../stores/preparations/preparation-commands';
 import {
   activeId,
@@ -76,6 +82,7 @@ import {
 } from '../../stores/settings/scale-role-rules';
 import {
   SearchBlocked,
+  SearchProblem,
   toldAnew,
 } from '../../stores/settings/search-blocked-rules';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
@@ -231,6 +238,8 @@ function isKnownKind(
     FormsModule,
     NgTemplateOutlet,
     TranslatePipe,
+    BusyMarkComponent,
+    PlainListDirective,
     SheetEdgeComponent,
     SheetHeadComponent,
     IonContent,
@@ -238,8 +247,8 @@ function isKnownKind(
     IonRadioGroup,
     IonIcon,
     IonItem,
+    IonList,
     IonRadio,
-    IonSpinner,
     IonFooter,
   ],
 })
@@ -250,6 +259,7 @@ export class BluetoothDeviceChooserPopoverComponent
   private readonly modalController = inject(ModalController);
   private readonly platform = inject(Platform);
   private readonly uiAlert = inject(UIAlert);
+  private readonly uiLog = inject(UILog);
   private readonly settings = inject(SettingsStore).settings;
   private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -374,19 +384,15 @@ export class BluetoothDeviceChooserPopoverComponent
       this.busy()?.step !== 'waiting-start',
   );
 
-  /** Without any of it the card of the new devices would be empty. */
-  public readonly showsNew = computed(
-    () =>
-      this.shownHint() !== undefined ||
-      this.nothingFound() ||
-      this.newDevices().length > 0 ||
-      this.searching(),
-  );
+  /** The wait for the saved devices was cancelled, before anything was searched. */
+  private readonly waitCancelled = signal(false);
 
-  /** Where the search found nothing or could not search, the foot offers to search again. */
+  /** Where the search found nothing, could not search or never began, the foot offers to search. */
   public readonly offersSearch = computed(
     () =>
-      (this.nothingFound() || this.searchHint() !== undefined) &&
+      (this.nothingFound() ||
+        this.searchHint() !== undefined ||
+        (this.waitCancelled() && this.searchRunning() === undefined)) &&
       this.deviceSelection() === '',
   );
 
@@ -427,6 +433,8 @@ export class BluetoothDeviceChooserPopoverComponent
     return (
       selection === '' ||
       this.busy() !== undefined ||
+      // What can be done about this one stands in its card.
+      this.problem()?.device.id === selection ||
       this.activeRow()?.id === selection
     );
   });
@@ -464,6 +472,19 @@ export class BluetoothDeviceChooserPopoverComponent
 
   private readonly problemText =
     viewChild<ElementRef<HTMLElement>>('problemText');
+  private readonly busyText = viewChild<ElementRef<HTMLElement>>('busyText');
+  private readonly head = viewChild<
+    SheetHeadComponent,
+    ElementRef<HTMLElement>
+  >(SheetHeadComponent, { read: ElementRef });
+  private readonly radios = viewChildren<
+    IonRadio,
+    ElementRef<HTMLIonRadioElement>
+  >(IonRadio, { read: ElementRef });
+
+  private readonly end = viewChild<ElementRef<HTMLElement>>('end');
+  /** Nothing of the content lies below the foot, else a line tells it. */
+  protected readonly atEnd = isInSight(() => this.end()?.nativeElement);
 
   private readonly textScale = appTextScale();
   /**
@@ -481,8 +502,10 @@ export class BluetoothDeviceChooserPopoverComponent
   /** Ends what a device of two sensors is set up as besides the pick. */
   private pairing?: AbortController;
   private current?: { device: PickedDevice; previous?: PickedDevice };
-  /** The chooser asked the Bluetooth service to try a scale; see ngOnDestroy. */
-  private scaleTrial = false;
+  /** The scale the chooser asked the Bluetooth service to try; see ngOnDestroy. */
+  private triedScale?: string;
+  /** The scale connected before the first one was tried. */
+  private scaleBefore?: string;
   private handedOver = false;
 
   constructor() {
@@ -514,7 +537,8 @@ export class BluetoothDeviceChooserPopoverComponent
       }
       this.busy.set(undefined);
     }
-    await this.searchDevices();
+    // Opening asks for no access: what is missing is told first, with its button.
+    await this.searchDevices(() => this.access.read());
   }
 
   private async readLocationNeeded(): Promise<void> {
@@ -532,25 +556,26 @@ export class BluetoothDeviceChooserPopoverComponent
     }
   }
 
-  public research() {
+  public research(fromFoot = false) {
     this.deviceSelection.set('');
     this.foundDevices.set([]);
-    void this.searchDevices();
+    void this.searchDevices(undefined, fromFoot);
   }
 
-  /** Asks for what is missing and returns why the search cannot find devices then. */
-  private async checkAccess(): Promise<SearchBlocked | undefined> {
-    const ask = () => this.access.ask();
+  /** Asks for what is missing, if `look` does, and returns why the search cannot find devices then. */
+  private async checkAccess(
+    look = () => this.access.ask(),
+  ): Promise<SearchBlocked | undefined> {
     const problem = await (this.platform.is('ios')
-      ? this.uiAlert.withLoadingSpinner(ask)
-      : ask());
+      ? this.uiAlert.withLoadingSpinner(look)
+      : look());
     return problem && this.access.told(problem);
   }
 
   /** "Search again", or what helps where nothing can be searched. */
   public searchAgain() {
     if (!this.sentToSettings(this.searchHint())) {
-      this.research();
+      this.research(true);
     }
   }
 
@@ -596,8 +621,12 @@ export class BluetoothDeviceChooserPopoverComponent
     } else if (!blocked) {
       // Not started by the user: what is selected stays so.
       this.foundDevices.set([]);
-      await this.searchDevices();
+      await this.searchDevices(undefined, this.footFocused());
     }
+  }
+
+  private footFocused(): boolean {
+    return !!document.activeElement?.closest('.chooser-research');
   }
 
   private announceChange(
@@ -656,8 +685,17 @@ export class BluetoothDeviceChooserPopoverComponent
     ],
   }));
 
-  private async searchDevices() {
-    const hint = await this.checkAccess();
+  /** `fromFoot`: the button in the foot started it, which a running search takes away. */
+  private async searchDevices(
+    look?: () => Promise<SearchProblem | undefined>,
+    fromFoot = false,
+  ) {
+    const attempt = this.attempt;
+    const hint = await this.checkAccess(look);
+    if (attempt !== this.attempt) {
+      // Closed, or a device was picked: a scan from now on would never end or disturb it.
+      return;
+    }
     this.setHint(hint);
     if (hint) {
       this.announce(hint.said);
@@ -701,6 +739,9 @@ export class BluetoothDeviceChooserPopoverComponent
           this.foundDevices.update((_devices) => [..._devices, _device]);
         },
       });
+    if (fromFoot && !this.offersSearch()) {
+      focusAfterRender(this.injector, () => this.title());
+    }
   }
 
   // Ending the subscription stops the native scan only while this search still owns it.
@@ -713,9 +754,25 @@ export class BluetoothDeviceChooserPopoverComponent
     this.stopAttempt();
     this.destroySearchSubscription();
     // A scale tried and not handed over is no longer wanted.
-    if (this.scaleTrial && !this.handedOver) {
-      this.bleManager.endScaleTrial();
+    if (this.triedScale && !this.handedOver) {
+      if (this.addScale()) {
+        this.leaveAdded(this.triedScale);
+      } else {
+        this.bleManager.endScaleTrial();
+      }
     }
+  }
+
+  /** The scale tried is not kept: the one from before is connected again. */
+  private leaveAdded(id: string) {
+    leaveTriedScale(
+      this.bleManager,
+      this.settings(),
+      id,
+      this.scaleBefore,
+    ).catch((error: unknown) =>
+      this.uiLog.error('The scale tried could not be left', error),
+    );
   }
 
   public async close() {
@@ -790,9 +847,26 @@ export class BluetoothDeviceChooserPopoverComponent
   }
 
   public cancel() {
+    if (this.busy()?.step === 'waiting-start') {
+      this.waitCancelled.set(true);
+    }
     this.stopAttempt();
     this.busy.set(undefined);
     this.problem.set(undefined);
+    // The card goes with its button: on to the device it was about.
+    focusAfterRender(this.injector, () => this.chosenRadio() ?? this.title());
+  }
+
+  private chosenRadio(): HTMLElement | undefined {
+    const selection = this.deviceSelection();
+    return this.radios().find(
+      ({ nativeElement: radio }) =>
+        selection !== '' && radio.value === selection,
+    )?.nativeElement;
+  }
+
+  private title(): HTMLElement | null | undefined {
+    return this.head()?.nativeElement.querySelector('h1');
   }
 
   private picked(id: string): PickedDevice | undefined {
@@ -839,6 +913,10 @@ export class BluetoothDeviceChooserPopoverComponent
 
   private setBusy(step: ChooserStep, device: PickedDevice | undefined) {
     const title = device ? named(device) : '';
+    if (device && !this.busy()) {
+      // The button that started it is locked or gone with its card.
+      focusAfterRender(this.injector, () => this.busyText()?.nativeElement);
+    }
     this.busy.set({ step, title });
     this.announce(STEP_KEYS[step], { name: title });
   }
@@ -935,7 +1013,10 @@ export class BluetoothDeviceChooserPopoverComponent
     if (kind === BluetoothTypes.SCALE) {
       // The one scale the app holds: wanting the new one ends the reconnecting of any other.
       this.bleManager.useScale(hit.id, true);
-      this.scaleTrial = true;
+      if (!this.triedScale) {
+        this.scaleBefore = this.bleManager.getScale()?.device_id;
+      }
+      this.triedScale = hit.id;
       await this.leaveOtherScale(oldId, hit.id);
       if (stale()) {
         return;
@@ -1009,9 +1090,10 @@ export class BluetoothDeviceChooserPopoverComponent
         { ...hit, title: named(device) },
         pairing.signal,
       );
-      if (stale()) {
-        return;
-      }
+    }
+    // Closed meanwhile by a swipe or a tap beside it, there is no sheet left to close.
+    if (stale()) {
+      return;
     }
     this.busy.set(undefined);
     await this.close();
@@ -1040,15 +1122,26 @@ export class BluetoothDeviceChooserPopoverComponent
     hit: FoundDevice,
     title: string,
   ) {
+    const attempt = this.attempt;
     await this.storeConnected(kind, hit, '', {});
+    // Closed meanwhile, which left the scale again: nobody asks for its role.
+    if (attempt !== this.attempt) {
+      return;
+    }
     this.handedOver = true;
     this.busy.set(undefined);
     const added: AddedScale = { id: hit.id, type: hit.type, title };
-    await this.modalController.dismiss(
-      { dismissed: true, added },
-      undefined,
-      BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-    );
+    const handed = await this.modalController
+      .dismiss(
+        { dismissed: true, added },
+        undefined,
+        BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
+      )
+      .catch(() => false);
+    // A swipe was closing the sheet already, without the scale.
+    if (!handed) {
+      this.leaveAdded(hit.id);
+    }
   }
 
   /** A device without a device object may still be connecting natively; disconnecting by id ends that. */

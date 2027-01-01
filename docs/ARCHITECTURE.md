@@ -1564,6 +1564,14 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
+A filter brew can have a second scale for the drink, while the scale for filter weighs
+the water. The rules are there (`src/stores/settings/drink-scale-rules.ts`), but nothing
+shows or connects it yet. `drinkScaleWays()` tells which scales can do it: the one set up
+for other brews, borrowed, and the user's own one, the setting `drink_scale`. That is no
+role, and only the own one is stored: which one a brew takes stays with the brew. It stays
+on this phone like the roles, as iOS gives a scale another id on each phone: an import keeps
+it, and takes the one of the backup only where this phone has none.
+
 A Geisinger thermometer can be a pressure sensor too (`isSensorPair()`). Both kinds then
 share its one connection (`SensorConnections`, beside the service), which ends
 when the last of them leaves. The search for one kind also lists a device that is

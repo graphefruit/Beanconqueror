@@ -65,7 +65,6 @@ describe('CardLevelListComponent', () => {
     fixture = TestBed.createComponent(CardLevelListComponent<Key>);
     fixture.componentRef.setInput('sections', SECTIONS);
     fixture.componentRef.setInput('names', NAMES);
-    fixture.componentRef.setInput('compactNote', 'Kopf und dazu:');
     fixture.componentRef.setInput('idPrefix', 'level-');
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
@@ -93,22 +92,35 @@ describe('CardLevelListComponent', () => {
     ).toBe('level-standard');
   });
 
-  it('says what each view adds to the smaller one, and that a group is empty', () => {
-    const notes = [...element.querySelectorAll('.note')].map((note) =>
-      note.textContent?.trim(),
-    );
-    expect(notes).toEqual([
-      'Kopf und dazu:',
-      'Alles aus Kompakt und dazu:',
-      'Alles aus Standard und dazu:',
-    ]);
-    // The empty view shows the place of a row, edged as a slot.
+  it('shows the place of a row in an empty group', () => {
     const empty = element.querySelectorAll('.empty');
     expect(empty.length).toBe(1);
     expect(empty[0].textContent?.trim()).toBe('Noch kein Wert.');
     expect(empty[0].closest('section')?.getAttribute('aria-labelledby')).toBe(
       'level-detailed',
     );
+  });
+
+  it('opens from an empty group the sheet of the first value off the card, if there is one', async () => {
+    const opened: string[] = [];
+    fixture.componentInstance.opened.subscribe((key) => opened.push(key));
+    const empty = () => element.querySelector<HTMLElement>('.empty');
+
+    expect(empty().getAttribute('aria-label')).toBe(
+      'Noch kein Wert. Einen Wert für „Ausführlich“ auswählen',
+    );
+    empty().click();
+    expect(opened).toEqual(['e']);
+
+    fixture.componentRef.setInput(
+      'sections',
+      SECTIONS.map((section) =>
+        section.group === 'none' ? { ...section, rows: [], count: 0 } : section,
+      ),
+    );
+    await fixture.whenStable();
+    expect(element.querySelectorAll('.empty').length).toBe(2);
+    expect(element.querySelector('button.empty')).toBeNull();
   });
 
   it('offers "All one level down" for a view with a value, named with where they go', () => {

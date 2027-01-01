@@ -1,13 +1,12 @@
+<h2 class="bq-section-title" [id]="headId"><span>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</span>&ngsp;<span class="list-count">{{ count() }}</span></h2>
 <!-- One list in the order of the form; the handle drags, the sheet of a field moves it without dragging. -->
 <app-toggle-list
-  headId="brew-field-list-head"
-  idPrefix="brew-field-"
+  [headId]="headId"
+  [idPrefix]="idPrefix"
   switchLabel="PREPARATION_FIELDS_IN_FORM"
-  [title]="'PREPARATION_FORM_FIELDS' | translate"
-  [count]="count()"
   [sortable]="searched() === ''"
   [rows]="listRows()"
-  (switched)="toggle($event.key, 'manage_parameters', $event.on)"
+  (switched)="switchInForm($event.key, $event.on)"
   (moved)="move($event)"
   (opened)="open($event)"
 >
@@ -22,22 +21,3 @@
     <p class="none">{{ noHits() }}</p>
   }
 </app-toggle-list>
-
-<div class="list-head bq-rows-head" id="brew-field-list-all" role="heading" aria-level="2">
-  <span class="list-title bq-rows-head-title">{{ 'PREPARATION_FIELDS_ALL' | translate }}</span>
-</div>
-<ion-list class="bq-rows all" inset role="group" aria-labelledby="brew-field-list-all">
-  <ion-item [lines]="template() ? 'none' : 'full'">
-    <ion-toggle justify="space-between" [checked]="all().preset" (ionChange)="toggle('set_last_coffee_brew', 'manage_parameters', $event.detail.checked)">
-      {{ 'PAGE_SETTINGS_PRESET_LAST_BREW' | translate }}
-    </ion-toggle>
-  </ion-item>
-  <!-- The template repeats with its fields whenever a method has none of its own. -->
-  @if (!template()) {
-    <ion-item lines="none">
-      <ion-toggle justify="space-between" [checked]="all().repeat" (ionChange)="toggle('repeat_coffee_active', 'repeat_coffee_parameters', $event.detail.checked)">
-        {{ 'CUSTOM_REPEAT_PARAMETERS_DESCRIPTION' | translate }}
-      </ion-toggle>
-    </ion-item>
-  }
-</ion-list>

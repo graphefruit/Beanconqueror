@@ -258,7 +258,7 @@ describe('brew marks plugin', () => {
   it('takes the short forms at a large text size, a symbol without text', () => {
     expect(
       shortMarks([
-        { ...vline(5, 'First drip time'), symbol: 'drop' },
+        { ...vline(5, 'First drip'), symbol: 'drop' },
         {
           id: 'target',
           kind: 'hline',
@@ -343,10 +343,10 @@ describe('brew marks plugin', () => {
           // A usual bloom near the start: right of its line the short form
           // does not fit the plot beside the values, so it starts at the range.
           t2: 1,
-          label: 'Bloom Time / Pre-infusion',
+          label: 'Bloom / pre-infusion',
           short: 'Pre-infusion',
         },
-        { ...vline(5, 'First drip time'), symbol: 'drop', tappable: true },
+        { ...vline(5, 'First drip'), symbol: 'drop', tappable: true },
         {
           id: 'target',
           kind: 'hline',
@@ -388,7 +388,7 @@ describe('brew marks plugin', () => {
         expect(texts).toEqual(
           jasmine.arrayContaining(['Pre-infusion', 'Stop 15.0 g']),
         );
-        expect(texts).not.toContain('First drip time');
+        expect(texts).not.toContain('First drip');
         expect(texts).not.toContain('Stop at weight 15.0 g');
         // The range and the drop.
         expect(fills).toBe(2);

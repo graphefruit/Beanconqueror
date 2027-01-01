@@ -9,8 +9,6 @@ import {
 
 import { ModalController } from '@ionic/angular';
 
-import { TranslatePipe } from '@ngx-translate/core';
-
 import { SettingsEditor } from '../../../app/settings/settings-editor';
 import { CardLevelName } from '../../../interfaces/parameter/iCardLevel';
 import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
@@ -52,13 +50,12 @@ const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
 @Component({
   selector: 'app-bean-card-levels',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, CardLevelListComponent],
+  imports: [CardLevelListComponent],
   template: `
     <app-card-level-list
       idPrefix="bean-card-level-"
       [sections]="sections()"
       [names]="names()"
-      [compactNote]="'BEAN_CARD_LEVELS_COMPACT_NOTE' | translate"
       (opened)="open($event)"
       (movedAll)="actions.moveAll($event)"
       (moved)="actions.drag($event)"

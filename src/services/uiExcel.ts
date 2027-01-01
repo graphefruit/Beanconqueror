@@ -634,7 +634,8 @@ export class UIExcel {
     header.push(
       this.translate.instant('BREW_DATA_CALCULATED_EXTRACTION_YIELD'),
     );
-    header.push(this.translate.instant('BREW_CREATION_DATE'));
+    // The whole date, while the form calls its field only the time of day.
+    header.push(this.translate.instant('EXCEL.BEAN.CREATION_DATE'));
     header.push(this.translate.instant('BREW_INFORMATION_BREW_RATIO'));
     header.push(this.translate.instant('BREW_INFORMATION_BEAN_AGE'));
     header.push(this.translate.instant('ARCHIVED'));

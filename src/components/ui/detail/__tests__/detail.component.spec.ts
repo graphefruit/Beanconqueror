@@ -154,6 +154,18 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
+  it('keeps no place for marks that there are none of', async () => {
+    const fixture = TestBed.createComponent(PageHostComponent);
+    await fixture.whenStable();
+    const marks = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head .marks',
+    );
+
+    expect(getComputedStyle(marks).display).toBe('none');
+    marks.append('5');
+    expect(getComputedStyle(marks).display).toBe('flex');
+  });
+
   it('breaks a long word of a head without a picture with a hyphen, and keeps a state with its sign together', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.nativeElement as HTMLElement;

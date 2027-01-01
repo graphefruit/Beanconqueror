@@ -27,7 +27,7 @@ describe('GraphMarkButtonComponent', () => {
     locate = jasmine.createSpy('locate').and.callFake(() => box);
     pressed = [];
     fixture = TestBed.createComponent(GraphMarkButtonComponent);
-    fixture.componentRef.setInput('name', 'First drip time 0:07, change');
+    fixture.componentRef.setInput('name', 'First drip 0:07, change');
     fixture.componentRef.setInput('locate', locate);
     fixture.componentInstance.pressed.subscribe((event) => pressed.push(event));
     fixture.detectChanges();
@@ -38,9 +38,7 @@ describe('GraphMarkButtonComponent', () => {
 
   it('is a named button that lies on the tap box of its mark, also without the focus', () => {
     expect(button().type).toBe('button');
-    expect(button().getAttribute('aria-label')).toBe(
-      'First drip time 0:07, change',
-    );
+    expect(button().getAttribute('aria-label')).toBe('First drip 0:07, change');
     expect(document.activeElement).not.toBe(button());
     expect(button().style.left).toBe('30px');
     expect(button().style.top).toBe('4px');

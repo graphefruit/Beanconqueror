@@ -13,7 +13,7 @@ import {
 
 const TEXTS: Record<string, string> = {
   BREW_DATA_COFFEE_BLOOMING_TIME: 'Bloom time',
-  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
+  BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip',
   GRAPH_MARK_STOP_AT_WEIGHT: 'Stop at weight {{weight}} g',
   GRAPH_MARK_STOP_SHORT: 'Stop {{weight}} g',
   GRAPH_MARK_BLOOM_SHORT: 'Bloom',
@@ -108,7 +108,7 @@ describe('brew marks', () => {
         id: 'firstDrip',
         kind: 'vline',
         t: 7.25,
-        label: 'First drip time',
+        label: 'First drip',
         symbol: 'drop',
       },
     ]);
@@ -119,7 +119,7 @@ describe('brew marks', () => {
         id: 'firstDrip',
         kind: 'vline',
         t: 7.25,
-        label: 'First drip time',
+        label: 'First drip',
         symbol: 'drop',
         tappable: true,
       },

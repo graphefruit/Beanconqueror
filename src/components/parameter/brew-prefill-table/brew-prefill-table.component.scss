@@ -1,0 +1,253 @@
+.card {
+  margin-inline: var(--bq-gutter);
+  border: 1px solid var(--bq-card-edge);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-card);
+  box-shadow: var(--bq-shadow-card);
+}
+
+app-switch-row + app-switch-row {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+app-note-card,
+.table {
+  margin-block-start: var(--bq-space-3);
+}
+
+app-note-card {
+  p {
+    margin: 0;
+  }
+
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bq-space-3) var(--bq-space-2);
+    margin-block-start: var(--bq-space-3);
+  }
+
+  ion-button {
+    --bq-button-height: var(--bq-touch-target);
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: var(--bq-type-group);
+  }
+}
+
+// Clipped at its corners without a scroller of its own, so that the heads of the columns
+// stay in sight below the bar.
+.table {
+  overflow: clip;
+}
+
+table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+}
+
+th {
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+tbody th {
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-2)
+    calc(var(--bq-space-1) * 1.5) var(--bq-section-pad);
+  font-size: var(--bq-type-body);
+}
+
+td,
+thead th {
+  width: 104px;
+  padding: 0;
+  text-align: center;
+}
+
+thead :is(td, th) {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  border-block-end: 1px solid var(--bq-border-field);
+  background: var(--bq-surface-card);
+}
+
+thead td {
+  width: auto;
+}
+
+thead th {
+  padding: calc(var(--bq-space-1) * 2.5) calc(var(--bq-space-1) / 2);
+  font-size: var(--bq-type-label);
+  font-weight: 600;
+  hyphens: manual;
+}
+
+tbody tr + tr :is(th, td) {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+.sources {
+  th,
+  td {
+    font-size: var(--bq-type-label);
+    font-weight: 400;
+    line-height: var(--bq-leading-caption);
+    color: var(--bq-text-secondary);
+  }
+
+  th {
+    font-size: var(--bq-type-group);
+  }
+
+  td {
+    padding: calc(var(--bq-space-1) * 1.5) var(--bq-space-1);
+  }
+}
+
+button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  // Reached by the keyboard it stands clear of the heads of the columns.
+  scroll-margin-block-start: 112px;
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: -4px;
+    border-radius: var(--bq-radius-field);
+  }
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  border: var(--bq-control-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-control);
+  background: var(--bq-surface-card);
+
+  [aria-checked='true'] & {
+    border-color: var(--bq-action-primary);
+    background: var(--bq-action-primary);
+  }
+
+  ion-icon {
+    width: 18px;
+    height: 18px;
+    color: var(--bq-action-primary-contrast);
+  }
+}
+
+.fixed {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+}
+
+.short {
+  display: none;
+}
+
+// The columns are as narrow as a box needs; their heads are shortened for the eye only.
+@media (max-width: 374px) {
+  td,
+  thead th {
+    width: 60px;
+  }
+
+  .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .sources td {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li + li {
+  border-block-start: 1px solid var(--bq-border-subtle);
+}
+
+.field {
+  margin: 0;
+  padding: var(--bq-space-3) var(--bq-section-pad) 0;
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
+
+  &.quiet {
+    font-weight: 400;
+    color: var(--bq-text-secondary);
+  }
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-3);
+  min-height: 48px;
+  padding-inline: var(--bq-section-pad);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+
+  > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  > span:last-child {
+    text-align: end;
+  }
+
+  // The box ends where the switches above end.
+  button,
+  .fixed {
+    flex: none;
+    justify-items: end;
+    width: 64px;
+  }
+}
+
+// Room for each word of a head and for "from the template" in one line.
+@media (min-width: 900px) {
+  td,
+  thead th {
+    width: 200px;
+  }
+}

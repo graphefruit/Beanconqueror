@@ -302,4 +302,21 @@ describe('AppComponent with two scales', () => {
       [ScaleType.LUNAR, E],
     ]);
   });
+
+  it('never connects the second scale for the drink on start or resume', () => {
+    const settings = twoScales();
+    settings.known_bluetooth_devices.push({
+      ...settings.known_bluetooth_devices[0],
+      id: 'AA:BB:CC:DD:EE:10',
+    });
+    settings.drink_scale = { id: 'AA:BB:CC:DD:EE:10' };
+    const { component, calls } = app(settings);
+
+    component.__connectSmartScale(true);
+    component.bleManager.useScale(E);
+    component.__pauseScale();
+    component.__resumeScale();
+
+    expect(calls.map((call) => call.id)).toEqual([F, E]);
+  });
 });

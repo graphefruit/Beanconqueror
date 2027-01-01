@@ -92,7 +92,7 @@ describe('the fields in the form of a brew', () => {
       'Grind Time',
       'Beverage quantity',
       'Brew time',
-      'Bloom Time / Pre-infusion',
+      'Bloom / pre-infusion',
       'Total dissolved solids %',
       'Temperature Time',
     ]) {
@@ -183,7 +183,7 @@ describe('the fields in the form of a brew', () => {
       typeKeys(text);
     };
 
-    type('Total dissolved solids (TDS)', '1,3');
+    type('TDS', '1,3');
     type('Beverage quantity', '240');
     // With that both are there which the yield is worked out of.
     type('Notes', 'sweet');

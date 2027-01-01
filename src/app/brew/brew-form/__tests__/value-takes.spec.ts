@@ -297,7 +297,7 @@ describe('what the refractometer reads', () => {
     expect(tds().isReading).toBeUndefined();
     expect(said.calls.allArgs()).toEqual([
       ['Refractometer is reading'],
-      ['Total dissolved solids (TDS): 1,38 percent'],
+      ['TDS: 1,38 percent'],
     ]);
     // It stands where somebody looks, so no message has to tell of it.
     expect(form.messages.texts).toEqual([]);
