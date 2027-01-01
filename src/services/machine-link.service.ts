@@ -1,7 +1,5 @@
 import { inject, Injectable } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
-
 import { Observable } from 'rxjs';
 
 import { BluetoothTypes } from '../classes/devices';
@@ -49,9 +47,6 @@ export interface FoundMachine {
   readonly name: string;
 }
 
-/** Why the Bluetooth search cannot find anything. */
-export type SearchProblem = 'permission' | 'bluetooth-off';
-
 const TIMED_OUT = Symbol('timed out');
 
 /**
@@ -65,7 +60,6 @@ const TIMED_OUT = Symbol('timed out');
 export class MachineLink {
   private readonly helper = inject(UIPreparationHelper);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
-  private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
   private readonly network = inject(LocalNetworkAccess);
 
@@ -289,30 +283,6 @@ export class MachineLink {
       }
     });
     return count;
-  }
-
-  /** What keeps the Bluetooth search from finding a machine; asks for the permissions first. */
-  public async searchProblem(): Promise<SearchProblem | undefined> {
-    try {
-      if (this.platform.is('ios')) {
-        await this.bluetooth.enableIOSBluetooth();
-      }
-      const location =
-        (await this.bluetooth.hasLocationPermission()) ||
-        (await this.bluetooth.requestLocationPermissions());
-      const bluetooth =
-        (await this.bluetooth.hasBluetoothPermission()) ||
-        (await this.bluetooth.requestBluetoothPermissions());
-      if (!location || !bluetooth) {
-        return 'permission';
-      }
-      return (await this.bluetooth.isBleEnabled())
-        ? undefined
-        : 'bluetooth-off';
-    } catch (error) {
-      this.uiLog.error('Machine - Bluetooth check failed', error);
-      return 'bluetooth-off';
-    }
   }
 
   /** The machines the Bluetooth search finds; completes when it ends. */

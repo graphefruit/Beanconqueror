@@ -71,6 +71,11 @@ export interface BluetoothPermissions {
   location: boolean;
   /** BLUETOOTH and BLUETOOTH_ADMIN up to Android 11, BLUETOOTH_SCAN and BLUETOOTH_CONNECT later. */
   bluetooth: boolean;
+  /**
+   * Whether Android still shows a question for what is missing; older versions
+   * of the plugin do not tell.
+   */
+  askable?: boolean;
 }
 
 export interface BCAndroidNativeCalls {

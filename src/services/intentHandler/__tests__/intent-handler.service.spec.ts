@@ -100,7 +100,6 @@ describe('IntentHandlerService', () => {
     uiAlert = jasmine.createSpyObj('UIAlert', [
       'showLoadingSpinner',
       'hideLoadingSpinner',
-      'setLoadingSpinnerMessage',
       'showMessage',
       'showConfirm',
       'isLoadingSpinnerShown',

@@ -1494,6 +1494,12 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The card of what is waited for dims what lies behind it, too, or the form
+  // below it looks as if it still took taps.
+  ion-modal.modal-default.show-modal ~ ion-modal.loading-modal.modal-default {
+    --backdrop-opacity: var(--ion-backdrop-opacity);
+  }
+
   // The search for Bluetooth devices keeps one size on a tablet, 600 by 660,
   // so the cards do not move while devices are found.
   &.bq-tablet ion-modal.bq-sheet.bq-device-chooser:not(.modal-sheet) {

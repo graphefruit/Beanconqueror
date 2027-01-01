@@ -181,6 +181,17 @@ describe('CoffeeBluetoothDevicesService Android permissions', () => {
     });
   }
 
+  it('takes a missing permission for askable unless the plugin says no', async () => {
+    // Older versions of the plugin do not tell.
+    expect(await service.permissionAskable()).toBeTrue();
+
+    granted.askable = true;
+    expect(await service.permissionAskable()).toBeTrue();
+
+    granted.askable = false;
+    expect(await service.permissionAskable()).toBeFalse();
+  });
+
   it('asks for Bluetooth and reports the answer', async () => {
     native.requestBluetoothPermissions.and.resolveTo({
       location: false,

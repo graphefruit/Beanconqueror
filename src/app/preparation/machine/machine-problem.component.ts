@@ -15,7 +15,7 @@ import { warningOutline } from 'ionicons/icons';
 /**
  * What went wrong while connecting a machine, in a card that a screen reader
  * reads at once (role alert): a heading, a sentence or a list of things to
- * check, and at most one button. The heading takes the focus when it shows.
+ * check, and a button, with a quiet one beside it where a second way may help. The heading takes the focus when it shows.
  */
 @Component({
   selector: 'app-machine-problem',
@@ -38,9 +38,16 @@ import { warningOutline } from 'ionicons/icons';
         </ul>
       }
       @if (action()) {
-        <button type="button" class="m-outline" (click)="act.emit()">
-          {{ action() }}
-        </button>
+        <div class="actions">
+          <button type="button" class="m-outline" (click)="act.emit()">
+            {{ action() }}
+          </button>
+          @if (second()) {
+            <button type="button" class="m-text" (click)="actSecond.emit()">
+              {{ second() }}
+            </button>
+          }
+        </div>
       }
     </div>
   `,
@@ -51,6 +58,8 @@ export class MachineProblemComponent {
   public readonly items = input<readonly string[]>([]);
   public readonly action = input('');
   public readonly act = output();
+  public readonly second = input('');
+  public readonly actSecond = output();
 
   private readonly heading =
     viewChild.required<ElementRef<HTMLElement>>('heading');

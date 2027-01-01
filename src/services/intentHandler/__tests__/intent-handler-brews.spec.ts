@@ -118,7 +118,7 @@ function validEnvelope(
 const ALERTS = [
   'showLoadingSpinner',
   'hideLoadingSpinner',
-  'setLoadingSpinnerMessage',
+  'setLoadingProgress',
   'showMessage',
   'showConfirm',
   'isLoadingSpinnerShown',
@@ -161,8 +161,14 @@ describe('IntentHandlerService, brews of another app', () => {
       'getCurrentLang',
     ]);
     translate.getCurrentLang.and.returnValue('en');
-    translate.instant.and.callFake((key: string, params?: object) =>
-      params ? `${key} ${JSON.stringify(params)}` : key,
+    translate.instant.and.callFake(
+      (key: string, params?: Record<string, unknown>) => {
+        if (key === 'BREW_IMPORT_BATCH_PROGRESS') {
+          const { current, total } = params as Record<string, string>;
+          return `Importing ${current} of ${total}`;
+        }
+        return params ? `${key} ${JSON.stringify(params)}` : key;
+      },
     );
     files = jasmine.createSpyObj<UIFileHelper>('UIFileHelper', [
       'replaceInternalFileFromText',
@@ -542,9 +548,11 @@ describe('IntentHandlerService, brews of another app', () => {
         ['Two', 'Second coffee'],
       ]);
       expect(uiAlert.showLoadingSpinner).toHaveBeenCalledTimes(1);
-      expect(uiAlert.setLoadingSpinnerMessage.calls.allArgs()).toEqual([
-        ['BREW_IMPORT_BATCH_PROGRESS {"current":1,"total":2}'],
-        ['BREW_IMPORT_BATCH_PROGRESS {"current":2,"total":2}'],
+      // The one that is on its way is not done yet.
+      const figure = (number: string) => ({ number, unit: '' });
+      expect(uiAlert.setLoadingProgress.calls.allArgs()).toEqual([
+        [['Importing ', figure('1'), ' of ', figure('2')], 0, 2],
+        [['Importing ', figure('2'), ' of ', figure('2')], 1, 2],
       ]);
       expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
       expect(messages()).toEqual([resultOf(2, 2)]);

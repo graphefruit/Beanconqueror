@@ -6,6 +6,7 @@ import { RefractometerDevice } from '../../classes/devices/refractometerBluetoot
 import { TemperatureDevice } from '../../classes/devices/temperatureBluetoothDevice';
 import { BluetoothTypes } from '../../classes/devices/types';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
+import { SearchProblem } from '../settings/search-blocked-rules';
 
 /** How the search for the scale of the brew went; the last two say why it could not search. */
 export type ScaleSearchState =
@@ -14,6 +15,24 @@ export type ScaleSearchState =
 export interface ScaleSearch {
   readonly id: string;
   readonly state: ScaleSearchState;
+  /** With `permission`: whether Android still shows a question for it. */
+  readonly askable?: boolean;
+}
+
+/** The search for the scale `id` that `problem` keeps from running. */
+export function blockedSearch(
+  id: string,
+  { reason, ...rest }: SearchProblem,
+): ScaleSearch {
+  return { id, state: reason, ...rest };
+}
+
+/** What keeps the search from running; none while it runs or has ended. */
+export function problemOf(search: ScaleSearch): SearchProblem | undefined {
+  const { state, askable } = search;
+  return state === 'bluetooth-off' || state === 'permission'
+    ? { reason: state, askable }
+    : undefined;
 }
 
 /**

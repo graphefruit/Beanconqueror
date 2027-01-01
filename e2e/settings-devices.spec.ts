@@ -84,7 +84,7 @@ async function searchFindsNothing(page: Page): Promise<void> {
   ).toBeVisible();
   const chooser = page.locator('app-bluetooth-device-chooser-popover');
   await expect(
-    chooser.getByText('Bluetooth is off.', { exact: true }),
+    chooser.getByText('Bluetooth is off', { exact: true }),
   ).toBeVisible();
   await expect(chooser.getByText('Searching …')).toHaveCount(0);
   // Searching again takes the place of the locked Connect.
@@ -105,6 +105,8 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
 test('the devices group lists the devices by kind and opens a page per device', async ({
   page,
 }) => {
+  // Five pages and two checks with axe, which take 5 s each on a busy runner.
+  test.slow();
   await page.setViewportSize({ width: 320, height: 800 });
   await startOnSettings(page, withScaleAndPressureDevice);
   await showProfileHub(page);

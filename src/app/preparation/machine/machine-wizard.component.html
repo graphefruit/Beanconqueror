@@ -110,35 +110,30 @@
             }
           </ul>
         }
-        @switch (problem()) {
-          @case ('bluetooth-off') {
-            <app-machine-problem
-              [title]="'PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TITLE' | translate"
-              [text]="'PREPARATION_MACHINE_ERROR_BLUETOOTH_OFF_TEXT' | translate"
-              [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
-              (act)="startSearch()"
-            />
-          }
-          @case ('permission') {
-            <app-machine-problem
-              [title]="'PREPARATION_MACHINE_ERROR_PERMISSION_TITLE' | translate"
-              [text]="'PREPARATION_MACHINE_ERROR_PERMISSION_TEXT' | translate"
-              [action]="'PREPARATION_MACHINE_ALLOW_ACCESS' | translate"
-              (act)="startSearch()"
-            />
-          }
-          @case ('nothing') {
-            <app-machine-problem
-              [title]="'PREPARATION_MACHINE_ERROR_NOTHING_TITLE' | translate"
-              [items]="[
-                'PREPARATION_MACHINE_ERROR_NOTHING_ON' | translate,
-                'PREPARATION_MACHINE_ERROR_NOTHING_NEAR' | translate,
-                'PREPARATION_MACHINE_ERROR_NOTHING_OTHER_APP' | translate,
-              ]"
-              [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
-              (act)="startSearch()"
-            />
-          }
+        @if (blocked(); as reason) {
+          <app-machine-problem
+            [title]="reason.title | translate"
+            [text]="reason.text | translate"
+            [action]="reason.button | translate"
+            [second]="
+              reason.settingsToo && access.settingsReachable()
+                ? ('SCAN_OPEN_SETTINGS' | translate)
+                : ''
+            "
+            (act)="act(reason)"
+            (actSecond)="access.openSettings()"
+          />
+        } @else if (nothingFound()) {
+          <app-machine-problem
+            [title]="'PREPARATION_MACHINE_ERROR_NOTHING_TITLE' | translate"
+            [items]="[
+              'PREPARATION_MACHINE_ERROR_NOTHING_ON' | translate,
+              'PREPARATION_MACHINE_ERROR_NOTHING_NEAR' | translate,
+              'PREPARATION_MACHINE_ERROR_NOTHING_OTHER_APP' | translate,
+            ]"
+            [action]="'PREPARATION_MACHINE_SEARCH_AGAIN' | translate"
+            (act)="startSearch()"
+          />
         }
       } @else if (searchable()) {
         <app-machine-wifi-search

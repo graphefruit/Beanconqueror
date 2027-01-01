@@ -88,6 +88,8 @@ export class SectionHarness<T> {
     ['dispatch'],
   );
   public platforms: string[] = [];
+  /** The user is back in the app. */
+  public readonly resume = new Subject<void>();
   public fixture: ComponentFixture<T>;
 
   public constructor(
@@ -145,7 +147,10 @@ export class SectionHarness<T> {
         { provide: ModalController, useValue: this.modalCtrl },
         {
           provide: Platform,
-          useValue: { is: (name: string) => this.platforms.includes(name) },
+          useValue: {
+            is: (name: string) => this.platforms.includes(name),
+            resume: this.resume,
+          },
         },
         { provide: CoffeeBluetoothDevicesService, useValue: this.bluetooth },
         { provide: EventQueueService, useValue: this.eventQueue },

@@ -82,7 +82,7 @@ test.describe('Bluetooth search', () => {
     await expect(
       page
         .locator('app-bluetooth-device-chooser-popover')
-        .getByText('Bluetooth is off.', { exact: true }),
+        .getByText('Bluetooth is off', { exact: true }),
     ).toBeVisible();
     await shot(page, 'bluetooth-search');
   });
