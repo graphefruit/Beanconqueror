@@ -77,6 +77,11 @@ p:not(.lead),
   p {
     color: var(--bq-text-primary);
   }
+
+  .note {
+    font-size: var(--bq-type-caption);
+    color: var(--bq-text-secondary);
+  }
 }
 
 .sign {

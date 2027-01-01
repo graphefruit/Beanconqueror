@@ -187,6 +187,12 @@ describe('EmptyStateComponent', () => {
     expect(texts('[role=status]')).toEqual([
       'Keine Mühle zu „Quarz“.1 Mühle im Archiv passt.',
     ]);
+    const look = (part: string) => {
+      const { fontSize, color } = getComputedStyle(find(part));
+      return [fontSize, color];
+    };
+    expect(look('.note')).toEqual(['14px', 'rgb(74, 56, 44)']);
+    expect(look('p:not(.note)')).toEqual(['16px', 'rgb(33, 25, 20)']);
     expect(find('h2')).toBeNull();
     expect(find('app-thumb')).toBeNull();
     expect(find('ion-button')).toBeNull();

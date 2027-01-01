@@ -781,7 +781,13 @@ describe('BeansPage', () => {
     await page().openFilter();
     entries.set([]);
 
+    await fixture.whenStable();
+
     expect(page().empty()?.text).toBe('BEAN_LIST_EMPTY');
+    // No chips nor "0 of 0 beans" above it: search and filter button are gone as well.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-active-chips'),
+    ).toBeNull();
     await page().emptyAction();
     expect(helper.openBeanForm.calls.count()).toBe(1);
     expect(page().filters()).toBe(1);

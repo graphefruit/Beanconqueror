@@ -30,7 +30,7 @@
   <ng-container [ngTemplateOutlet]="listHead" />
   @let shown = rows().rows;
   <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
-    @if (narrowed()) {
+    @if (narrowed() && searchable()) {
       <app-active-chips [chips]="chips()" [status]="status()" [resetElsewhere]="emptyResetsFilters()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
     }
     @if (empty(); as empty) {
