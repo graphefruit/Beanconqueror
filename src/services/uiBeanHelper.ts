@@ -118,7 +118,7 @@ export class UIBeanHelper {
         QR_TRACKING.ACTIONS.SCAN_SUCCESSFULLY,
       );
       this.uiToast.showInfoToast('QR.BEAN_SUCCESSFULLY_SCANNED');
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('WAIT.BEAN');
       const newMapper = new BeanMapper();
       const bean: Bean = await newMapper.mapServerToClientBean(_scannedQRBean);
       await this.uiAlert.hideLoadingSpinner();

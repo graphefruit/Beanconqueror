@@ -1,3 +1,5 @@
+import { isEqual, isMatch } from 'lodash';
+
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { AppText } from '../../interfaces/i18n/appText';
@@ -694,6 +696,15 @@ export function ownFieldsOf(preparation: DeepReadonly<OwnFields>): OwnFields {
     ...fields,
     card_view: preparation.card_view ?? {},
   }) as OwnFields;
+}
+
+/** Whether `stored` has each of the fields in `own` as it is there; it may have more. */
+export function sameOwnFields(
+  own: DeepReadonly<OwnFields>,
+  stored: DeepReadonly<OwnFields>,
+): boolean {
+  const [one, other] = [ownFieldsOf(own), ownFieldsOf(stored)];
+  return isMatch(other, one) && isEqual(one.card_view, other.card_view);
 }
 
 /**
