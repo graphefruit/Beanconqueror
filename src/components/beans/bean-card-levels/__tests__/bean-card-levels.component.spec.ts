@@ -193,6 +193,8 @@ describe('BeanCardLevelsComponent', () => {
   });
 
   it('marks the values with a fixed place, without a handle', async () => {
+    // Beside the roast one more that can move.
+    settings.set(onCard([...SIX, 'cost']));
     const { element } = await render();
 
     expect(shown(element, 'roaster')).toBe(
@@ -236,10 +238,7 @@ describe('BeanCardLevelsComponent', () => {
     );
     const { element } = await render();
 
-    expect(heads(element)[1]).toBe('Standard 9 von 6 · voll');
-    expect(words(element.querySelector('.over'))).toContain(
-      'Hier stehen 9 Werte, Platz ist für 6.',
-    );
+    expect(heads(element)[1]).toBe('Standard 9 Werte, Platz für 6');
     expect(change).not.toHaveBeenCalled();
   });
 

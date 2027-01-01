@@ -127,7 +127,7 @@ describe('settings rules', () => {
         ...cardLevelSections(brewCardSource(created, false)),
         ...cardLevelSections(brewCardSource(created, true)),
         ...cardLevelSections(beanCardSource(created)),
-      ].filter((section) => section.over);
+      ].filter(({ count, max }) => count > (max ?? count));
       expect(over).toEqual([]);
     });
 

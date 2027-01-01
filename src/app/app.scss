@@ -1233,11 +1233,11 @@ $bq-focus-double-ring:
   }
 
   // A screen title takes focus after navigation so screen readers read it;
-  // it cannot be operated and gets no ring. Nor do the texts of an alert
-  // (OverlayStackA11yService).
+  // it cannot be operated and gets no ring. Nor do an alert, on which Ionic
+  // puts the focus as it opens, and its texts (OverlayStackA11yService).
   [role='heading'][tabindex='-1']:focus,
   h1[tabindex='-1']:focus,
-  ion-alert :is(.alert-title, .alert-sub-title, .alert-message):focus {
+  ion-alert :is(div, h2, h3):focus {
     outline: none;
   }
 

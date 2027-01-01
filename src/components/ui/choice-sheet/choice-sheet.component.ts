@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   Type,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -21,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { openAtChosen } from '../sheet/open-at-chosen';
 import { closeSheet, openSheet } from '../sheet/open-sheet';
 
 /**
@@ -242,6 +245,14 @@ export class ChoiceSheetComponent<T> {
   protected readonly linkRole = LINK_ROLE;
   protected readonly sections = computed(() => sectioned(this.options()));
   protected readonly headIds = `choice-sheet-${++sheets}-head-`;
+
+  private readonly content = viewChild(IonContent, {
+    read: ElementRef<HTMLIonContentElement>,
+  });
+
+  public constructor() {
+    openAtChosen(this.content, () => this.value());
+  }
 
   protected choose(event: RadioGroupCustomEvent<T>): void {
     if (chosenByPointer(event)) {

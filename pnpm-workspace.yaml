@@ -26,6 +26,9 @@ patchedDependencies:
   '@angular/build@22.3.0': patches/@angular__build@22.3.0.patch
   # Settles the speech calls cut off by stop() on Android, as iOS does.
   '@capacitor-community/text-to-speech@8.0.2': patches/@capacitor-community__text-to-speech@8.0.2.patch
+  # Leaves out Cordova's SystemBarPlugin: on every resume it painted the system bars anew, dark signs
+  # on the dark head and the navigation bar in a colour of its own.
+  '@capacitor/android@9.1.0': patches/@capacitor__android@9.1.0.patch
   # Leaves out the location button, which the app does not use: its runtime watched every change of
   # the page and, on Android, put a layer beside the web view at every start.
   '@capacitor/geolocation@9.0.0': patches/@capacitor__geolocation@9.0.0.patch

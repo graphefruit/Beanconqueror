@@ -6,6 +6,7 @@ import { ItemReorderEventDetail } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
+import { applyAndroidTextZoom } from '../../../../classes/angular/text-scale';
 import { CardLevelSection } from '../../../../interfaces/parameter/iCardLevel';
 import {
   CardLevelListComponent,
@@ -51,6 +52,8 @@ const NAMES = new Map<Key, CardLevelName>([
 describe('CardLevelListComponent', () => {
   let fixture: ComponentFixture<CardLevelListComponent<Key>>;
   let element: HTMLElement;
+
+  afterEach(() => applyAndroidTextZoom(document, 100));
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -123,6 +126,53 @@ describe('CardLevelListComponent', () => {
     expect(moved).toEqual(['standard']);
   });
 
+  it('ends "All one level down" at the edge of the card, beside its heading and below it, and starts with the heading at large text', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-gutter', '16px');
+    root.setProperty('--bq-group-before', '26px');
+    root.setProperty('--bq-space-2', '8px');
+    const head = element.querySelector<HTMLElement>('.head');
+    const button = head.querySelector<HTMLElement>('.down');
+    const frames = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await fixture.whenStable();
+    };
+    /** How far the words of the button are off the edges of the card. */
+    const words = () => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      const card = head.getBoundingClientRect();
+      return {
+        start: text.left - (card.left + 16),
+        end: card.right - 16 - text.right,
+        below:
+          button.getBoundingClientRect().top >=
+          head.querySelector('h2').getBoundingClientRect().bottom - 1,
+      };
+    };
+
+    for (const [width, below] of [
+      ['600px', false],
+      ['260px', true],
+    ] as const) {
+      element.style.width = width;
+      await frames();
+      expect(words().below).toBe(below);
+      expect(Math.abs(words().end)).toBeLessThan(1);
+    }
+
+    applyAndroidTextZoom(document, 200);
+    await frames();
+    expect(words().below).toBeTrue();
+    expect(Math.abs(words().start)).toBeLessThan(1);
+    root.removeProperty('--bq-gutter');
+    root.removeProperty('--bq-group-before');
+    root.removeProperty('--bq-space-2');
+  });
+
   it('offers "Add all" off the card while a value is there, also one out of the form', async () => {
     const button = () =>
       element.querySelector<HTMLElement>(
@@ -190,11 +240,6 @@ describe('CardLevelListComponent', () => {
     expect(opened).toEqual(['b']);
   });
 
-  it('gives a value with a fixed place no handle', () => {
-    expect(element.querySelector('#level-a ion-reorder')).not.toBeNull();
-    expect(element.querySelector('#level-c ion-reorder')).toBeNull();
-  });
-
   it('reports a drag as places among the values that can move', () => {
     const moved: CardLevelMove<Key>[] = [];
     fixture.componentInstance.moved.subscribe((move) => moved.push(move));
@@ -224,30 +269,48 @@ describe('CardLevelListComponent', () => {
     expect(document.activeElement?.id).toBe('level-detailed');
   });
 
-  it('says how many values a view holds over its limit and what the card shows', async () => {
+  it('says how many values a view over its limit has and for how many it has room', async () => {
     fixture.componentRef.setInput('sections', [
-      {
-        ...SECTIONS[1],
-        count: 8,
-        max: 6,
-        full: true,
-        over: {
-          key: 'CARD_LEVEL_OVER_HIDDEN_STANDARD',
-          params: { count: 8, max: 6, shown: 8, hidden: 2 },
-        },
-      },
+      { ...SECTIONS[1], count: 6, max: 6, full: true },
+      { ...SECTIONS[1], group: 'compact', count: 8, max: 6, full: true },
     ]);
     await fixture.whenStable();
-    expect(element.querySelector('.over')?.textContent?.trim()).toBe(
-      'Hier stehen 8 Werte, Platz ist für 6. Sie sind aus der Zeit vor der ' +
-        'Grenze und bleiben alle erhalten. Geschlossen zeigt die Karte 8 Werte ' +
-        'aus Kompakt und Standard zusammen, der Rest (2) erscheint aufgeklappt ' +
-        'oder in den Details. Neue Werte kommen erst hinzu, wenn hier weniger ' +
-        'als 6 stehen.',
-    );
-    expect(heads()[0]).toEqual([
-      'Standard 8 von 6 · voll',
-      'Standard, 8 von 6 Werten, voll',
+    expect(heads()).toEqual([
+      ['Standard 6 von 6 · voll', 'Standard, 6 von 6 Werten, voll'],
+      ['Kompakt 8 Werte, Platz für 6', 'Kompakt, 8 Werte, Platz für 6'],
+    ]);
+    expect(element.querySelector('.over')).toBeNull();
+  });
+
+  it('gives the handle a full target', () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    const { width, height } = element
+      .querySelector('#level-a ion-reorder')
+      .getBoundingClientRect();
+    expect(width).toBeCloseTo(44, 0);
+    expect(height).toBeCloseTo(44, 0);
+    root.removeProperty('--bq-touch-target');
+  });
+
+  it('gives only values that can change places a handle, the others an arrow', async () => {
+    const handle = (key: Key) =>
+      element.querySelector(`#level-${key} ion-reorder`) !== null;
+    const arrow = (key: Key) =>
+      element.querySelector(`#level-${key} ion-icon.opens`) !== null;
+    const drawn = () =>
+      (['a', 'b', 'c', 'd', 'e'] as const).map((key) => [
+        key,
+        handle(key),
+        arrow(key),
+      ]);
+    // c has a fixed place, d is alone beside it, e is not on the card.
+    expect(drawn()).toEqual([
+      ['a', true, false],
+      ['b', true, false],
+      ['c', false, true],
+      ['d', false, true],
+      ['e', false, true],
     ]);
   });
 });
