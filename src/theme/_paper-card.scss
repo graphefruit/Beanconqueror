@@ -64,6 +64,16 @@
     --inner-border-width: 0;
   }
 
+  // Ionic takes the line from the last row of every parent, also where rows that another
+  // component brings along follow.
+  &.list-inset {
+    > ion-item:last-of-type:has(~ :not(ion-item) > ion-item),
+    > :not(ion-item):has(~ ion-item, ~ :not(ion-item) > ion-item)
+      > ion-item:last-of-type {
+      --border-width: 0 0 1px;
+    }
+  }
+
   > ion-item:last-child,
   > :last-child > ion-item:last-child {
     --border-width: 0;

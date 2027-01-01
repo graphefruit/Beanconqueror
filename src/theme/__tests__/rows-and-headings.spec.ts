@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideIonicAngular } from '@ionic/angular';
 import { defineCustomElement as defineButton } from '@ionic/core/components/ion-button.js';
 import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
+import { defineCustomElement as defineList } from '@ionic/core/components/ion-list.js';
 import { defineCustomElement as defineRange } from '@ionic/core/components/ion-range.js';
 import { defineCustomElement as defineSegmentButton } from '@ionic/core/components/ion-segment-button.js';
 import { defineCustomElement as defineSegment } from '@ionic/core/components/ion-segment.js';
@@ -151,6 +152,18 @@ describe('a card of rows and the heading above it', () => {
         '1px',
       );
       expect(widths).toEqual(['0 0 1px', '0']);
+    });
+
+    it('draws a line below the last row of its own before rows that components bring along, none at the end', async () => {
+      defineList();
+      const row = '<ion-item></ion-item>';
+      const host = await show(
+        `<div class="bq-page"><section class="bq-section-card"><ion-list class="bq-rows" inset>${row}${row}<app-rating-scale>${row}${row}</app-rating-scale><app-device-reset>${row}${row}</app-device-reset></ion-list></section></div>`,
+      );
+      const widths = [...host.querySelectorAll('ion-item')].map((item) =>
+        getComputedStyle(item).getPropertyValue('--border-width').trim(),
+      );
+      expect(widths).toEqual([...Array<string>(5).fill('0 0 1px'), '0']);
     });
 
     /** A card as wide as on the smallest phone, in a row of 256 at large text. */
