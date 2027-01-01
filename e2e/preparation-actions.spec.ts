@@ -330,9 +330,9 @@ test('"Show brews" lists the brews of the method, newest first', async ({
 test('a machine is connected in a wizard and stored only at Done', async ({
   page,
 }) => {
-  // The machine answers its status, as a Gaggiuino in the same Wi-Fi does.
+  // The machine answers its status and its last shot, as a Gaggiuino in the same Wi-Fi does.
   await page.route('http://192.168.1.20/**', (route) =>
-    route.fulfill({ status: 200, json: {} }),
+    route.fulfill({ status: 200, json: [{ lastShotId: '12' }] }),
   );
   await startWithPreparations(page);
   const [before] =
@@ -364,6 +364,7 @@ test('a machine is connected in a wizard and stored only at Done', async ({
     .fill(' 192.168.1.20/ ');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(page.getByText('Gaggiuino connected')).toBeVisible();
+  await expect(page.getByText('readable', { exact: true })).toBeVisible();
   // Nothing is stored before Done.
   expect(
     (

@@ -39,6 +39,7 @@ const CLASS_ORDER: BrewOrderField[] = [
   'coffee_type',
   'coffee_concentration',
   'brew_quantity',
+  'target_weight',
   'brew_beverage_quantity',
   'tds',
   'rating',
@@ -72,6 +73,7 @@ const FORM_ORDER: BrewOrderField[] = [
   'coffee_blooming_time',
   'coffee_first_drip_time',
   'brew_quantity',
+  'target_weight',
   'coffee_type',
   'coffee_concentration',
   'rating',
@@ -99,6 +101,7 @@ const NEW_INSTALL_ORDER: BrewOrderField[] = [
   'pressure_profile',
   'grind_weight',
   'brew_quantity',
+  'target_weight',
   'brew_temperature',
   'water',
   'vessel',
@@ -308,7 +311,7 @@ describe('brew field order rules', () => {
         order.flatMap((key) =>
           key === 'mill_speed' ? ['mill_speed', 'mill_feed'] : [key],
         );
-      const withoutFeed = (order: readonly string[]) =>
+      const withoutFeed = <T extends string>(order: readonly T[]) =>
         order.filter((key) => key !== 'mill_feed');
       /** As stored: the class of today knows the field. */
       const storedBefore = () => {
@@ -371,6 +374,34 @@ describe('brew field order rules', () => {
       });
     });
 
+    describe('an order stored before the target was a field', () => {
+      const without = (order: readonly BrewOrderField[]) =>
+        order.filter((key) => key !== 'target_weight');
+      const withTarget = (order: readonly string[]) =>
+        order.flatMap((key) =>
+          key === 'brew_quantity' ? ['brew_quantity', 'target_weight'] : [key],
+        );
+
+      it('puts it behind the water, in parts and in a flat list, wherever that was moved', () => {
+        for (const to of [0, 9, 20]) {
+          const fields = without(NEW_INSTALL_ORDER);
+          const list = movedBrewFields(
+            fields,
+            fields.indexOf('brew_quantity'),
+            to,
+          );
+          const order = { ...writtenBrewOrder(list), fields: list };
+          delete order.after['target_weight'];
+
+          expect<string[]>(readBrewFieldOrder(order)).toEqual(withTarget(list));
+          const parts = readBrewFieldOrder({ ...order, fields: undefined });
+          expect(parts.indexOf('target_weight')).toBe(
+            parts.indexOf('brew_quantity') + 1,
+          );
+        }
+      });
+    });
+
     it('keeps the order of a backup that went through 8.x after sorting', () => {
       const settings = new Settings();
       Object.assign(settings.brew_order, writtenBrewOrder(NEW_INSTALL_ORDER));
@@ -383,7 +414,7 @@ describe('brew field order rules', () => {
       Object.assign(in8x.brew_order, exported.SETTINGS[0].brew_order);
       in8x.brew_order.after = movedIn8x(
         in8x.brew_order.after,
-        8,
+        9,
         0,
       ) as OrderBrewParameter['after'];
       const reexported = JSON.parse(JSON.stringify({ SETTINGS: [in8x] }));
@@ -420,6 +451,7 @@ describe('brew field order rules', () => {
         'brew_temperature_time',
         'attachments',
         'brew_quantity',
+        'target_weight',
         'coffee_type',
         'coffee_concentration',
         'brew_beverage_quantity',
@@ -524,15 +556,16 @@ describe('brew field order rules', () => {
       );
     });
 
-    it('keeps the bean feed behind the speed while it is not listed, whatever moves', () => {
+    it('keeps bean feed and target behind speed and water while they are not listed, whatever moves', () => {
       const listed: readonly BrewOrderField[] = NEW_INSTALL_ORDER.filter(
-        (key) => key !== 'mill_feed',
+        (key) => key !== 'mill_feed' && key !== 'target_weight',
       );
       const moves: [BrewOrderField, number][] = [
         ['note', 0],
         ['bean_type', listed.length - 1],
         ['mill_speed', 0],
         ['mill_speed', listed.length - 1],
+        ['brew_quantity', 0],
       ];
 
       for (const [key, to] of moves) {
@@ -543,7 +576,8 @@ describe('brew field order rules', () => {
         );
 
         const fields = [...moved];
-        fields.splice(moved.indexOf('mill_speed') + 1, 0, 'mill_feed');
+        fields.splice(fields.indexOf('mill_speed') + 1, 0, 'mill_feed');
+        fields.splice(fields.indexOf('brew_quantity') + 1, 0, 'target_weight');
         expect(written.fields).withContext(`${key} to ${to}`).toEqual(fields);
         expect(readBrewFieldOrder(written)).toEqual(fields);
       }
@@ -587,14 +621,15 @@ describe('brew field order rules', () => {
       });
       expect(written.after).toEqual({
         brew_quantity: 1,
-        coffee_type: 2,
-        coffee_concentration: 3,
-        brew_beverage_quantity: 4,
-        tds: 5,
-        rating: 6,
-        note: 7,
-        set_custom_brew_time: 8,
-        attachments: 9,
+        target_weight: 2,
+        coffee_type: 3,
+        coffee_concentration: 4,
+        brew_beverage_quantity: 5,
+        tds: 6,
+        rating: 7,
+        note: 8,
+        set_custom_brew_time: 9,
+        attachments: 10,
       });
     });
 
@@ -666,7 +701,7 @@ describe('brew field order rules', () => {
       expect(topics).toEqual([
         ...Array(3).fill('bean'),
         ...Array(5).fill('grind'),
-        ...Array(9).fill('recipe'),
+        ...Array(10).fill('recipe'),
         ...Array(6).fill('measured'),
         ...Array(4).fill('rating'),
       ]);
@@ -674,7 +709,7 @@ describe('brew field order rules', () => {
 
     it('places the blocks right before the first measured field', () => {
       // After "Coffee concentration", before "Time".
-      expect(brewBlocksPlace(NEW_INSTALL_ORDER)).toBe(17);
+      expect(brewBlocksPlace(NEW_INSTALL_ORDER)).toBe(18);
       // The old default: where "While brewing" began, before the
       // temperature time; type, concentration and water follow later.
       expect(brewBlocksPlace(CLASS_ORDER)).toBe(14);

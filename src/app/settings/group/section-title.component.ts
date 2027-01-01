@@ -23,7 +23,7 @@ import { IonIcon } from '@ionic/angular';
 export const HEADING_OFFSET = new InjectionToken<number>('HEADING_OFFSET');
 
 /** The level a heading of `level` on a page of its own is shown at here. */
-function shownLevel(level: Signal<number>): Signal<number> {
+export function shownLevel(level: Signal<number>): Signal<number> {
   const offset = inject(HEADING_OFFSET, { optional: true }) ?? 0;
   return computed(() => level() + offset);
 }

@@ -13,8 +13,12 @@ type Messages = Pick<
   | 'showActionToast'
   | 'showUndoToast'
   | 'closeToast'
+  | 'closeHint'
   | 'announceUndone'
 >;
+
+/** The key of those without a button: only the last one of them stands there. */
+const HINT = 'hint';
 
 /**
  * The messages of the app in the place of UIToast: each stands at the foot of the screen until
@@ -58,14 +62,14 @@ export class ShownMessages implements Messages {
   public showInfoToast(
     ...[text, , , at]: Parameters<UIToast['showInfoToast']>
   ): Promise<void> {
-    void this.show(text, undefined, at);
+    void this.show(text, undefined, { key: HINT, ...at });
     return Promise.resolve();
   }
 
   public showNoteToast(
     ...[text, , at]: Parameters<UIToast['showNoteToast']>
   ): Promise<void> {
-    void this.show(text, undefined, at);
+    void this.show(text, undefined, { key: HINT, ...at });
     return Promise.resolve();
   }
 
@@ -91,6 +95,10 @@ export class ShownMessages implements Messages {
     this.shown
       .filter((message) => message.key === key)
       .forEach(({ close }) => close(false));
+  }
+
+  public closeHint(): void {
+    this.closeToast(HINT);
   }
 
   private show(

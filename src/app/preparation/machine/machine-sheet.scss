@@ -23,3 +23,11 @@ app-lag-card {
 :host-context(.bq-tablet) .m-foot {
   padding-inline: var(--bq-gutter);
 }
+
+// Their parts stand at the edge of the sheet, without cards.
+app-machine-address,
+app-machine-wifi-search {
+  --bq-section-pad: 0px;
+
+  margin-inline: var(--bq-gutter);
+}

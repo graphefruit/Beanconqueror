@@ -433,8 +433,10 @@ describe('BrewFieldListComponent', () => {
     await fixture.componentInstance.move({ from: 2, to: 0 });
     await fixture.whenStable();
 
-    expect(preparation.brew_order.fields.slice(0, 3)).toEqual([
+    // No list shows the target yet, which stays behind the water.
+    expect(preparation.brew_order.fields.slice(0, 4)).toEqual([
       'brew_quantity',
+      'target_weight',
       'bean_type',
       'grind_size',
     ]);
@@ -484,9 +486,10 @@ describe('BrewFieldListComponent', () => {
     await last;
     await flush();
 
-    expect(preparation.brew_order.fields.slice(0, 5)).toEqual([
+    expect(preparation.brew_order.fields.slice(0, 6)).toEqual([
       'grind_size',
       'brew_quantity',
+      'target_weight',
       'grind_weight',
       'brew_temperature',
       'bean_type',

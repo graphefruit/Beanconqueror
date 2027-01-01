@@ -112,7 +112,7 @@ describe('Preparation method', () => {
       expect('card_view' in new Preparation()).toBeFalse();
     });
 
-    it('shows and repeats the bean feed when its switches were stored before the field', () => {
+    it('shows and repeats the bean feed and takes a target over when the switches were stored before the fields', () => {
       const shown = {
         brew_time: false,
       } as IPreparation['visible_list_view_parameters'];
@@ -120,10 +120,19 @@ describe('Preparation method', () => {
         repeat_coffee_active: true,
       } as unknown as IPreparation['repeat_coffee_parameters'];
 
+      const preset = {
+        brew_time: false,
+      } as IPreparation['default_last_coffee_parameters'];
+
       const preparation = loaded({
         visible_list_view_parameters: shown,
         repeat_coffee_parameters: repeated,
+        default_last_coffee_parameters: preset,
       });
+
+      expect(
+        preparation.default_last_coffee_parameters.target_weight,
+      ).toBeTrue();
 
       // No other switch is filled in: a card would show what it never has.
       expect({ ...preparation.visible_list_view_parameters } as object).toEqual(
@@ -132,6 +141,7 @@ describe('Preparation method', () => {
       expect({ ...preparation.repeat_coffee_parameters } as object).toEqual({
         repeat_coffee_active: true,
         mill_feed: true,
+        target_weight: true,
       });
     });
 

@@ -50,7 +50,7 @@ export function brewFieldInForm(
 
 /**
  * Whether the list of the fields shows `key`. The brew form does not ask for
- * the bean feed yet, so its switch would do nothing. What the temperature time
+ * the bean feed or a target yet, so their switches would do nothing. What the temperature time
  * measures is open, so it is no field to choose; who has it keeps it, and its
  * place, until it is switched off.
  */
@@ -60,6 +60,7 @@ export function brewFieldListed(
 ): boolean {
   return (
     key !== 'mill_feed' &&
+    key !== 'target_weight' &&
     (key !== 'brew_temperature_time' || switchedOn(sets.manage_parameters, key))
   );
 }

@@ -34,8 +34,8 @@ describe('brewFieldSummary', () => {
     );
 
     expect(summary.inForm).toBe(4);
-    // Neither the bean feed nor, while it is off, the temperature time is one to choose.
-    expect(summary.total).toBe(BREW_ORDER_FIELDS.length - 2);
+    // Neither bean feed and target nor, while it is off, the temperature time is one to choose.
+    expect(summary.total).toBe(BREW_ORDER_FIELDS.length - 3);
     expect(summary.total).toBe(25);
   });
 
@@ -48,14 +48,15 @@ describe('brewFieldSummary', () => {
     expect(summary).toEqual(
       jasmine.objectContaining({
         inForm: 3,
-        total: BREW_ORDER_FIELDS.length - 1,
+        total: BREW_ORDER_FIELDS.length - 2,
       }),
     );
   });
 
-  it('has the bean feed in no list of the fields, on or off', () => {
-    for (const on of [['mill_feed'], []]) {
-      expect(brewFieldListed(sets(on), 'mill_feed')).toBeFalse();
+  it('has bean feed and target in no list of the fields, on or off', () => {
+    for (const key of ['mill_feed', 'target_weight'] as const) {
+      expect(brewFieldListed(sets([key]), key)).toBeFalse();
+      expect(brewFieldListed(sets([]), key)).toBeFalse();
     }
     expect(brewFieldListed(sets([]), 'mill_speed')).toBeTrue();
   });
@@ -111,7 +112,7 @@ describe('brewFieldSummary', () => {
     expect(summary).toEqual({
       // The method is always there.
       inForm: 2,
-      total: BREW_ORDER_FIELDS.length - 2,
+      total: BREW_ORDER_FIELDS.length - 3,
       prefilled: [],
     });
   });

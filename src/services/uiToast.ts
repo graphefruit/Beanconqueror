@@ -576,6 +576,11 @@ export class UIToast {
     void this.keyed.get(key)?.dismiss(undefined, 'cancel');
   }
 
+  /** Closes what goes by itself and has no button, where it would lie over something to be read. */
+  public closeHint(): void {
+    this.closeToast(INFO_KEY);
+  }
+
   /**
    * Says what failed and offers to try again; resolves whether "Try again"
    * was chosen.
@@ -592,13 +597,14 @@ export class UIToast {
   public async showActionToast(
     _message: string,
     _action: string,
-    at: FootMessage = {},
+    { icon, ...at }: FootMessage & { readonly icon?: string } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message) as string;
     const action = this.translate.instant(_action) as string;
     const role = await this.showAtFoot(
       {
         message,
+        icon,
         buttons: [{ text: action, role: 'action' }],
         duration: this.keysDuration(1),
         said: this.saidWith(message, action),
