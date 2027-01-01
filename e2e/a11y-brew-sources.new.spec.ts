@@ -56,7 +56,7 @@ test('another earlier brew shows what it has changed, and goes with "Undo"', asy
   await page.getByRole('radio', { name: /Dose 17 grams/ }).click();
 
   // It is done at once, and a line tells what it has changed.
-  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(title(page, 'Filled in like')).toHaveCount(0);
   await expect(dose(page)).toHaveValue('17');
   await expect(line(page)).toBeFocused();
   const changed = page.getByRole('button', { name: /: 2 new values$/ });
