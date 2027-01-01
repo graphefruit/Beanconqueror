@@ -352,6 +352,24 @@ describe('BrewInformationComponent', () => {
     expect(uiHelper.openExternalWebpage.calls.count()).toBe(0);
   });
 
+  it('renders a non-tappable chip for an address that hides its host behind a name', () => {
+    render(
+      makeBrew({
+        source: 'unknown-sender',
+        sourceName: 'Any Sender',
+        sourceUrl: 'https://known.app@other.example/',
+        schema: 1,
+      }),
+    );
+
+    const chip = (kind: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        `[data-testid="brew-imported-source-${kind}"]`,
+      );
+    expect(chip('link')).toBeNull();
+    expect(chip('chip')).not.toBeNull();
+  });
+
   it('renders a non-tappable chip for a non-string stored sourceUrl', () => {
     expect(() =>
       render(

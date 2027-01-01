@@ -8,6 +8,7 @@ import { BrewCommands } from '../../stores/brews/brew-commands';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { createMockUIAlert } from '../../test-utils/mock-services';
 import { BrewImportService } from '../brewImport/brew-import.service';
+import { HandoffQuestions } from '../brewImport/handoff-questions.service';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -153,7 +154,7 @@ describe('UIBrewStorage burrs', () => {
       ]);
       await beans.add(Object.assign(new Bean(), { name: 'Any' }));
       await methods.add(Object.assign(new Preparation(), { name: 'Any' }));
-      const { brew } = await TestBed.inject(BrewImportService).import({
+      const handoff = {
         v: 1,
         app: { name: 'Any Sender', version: '1.0' },
         brew: {
@@ -167,7 +168,14 @@ describe('UIBrewStorage burrs', () => {
           note: '',
         },
         imported: { source: 'any', sourceName: 'Any Sender', schema: 1 },
-      });
+      } as const;
+      const choose = await TestBed.inject(HandoffQuestions).ask(
+        [handoff],
+        'single',
+      );
+      const { envelopes, choices } = choose();
+      await TestBed.inject(BrewImportService).take(envelopes, choices);
+      const brew = brews.getAllEntries().at(-1);
 
       await expectNothingInstalled(brew.config.uuid);
     });

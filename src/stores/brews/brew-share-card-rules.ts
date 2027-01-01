@@ -5,8 +5,8 @@ import type { Preparation } from '../../classes/preparation/preparation';
 import { brewQuantityTypeName } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { AppText } from '../../interfaces/i18n/appText';
-import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
 import { vesselText } from '../vessels/vessel-rules';
+import { brewSource } from './brew-source-rules';
 
 /** Texts the brew only knows with the settings and the other stores. */
 export interface BrewShareTexts {
@@ -243,9 +243,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   );
   add('BREW_DATA_FLAVOR', true, texts.flavors.join(', '), true);
 
-  const imported = buildBrewImportProvenanceChip(
-    brew.customInformation?.imported,
-  );
+  const imported = brewSource(brew.customInformation?.imported);
   return {
     best: !!brew.best_brew,
     favourite: !!brew.favourite,
@@ -266,7 +264,7 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
     ),
     // The device name often carries part of a serial number; the brew card
     // still shows it, the picture others see does not.
-    imported: imported?.sourceName || undefined,
+    imported: imported?.app,
     rows,
     note: brew.note ?? '',
     noteShown: visible('note'),

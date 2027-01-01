@@ -16,6 +16,7 @@ import type {
   IHandoffMetric,
   IHandoffQuantity,
 } from '../../interfaces/brew/IHandoff';
+import { HandoffTooMuchError } from '../../stores/brews/brew-handoff-rules';
 
 export type {
   IHandoffBatch,
@@ -211,10 +212,7 @@ async function gunzip(
       inflated = await gunzipWithZipJs(bytes, cap);
     }
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.startsWith('Inflated payload exceeds')
-    ) {
+    if (error instanceof HandoffTooMuchError) {
       throw error;
     }
     throw new Error('Payload is not gzip', { cause: error });
@@ -229,7 +227,10 @@ async function gunzipWithZipJs(
   const member = gzipMember(bytes);
   // GZIP ISIZE is attacker-controlled, but zip.js rejects the entry once an inflated chunk takes the output past the size declared in the ZIP header, so a footer within the cap bounds the inflation to the cap plus one chunk.
   if (member.inflatedSize > cap) {
-    throw new Error(`Inflated payload exceeds ${cap} bytes`);
+    throw new HandoffTooMuchError(
+      `Inflated payload exceeds ${cap} bytes`,
+      'bytes',
+    );
   }
 
   // Only for WebViews without DecompressionStream: loaded when needed.
@@ -398,7 +399,10 @@ async function readCapped(
     total += value.length;
     if (total > cap) {
       await reader.cancel();
-      throw new Error(`Inflated payload exceeds ${cap} bytes`);
+      throw new HandoffTooMuchError(
+        `Inflated payload exceeds ${cap} bytes`,
+        'bytes',
+      );
     }
     chunks.push(value);
   }
@@ -464,8 +468,9 @@ function validateBatch(value: unknown): IHandoffBatch {
     throw new Error('Batch brews must not be empty');
   }
   if (batch.brews.length > MAX_BATCH_BREWS) {
-    throw new Error(
+    throw new HandoffTooMuchError(
       `Batch brews must contain at most ${MAX_BATCH_BREWS} entries`,
+      'brews',
     );
   }
 
