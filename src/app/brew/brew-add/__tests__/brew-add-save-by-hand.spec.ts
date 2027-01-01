@@ -2,6 +2,7 @@ import {
   BrewSaveHarness,
   recordedFlow,
 } from '../../../../test-utils/brew-save-harness';
+import { BrewForm } from '../../../../test-utils/brew-screen-drivers';
 import { suspendFor } from '../../../../test-utils/fake-clock';
 
 describe('A new brew saved by hand', () => {
@@ -37,7 +38,7 @@ describe('A new brew saved by hand', () => {
         'ADD_FINISH_PREPARATION_STYLE',
         'BREW_TRACKED_Roaster_Kenya',
       ],
-      toasts: ['TOAST_BREW_ADDED_SUCCESSFULLY'],
+      toasts: BrewForm.told({ isNew: true, isAsked: true }),
       messages: [],
     });
     expect(world.formClosed()).toBeTrue();
@@ -67,7 +68,9 @@ describe('A new brew saved by hand', () => {
     await world.saveInBarTwice();
 
     expect(world.db.writes('BREWS')).toBe(1);
-    expect(world.followUps().toasts).toEqual(['TOAST_BREW_ADDED_SUCCESSFULLY']);
+    expect(world.followUps().toasts).toEqual(
+      BrewForm.told({ isNew: true, isAsked: true }),
+    );
   });
 
   it('is told to nobody while it could not be stored, and to all once it is', async () => {
@@ -98,7 +101,9 @@ describe('A new brew saved by hand', () => {
 
     expect(world.brews().length).toBe(2);
     expect(world.formClosed()).toBeTrue();
-    expect(world.followUps().toasts).toEqual(['TOAST_BREW_ADDED_SUCCESSFULLY']);
+    expect(world.followUps().toasts).toEqual(
+      BrewForm.told({ isNew: true, isAsked: true }),
+    );
   });
 
   describe('has as its time', () => {

@@ -1,5 +1,6 @@
 import type { BrewAction } from '../../../brew-session/brew-session';
 import type { DraftField } from '../../../stores/brews/brew-draft';
+import type { BrewMarks } from '../../../stores/brews/brew-entry-rules';
 import type { BrewDevice } from '../../../stores/brews/device-standing-rules';
 import type { TypedField } from '../../../stores/brews/field-text-rules';
 
@@ -84,6 +85,11 @@ export type Told =
       readonly press: 'again' | 'other' | 'connect' | 'disconnect';
     }
   | { readonly do: 'cups'; readonly one: boolean }
+  | {
+      readonly do: 'mark';
+      readonly as: keyof BrewMarks;
+      readonly isOn: boolean;
+    }
   | {
       readonly do:
         /** Takes the last choice back. */

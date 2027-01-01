@@ -14,7 +14,12 @@ import { VisualizerService } from '../../../services/visualizerService/visualize
 import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { BeanCommands } from '../../beans/bean-commands';
 import { SettingsStore } from '../../settings/settings.store';
-import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
+import {
+  afterSaving,
+  BREW_SAVED,
+  BrewFollowUps,
+  SaveWay,
+} from '../brew-follow-ups';
 import { OpenQuestions } from '../open-questions';
 
 describe('afterSaving', () => {
@@ -66,8 +71,10 @@ describe('BrewFollowUps', () => {
   let services: Record<
     | 'askAboutEmptiedBags'
     | 'deleteRemovedPhotos'
+    | 'detailBrew'
     | 'doMachineSpecificSyncs'
     | 'logUsedBrewParameters'
+    | 'showActionToast'
     | 'showInfoToast'
     | 'trackBrew'
     | 'uploadToVisualizer'
@@ -85,8 +92,10 @@ describe('BrewFollowUps', () => {
     services = jasmine.createSpyObj('services', [
       'askAboutEmptiedBags',
       'deleteRemovedPhotos',
+      'detailBrew',
       'doMachineSpecificSyncs',
       'logUsedBrewParameters',
+      'showActionToast',
       'showInfoToast',
       'trackBrew',
       'uploadToVisualizer',
@@ -133,8 +142,70 @@ describe('BrewFollowUps', () => {
     await done;
 
     expect(services.showInfoToast).toHaveBeenCalledOnceWith(
-      'TOAST_BREW_EDITED_SUCCESSFULLY',
+      'BREW_AFTER.CHANGES_SAVED',
+      true,
+      undefined,
+      { key: BREW_SAVED },
     );
+  });
+
+  describe('of a form that closes first', () => {
+    let brew: Brew;
+    const follow = (way: SaveWay = 'byHand') =>
+      TestBed.inject(BrewFollowUps).run(
+        { brew, flowProfileLost: false },
+        way,
+        Promise.resolve(),
+      );
+
+    beforeEach(() => {
+      brew = new Brew();
+      spyOn(brew, 'getBeans').and.returnValue([]);
+      services.askAboutEmptiedBags.and.resolveTo(false);
+      services.showActionToast.and.resolveTo(false);
+    });
+
+    it('say that the brew is stored, and lead to it', async () => {
+      services.showActionToast.and.resolveTo(true);
+      await follow();
+      await drainMicrotasks();
+
+      expect(services.showActionToast).toHaveBeenCalledOnceWith(
+        'BREW_AFTER.SAVED',
+        'BREW_AFTER.LOOK',
+        { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
+      );
+      expect(services.detailBrew).toHaveBeenCalledOnceWith(brew);
+      expect(services.showInfoToast).not.toHaveBeenCalled();
+    });
+
+    it('say as well that it is uploaded, and stay with the list', async () => {
+      brew.flow_profile = 'brews/one.json';
+      await follow('automatic');
+      await drainMicrotasks();
+
+      expect(services.showActionToast).toHaveBeenCalledOnceWith(
+        'BREW_AFTER.SAVED_UPLOADS',
+        'BREW_AFTER.LOOK',
+        { key: BREW_SAVED, icon: 'checkmark-circle-outline' },
+      );
+      expect(services.detailBrew).not.toHaveBeenCalled();
+    });
+
+    it('say nothing of it where they have asked about an empty package', async () => {
+      services.askAboutEmptiedBags.and.resolveTo(true);
+      await follow();
+
+      expect(services.showActionToast).not.toHaveBeenCalled();
+      expect(services.showInfoToast).not.toHaveBeenCalled();
+    });
+
+    it('say it all the same where the question fails', async () => {
+      services.askAboutEmptiedBags.and.rejectWith(new Error('broken'));
+      await follow();
+
+      expect(services.showActionToast).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('keeps the next brew waiting', () => {

@@ -47,12 +47,12 @@ import {
   TemperatureType,
 } from '../devices';
 import { Config } from '../objectConfig/objectConfig';
-import { withBeanFeedOn } from '../parameter/beanFeedDefault';
 import { BeanListViewParameter } from '../parameter/beanListViewParameter';
 import { BeanManageParameter } from '../parameter/beanManageParameter';
 import { DefaultBrewParameter } from '../parameter/defaultBrewParameter';
 import { ListViewBrewParameter } from '../parameter/listViewBrewParameter';
 import { ManageBrewParameter } from '../parameter/manageBrewParameter';
+import { withNewerOn } from '../parameter/newer-switches';
 import { OrderBrewParameter } from '../parameter/orderBrewParameter';
 import { RepeatBrewParameter } from '../parameter/repeatBrewParameter';
 import { storedTexts } from '../storedFields';
@@ -266,6 +266,7 @@ export class Settings implements ISettings {
   public bluetooth_scale_acaia_connection_mode: string;
 
   public maximize_hide_value_cards_on_maximize_screen: boolean;
+  declare public live_view_parts?: ISettings['live_view_parts'];
 
   public pressure_id: string;
   public pressure_type: PressureType;
@@ -755,8 +756,9 @@ export class Settings implements ISettings {
       settingsObj.default_last_coffee_parameters,
     );
 
-    this.visible_list_view_parameters = withBeanFeedOn(
+    this.visible_list_view_parameters = withNewerOn(
       this.visible_list_view_parameters,
+      'mill_feed',
     );
 
     this.repeat_coffee_parameters = new RepeatBrewParameter();

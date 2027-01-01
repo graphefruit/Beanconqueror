@@ -46,7 +46,10 @@ const FILLED: readonly DraftField[] = [
 export function filledFrom({
   origins,
 }: Pick<BrewDraft, 'origins'>): BrewSource | undefined {
-  return FILLED.map((field) => origins[field]).find(isOfBrew);
+  // The target can be older than all the rest, as not every brew has one.
+  return FILLED.filter((field) => field !== 'target_weight')
+    .map((field) => origins[field])
+    .find(isOfBrew);
 }
 
 function isOfBrew(

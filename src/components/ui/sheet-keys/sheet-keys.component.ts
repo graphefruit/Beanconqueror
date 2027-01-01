@@ -19,6 +19,8 @@ export interface SheetKey<Press extends string = string> {
   readonly icon?: string;
   /** What the sheet is there for, in the colour of the app. */
   readonly isMain?: boolean;
+  /** Something is lost with it. */
+  readonly isDanger?: boolean;
   /** In a line of its own, as the first of three. */
   readonly isAlone?: boolean;
   /** It has nothing to do yet, as long as something is missing in the sheet. */
@@ -40,6 +42,7 @@ export interface SheetKey<Press extends string = string> {
       <button
         type="button"
         [class.main]="key.isMain"
+        [class.danger]="key.isDanger"
         [class.alone]="key.isAlone"
         [attr.aria-label]="key.said"
         [attr.aria-disabled]="key.isWaiting || null"
@@ -57,7 +60,7 @@ export interface SheetKey<Press extends string = string> {
 })
 export class SheetKeysComponent<Press extends string = string> {
   public readonly keys = input.required<readonly SheetKey<Press>[]>();
-  /** The last element of the content above, which is out of sight as long as there is more. */
+  /** The last element of the content above (`.bq-sheet-end`), out of sight as long as there is more. */
   public readonly below = input<HTMLElement>();
   /** The id of the sentence that they answer: the first one has the focus then, and says it. */
   public readonly answers = input<string>();

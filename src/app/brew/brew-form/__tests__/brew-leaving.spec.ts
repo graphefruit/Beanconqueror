@@ -1,6 +1,7 @@
 import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import { UIImage } from '../../../../services/uiImage';
 import {
@@ -10,8 +11,10 @@ import {
   open,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { KeptEntry } from '../../../../stores/brews/brew-entry-open-rules';
+import { BREW_SAVED } from '../../../../stores/brews/brew-follow-ups';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { sourcesWith } from '../../../../test-utils/sources-with';
 import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { AutomaticSave } from '../automatic-save';
@@ -39,10 +42,10 @@ const STORED = {
   attachments: ['photos/stored.jpg'],
 } as unknown as IBrew;
 
-const KEEP = 'Keep as draft?';
-const RECORDING = 'Recording';
-const UNSAVED = 'Not saved yet';
-const CHANGES = 'Changes not saved';
+const KEEP = 'Leave this brew?';
+const RECORDING = 'Still recording';
+const UNSAVED = 'Brew not saved yet';
+const CHANGES = 'Discard changes?';
 const KEPT = 'BREW_LEAVE.DRAFT_KEPT · BREW_LEAVE.DISCARD';
 const DISCARDED = 'BREW_LEAVE.DRAFT_DISCARDED · TOAST_UNDO_BUTTON';
 const UNDO = 'TOAST_UNDO_BUTTON';
@@ -78,6 +81,14 @@ describe('leaving the form of a brew', () => {
     form.close();
     TestBed.resetTestingModule();
     await openNew(draft);
+  };
+
+  const until = async (isSo: () => boolean) => {
+    for (let i = 0; i < 100 && !isSo(); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await form.drawn();
+    }
+    expect(isSo()).toBeTrue();
   };
 
   const waiting = () => TestBed.inject(KeptDraft).get();
@@ -247,7 +258,7 @@ describe('leaving the form of a brew', () => {
       typing('note', 'for guests');
       await leave();
 
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(1);
       expect(form.messages.texts).toEqual([KEPT]);
@@ -261,7 +272,7 @@ describe('leaving the form of a brew', () => {
       await openNew();
       enter('brew_time', '400');
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       await openAgain();
 
@@ -274,7 +285,7 @@ describe('leaving the form of a brew', () => {
       form.session.load(recorded);
       form.session.reset();
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       await openAgain();
 
@@ -307,7 +318,7 @@ describe('leaving the form of a brew', () => {
       };
 
       it('has nothing of its clock', async () => {
-        await form.questions.answer('Keep');
+        await form.questions.answer('Keep draft');
 
         expect(press).toHaveBeenCalledOnceWith('stopWaiting');
         expectNoTime();
@@ -353,7 +364,7 @@ describe('leaving the form of a brew', () => {
       expect(form.questions.title).toBe(KEEP);
       expect(form.questions.text).not.toContain('replaces');
 
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(noteOf()).toBe('this evening');
       expect(waiting()?.entry.uuid).toBe('this morning');
@@ -377,7 +388,7 @@ describe('leaving the form of a brew', () => {
       await openNew();
       addPhoto('photos/1.jpg');
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
       const draft = waiting();
       form.close();
       TestBed.resetTestingModule();
@@ -395,7 +406,7 @@ describe('leaving the form of a brew', () => {
       await openNew(draft, { bean_preset: { config: { uuid: 'brazil' } } });
       enter('note', 'now');
       await leave();
-      expect(form.questions.text).toContain('replaces the draft from');
+      expect(form.questions.text).toContain('It replaces the one from');
       expect(form.questions.text).toContain('(kenya)');
 
       await form.questions.close();
@@ -403,7 +414,7 @@ describe('leaving the form of a brew', () => {
       expect(form.closed).toBe(0);
 
       await leave();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
       expect(noteOf()).toBe('now');
     });
 
@@ -482,7 +493,7 @@ describe('leaving the form of a brew', () => {
       typing('note', 'for guests');
       await leave();
 
-      await form.questions.answer('Back to the brew');
+      await form.questions.answer('Keep filling in');
 
       expect(form.closed).toBe(0);
       expect(form.brew.entry().draft.values.note).toBe('for guests');
@@ -566,7 +577,7 @@ describe('leaving the form of a brew', () => {
 
       // "Undo" of the reset, and the answer in the same moment.
       form.session.load(recorded);
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(0);
       expect(waiting()).toBeUndefined();
@@ -617,6 +628,24 @@ describe('leaving the form of a brew', () => {
 
       expect(form.questions.options.cssClass).toContain('bq-sheet--above');
     });
+  });
+
+  it('takes a hint away that would lie over the question', async () => {
+    await openNew();
+    enter('note', 'for guests');
+    void form.messages.showNoteToast('shot started');
+    await leave();
+
+    expect(form.questions.title).toBe(KEEP);
+    expect(form.messages.texts).toEqual([]);
+  });
+
+  it('ends the message of the brew before, which would lie over its bar', async () => {
+    await openNew();
+    void form.messages.showActionToast('saved', 'look', { key: BREW_SAVED });
+    form.get(BrewLeaving).begin();
+
+    expect(form.messages.texts).toEqual([]);
   });
 
   describe('for a page that would open below it', () => {
@@ -674,7 +703,7 @@ describe('leaving the form of a brew', () => {
 
       const leaving = goOn();
       await heard();
-      expect(form.questions.text).toContain('replaces the draft from');
+      expect(form.questions.text).toContain('It replaces the one from');
       await form.questions.close();
 
       expect(await leaving).toBeFalse();
@@ -699,9 +728,70 @@ describe('leaving the form of a brew', () => {
       const staying = goOn();
       await heard();
       expect(form.questions.title).toBe(CHANGES);
-      await form.questions.answer('Back to the brew');
+      await form.questions.answer('Keep editing');
       expect(await staying).toBeFalse();
       expect(opened).toBe(1);
+    });
+
+    it('says of a shot that is left that its machine runs on, as long as that answers', async () => {
+      const machine = PreparationDeviceType.SANREMO_YOU;
+      for (const machineAway of [false, true]) {
+        await openNew();
+        form.session.start();
+        form.session.sources.set(sourcesWith({ machine, machineAway }));
+        tap(form.find('app-form-head'), 'Close');
+        await heard();
+
+        expect(form.questions.text.includes('The machine runs on.')).toBe(
+          !machineAway,
+        );
+        await form.questions.answer('Discard');
+        if (!machineAway) {
+          form.close();
+          TestBed.resetTestingModule();
+        }
+      }
+    });
+
+    it('saves a shot or the changes of a stored brew where somebody wants that, and goes on then', async () => {
+      for (const way of ['byHand', 'edit']) {
+        opened = 0;
+        if (way === 'edit') {
+          form.close();
+          TestBed.resetTestingModule();
+          await openStored();
+          enter('note', 'sweet');
+        } else {
+          await openNew();
+          await form.brews({ beverage: 36.2 });
+        }
+        const leaving = goOn();
+        await heard();
+        await form.questions.answer('Save');
+        await leaving;
+        await until(() => opened > 0);
+
+        expect(form.stores.tried.map((tried) => tried.way as string)).toEqual([
+          way,
+        ]);
+        expect([opened, closedBy, form.closed]).toEqual([1, 1, 1]);
+      }
+    });
+
+    it('stays with a brew that could not be saved, and the focus is on "Save"', async () => {
+      await openNew();
+      await form.brews({ beverage: 36.2 });
+      form.stores.writes = () => Promise.resolve(false);
+      const leaving = goOn();
+      await heard();
+      await form.questions.answer('Save');
+
+      expect(await leaving).toBeFalse();
+      await until(
+        () => document.activeElement?.getAttribute('data-action') === 'save',
+      );
+      expect(form.stores.tried.length).toBe(1);
+      expect([opened, form.closed]).toEqual([0, 0]);
     });
 
     it('does not leave a brew that is under way', async () => {
@@ -732,7 +822,7 @@ describe('leaving the form of a brew', () => {
       await leave();
 
       expect(await goOn()).toBeFalse();
-      await form.questions.answer('Keep');
+      await form.questions.answer('Keep draft');
 
       expect(form.closed).toBe(1);
       expect(opened).toBe(0);

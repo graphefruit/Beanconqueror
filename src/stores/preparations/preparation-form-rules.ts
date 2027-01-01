@@ -55,6 +55,7 @@ const FORM_FIELDS: readonly FieldKey[] = [
   'bean_weight_in',
   'grind_weight',
   'brew_quantity',
+  'target_weight',
   'water',
   'brew_temperature',
   'vessel',
@@ -90,6 +91,8 @@ function presetSet(
           key !== 'brew_temperature_time' &&
           // Few grinders have it, so that nobody gets it unasked either.
           key !== 'mill_feed' &&
+          // What somebody wants is nothing to measure.
+          key !== 'target_weight' &&
           !(espresso && key === 'coffee_blooming_time') &&
           !(style === S.POUR_OVER && key === 'coffee_first_drip_time'),
       ),

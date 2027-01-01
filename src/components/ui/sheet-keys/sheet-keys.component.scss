@@ -70,6 +70,11 @@ button {
   }
 }
 
+.danger {
+  border-color: currentcolor;
+  color: var(--bq-text-accent);
+}
+
 .alone {
   flex-basis: 100%;
 }

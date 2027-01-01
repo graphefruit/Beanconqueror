@@ -10,12 +10,11 @@
 
 .loading,
 .message,
-.more,
+.older,
 .duplicate,
 .bean,
 .graph,
-.values,
-.foot {
+.values {
   margin-inline: var(--bq-gutter);
 }
 
@@ -89,7 +88,7 @@ div.loading {
   color: var(--bq-text-secondary);
 }
 
-.more {
+.older {
   margin-block: var(--bq-space-4);
 }
 
@@ -136,14 +135,13 @@ ion-button.bq-secondary.quick {
 }
 
 // The room of the ring and what is off it, so that the words break alike with it.
-.more ion-button.bq-secondary.quick:not([aria-busy]) {
+.older ion-button.bq-secondary.quick:not([aria-busy]) {
   --padding-start: calc(var(--bq-space-1) * 5.75);
   --padding-end: calc(var(--bq-space-1) * 5.75);
 }
 
 // A touch target that grows with its text, which wraps at large text sizes.
-.choice ion-button,
-.foot ion-button {
+.choice ion-button {
   height: auto;
   min-height: var(--bq-touch-target);
   --padding-top: var(--bq-space-2);
@@ -186,8 +184,4 @@ ion-button.bq-secondary.quick {
     margin: 0;
     text-align: end;
   }
-}
-
-.foot {
-  padding-block: var(--bq-space-2);
 }
