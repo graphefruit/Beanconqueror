@@ -14,6 +14,7 @@ import { RestBarComponent } from '../rest-bar.component';
       [value]="value()"
       [waiting]="waiting()"
       [large]="large()"
+      [whole]="whole()"
       [parts]="pieces()"
       [tone]="tone()"
       [after]="after()"
@@ -25,6 +26,7 @@ class HostComponent {
   public readonly value = signal<number | undefined>(undefined);
   public readonly waiting = signal(false);
   public readonly large = signal(false);
+  public readonly whole = signal(false);
   public readonly pieces = signal<readonly number[] | undefined>(undefined);
   public readonly tone = signal<'plain' | 'low' | 'frozen'>('plain');
   public readonly after = signal<number | undefined>(undefined);
@@ -135,6 +137,33 @@ describe('RestBarComponent', () => {
     expect(filled()).toEqual([79, 79, 39]);
     const [first, second] = parts().map((part) => part.getBoundingClientRect());
     expect(second.left - first.right).toBeCloseTo(6, 1);
+  });
+
+  it('is one piece where its share is compared with others', async () => {
+    host.whole.set(true);
+    for (const [share, width] of [
+      [0, 0],
+      [0.25, 52],
+      [1, 209],
+    ]) {
+      host.value.set(share);
+      await render();
+      expect(filled()).withContext(`${share}`).toEqual([width]);
+    }
+  });
+
+  it('ends round whatever its share, as its track does', async () => {
+    host.whole.set(true);
+    for (const share of [0.1, 0.5, 1]) {
+      host.value.set(share);
+      await render();
+      const [across, down] = getComputedStyle(
+        bar().querySelector('i'),
+      ).borderEndEndRadius.split(' ');
+      // One radius stands for both where they are alike.
+      expect(parseFloat(across) * share).toBeCloseTo(4, 1);
+      expect(parseFloat(down ?? across)).toBe(4);
+    }
   });
 
   it('has its colour from its tone', async () => {

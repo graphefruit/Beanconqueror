@@ -29,7 +29,8 @@ let nextId = 0;
  * where words that belong to the heading, a strip of chips or a folded part come first. A
  * `single` value stands at the end of the line of the heading; where both do not fit it is a
  * group as any other. A short word at the end of the heading (`[bqTag]`) says what the group
- * is for. The heading goes a level down where the page stands below another title.
+ * is for, a key for all of it (`[bqAction]`, "Manage") stands beside the heading. The heading
+ * goes a level down where the page stands below another title.
  */
 @Component({
   selector: 'app-detail-group',
@@ -52,6 +53,18 @@ let nextId = 0;
       --bq-values-unit-weight: 500;
 
       display: block;
+    }
+
+    /* Where both do not fit beside each other the key goes below the heading. */
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+
+    .bq-section-head {
+      flex: 1 1 auto;
     }
 
     :host(.rows) {
@@ -80,7 +93,7 @@ let nextId = 0;
       min-height: 52px;
       padding: var(--bq-space-2) var(--bq-section-pad);
 
-      .bq-section-head {
+      .top {
         flex: 1 0 auto;
         max-width: 100%;
       }
@@ -116,23 +129,26 @@ let nextId = 0;
       <ng-content select="[bqTag]" />
     </ng-template>
     <section #card class="bq-section-card" [attr.aria-labelledby]="headingId">
-      @switch (shownLevel()) {
-        @case (2) {
-          <h2 class="bq-section-head" [id]="headingId">
-            <ng-container [ngTemplateOutlet]="words" />
-          </h2>
+      <div class="top">
+        @switch (shownLevel()) {
+          @case (2) {
+            <h2 class="bq-section-head" [id]="headingId">
+              <ng-container [ngTemplateOutlet]="words" />
+            </h2>
+          }
+          @case (3) {
+            <h3 class="bq-section-head" [id]="headingId">
+              <ng-container [ngTemplateOutlet]="words" />
+            </h3>
+          }
+          @default {
+            <h4 class="bq-section-head" [id]="headingId">
+              <ng-container [ngTemplateOutlet]="words" />
+            </h4>
+          }
         }
-        @case (3) {
-          <h3 class="bq-section-head" [id]="headingId">
-            <ng-container [ngTemplateOutlet]="words" />
-          </h3>
-        }
-        @default {
-          <h4 class="bq-section-head" [id]="headingId">
-            <ng-container [ngTemplateOutlet]="words" />
-          </h4>
-        }
-      }
+        <ng-content select="[bqAction]" />
+      </div>
       <div #body [class.bq-section-body]="!rows()"><ng-content /></div>
     </section>
   `,
