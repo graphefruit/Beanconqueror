@@ -289,8 +289,12 @@ describe('UIAlert loading spinner', () => {
         const { message, done, total } = payload as LoadingState;
         told.push([sentenceText(message), done, total]);
       });
-    const opened = () =>
-      (modals.at(-1).options['componentProps'] as { message: string }).message;
+    const opened = () => {
+      const { message, done, total } = modals.at(-1).options[
+        'componentProps'
+      ] as LoadingState;
+      return [sentenceText(message), done, total];
+    };
     (TestBed.inject(TranslateService).instant as jasmine.Spy).and.callFake(
       (key: string, params?: { done: string; total: string }) =>
         params ? `${params.done} of ${params.total}` : key,
@@ -298,11 +302,12 @@ describe('UIAlert loading spinner', () => {
 
     void uiAlert.showLoadingCount('COUNT', 2, 'ONE');
     await drainMicrotasks();
-    expect(opened()).toBe('0 of 2');
+    // From the start on, so the card does not change its look right after it opened.
+    expect(opened()).toEqual(['0 of 2', 0, 2]);
+    expect(told).toEqual([]);
     uiAlert.setLoadingCount('COUNT', 1, 2);
     uiAlert.setLoadingCount('COUNT', 2, 2);
     expect(told).toEqual([
-      ['0 of 2', 0, 2],
       ['1 of 2', 1, 2],
       ['2 of 2', 2, 2],
     ]);
@@ -311,7 +316,7 @@ describe('UIAlert loading spinner', () => {
     void uiAlert.showLoadingCount('COUNT', 1, 'ONE');
     await drainMicrotasks();
     uiAlert.setLoadingCount('COUNT', 1, 1);
-    expect(opened()).toBe('ONE');
+    expect(opened()).toEqual(['ONE', undefined, undefined]);
     expect(told).toEqual([]);
     void uiAlert.hideLoadingSpinner();
     await drainMicrotasks();

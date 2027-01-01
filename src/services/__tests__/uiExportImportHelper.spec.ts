@@ -363,6 +363,8 @@ describe('UIExportImportHelper internal backup at start-up', () => {
 
 describe('UIExportImportHelper backup with more entries at start-up', () => {
   function setUp(_answer: 'import' | 'keep') {
+    /** What the card over the page said, and when the backup was read. */
+    const card: string[] = [];
     const used: string[] = [];
     const translate = {
       getCurrentLang: () => 'en',
@@ -424,14 +426,23 @@ describe('UIExportImportHelper backup with more entries at start-up', () => {
           provide: UIFileHelper,
           useValue: {
             statInternalFile: () => Promise.resolve({ mtime: 9_000 }),
-            readFileAsUint8Array: () => Promise.resolve(new Uint8Array()),
+            readFileAsUint8Array: () => {
+              card.push('read');
+              return Promise.resolve(new Uint8Array());
+            },
           },
         },
         {
           provide: UIAlert,
           useValue: {
-            showLoadingSpinner: () => Promise.resolve(),
-            hideLoadingSpinner: () => Promise.resolve(),
+            showLoadingSpinner: (key: string) => {
+              card.push(key);
+              return Promise.resolve();
+            },
+            hideLoadingSpinner: () => {
+              card.push('gone');
+              return Promise.resolve();
+            },
           },
         },
         { provide: UIBrewStorage, useValue: {} },
@@ -439,7 +450,12 @@ describe('UIExportImportHelper backup with more entries at start-up', () => {
         { provide: StartPage, useValue: startPage },
       ],
     });
-    return { helper: TestBed.inject(UIExportImportHelper), startPage, create };
+    return {
+      helper: TestBed.inject(UIExportImportHelper),
+      startPage,
+      create,
+      card,
+    };
   }
 
   it('is asked in the stored language, which is not in use yet at the start, with the date of the backup', async () => {
@@ -498,7 +514,7 @@ describe('UIExportImportHelper backup with more entries at start-up', () => {
   });
 
   it('offers the data from before an import that could not be rolled back, with its backup chosen already', async () => {
-    const { helper, startPage, create } = setUp('import');
+    const { helper, startPage, create, card } = setUp('import');
     const written = 'pre-import/Beanconqueror_pre_import_x.zip';
     const before = { BREWS: [{}], BEANS: [{}], PREPARATION: [{}], MILL: [{}] };
     spyOn(helper, 'getJSONFromZIPArrayBufferContent').and.resolveTo(before);
@@ -535,6 +551,7 @@ describe('UIExportImportHelper backup with more entries at start-up', () => {
         },
       }),
     );
+    expect(card).toEqual(['FULL_IMPORT_READING', 'read', 'gone']);
     expect(importBackup.calls.mostRecent().args.slice(0, 4)).toEqual([
       before,
       'import',

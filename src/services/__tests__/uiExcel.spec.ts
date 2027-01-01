@@ -1684,7 +1684,7 @@ describe('UIExcel', () => {
       expect(file.rows('NAV_BEANS').length).toBe(2);
       expect(file.rows('NAV_PREPARATION').length).toBe(2);
       expect(file.rows('NAV_MILL').length).toBe(4);
-      expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showLoadingSpinner).toHaveBeenCalledOnceWith('WAIT.EXPORT');
       expect(hideLoadingSpinner).toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
     });

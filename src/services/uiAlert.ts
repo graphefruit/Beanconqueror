@@ -126,11 +126,11 @@ export class UIAlert {
       await this.showLoadingSpinner(single);
       return;
     }
-    await this.showLoadingSpinner(
-      sentenceText(this.countText(key, 0, total)),
-      false,
-    );
-    this.setLoadingCount(key, 0, total);
+    await this.openLoading({
+      message: this.countText(key, 0, total),
+      done: 0,
+      total,
+    });
   }
 
   /** As `setLoadingProgress`, by a key that names `done` and `total`; nothing where there is only one. */
@@ -455,20 +455,25 @@ export class UIAlert {
     translate = true,
     showDismissAfterSpecificTimeout = false,
   ): Promise<void> {
+    await this.openLoading(
+      { message: translate ? this.translate.instant(message) : message },
+      {
+        showDismissAfterSpecificTimeout,
+        warns: message === 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
+      },
+    );
+  }
+
+  private async openLoading(
+    state: LoadingState,
+    options: Record<string, unknown> = {},
+  ): Promise<void> {
     if (this.existingLoadingSpinners.length > 0) {
       await this.hideLoadingSpinner();
     }
-
-    let msg = message;
-    if (translate) {
-      msg = this.translate.instant(message);
-    }
-
-    const modal = await this.createLoadingModal(msg, {
-      showDismissAfterSpecificTimeout: showDismissAfterSpecificTimeout,
-      warns: message === 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
-    });
-    await this.presentLoadingModal(modal, msg);
+    const text = sentenceText(state.message);
+    const modal = await this.createLoadingModal(text, { ...options, ...state });
+    await this.presentLoadingModal(modal, text);
   }
 
   /**
@@ -496,7 +501,7 @@ export class UIAlert {
       showBackdrop: true,
       keyboardClose: false,
       htmlAttributes: { 'aria-label': message },
-      componentProps: { ...componentProps, message: message },
+      componentProps,
     });
   }
 

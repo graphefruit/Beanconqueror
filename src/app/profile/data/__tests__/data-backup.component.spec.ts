@@ -842,6 +842,24 @@ describe('DataBackupComponent files of an export and an import', () => {
       instant = watchTexts();
     });
 
+    it('counts the files it copies, and no more while it moves them into the folder', async () => {
+      let whenMoved: string | undefined;
+      moveToFolder.and.callFake(() => {
+        whenMoved = card.at(-1);
+        return Promise.resolve();
+      });
+
+      await page.exportToSafDirectoryAndroid();
+
+      expect(card).toEqual([
+        'WAIT.EXPORT',
+        `WAIT.EXPORT_OF ${SEEDED_FILES.length}/${SEEDED_FILES.length}`,
+        'WAIT.EXPORT',
+        'gone',
+      ]);
+      expect(whenMoved).toBe('WAIT.EXPORT');
+    });
+
     it('does not write into a folder that holds a complete export', async () => {
       inFolder = ['Beanconqueror.zip'];
 
@@ -1063,6 +1081,17 @@ describe('DataBackupComponent files of an export and an import', () => {
       expect(showMessage.calls.allArgs()).toEqual([['EXPORT_COMPLETED']]);
       expect(showMessageWithDetails).not.toHaveBeenCalled();
       expect(stopAccess).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts the files it copies, and no more while it moves them into the folder', async () => {
+      await page.exportToFolderIos();
+
+      expect(card).toEqual([
+        'WAIT.EXPORT',
+        `WAIT.EXPORT_OF ${SEEDED_FILES.length}/${SEEDED_FILES.length}`,
+        'WAIT.EXPORT',
+        'gone',
+      ]);
     });
 
     it('leaves the files of the app where they are and no copy in the cache', async () => {
@@ -3227,13 +3256,63 @@ describe('DataBackupComponent files of an export and an import', () => {
       });
     }
 
+    it('has its card over the page before it reads the chosen file', async () => {
+      await open(['capacitor', 'android']);
+      readFileAsUint8Array.and.callFake(() => {
+        card.push('read');
+        return Promise.resolve(new Uint8Array([1]));
+      });
+      importBeansByExcel.and.callFake(() => card.push('import'));
+
+      await page.importBeansExcel();
+
+      expect(card).toEqual(['WAIT.EXCEL_IMPORT', 'read', 'import']);
+    });
+
+    it('tells when the file chosen in the browser could not be read', async () => {
+      await open([]);
+      const error = new Error('The file is gone');
+      const chosen = new File([], 'beans.xlsx');
+      spyOn(chosen, 'arrayBuffer').and.rejectWith(error);
+      spyOn(HTMLInputElement.prototype, 'click').and.callFake(function (
+        this: HTMLInputElement,
+      ) {
+        Object.defineProperty(this, 'files', { value: [chosen] });
+        this.dispatchEvent(new Event('change'));
+      });
+      showMessageWithDetails.and.callFake((key: string) => {
+        card.push(key);
+        return Promise.resolve();
+      });
+
+      await page.importBeansExcel();
+      await new Promise((_resolve) => setTimeout(_resolve));
+
+      expect(card).toEqual([
+        'WAIT.EXCEL_IMPORT',
+        'gone',
+        'ERROR_ON_FILE_READING',
+      ]);
+      expect(importBeansByExcel).not.toHaveBeenCalled();
+    });
+
     it('tells when the chosen file could not be read, and imports nothing', async () => {
       await open(['capacitor', 'android']);
       const error = new Error('File does not exist');
       readFileAsUint8Array.and.rejectWith(error);
+      showMessageWithDetails.and.callFake((key: string) => {
+        card.push(key);
+        return Promise.resolve();
+      });
 
       await page.importBeansExcel();
 
+      // The card does not cover the message.
+      expect(card).toEqual([
+        'WAIT.EXCEL_IMPORT',
+        'gone',
+        'ERROR_ON_FILE_READING',
+      ]);
       expect(importBeansByExcel).not.toHaveBeenCalled();
       expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
         'ERROR_ON_FILE_READING',

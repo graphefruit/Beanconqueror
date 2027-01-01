@@ -496,12 +496,10 @@ export class DataBackupComponent {
   protected async importBeansExcel(
     kind: 'roasted' | 'green' = 'roasted',
   ): Promise<void> {
-    const importExcel = (bytes: ArrayBuffer) =>
-      this.backup.importBeansFromExcel(bytes, kind);
     if (!this.platform.is('capacitor')) {
-      this.chooseInBrowser('', async (file) => {
-        await importExcel(await file.arrayBuffer());
-      });
+      this.chooseInBrowser('', (file) =>
+        this.importExcel(() => file.arrayBuffer(), kind),
+      );
       return;
     }
     this.uiAnalytics.trackEvent(
@@ -519,15 +517,29 @@ export class DataBackupComponent {
       );
       return;
     }
-    let bytes: Uint8Array;
+    await this.importExcel(
+      async () =>
+        (await this.uiFileHelper.readFileAsUint8Array(picked.path)).buffer,
+      kind,
+    );
+  }
+
+  /** Reading holds up the screen, so the card is there before it. */
+  private async importExcel(
+    read: () => Promise<ArrayBuffer>,
+    kind: 'roasted' | 'green',
+  ): Promise<void> {
+    let bytes: ArrayBuffer;
     try {
-      bytes = await this.uiFileHelper.readFileAsUint8Array(picked.path);
+      await this.uiAlert.showLoadingSpinner('WAIT.EXCEL_IMPORT');
+      bytes = await read();
     } catch (error) {
       this.uiLog.error('Excel import - file not read', error);
+      await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails('ERROR_ON_FILE_READING', error);
       return;
     }
-    await importExcel(bytes.buffer as ArrayBuffer);
+    await this.backup.importBeansFromExcel(bytes, kind);
   }
 
   private trackExport(): void {
