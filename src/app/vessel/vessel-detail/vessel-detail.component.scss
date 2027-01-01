@@ -1,0 +1,7 @@
+@use '../../../components/ui/detail/detail-page';
+
+@include detail-page.page;
+
+:host {
+  display: block;
+}

@@ -9,25 +9,23 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
   form,
   FormField,
   provideSignalFormsConfig,
+  required,
   requiredError,
   validate,
 } from '@angular/forms/signals';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
-  IonTextarea,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -37,8 +35,13 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { auditTime, map, of, startWith, switchMap } from 'rxjs';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { CellComponent } from '../../../components/ui/cell/cell.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { HeadTypingDirective } from '../../../components/ui/detail/head-typing.directive';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
-import { OneLineDirective } from '../../../directive/one-line.directive';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -48,12 +51,14 @@ import {
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { numberText } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { VesselCommands } from '../../../stores/vessels/vessel-commands';
 import {
   parseVesselWeight,
+  vesselGrams,
   vesselNamed,
   vesselText,
 } from '../../../stores/vessels/vessel-rules';
@@ -78,10 +83,22 @@ export interface VesselFormDone {
   readonly picked: boolean;
 }
 
-function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
+/** Id of the title of the form, which names its column beside the list. */
+export const VESSEL_FORM_TITLE = 'vessel-form-title';
+
+/** A weight as it is typed in `language`: "238,5". */
+function weightTyped(grams: number, language: string): string {
+  return numberText(grams, language, { max: 10, grouping: false });
+}
+
+function draftOf(
+  vessel: DeepReadonly<IVessel> | undefined,
+  language: string,
+): VesselDraft {
+  const grams = vesselGrams(vessel);
   return {
     name: vessel?.name ?? '',
-    weight: vessel && vessel.weight > 0 ? String(vessel.weight) : '',
+    weight: grams > 0 ? weightTyped(grams, language) : '',
   };
 }
 
@@ -99,7 +116,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
 @Component({
   selector: 'app-vessel-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [
     // Ionic copies the ng- classes of a field into the ion- classes that show
     // its error text.
@@ -111,168 +128,164 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     }),
   ],
   imports: [
-    OneLineDirective,
     TranslatePipe,
-    HeadSaveComponent,
+    CellComponent,
+    DetailHeadComponent,
     FormField,
+    HeaderComponent,
+    HeadSaveComponent,
+    HeadTypingDirective,
+    ThumbComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
-    IonInput,
-    IonTextarea,
-    IonToolbar,
   ],
-  styleUrl: '../../equipment/equipment-form.scss',
   styles: `
-    .bq-card {
-      display: flex;
-      flex-direction: column;
-      gap: var(--bq-space-3);
-      margin-top: var(--bq-card-gap);
-    }
-
-    .weigh {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--bq-space-1);
-    }
-
-    .weigh p {
-      margin: 0;
+    /* Quiet below the boxes of the card: what the scale shows. */
+    .scale {
+      margin: calc(-2 * var(--bq-space-1)) 0 0;
       font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
+      line-height: 1.35;
       color: var(--bq-text-secondary);
     }
 
-    /* 6 below the name field; "Choose" beside the text while both fit, below
-       it at the start otherwise. */
+    /* "Choose" beside the text while both fit, below it at the start otherwise. */
     .duplicate:not(:empty) {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--bq-space-1) var(--bq-space-3);
-      margin-top: calc(var(--bq-space-1) / 2);
+      gap: var(--bq-space-2) var(--bq-space-3);
     }
 
-    /* Out of the gaps of the field while empty, still a live region. */
+    /* Out of the gaps of the fields while empty, still a live region. */
     .duplicate:empty {
       position: absolute;
     }
 
-    .duplicate ion-button {
-      --padding-start: 0;
-      --padding-end: 0;
-      min-height: var(--bq-touch-target);
-    }
-
     .duplicate p {
+      flex: 1 1 10em;
       margin: 0;
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
+      font-size: var(--bq-type-group);
+      line-height: 1.4;
       overflow-wrap: anywhere;
     }
 
     .applies {
-      margin: var(--bq-space-2) var(--bq-gutter) 0;
+      margin: 0;
+      padding-inline: calc(var(--bq-space-1) / 2);
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);
       color: var(--bq-text-secondary);
     }
+
+    .bq-form-section + .applies {
+      margin-block-start: calc(-1 * var(--bq-space-1));
+    }
   `,
   template: `
     <ion-header>
-      <ion-toolbar class="bq-head">
-        <ion-buttons slot="start">
-          <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-            <ion-icon
-              slot="icon-only"
-              name="close-outline"
-              aria-hidden="true"
-            />
-          </ion-button>
-        </ion-buttons>
-        <!-- Not ion-title: the title may wrap. -->
-        <div class="bq-form-title centred">
-          <span
-            id="vessel-form-title"
-            role="heading"
-            tabindex="-1"
-            [attr.aria-level]="headingLevel"
-            >{{ title() | translate }}</span
-          >
-        </div>
-        <ion-buttons slot="end">
-          <app-head-save [busy]="saving()" [done]="saved()" (save)="save()" />
-        </ion-buttons>
-      </ion-toolbar>
+      <app-header
+        [title]="title() | translate"
+        [titleId]="titleId"
+        [inPane]="inPane"
+        [class.bq-head-goes-on]="head()?.rolled() === false"
+        [rolled]="head()?.rolled()"
+        [runningName]="name() || (title() | translate)"
+        (runningPressed)="toTop()"
+      >
+        <ion-button
+          header-slot="start"
+          [attr.aria-label]="'CLOSE' | translate"
+          (click)="close()"
+        >
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+        <app-head-save
+          header-slot="end"
+          [busy]="saving()"
+          [done]="saved()"
+          (save)="save()"
+        />
+      </app-header>
     </ion-header>
-    <ion-content>
-      <div class="bq-card">
-        <div class="bq-field-group">
-          <ion-textarea
-            appOneLine
-            labelPlacement="stacked"
-            [label]="'NAME' | translate"
-            class="bq-field"
+    <ion-content appHeadTyping #words="headTyping">
+      <!-- A new vessel has nothing to show yet. -->
+      @if (stored(); as stored) {
+        <app-detail-head
+          ofForm
+          [name]="name() || stored.title"
+          [quiet]="!name()"
+          [lines]="stored.lines"
+          [typing]="words.typing()"
+        >
+          <app-thumb bqLead size="form" icon="beanconqueror-nodo-water-jug" />
+        </app-detail-head>
+      }
+      <div class="bq-form-sheet">
+        <section
+          class="bq-form-section"
+          aria-labelledby="vessel-form-section-title"
+        >
+          <h2
+            class="bq-form-section-head"
+            id="vessel-form-section-title"
+            [attr.aria-level]="sectionLevel"
+          >
+            <ion-icon
+              name="beanconqueror-nodo-water-jug"
+              aria-hidden="true"
+            />{{ 'BREW_DATA_VESSEL' | translate }}
+          </h2>
+          <app-cell
             id="vessel-form-name"
-            placeholder="–"
+            label="NAME"
+            kind="text"
+            [terms]="true"
+            [error]="nameMissing() ? 'NAME_REQUIRED' : ''"
             [formField]="vesselForm.name"
-            [errorText]="'NAME_REQUIRED' | translate"
-            spellcheck="false"
-            autocapitalize="sentences"
-            required
           />
+          <!-- Named with its unit, also while there is no value beside it. -->
+          @let filled = draft().weight !== '';
+          @let grams = 'SETTINGS_STEPPER.UNIT_GRAMS' | translate;
+          <app-cell
+            id="vessel-form-weight"
+            label="VESSEL.EMPTY_WEIGHT"
+            unit="g"
+            [labelSaid]="filled ? '' : grams"
+            [unitSaid]="filled ? grams : ''"
+            [scaleLabel]="scaleShown() ? 'VESSEL.WEIGH_EMPTY' : ''"
+            [scaleDisabled]="!weighable()"
+            [describedFrom]="scaleShown() ? 'vessel-form-scale' : ''"
+            [error]="weightWrong() ? 'VESSEL.WEIGHT_INVALID' : ''"
+            [formField]="vesselForm.weight"
+            (scalePressed)="weigh()"
+          />
+          @if (scaleShown()) {
+            <p class="scale" id="vessel-form-scale">{{ scaleText() }}</p>
+          }
           <!-- Said when it appears; the field stays as typed. -->
           <div class="duplicate" aria-live="polite">
             @if (duplicate(); as twin) {
               <p>{{ twin.text }}</p>
-              <ion-button
-                fill="clear"
-                class="bq-text"
-                [attr.aria-label]="twin.pick"
+              <button
+                type="button"
+                class="bq-outline-pill bq-outline-pill-key"
+                [attr.aria-label]="
+                  'VESSEL.PICK_SCREEN_READER'
+                    | translate: { vesselName: twin.name }
+                "
                 (click)="pick(twin.uuid)"
-                >{{ 'VESSEL.PICK' | translate }}</ion-button
               >
+                {{ 'VESSEL.PICK' | translate }}
+              </button>
             }
           </div>
-        </div>
-        <ion-input
-          labelPlacement="stacked"
-          [label]="'VESSEL.EMPTY_WEIGHT_GRAMS' | translate"
-          class="bq-field"
-          id="vessel-form-weight"
-          placeholder="–"
-          [formField]="vesselForm.weight"
-          [errorText]="'VESSEL.WEIGHT_INVALID' | translate"
-          inputmode="decimal"
-          type="text"
-        />
-        @if (scaleShown()) {
-          <div class="weigh">
-            <p>{{ scaleText() }}</p>
-            <ion-button
-              fill="outline"
-              color="accent"
-              aria-describedby="vessel-form-weigh-why"
-              [disabled]="!weighable()"
-              (click)="weigh()"
-              >{{ 'VESSEL.WEIGH_EMPTY' | translate }}</ion-button
-            >
-            @if (!weighable()) {
-              <p id="vessel-form-weigh-why">
-                {{ 'VESSEL.WEIGH_ZERO' | translate }}
-              </p>
-            }
-          </div>
+        </section>
+        @if (applies(); as text) {
+          <p class="applies">{{ text }}</p>
         }
       </div>
-      @if (applies(); as text) {
-        <p class="applies">{{ text }}</p>
-      }
     </ion-content>
   `,
 })
@@ -320,17 +333,26 @@ export class VesselFormComponent {
   private readonly scaleWeight = signal(0);
   protected readonly weighable = computed(() => this.scaleWeight() > 0);
   protected readonly scaleText = computed(() =>
-    this.words.t('VESSEL.SCALE_NOW', {
-      value: this.words.grams(this.scaleWeight()),
-    }),
+    this.scaleWeight() === 0
+      ? this.words.t('VESSEL.WEIGH_ZERO')
+      : this.words.t('VESSEL.SCALE_NOW', {
+          value: this.words.grams(this.scaleWeight()),
+        }),
   );
 
   protected readonly title = computed(() =>
-    this.vessel() ? 'VESSEL.FORM_EDIT' : 'VESSEL.FORM_NEW',
+    this.vessel() ? 'VESSEL.FORM_EDIT' : 'VESSEL.ADD',
   );
+  protected readonly titleId = VESSEL_FORM_TITLE;
+  protected readonly large = largeTextOfApp();
+  protected readonly head = viewChild(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
 
-  private readonly initialDraft = computed(() => draftOf(this.vessel()));
+  private readonly initialDraft = computed(() =>
+    draftOf(this.vessel(), this.words.language()),
+  );
   protected readonly draft = linkedSignal(() => this.initialDraft());
+  protected readonly name = computed(() => this.draft().name.trim());
   /** The weight to save; undefined while it is no clear number of grams. */
   private readonly weight = computed(() => {
     const typed = this.draft().weight;
@@ -338,10 +360,11 @@ export class VesselFormComponent {
     // A weight taken over from old brews may have more decimals than can be
     // typed; it stays as it is while its field is not changed.
     return stored && typed === this.initialDraft().weight
-      ? stored.weight
+      ? vesselGrams(stored)
       : parseVesselWeight(typed);
   });
   protected readonly vesselForm = form(this.draft, (path) => {
+    required(path.name);
     // Only spaces are no name either.
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
@@ -349,6 +372,15 @@ export class VesselFormComponent {
     validate(path.weight, () =>
       this.weight() === undefined ? { kind: 'weight' } : undefined,
     );
+  });
+
+  protected readonly nameMissing = computed(() => {
+    const name = this.vesselForm.name();
+    return name.touched() && name.invalid();
+  });
+  protected readonly weightWrong = computed(() => {
+    const weight = this.vesselForm.weight();
+    return weight.touched() && weight.invalid();
   });
 
   /** "Already in the list: Carafe · 238 g", for the name typed. */
@@ -364,19 +396,29 @@ export class VesselFormComponent {
           text: this.words.t('VESSEL.DUPLICATE', {
             vessel: vesselText(twin, (value) => this.words.grams(value)),
           }),
-          pick: this.words.t('VESSEL.PICK_A11Y', {
-            name: this.words.label(twin).name,
-          }),
+          name: this.words.label(twin).name,
+        }
+      : undefined;
+  });
+
+  private readonly brews = computed(() => {
+    const uuid = this.vessel()?.config.uuid;
+    return uuid ? (this.usage.byVessel().get(uuid)?.brews ?? 0) : 0;
+  });
+  /** The name it has and its brews, for the head of the form that edits it. */
+  protected readonly stored = computed(() => {
+    const vessel = this.vessel();
+    return vessel
+      ? {
+          title: this.words.title(vessel),
+          lines: [[this.words.brews(this.brews())]],
         }
       : undefined;
   });
 
   /** "Applies to all 312 brews with this vessel", when editing one with brews. */
   protected readonly applies = computed(() => {
-    const vessel = this.vessel();
-    const brews = vessel
-      ? (this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0)
-      : 0;
+    const brews = this.brews();
     return brews > 0
       ? this.words.t(
           pluralKey('VESSEL.APPLIES', brews, this.words.language()),
@@ -392,7 +434,9 @@ export class VesselFormComponent {
     current: () => this.draft(),
     closed: this.closed,
   });
-  protected readonly headingLevel = this.equipment.headingLevel;
+  /** Beside the list: its title and headings are a level lower. */
+  protected readonly inPane = !this.equipment.hostModal;
+  protected readonly sectionLevel = this.inPane ? 3 : null;
   protected readonly saving = this.equipment.saving;
   protected readonly saved = this.equipment.saved;
 
@@ -417,10 +461,9 @@ export class VesselFormComponent {
     // In a modal, Ionic moves the focus to the modal once it is presented;
     // beside the list nothing does, so the form is read from its title.
     afterNextRender(() => {
-      const title =
-        this.host.nativeElement.querySelector<HTMLElement>(
-          '#vessel-form-title',
-        );
+      const title = this.host.nativeElement.querySelector<HTMLElement>(
+        `#${VESSEL_FORM_TITLE}`,
+      );
       if (!this.equipment.hostModal && title) {
         void whenShown(title).then(() => title.focus());
       }
@@ -437,13 +480,20 @@ export class VesselFormComponent {
     return this.equipment.guard.confirmLeave();
   }
 
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
+  }
+
   /** Takes the weight on the scale as the empty weight. */
   protected weigh(): void {
     const weight = this.scaleWeight();
     if (weight <= 0) {
       return;
     }
-    this.draft.update((draft) => ({ ...draft, weight: String(weight) }));
+    this.draft.update((draft) => ({
+      ...draft,
+      weight: weightTyped(weight, this.words.language()),
+    }));
     this.announcer.announce(
       this.words.t('VESSEL.WEIGHED', { value: this.words.gramsSaid(weight) }),
     );
@@ -493,13 +543,9 @@ export class VesselFormComponent {
   /** The weight is no clear number: its error shows, the field takes the focus. */
   private reportWeight(): void {
     this.vesselForm.weight().markAsTouched();
-    const field = this.host.nativeElement.querySelector<
-      HTMLElement & { setFocus?: () => Promise<void> }
-    >('#vessel-form-weight');
-    // Ionic makes its error text a second live region; the announcement is
-    // the one that is spoken.
-    field?.querySelector('.error-text')?.removeAttribute('role');
-    void field?.setFocus?.();
+    this.host.nativeElement
+      .querySelector<HTMLElement>('#vessel-form-weight input')
+      ?.focus();
     this.announcer.announce(this.words.t('VESSEL.WEIGHT_INVALID'));
   }
 }

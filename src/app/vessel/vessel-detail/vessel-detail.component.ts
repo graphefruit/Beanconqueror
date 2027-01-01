@@ -6,10 +6,14 @@ import {
   input,
 } from '@angular/core';
 
-import { IonItem, IonLabel, IonList } from '@ionic/angular';
+import { IonIcon, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
+import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { DetailPhotoComponent } from '../../../components/ui/detail/detail-photo.component';
 import {
   ValuePair,
   ValueRowComponent,
@@ -17,85 +21,84 @@ import {
 import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { countKey } from '../../../stores/core/count-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
-import { preparationCounts } from '../../../stores/vessels/vessel-rules';
-import { SectionTitleComponent } from '../../settings/group/section-title.component';
+import {
+  preparationCounts,
+  vesselGrams,
+} from '../../../stores/vessels/vessel-rules';
+import { BrewSharesComponent } from '../../equipment/brew-shares.component';
 import { VesselWording } from '../vessel-wording';
 
-/** A preparation method of the vessel's brews, as shown and as said. */
-interface PreparationRow {
-  readonly uuid: string;
-  readonly name: string;
-  readonly value: string;
-  readonly said: string;
-}
-
 /**
- * What the vessel detail shows below its head: its name below
- * the bar that names the kind, or as the title of the column by `titleId`,
- * then empty weight, brews and last use, the preparation methods with their
- * brews, and the way to its brews. A page on a phone and the right column on
- * a wide tablet give it its head.
+ * What the vessel detail shows below its bar: the dark head with a jug, as a vessel has no
+ * photo, its name, empty weight, brews and last use; then, for one with brews, a card each
+ * for the preparation methods it was used with and the way to its brews. A page on a phone
+ * and the right column on a wide tablet give it its bar.
  */
 @Component({
   selector: 'app-vessel-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
-    SectionTitleComponent,
+    BrewSharesComponent,
+    DetailGroupComponent,
+    DetailHeadComponent,
+    DetailPhotoComponent,
     ValueRowComponent,
+    IonIcon,
     IonItem,
     IonLabel,
     IonList,
   ],
-  // The details of the equipment look alike.
-  styleUrl: '../../equipment/equipment-detail.scss',
-  styles: `
-    .use .field > :first-child {
-      font-size: var(--bq-type-body);
-      font-weight: 600;
-      color: var(--bq-text-primary);
-    }
-  `,
+  host: { '[class.large]': 'large()' },
+  styleUrls: [
+    '../../equipment/equipment-rows.scss',
+    './vessel-detail.component.scss',
+  ],
   template: `
-    <h2 class="title" tabindex="-1" [attr.id]="titleId() || null">
-      {{ title() }}
-    </h2>
-    <app-value-row class="values" [values]="values()" />
+    <app-detail-head [name]="title()" [titleId]="titleId() || null">
+      <app-detail-photo bqLead icon="beanconqueror-nodo-water-jug" />
+      <app-value-row bqBelow inHead [values]="values()" />
+    </app-detail-head>
 
-    @if (preparations().length > 0) {
-      <app-section-title>{{
-        'VESSEL.PREPARATIONS' | translate
-      }}</app-section-title>
-      <ion-list class="bq-rows" inset>
-        @for (row of preparations(); track row.uuid) {
-          <ion-item>
-            <ion-label>
-              <span class="visually-hidden">{{ row.said }}</span>
-              <span class="field" aria-hidden="true">
-                <span>{{ row.name }}</span>
-                <span class="field-value">{{ row.value }}</span>
-              </span>
-            </ion-label>
-          </ion-item>
+    @if (brews(); as count) {
+      <div class="detail">
+        @if (preparations().length > 0) {
+          <app-detail-group
+            icon="beanconqueror-nodo-coffee-maker"
+            data-group="preparations"
+            [headingLevel]="2"
+            [heading]="'VESSEL.PREPARATIONS' | translate"
+          >
+            <app-brew-shares
+              [label]="'VESSEL.PREPARATIONS' | translate"
+              [shares]="preparations()"
+            />
+          </app-detail-group>
         }
-      </ion-list>
-    }
-
-    @if (brews(); as use) {
-      <app-section-title>{{ 'WATER_USE' | translate }}</app-section-title>
-      <ion-list class="bq-rows use" inset>
-        <ion-item button detail="true" (click)="showBrews()">
-          <ion-label>
-            <span class="visually-hidden">{{ use.said }}</span>
-            <span class="field" aria-hidden="true">
-              <span>{{ 'VESSEL.BREWS_WITH' | translate }}</span>
-              <span class="field-value">{{ use.value }}</span>
-            </span>
-          </ion-label>
-        </ion-item>
-      </ion-list>
+        <div class="bq-section-card" data-group="more">
+          <ion-list class="bq-rows" lines="full">
+            <ion-item class="brews" button detail="true" (click)="showBrews()">
+              <ion-icon
+                slot="start"
+                name="beanconqueror-nodo-coffee"
+                aria-hidden="true"
+              />
+              <ion-label>
+                <span class="entry">
+                  <span class="words name"
+                    >{{ 'NAV_BREWS' | translate
+                    }}<span class="visually-hidden">, </span></span
+                  >
+                  <span class="bq-figure">{{ count }}</span>
+                </span>
+              </ion-label>
+            </ion-item>
+          </ion-list>
+        </div>
+      </div>
     }
   `,
 })
@@ -106,13 +109,12 @@ export class VesselDetailComponent {
   private readonly uiBrewHelper = inject(UIBrewHelper);
 
   public readonly vessel = input.required<DeepReadonly<IVessel>>();
-  /** Beside the list: the name is the title of the column (h2) by this id. */
+  /** Beside the list: the name is the title of the column by this id. */
   public readonly titleId = input('');
 
-  /** The name, or the weight of a vessel named by it (vesselLabel). */
-  protected readonly title = computed(
-    () => this.words.label(this.vessel()).name,
-  );
+  protected readonly large = largeTextOfApp();
+  /** The name, or that it has none, as its weight stands below. */
+  protected readonly title = computed(() => this.words.title(this.vessel()));
 
   private readonly usage = computed(() =>
     this.usageStore.byVessel().get(this.vessel().config.uuid),
@@ -120,56 +122,48 @@ export class VesselDetailComponent {
 
   /** Empty weight, brews and the last use, said in words. */
   protected readonly values = computed((): ValuePair[] => {
-    const weight = this.vessel().weight;
+    const grams = vesselGrams(this.vessel());
     const brews = this.usage()?.brews ?? 0;
     const last = this.words.lastUsed(this.usage()?.lastBrew);
     const none = this.words.t('WATER_NO_VALUE');
     return [
       {
         label: 'VESSEL.EMPTY_WEIGHT',
-        value: weight > 0 ? this.words.grams(weight) : '–',
-        said: weight > 0 ? this.words.gramsSaid(weight) : none,
+        value: grams > 0 ? this.words.weight(grams) : '–',
+        unit: grams > 0 ? 'g' : undefined,
+        said: grams > 0 ? this.words.gramsSaid(grams) : none,
       },
       {
-        label: 'NAV_BREWS',
+        label: countKey(
+          'PREPARATION_DETAIL_HEAD_BREWS',
+          brews,
+          this.words.language(),
+        ).key,
         value: this.words.number(brews),
-        said: this.words.brews(brews),
       },
       {
         label: 'LAST_USE',
         value: last?.shown ?? '–',
         said: last?.said ?? none,
-        date: true,
+        date: last !== undefined,
       },
     ];
   });
 
   /** The methods of its brews, most brews first. */
-  protected readonly preparations = computed((): PreparationRow[] => {
-    if ((this.usage()?.brews ?? 0) === 0) {
-      return [];
-    }
-    return preparationCounts(
-      this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
-      this.preparationStore.entries(),
-    ).map((one) => ({
-      uuid: one.uuid,
-      name: one.name,
-      value: this.words.number(one.brews),
-      said: `${one.name}, ${this.words.brews(one.brews)}`,
-    }));
-  });
+  protected readonly preparations = computed(() =>
+    (this.usage()?.brews ?? 0) === 0
+      ? []
+      : preparationCounts(
+          this.usageStore.storedBrewsOf('vessel', this.vessel().config.uuid),
+          this.preparationStore.entries(),
+        ),
+  );
 
-  /** "312 · last today": its brews and the last use, where it has brews. */
+  /** How many brews it has; '' for none. */
   protected readonly brews = computed(() => {
-    const use = this.usage();
-    if (!use || use.brews === 0) {
-      return undefined;
-    }
-    return {
-      value: this.words.number(use.brews),
-      said: `${this.words.t('VESSEL.BREWS_WITH')}, ${this.words.brews(use.brews)}`,
-    };
+    const brews = this.usage()?.brews ?? 0;
+    return brews > 0 ? this.words.number(brews) : '';
   });
 
   protected async showBrews(): Promise<void> {

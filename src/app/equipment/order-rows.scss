@@ -22,6 +22,11 @@ ion-item {
   overflow-wrap: break-word;
 }
 
+.name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 .line {
   font-size: var(--bq-type-caption);
   line-height: var(--bq-leading-caption);

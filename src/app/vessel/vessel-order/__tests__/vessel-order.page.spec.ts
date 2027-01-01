@@ -31,7 +31,7 @@ function vessel(
 
 /** What the tests reach of the page beyond its template. */
 interface PageView {
-  rows(): { uuid: string; name: string; line: string }[];
+  rows(): { uuid: string; name: string; said: string; line: string }[];
   move(move: { from: number; to: number }): Promise<void>;
   dropped(event: CustomEvent<{ from: number; to: number }>): void;
 }
@@ -85,6 +85,18 @@ describe('VesselOrderPage', () => {
         'app-reorder-buttons',
       ).length,
     ).toBe(3);
+  });
+
+  it('says of a vessel without a name that it has none, its weight below, and which one in words', () => {
+    entries.set([vessel('100 g', 0)]);
+    fixture.detectChanges();
+
+    const [{ name, said, line }] = page().rows();
+    expect([name, said, line]).toEqual([
+      'VESSEL.UNNAMED',
+      'VESSEL.UNNAMED_WEIGHT_SCREEN_READER',
+      '100\u00a0g',
+    ]);
   });
 
   it('shows a move at once and saves the places that changed', async () => {

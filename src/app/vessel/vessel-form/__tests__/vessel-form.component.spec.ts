@@ -64,6 +64,13 @@ describe('VesselFormComponent', () => {
   const form = () => fixture.componentInstance as unknown as FormView;
   const element = () => fixture.nativeElement as HTMLElement;
 
+  const weight = () =>
+    element().querySelector<HTMLInputElement>('#vessel-form-weight input');
+  const scaleKey = () =>
+    element().querySelector<HTMLButtonElement>('#vessel-form-weight .scale');
+  const scaleLine = () =>
+    element().querySelector('#vessel-form-scale')?.textContent;
+
   function show(vessel?: DeepReadonly<IVessel>): void {
     fixture = TestBed.createComponent(VesselFormComponent);
     fixture.componentRef.setInput('vessel', vessel);
@@ -133,18 +140,22 @@ describe('VesselFormComponent', () => {
         APPLIES_OTHER: 'Applies to all {{count}} brews with this vessel.',
         SCALE_NOW: 'Scale: {{value}}',
         DUPLICATE: 'Already in the list: {{vessel}}',
-        PICK_A11Y: 'Choose {{name}}',
+        PICK: 'Choose this one',
+        PICK_SCREEN_READER: 'Choose this one, vessel {{vesselName}}',
+        UNNAMED: 'Vessel without a name',
+        WEIGH_ZERO: 'Scale shows 0 g – put the vessel on',
         WEIGHT_INVALID: 'Weight in grams, e.g. 238 or 238.5',
         WEIGHED: '{{value}} taken as the empty weight',
       },
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
     });
     translate.use('en');
   });
 
   it('adds a vessel with its empty weight, a decimal comma as a point', async () => {
     show();
-    expect(form().title()).toBe('VESSEL.FORM_NEW');
+    expect(form().title()).toBe('VESSEL.ADD');
     expect(form().applies()).toBe('');
     form().draft.set({ name: '  Glass ', weight: '182,5' });
 
@@ -202,18 +213,21 @@ describe('VesselFormComponent', () => {
       form().draft.set({ name: 'Carafe', weight: typed });
       fixture.detectChanges();
 
+      const focused = spyOn(weight(), 'focus');
+
       await form().save();
       fixture.detectChanges();
 
       expect(commands.edit.calls.count()).toBe(0);
       expect(closed).not.toHaveBeenCalled();
-      const field = element().querySelector<
-        HTMLElement & { errorText?: string }
-      >('#vessel-form-weight');
-      // Ionic links the error text and marks the field from these classes.
-      expect(field?.errorText).toBe('Weight in grams, e.g. 238 or 238.5');
-      expect(field?.classList).toContain('ng-invalid');
-      expect(field?.classList).toContain('ng-touched');
+      expect(
+        element()
+          .querySelector('#vessel-form-weight .wrong')
+          ?.textContent?.trim(),
+      ).toBe('Weight in grams, e.g. 238 or 238.5');
+      expect(weight().getAttribute('aria-invalid')).toBe('true');
+      expect(weight().value).toBe(typed);
+      expect(focused).toHaveBeenCalledTimes(1);
       expect(announce).toHaveBeenCalledOnceWith(
         'Weight in grams, e.g. 238 or 238.5',
       );
@@ -256,15 +270,12 @@ describe('VesselFormComponent', () => {
     form().draft.set({ name: 'hario jug ', weight: '' });
     fixture.detectChanges();
 
-    // Right below the name field.
+    expect(element().querySelector('.duplicate p')?.textContent).toBe(
+      'Already in the list: Hario jug\u00a0· 238\u00a0g',
+    );
     expect(
-      element().querySelector('#vessel-form-name + .duplicate p')?.textContent,
-    ).toBe('Already in the list: Hario jug\u00a0· 238\u00a0g');
-    expect(
-      element()
-        .querySelector('.duplicate ion-button')
-        ?.getAttribute('aria-label'),
-    ).toBe('Choose Hario jug');
+      element().querySelector('.duplicate button')?.getAttribute('aria-label'),
+    ).toBe('Choose this one, vessel Hario jug');
     // An archived one is not offered; saving a second one stays possible.
     form().draft.set({ name: 'Glass', weight: '' });
     fixture.detectChanges();
@@ -272,7 +283,7 @@ describe('VesselFormComponent', () => {
 
     form().draft.set({ name: 'Hario jug', weight: '' });
     fixture.detectChanges();
-    element().querySelector<HTMLElement>('.duplicate ion-button').click();
+    element().querySelector<HTMLElement>('.duplicate button').click();
     await fixture.whenStable();
 
     expect(picked).toHaveBeenCalledOnceWith('v1');
@@ -325,7 +336,8 @@ describe('VesselFormComponent', () => {
     show();
 
     expect(form().scaleShown()).toBeFalse();
-    expect(element().querySelector('.weigh')).toBeNull();
+    expect(scaleKey()).toBeNull();
+    expect(scaleLine()).toBeUndefined();
   });
 
   it(
@@ -335,8 +347,13 @@ describe('VesselFormComponent', () => {
       show();
       expect(form().scaleShown()).toBeTrue();
       expect(form().weighable()).toBeFalse();
-      expect(element().querySelector('#vessel-form-weigh-why')).not.toBeNull();
-      form().weigh();
+      // Held, and its line says why.
+      expect(scaleLine()).toBe('Scale shows 0 g – put the vessel on');
+      expect(scaleKey().getAttribute('aria-disabled')).toBe('true');
+      expect(scaleKey().getAttribute('aria-describedby')).toBe(
+        'vessel-form-scale',
+      );
+      scaleKey().click();
       expect(form().draft().weight).toBe('');
 
       connected.weightChange.emit({ actual: 412.1 });
@@ -346,8 +363,9 @@ describe('VesselFormComponent', () => {
 
       expect(form().weighable()).toBeTrue();
       expect(form().scaleText()).toBe('Scale: 412.4\u00a0g');
-      expect(element().querySelector('#vessel-form-weigh-why')).toBeNull();
-      form().weigh();
+      expect(scaleLine()).toBe('Scale: 412.4\u00a0g');
+      expect(scaleKey().getAttribute('aria-disabled')).toBeNull();
+      scaleKey().click();
       expect(form().draft().weight).toBe('412.4');
       expect(announce).toHaveBeenCalledOnceWith(
         '412.4 grams taken as the empty weight',
@@ -371,6 +389,72 @@ describe('VesselFormComponent', () => {
     expect(form().weighable()).toBeFalse();
     form().weigh();
     expect(form().draft().weight).toBe('');
+  });
+
+  it('keeps what was typed when the scale goes away', () => {
+    connectScale(238);
+    show();
+    form().draft.set({ name: 'Glass', weight: '182,5' });
+    fixture.detectChanges();
+    expect(scaleKey()).not.toBeNull();
+
+    TestBed.inject(DeviceState).setScale(null);
+    fixture.detectChanges();
+
+    expect(scaleKey()).toBeNull();
+    expect(scaleLine()).toBeUndefined();
+    expect(weight().value).toBe('182,5');
+    expect(form().draft()).toEqual({ name: 'Glass', weight: '182,5' });
+  });
+
+  it('takes nothing from a scale below 0 and says what it shows', () => {
+    connectScale(-3.2);
+    show();
+    expect(scaleLine()).toBe('Scale: -3.2\u00a0g');
+    scaleKey().click();
+    expect(form().draft().weight).toBe('');
+  });
+
+  it('writes the weight as the language does, and stores it unchanged', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {});
+    translate.use('de');
+    show(carafe(238.46));
+    expect(form().draft().weight).toBe('238,46');
+
+    await form().save();
+
+    expect(commands.edit.calls.allArgs()).toEqual([
+      ['v1', { name: 'Carafe', weight: 238.46 }],
+    ]);
+  });
+
+  describe('its head', () => {
+    const head = () => element().querySelector('app-detail-head');
+    const headText = (selector: string) =>
+      head().querySelector(selector)?.textContent?.trim();
+
+    it('follows the name of the vessel being edited, over its brews', () => {
+      usage.set(new Map([['v1', { brews: 312 }]]));
+      show(carafe());
+      expect(headText('h2')).toBe('Carafe');
+      expect(headText('p.lines')).toBe('312 brews');
+
+      form().draft.set({ name: 'Hario jug', weight: '' });
+      fixture.detectChanges();
+      expect(headText('h2')).toBe('Hario jug');
+    });
+
+    it('says of a vessel without a name that it has none', () => {
+      show({ ...carafe(), name: '' });
+      expect(headText('h2')).toBe('Vessel without a name');
+      expect(head().classList).toContain('quiet');
+    });
+
+    it('is not there for a new vessel', () => {
+      show();
+      expect(head()).toBeNull();
+    });
   });
 
   it('starts with the weight the scale shows', () => {

@@ -26,6 +26,7 @@ const BREWS = [
 describe('VesselDetailComponent', () => {
   let fixture: ComponentFixture<VesselDetailComponent>;
   const usage = signal(new Map<string, object>());
+  const methodsStored = signal<object[]>([]);
   let showAssociatedBrews: jasmine.Spy;
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -35,9 +36,10 @@ describe('VesselDetailComponent', () => {
         .map((one) => one.textContent.replace(/\u00a0/g, ' '))
         .join(': '),
     );
-  const rows = (selector: string) =>
-    [...element().querySelectorAll(`${selector} .visually-hidden`)].map(
-      (one) => one.textContent,
+  const title = () => element().querySelector('app-detail-head h2');
+  const methods = () =>
+    [...element().querySelectorAll('app-brew-shares li')].map((one) =>
+      one.textContent.replace(/\s+/g, ' ').trim(),
     );
 
   async function show(vessel: DeepReadonly<IVessel>, titleId = '') {
@@ -50,6 +52,10 @@ describe('VesselDetailComponent', () => {
 
   beforeEach(() => {
     usage.set(new Map());
+    methodsStored.set([
+      { name: 'V60', config: { uuid: 'v60' } },
+      { name: 'Kalita', config: { uuid: 'kalita' } },
+    ]);
     showAssociatedBrews = jasmine
       .createSpy('showAssociatedBrews')
       .and.resolveTo();
@@ -66,10 +72,7 @@ describe('VesselDetailComponent', () => {
         {
           provide: PreparationStore,
           useValue: {
-            entries: signal([
-              { name: 'V60', config: { uuid: 'v60' } },
-              { name: 'Kalita', config: { uuid: 'kalita' } },
-            ]),
+            entries: methodsStored,
           },
         },
         { provide: UIBrewHelper, useValue: { showAssociatedBrews } },
@@ -83,55 +86,75 @@ describe('VesselDetailComponent', () => {
       PREPARATION_LIST_BREWS_ONE: '{{count}} brew',
       PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
-      VESSEL: { BREWS_WITH: 'Brews with this vessel' },
+      NAV_BREWS: 'Brews',
+      VESSEL: { UNNAMED: 'Vessel without a name' },
     });
     translate.use('en');
   });
 
-  it('shows the empty weight, no brews and no use of a new vessel', async () => {
+  it('shows only its head while it has no brew: a jug, the empty weight, no brews and no use', async () => {
     await show(carafe(0));
 
     expect(element().querySelector('h1')).toBeNull();
-    expect(element().querySelector('h2.title').textContent.trim()).toBe(
-      'Carafe',
-    );
+    expect(title().textContent.trim()).toBe('Carafe');
+    expect(
+      element().querySelector<HTMLElement & { name?: string }>(
+        'app-detail-head app-thumb ion-icon',
+      ).name,
+    ).toBe('beanconqueror-nodo-water-jug');
     expect(values()).toEqual([
       'VESSEL.EMPTY_WEIGHT: –',
-      'NAV_BREWS: 0',
+      'PREPARATION_DETAIL_HEAD_BREWS_OTHER',
       'LAST_USE: –',
     ]);
-    expect(
-      element().querySelector('app-value-row .date [aria-hidden]').textContent,
-    ).toBe('–');
-    expect(element().querySelectorAll('ion-item').length).toBe(0);
+    expect(element().querySelector('.detail')).toBeNull();
   });
 
-  it('is titled by the weight a vessel is named by, in the language', async () => {
-    await show({ ...carafe(), name: '238 g' });
+  for (const name of ['238 g', '', '  ']) {
+    it(`says of a vessel named "${name}" that it has no name, its weight below`, async () => {
+      await show({ ...carafe(), name });
 
-    expect(element().querySelector('h2.title').textContent.trim()).toBe(
-      '238\u00a0g',
-    );
+      expect(title().textContent.trim()).toBe('Vessel without a name');
+      expect(values()[0]).toBe('VESSEL.EMPTY_WEIGHT: 238 g');
+    });
+  }
+
+  it('reads a weight stored as text, and none that is no number', async () => {
+    await show({ ...carafe(), weight: '96.5' as unknown as number });
+    expect(values()[0]).toBe('VESSEL.EMPTY_WEIGHT: 96.5 g');
+    await show({ ...carafe(), weight: 'light' as unknown as number });
+    expect(values()[0]).toBe('VESSEL.EMPTY_WEIGHT: –');
   });
 
-  it('lists the methods of its brews and opens its brews', async () => {
+  it('lists the methods of its brews with a bar each and opens its brews', async () => {
     usage.set(new Map([['v1', { brews: 3, lastBrew: BREWS[2] }]]));
     await show(carafe(), 'pane-title');
 
-    expect(element().querySelector('h2#pane-title').textContent.trim()).toBe(
-      'Carafe',
-    );
-    expect(values().slice(0, 2)).toEqual([
-      'VESSEL.EMPTY_WEIGHT: 238 g',
-      'NAV_BREWS: 3',
-    ]);
-    expect(rows('ion-list:not(.use)')).toEqual([
-      'V60, 2 brews',
-      'Kalita, 1 brew',
-    ]);
-    expect(rows('.use')).toEqual(['Brews with this vessel, 3 brews']);
+    expect(title().id).toBe('pane-title');
+    expect(values()[1]).toBe('PREPARATION_DETAIL_HEAD_BREWS_OTHER');
+    expect(
+      element().querySelectorAll('app-value-row .value')[1].textContent,
+    ).toBe('3');
+    expect(methods()).toEqual(['V60, 2 brews', 'Kalita, 1 brew']);
+    expect(
+      [
+        ...element().querySelectorAll<HTMLElement>(
+          'app-brew-shares app-rest-bar',
+        ),
+      ].map((bar) => bar.style.getPropertyValue('--bq-rest')),
+    ).toEqual(['1', '0.5']);
 
-    element().querySelector<HTMLElement>('.use ion-item').click();
+    const row = element().querySelector<HTMLElement>('.brews');
+    expect(row.textContent.replace(/\s+/g, ' ').trim()).toBe('Brews, 3');
+    row.click();
     expect(showAssociatedBrews).toHaveBeenCalledOnceWith('v1', 'vessel');
+  });
+
+  it('leaves out the methods where those of its brews are deleted', async () => {
+    usage.set(new Map([['v1', { brews: 3, lastBrew: BREWS[2] }]]));
+    methodsStored.set([]);
+    await show(carafe());
+    expect(element().querySelector('[data-group="preparations"]')).toBeNull();
+    expect(element().querySelector('.brews')).not.toBeNull();
   });
 });

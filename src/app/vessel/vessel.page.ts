@@ -47,6 +47,7 @@ import { VesselCardComponent } from './vessel-card/vessel-card.component';
 import { VesselDetailComponent } from './vessel-detail/vessel-detail.component';
 import { VesselFormComponent } from './vessel-form/vessel-form.component';
 import { VesselMenu, VESSELS_ROUTE } from './vessel-menu';
+import { VesselWording } from './vessel-wording';
 
 type VesselEntry = DeepReadonly<IVessel>;
 
@@ -92,6 +93,7 @@ export class VesselPage extends EquipmentListPage<VesselEntry, never> {
   private readonly modalController = inject(ModalController);
   private readonly settings = inject(SettingsStore).settings;
   private readonly settingsCommands = inject(SettingsCommands);
+  protected readonly words = inject(VesselWording);
 
   protected readonly kind: EquipmentKind<VesselEntry> = {
     entries: inject(VesselStore).entries,
