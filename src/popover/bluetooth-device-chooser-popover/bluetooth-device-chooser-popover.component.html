@@ -7,7 +7,7 @@
   @if (busy(); as busy) {
     <div class="chooser-box chooser-busy" [class.large]="footScrolls()">
       <app-busy-mark />
-      <span>{{ busyKey() | translate: { name: busy.title } }}</span>
+      <span #busyText class="busy-text" tabindex="-1">{{ busyKey() | translate: { name: busy.title } }}</span>
       <ion-button class="bq-secondary" (click)="cancel()" fill="outline" tappable>{{ "CANCEL" | translate }}</ion-button>
     </div>
   }
@@ -112,7 +112,7 @@
 <ng-template #row let-device>
   <ion-item tappable [class.chooser-other-phone]="device.status === 'other-phone'">
     <ion-radio justify="start" label-placement="end" [value]="device.id" [attr.aria-label]="device.said">
-      <span class="label chooser-name device-name bq-oneline" [title]="device.title">{{ device.title }}</span>&ngsp;<span class="hint chooser-line" aria-hidden="true">{{ device.lead }}@if (device.word) {<span class="bq-state-word">{{ device.word }}</span>}</span>
+      <span class="label chooser-name">{{ device.title }}</span>&ngsp;<span class="hint chooser-line" aria-hidden="true">{{ device.lead }}@if (device.word) {<span class="bq-state-word">{{ device.word }}</span>}</span>
     </ion-radio>
   </ion-item>
 </ng-template>

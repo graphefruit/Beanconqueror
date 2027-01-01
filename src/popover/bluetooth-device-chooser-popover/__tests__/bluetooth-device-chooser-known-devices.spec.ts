@@ -92,7 +92,9 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
     | 'getTemperatureDevice'
     | 'getRefractometerDevice'
     | 'useScale'
-    | 'endScaleTrial',
+    | 'endScaleTrial'
+    | 'leaveScale'
+    | 'connectScale',
     jasmine.Spy
   >;
 
@@ -162,6 +164,16 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
       getRefractometerDevice: jasmine.createSpy().and.returnValue(null),
       useScale: jasmine.createSpy('useScale'),
       endScaleTrial: jasmine.createSpy('endScaleTrial'),
+      leaveScale: jasmine.createSpy('leaveScale').and.callFake((id: string) => {
+        order.push(`leave ${id}`);
+        return Promise.resolve(true);
+      }),
+      connectScale: jasmine
+        .createSpy('connectScale')
+        .and.callFake((id: string) => {
+          order.push(`connect again ${id}`);
+          return Promise.resolve('connected');
+        }),
     };
     change = jasmine.createSpy('change').and.callFake((patch: object) => {
       order.push(`store ${JSON.stringify(patch)}`);
@@ -886,6 +898,48 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
   );
 
   it(
+    'offers to search once the wait for the start connection was cancelled',
+    withClock(async () => {
+      const deviceState = TestBed.inject(DeviceState);
+      deviceState.setStartConnectionRunning(true);
+      const chooser = await openChooser();
+      expect(chooser.offersSearch()).toBeFalse();
+
+      chooser.cancel();
+      deviceState.setStartConnectionRunning(false);
+      await drainMicrotasks();
+      expect(scans.length).toBe(0);
+      expect(chooser.offersSearch()).toBeTrue();
+
+      chooser.searchAgain();
+      await drainMicrotasks();
+      expect(scans.length).toBe(1);
+      expect(chooser.offersSearch()).toBeFalse();
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
+    'locks the button for the device whose problem is shown, not for another one',
+    withClock(async () => {
+      const chooser = await openChooser();
+      scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await pick(chooser, NEW_ID);
+      connections[0]('failed');
+      await drainMicrotasks();
+
+      expect(chooser.problem()?.reason).toBe('failed');
+      expect(chooser.connectDisabled()).toBeTrue();
+      chooser.deviceSelection.set(OLD_ID);
+      expect(chooser.connectDisabled()).toBeFalse();
+      chooser.deviceSelection.set(NEW_ID);
+      chooser.cancel();
+      expect(chooser.connectDisabled()).toBeFalse();
+      chooser.ngOnDestroy();
+    }),
+  );
+
+  it(
     'waits for the start connection before it searches for a pick, and not after being closed',
     withClock(async () => {
       const deviceState = TestBed.inject(DeviceState);
@@ -1197,8 +1251,66 @@ describe('BluetoothDeviceChooserPopoverComponent with known devices', () => {
           BluetoothTypes.SCALE,
         );
         expect(settings().scale_id).toBe(OLD_ID);
+        await drainMicrotasks();
+        expect(order.slice(-2)).toEqual([
+          `leave ${NEW_ID}`,
+          `connect again ${OLD_ID}`,
+        ]);
       }),
     );
+
+    async function addedWhileStoring() {
+      let stored: (done: boolean) => void;
+      connected.and.returnValue(
+        new Promise<boolean>((resolve) => (stored = resolve)),
+      );
+      const chooser = await openChooser(BluetoothTypes.SCALE, {
+        addScale: true,
+      });
+      scans[0].next({ id: NEW_ID, type: ScaleType.LUNAR });
+      await pick(chooser, NEW_ID);
+      connections[0]('connected');
+      await drainMicrotasks();
+      order.length = 0;
+      return { chooser, stored };
+    }
+
+    it(
+      'leaves the added scale and connects the first again when the sheet was swiped away while it was stored',
+      withClock(async () => {
+        const { chooser, stored } = await addedWhileStoring();
+
+        chooser.ngOnDestroy();
+        stored(true);
+        await drainMicrotasks();
+
+        expect(dismiss).not.toHaveBeenCalled();
+        expect(fake.endScaleTrial).toHaveBeenCalledTimes(1);
+        expect(order).toEqual([`leave ${NEW_ID}`, `connect again ${OLD_ID}`]);
+        expect(change).not.toHaveBeenCalled();
+      }),
+    );
+
+    for (const [how, answer] of [
+      ['is closing already', () => Promise.resolve(false)],
+      ['is gone', () => Promise.reject(new Error('overlay does not exist'))],
+    ] as const) {
+      it(
+        `does the same when the sheet ${how} as the added scale is handed back`,
+        withClock(async () => {
+          dismiss.and.callFake(answer);
+          const { chooser, stored } = await addedWhileStoring();
+
+          stored(true);
+          await drainMicrotasks();
+          chooser.ngOnDestroy();
+          await drainMicrotasks();
+
+          expect(dismiss).toHaveBeenCalledTimes(1);
+          expect(order).toEqual([`leave ${NEW_ID}`, `connect again ${OLD_ID}`]);
+        }),
+      );
+    }
 
     it(
       'hands the role of the replaced scale to the new one instead of forgetting first',

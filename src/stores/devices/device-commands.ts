@@ -45,6 +45,7 @@ import {
 import { forgottenDevice, SettingsPatch } from '../settings/settings-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { blockedSearch, DeviceState } from './device-state';
+import { leaveTriedScale } from './tried-scale';
 
 type DeviceType =
   | BluetoothTypes.SCALE
@@ -176,15 +177,7 @@ export class DeviceCommands {
       this.bluetooth.useScale(added.id);
       return true;
     }
-    this.bluetooth.endScaleTrial();
-    await this.bluetooth.leaveScale(added.id);
-    const first = settings.scale_id;
-    if (first) {
-      void this.bluetooth.connectScale(
-        first,
-        scaleTypeOf(settings, first) ?? settings.scale_type,
-      );
-    }
+    await leaveTriedScale(this.bluetooth, settings, added.id);
     return false;
   }
 

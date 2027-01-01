@@ -581,11 +581,16 @@ function bluetoothScans(page: Page): Promise<boolean> {
 }
 
 function labelCutOff(radio: Locator): Promise<boolean> {
-  return radio.evaluate((element) => {
-    const label = element.shadowRoot!.querySelector('[part="label"]')!;
-    return label.scrollWidth > label.clientWidth;
-  });
+  return radio.evaluate((element) =>
+    [
+      element.shadowRoot!.querySelector('[part="label"]')!,
+      element.querySelector('.chooser-name')!,
+    ].some((part) => part.scrollWidth > part.clientWidth),
+  );
 }
+
+/** Longer than a phone is wide. */
+const LONG_NAME = 'LUNAR-123-beside-the-espresso-machine-in-the-kitchen';
 
 function withKnownScales(settings: StoredSettings): void {
   settings.scale_id = 'AA:BB:CC:DD:EE:01';
@@ -604,7 +609,7 @@ function withKnownScales(settings: StoredSettings): void {
       kind: 'SCALE',
       type: 'LUNAR',
       id: 'AA:BB:CC:DD:EE:03',
-      name: 'LUNAR-123',
+      name: LONG_NAME,
       label: '',
       last_connected: Math.floor(BREW_TEST_START.getTime() / 1000) - 86_400,
       platform: '',
@@ -636,7 +641,7 @@ test('the known scales come first, picking one only selects it, and one not foun
   // The scale in use first, then the others by their last connection: name and
   // the end of the id, no type, no date and no whole id.
   await expect(scales.first()).toHaveAccessibleName('Decent Scale, EE01');
-  await expect(scales.nth(1)).toHaveAccessibleName('LUNAR-123, EE03');
+  await expect(scales.nth(1)).toHaveAccessibleName(`${LONG_NAME}, EE03`);
   await expect(known).not.toContainText('last connected');
   await expect(known).not.toContainText('AA:BB');
   // Ionic cuts a radio label off at one line; each entry stays readable in full.
@@ -664,12 +669,12 @@ test('the known scales come first, picking one only selects it, and one not foun
   await expect(
     page
       .locator('app-bluetooth-device-chooser-popover')
-      .getByText('Searching for LUNAR-123 · EE03 …'),
+      .getByText(`Searching for ${LONG_NAME} · EE03 …`),
   ).toBeVisible();
   await page.clock.fastForward(20_000);
 
   const offline = page.getByRole('alertdialog', {
-    name: 'LUNAR-123 · EE03 not found. On and nearby?',
+    name: `${LONG_NAME} · EE03 not found. On and nearby?`,
   });
   await expect(offline).toBeVisible();
   await expect(
@@ -681,6 +686,8 @@ test('the known scales come first, picking one only selects it, and one not foun
 
   await offline.getByRole('button', { name: 'Cancel' }).click();
   await expect(offline).toHaveCount(0);
+  // The card went with its button: the focus is on the device it was about.
+  await expect(scales.nth(1)).toBeFocused();
   await page.getByRole('button', { name: 'Close' }).click();
   await dialogsClosed(page);
 });

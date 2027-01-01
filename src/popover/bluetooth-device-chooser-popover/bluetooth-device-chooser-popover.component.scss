@@ -1,3 +1,18 @@
+// A line of the sheet and 20 to what stands below it.
+@mixin line-above {
+  position: relative;
+  padding-block-start: calc(var(--bq-space-1) * 5);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: var(--bq-gutter);
+    height: 1px;
+    background: var(--bq-card-line);
+  }
+}
+
 // The search in a sheet: what it does or what went wrong in a frame, the devices as the
 // rows of a sheet, Close and Connect as pills at its foot.
 
@@ -49,6 +64,11 @@ ion-content {
   }
 }
 
+// Takes the focus to be read, and cannot be operated: no ring.
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 // The buttons of a problem side by side while they fit, and filling their line.
 .chooser-actions {
   display: flex;
@@ -72,25 +92,42 @@ ion-content {
   }
 }
 
-// The heads of the devices known and new, a line above the second.
+// The heads of the devices known and new, a line above the second. They grow with
+// the names they lead.
 .bq-section-title {
-  padding-block-start: calc(var(--bq-space-1) * 5);
+  font-size: 1.125rem;
 
   section:not(section ~ section) > & {
     padding-block-start: var(--bq-space-1);
   }
 
   section ~ section > & {
-    position: relative;
+    @include line-above;
+  }
+}
 
-    &::before {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline: var(--bq-gutter);
-      height: 1px;
-      background: var(--bq-card-line);
-    }
+// What the search came to is not about the last known device.
+section + :is(.chooser-hint, .chooser-nothing) {
+  @include line-above;
+}
+
+// Two lines keep 12 above and below; a long name wraps, as nothing else shows it whole.
+ion-list.bq-rows {
+  ion-radio::part(label) {
+    margin-block: var(--bq-space-3);
+  }
+
+  .chooser-name {
+    overflow-wrap: anywhere;
+  }
+
+  .chooser-line {
+    margin-block-start: calc(var(--bq-space-1) / 2);
+  }
+
+  // As quiet as the id it follows; the word itself tells the state.
+  .bq-state-word {
+    font-weight: 400;
   }
 }
 

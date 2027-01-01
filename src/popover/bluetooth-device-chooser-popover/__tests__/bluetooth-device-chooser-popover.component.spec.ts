@@ -11,6 +11,7 @@ import { BluetoothTypes, ScaleType } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { LocalNetworkAccess } from '../../../services/local-network-access.service';
 import { UIAlert } from '../../../services/uiAlert';
@@ -322,7 +323,8 @@ describe('BluetoothDeviceChooserPopoverComponent', () => {
               .some(([key]) => key === 'BLUETOOTH_NOT_ENABLED'),
           ).toBeFalse();
           chooser.ngOnDestroy();
-          await drainMicrotasks();
+          // The focus moves after the next render, here a timer.
+          await advance(0);
         }),
       );
     }
@@ -1120,10 +1122,86 @@ describe('BluetoothDeviceChooserPopoverComponent without a zone', () => {
       expect(
         radios[1].querySelector('.chooser-line')?.getAttribute('aria-hidden'),
       ).toBe('true');
-      // A long name keeps to one line; the title and the radio name hold it whole.
-      const name = radios[1].querySelector('.chooser-name');
-      expect(name?.classList).toContain('bq-oneline');
-      expect(name?.getAttribute('title')).toBe('Decent Scale');
+      fixture.destroy();
+    });
+
+    /** Where the focus rests once it has moved. */
+    async function focusOn(wanted: () => Element | null): Promise<void> {
+      for (
+        let i = 0;
+        i < 40 && (!wanted() || document.activeElement !== wanted());
+        i++
+      ) {
+        await new Promise((_resolve) => requestAnimationFrame(_resolve));
+      }
+      expect(wanted()).not.toBeNull();
+      expect(document.activeElement).toBe(wanted());
+    }
+
+    it('keeps the focus in the sheet: on what it connects, then on the device chosen or the title', async () => {
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      const chooser = fixture.componentInstance;
+      document.body.append(element);
+      chooser.deviceSelection.set('kitchen');
+      await fixture.whenStable();
+
+      void chooser.connect();
+      await focusOn(() => element.querySelector('.chooser-busy .busy-text'));
+      chooser.cancel();
+      await focusOn(() => element.querySelector('ion-radio.radio-checked'));
+
+      chooser.deviceSelection.set('');
+      await fixture.whenStable();
+      chooser.cancel();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      fixture.destroy();
+    });
+
+    it('moves the focus to the title once a search started in the foot takes its button away', async () => {
+      phone.nearby = false;
+      TestBed.inject(Platform).is = (name: string) => name === 'android';
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      document.body.append(element);
+      const button = element.querySelector<HTMLElement>('.chooser-research');
+      phone.answer = () => undefined;
+      focusWhenShown(button);
+      await focusOn(() => button);
+
+      // Not allowed: the button stays, and the focus on it.
+      button.click();
+      await drainMicrotasks();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button);
+
+      phone.nearby = true;
+      button.click();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      expect(button.isConnected).toBeFalse();
+      fixture.destroy();
+    });
+
+    it('moves the focus to the title, too, when the search goes on by itself back from the settings', async () => {
+      phone.nearby = false;
+      phone.askable = false;
+      const resume = new Subject<void>();
+      Object.assign(TestBed.inject(Platform), {
+        is: (name: string) => name === 'android',
+        resume,
+      });
+      const fixture = await render(BluetoothTypes.SCALE);
+      const element = fixture.nativeElement as HTMLElement;
+      document.body.append(element);
+      const button = element.querySelector<HTMLElement>('.chooser-research');
+      focusWhenShown(button);
+      await focusOn(() => button);
+
+      button.click();
+      phone.nearby = true;
+      resume.next();
+      await focusOn(() => element.querySelector('app-sheet-head h1'));
+      expect(scan.observed).toBeTrue();
       fixture.destroy();
     });
 
