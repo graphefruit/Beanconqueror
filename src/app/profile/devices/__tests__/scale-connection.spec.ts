@@ -94,7 +94,11 @@ describe('A scale known only by its type that connects', () => {
             shown.push(message);
             const present = () => Promise.resolve();
             return Promise.resolve(
-              Object.assign(document.createElement('ion-toast'), { present }),
+              Object.assign(document.createElement('ion-toast'), {
+                present,
+                // Its own only once Ionic has defined the element, which other specs do.
+                onDidDismiss: () => new Promise<never>(() => undefined),
+              }),
             );
           },
         },
