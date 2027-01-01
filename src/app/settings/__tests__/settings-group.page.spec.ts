@@ -149,7 +149,7 @@ describe('SettingsGroupPage rendered', () => {
           useValue: { getAllEntries: () => [], attachOnEvent: () => NEVER },
         })),
         ...UNUSED.map((token) => ({ provide: token, useValue: anything() })),
-        { provide: Platform, useValue: { is: () => false } },
+        { provide: Platform, useValue: { is: () => false, resume: NEVER } },
         { provide: UIAlert, useValue: anything() },
         { provide: CurrencyService, useValue: { getCurrencies: () => ({}) } },
         UIHealthKit,

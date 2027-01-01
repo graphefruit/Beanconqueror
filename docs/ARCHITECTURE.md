@@ -1575,6 +1575,16 @@ Only the connected device tells whether it measures the pressure
 to set it up as the other kind too, or sets one without a pressure sensor up as a
 thermometer instead.
 
+Where nothing can be searched, `SearchAccess` (`src/services/search-access.service.ts`)
+finds out why and `searchBlocked()` (`src/stores/settings/search-blocked-rules.ts`) puts it
+into words with the button that helps; the page of the scale, the search and the machine
+wizard all take both from there. Only a press asks for a permission; without it no scan is
+started, as the native one would ask by itself. Once Android shows no
+question any more (`askable`), the button opens the settings of the app. Back from there the
+permission is read again, and the search goes on by itself if it is there: `returned` tells
+of it, not the end of `openSettings()`, which on Android comes at the same moment. iOS does
+not tell Bluetooth off from not allowed, so both read the same there.
+
 In the background the app lets go of its devices and connects them again when it is
 back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
 `pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
@@ -2666,7 +2676,7 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                         | signals `cannotRead`, `noCode`; the page closes                                |
 | `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`     |
 | `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                         | signal `camera`                                                                |
-| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message                                            | loading popover: signal (`shownMessage`)                                       |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message                                            | loading popover: signal (`state`)                                              |
 
 The five popovers with an empty back handler are data corruption found, analytics,
 please activate analytics, QR code scanner and welcome.

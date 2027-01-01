@@ -6,8 +6,12 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { AppEvent } from '../classes/appEvent/appEvent';
 import { AppEventType } from '../enums/appEvent/appEvent';
+import { sentenceText, type Sentence } from '../interfaces/i18n/sentence';
 import { FilesystemErrorPopoverComponent } from '../popover/filesystem-error-popover/filesystem-error-popover.component';
-import { LoadingPopoverComponent } from '../popover/loading-popover/loading-popover.component';
+import {
+  LoadingPopoverComponent,
+  type LoadingState,
+} from '../popover/loading-popover/loading-popover.component';
 import { Announcer, ProgressAnnouncement } from './a11y/announcer.service';
 import { describeError } from './describe-error';
 import { EventQueueService } from './queueService/queue-service.service';
@@ -88,22 +92,34 @@ export class UIAlert {
     translate = false,
     announce = true,
   ): void {
-    if (this.existingLoadingSpinners.length > 0) {
-      let internMessage: string;
-      if (translate === false) {
-        internMessage = message;
-      } else {
-        internMessage = this.translate.instant(message);
-      }
-      this.eventQueue.dispatch(
-        new AppEvent(
-          AppEventType.UPDATE_LOADING_SPINNER_MESSAGE,
-          internMessage,
-        ),
-      );
-      if (announce) {
-        this.loadingAnnouncement?.update(internMessage);
-      }
+    this.updateLoading(
+      { message: translate ? this.translate.instant(message) : message },
+      announce,
+    );
+  }
+
+  /**
+   * As `setLoadingSpinnerMessage`, with how many of `total` are done: not the
+   * one on its way, which `message` can name. The bar fills with it until the
+   * next message without a number.
+   */
+  public setLoadingProgress(
+    message: Sentence,
+    done: number,
+    total: number,
+  ): void {
+    this.updateLoading({ message, done, total }, true);
+  }
+
+  private updateLoading(state: LoadingState, announce: boolean): void {
+    if (this.existingLoadingSpinners.length === 0) {
+      return;
+    }
+    this.eventQueue.dispatch(
+      new AppEvent(AppEventType.UPDATE_LOADING_SPINNER_MESSAGE, state),
+    );
+    if (announce) {
+      this.loadingAnnouncement?.update(sentenceText(state.message));
     }
   }
 
@@ -412,6 +428,7 @@ export class UIAlert {
 
     const modal = await this.createLoadingModal(msg, {
       showDismissAfterSpecificTimeout: showDismissAfterSpecificTimeout,
+      warns: message === 'PLEASE_WAIT_DO_NOT_CLOSE_APP',
     });
     await this.presentLoadingModal(modal, msg);
   }
@@ -447,8 +464,8 @@ export class UIAlert {
 
   /**
    * Announces the message, then its updates, until the popup starts to close,
-   * whether through `hideLoadingSpinner()` or its own cancel button. Closing
-   * says nothing.
+   * whether through `hideLoadingSpinner()` or its own key. Closing says
+   * nothing.
    */
   private async presentLoadingModal(
     modal: HTMLIonModalElement,

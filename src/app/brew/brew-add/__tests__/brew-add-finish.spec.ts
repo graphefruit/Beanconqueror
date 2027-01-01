@@ -10,6 +10,7 @@ import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { sleep } from '../../../../classes/devices';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
@@ -501,6 +502,28 @@ describe('BrewAddComponent finish', () => {
     await component.finish();
 
     expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('is stored once where the card is closed while it is still being stored, and Save is tapped again', async () => {
+    component = createComponent(false);
+    let stored: (done: boolean) => void;
+    mockUIStorage.set.and.returnValue(
+      new Promise<boolean>((resolve) => (stored = resolve)),
+    );
+    const saving = component.finish();
+    await sleep(11_000);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
+
+    // The card is gone, and so is what kept the form from being tapped.
+    const again = component.finish();
+    await sleep(1_000);
+    expect(dismiss).not.toHaveBeenCalled();
+    stored(true);
+    await Promise.all([saving, again]);
+
+    expect(brewStorage.getAllEntries().length).toBe(1);
+    expect(mockUIStorage.set.calls.count()).toBe(1);
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 

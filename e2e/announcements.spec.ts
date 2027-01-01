@@ -26,7 +26,7 @@ interface LoadingDialog {
   name: string | null;
   focusInside: boolean;
   /** Spinners a screen reader would reach, i.e. not inside aria-hidden. */
-  spinnersExposed: number;
+  signsExposed: number;
   /** Headers in the dialog; an empty one is an empty banner landmark. */
   headers: number;
 }
@@ -93,9 +93,10 @@ function record(): void {
               ?.querySelector('[role="dialog"]')
               ?.getAttribute('aria-label') ?? null,
           focusInside: modal.contains(document.activeElement),
-          spinnersExposed: [...modal.querySelectorAll('ion-spinner')].filter(
-            (spinner) => spinner.closest('[aria-hidden="true"]') === null,
-          ).length,
+          signsExposed: [
+            ...modal.querySelectorAll('app-busy-mark, app-rest-bar'),
+          ].filter((sign) => sign.closest('[aria-hidden="true"]') === null)
+            .length,
           headers: modal.querySelectorAll('ion-header, header, [role="banner"]')
             .length,
         });
@@ -169,7 +170,7 @@ test('an export announces its loading message once and does not take focus', asy
       {
         name: 'Please wait...',
         focusInside: false,
-        spinnersExposed: 0,
+        signsExposed: 0,
         headers: 0,
       },
     ]);

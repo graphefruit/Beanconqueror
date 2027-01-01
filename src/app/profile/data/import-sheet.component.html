@@ -2,36 +2,44 @@
 <ion-content class="ion-padding">
   <app-sheet-edge />
   @if (phase() === 'confirm') {
-    <table>
-      <thead>
-        <tr>
-          <td></td>
-          <th scope="col">{{ 'DATA_BACKUP.COMPARE_COLUMN_DEVICE' | translate }}</th>
-          <th scope="col">{{ 'DATA_BACKUP.COMPARE_COLUMN_FILE' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of rows(); track row.labelKey) {
-          <tr>
-            <th scope="row">{{ row.labelKey | translate }}</th>
-            <td>{{ row.device }}</td>
-            <td>{{ row.file }}</td>
+    <div class="compare">
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <td role="cell"></td>
+            <th scope="col" role="columnheader">{{ 'DATA_BACKUP.COMPARE_COLUMN_DEVICE' | translate }}</th>
+            <th scope="col" role="columnheader">{{ 'DATA_BACKUP.COMPARE_COLUMN_FILE' | translate }}</th>
           </tr>
-        }
-        <tr>
-          <th scope="row">{{ 'DATA_BACKUP.LAST_CHANGE' | translate }}</th>
-          @for (when of [dates().device, dates().file]; track $index) {
-            <td>
-              @if (when) {
-                <span class="date">{{ when.dayKey ? (when.dayKey | translate) : when.date }} </span><span class="date">{{ when.time }}</span>
-              } @else {
-                {{ 'DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate }}
-              }
-            </td>
+        </thead>
+        <tbody role="rowgroup">
+          @for (row of rows(); track row.labelKey) {
+            <tr role="row">
+              <th scope="row" role="rowheader">{{ row.labelKey | translate }}</th>
+              <td role="cell">{{ row.device }}</td>
+              <td role="cell">{{ row.file }}</td>
+            </tr>
           }
-        </tr>
-      </tbody>
-    </table>
+          <tr class="change" role="row">
+            <th scope="row" role="rowheader">{{ 'DATA_BACKUP.LAST_CHANGE' | translate }}</th>
+            @for (
+              side of [
+                { column: 'DATA_BACKUP.COMPARE_COLUMN_DEVICE', when: dates().device },
+                { column: 'DATA_BACKUP.COMPARE_COLUMN_FILE', when: dates().file },
+              ];
+              track side.column
+            ) {
+              <td role="cell" [attr.data-column]="side.column | translate">
+                @if (side.when; as when) {
+                  <span class="date">{{ when.dayKey ? (when.dayKey | translate) : when.date }} </span><span class="date">{{ when.time }}</span>
+                } @else {
+                  {{ 'DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate }}
+                }
+              </td>
+            }
+          </tr>
+        </tbody>
+      </table>
+    </div>
     @if (warning(); as warning) {
       <p class="warning">{{ warning.key | translate: warning.params }}</p>
     }
