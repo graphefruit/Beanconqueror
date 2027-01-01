@@ -83,8 +83,8 @@ ion-icon {
   &::before {
     content: '';
     flex: none;
-    width: 9px;
-    height: 9px;
+    width: 0.7em;
+    height: 0.7em;
     border-radius: var(--bq-radius-pill);
     background: currentColor;
   }

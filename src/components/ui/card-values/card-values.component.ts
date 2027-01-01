@@ -151,6 +151,7 @@ const NONE: ReadonlySet<string> = new Set();
           [class.hide-list]="cell.hidden.list"
           [class.clamp]="!!cell.clamp"
           [class.linked]="!!cell.link"
+          [class.later]="cell.place > 1"
           [class.text]="!cell.figure && !cell.parts"
           [style.grid-column]="cell.place"
           [style.--in-two]="inColumns(cell.column, 2)"

@@ -174,7 +174,9 @@ describe('the fixed places of a card', () => {
 
       expect(value.left).toBeGreaterThan(label.right);
       expect(value.top).toBeLessThan(label.bottom);
-      const second = lefts(host, '"Letzter Mahlgrad"');
+      const second = [
+        ...host.querySelectorAll('[data-key="Letzter Mahlgrad"] dt'),
+      ].map((each) => each.getBoundingClientRect().left);
       expect(second.length).toBe(2);
       expect(second[1]).toBe(second[0]);
       expect(at(host, 'Letzter Mahlgrad', 'dd').right).toBeLessThanOrEqual(
