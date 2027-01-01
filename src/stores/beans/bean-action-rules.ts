@@ -5,8 +5,9 @@ import { DeepReadonly } from '../core/read-only';
 import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** Brewing with a bean and the choice "Share …" have no role of the old menu. */
-export type BeanRole = BEAN_ACTION | 'BREW' | 'SHARE_CHOICE';
+/** Brewing with a bean, the choice "Share …" and what parts bags have no role of the old menu. */
+export type BeanRole =
+  BEAN_ACTION | 'BREW' | 'SHARE_CHOICE' | 'TAKE_OUT' | 'SEPARATE';
 
 /** An action of a bean card or of its sheet "More actions". */
 export interface BeanActionEntry {
@@ -38,6 +39,8 @@ export interface BeanMenuContext {
   readonly brews: number;
   /** Opened for a portion of a bag, whose row has no heart of its own. */
   readonly portion?: boolean;
+  /** One of several bags of a coffee that share a card. */
+  readonly packed?: boolean;
   /** Opened in the details, whose head edits. */
   readonly inDetail?: boolean;
 }
@@ -146,6 +149,34 @@ export function beanKeys(
       ];
 }
 
+/**
+ * The keys of the opened card of several bags of one coffee: each bag has its main action in
+ * its row, so buying one again is red only once all of them are `used` up or archived.
+ */
+export function packKeys(used: boolean): BeanKey[] {
+  return [
+    {
+      id: REBUY.role,
+      label: REBUY.translationKey,
+      icon: REBUY.icon,
+      ...(used ? { primary: true } : {}),
+    },
+  ];
+}
+
+/** The sheet of "…" on that card. */
+export function packsMenu(): BeanActionEntry[][] {
+  return [
+    [REBUY],
+    [
+      {
+        ...entry('SEPARATE', 'BEAN_PACK_SEPARATE', 'unlink-outline'),
+        danger: true,
+      },
+    ],
+  ];
+}
+
 /** The main action of each state first, the rest by use. */
 const BEAN_SHEET: SheetOrder<BeanRole> = {
   head: [A.DETAIL, A.EDIT],
@@ -161,6 +192,7 @@ const BEAN_SHEET: SheetOrder<BeanRole> = {
     A.CUPPING,
     A.REFRESH_DATA_FROM_QR_CODE,
     A.TOGGLE_FAVOURITE,
+    'TAKE_OUT',
     'SHARE_CHOICE',
   ],
   end: [A.BEANS_CONSUMED, A.DELETE],
@@ -230,6 +262,10 @@ export function beanMenu(
         'images-outline',
       ),
       bean.attachments.length > 0,
+    ],
+    [
+      entry('TAKE_OUT', 'BEAN_PACK_TAKE_OUT', 'unlink-outline'),
+      context.packed === true,
     ],
     [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', SHARE_ICON), true],
     [UNARCHIVE, bean.finished === true],

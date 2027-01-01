@@ -5,7 +5,7 @@ import { beanCardValue, gramsLeft, sameValue } from './bean-card-rules';
 import type { BeanCardKey } from './bean-field-rows-rules';
 import { storedText } from './bean-page-rules';
 import { storedTime } from './bean-rules';
-import { BeanUsage } from './bean-usage.store';
+import type { BeanUsage } from './bean-usage.store';
 import { bagKey } from './pack-group-rules';
 
 /**

@@ -17,6 +17,7 @@ import {
   reorderThreeOutline,
   repeatOutline,
   trashOutline,
+  unlinkOutline,
 } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -52,6 +53,7 @@ import {
   beanMenu,
   BeanRole,
   beanShareMenu,
+  packsMenu,
   pickRepeatBrew,
 } from '../../stores/beans/bean-action-rules';
 import { BeanCommands } from '../../stores/beans/bean-commands';
@@ -60,6 +62,12 @@ import { gramsText } from '../../stores/beans/bean-page-rules';
 import { isFrozen } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
+import {
+  PackGroupCommands,
+  PacksDone,
+} from '../../stores/beans/pack-group-commands';
+import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { settingsDay } from '../../stores/core/value-text';
@@ -105,6 +113,8 @@ export class BeanMenu {
   private readonly freezeFlow = inject(BeanFreezeFlow);
   private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly thawFlow = inject(BeanThawFlow);
+  private readonly packs = inject(PackGroupCommands);
+  private readonly packGroups = inject(PackGroupStore);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
@@ -131,6 +141,7 @@ export class BeanMenu {
       reorderThreeOutline,
       repeatOutline,
       trashOutline,
+      unlinkOutline,
     });
   }
 
@@ -172,6 +183,7 @@ export class BeanMenu {
       hasActiveBrews: this.hasActiveBrews(uuid),
       brews,
       portion,
+      packed: this.packGroups.groupOf().has(uuid),
       inDetail,
     };
     const language = this.language();
@@ -192,20 +204,36 @@ export class BeanMenu {
     })) as BeanRole | undefined;
   }
 
+  /** Shows the sheet of the card of several bags, the `bean` the first of them. */
+  public async pickPacks(bean: BeanEntry): Promise<BeanRole | undefined> {
+    this.uiAnalytics.trackEvent(
+      BEAN_TRACKING.TITLE,
+      BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
+    );
+    return (await ActionSheetComponent.pick(this.modalController, {
+      id: 'bean-actions',
+      title: this.stored(bean).name,
+      groups: signal(sheetGroupsOf(packsMenu(), String)),
+      tablet: this.tabletLayout.tablet(),
+    })) as BeanRole | undefined;
+  }
+
   /**
    * Carries out `role` on the stored state of `bean`. `gone` is called once
    * the bean may have left the list it was in: archived, taken back, thawed
    * or deleted; `show` with the bean the list is to show next, once frozen,
-   * which returns how to show it where the list hides it.
+   * which returns how to show it where the list hides it; `undone` once a
+   * change to the bags of one coffee was taken back.
    */
   public async run(
     bean: BeanEntry,
     role: BeanRole | undefined,
     gone: () => void = () => undefined,
     show: (uuid: string) => (() => void) | undefined = () => undefined,
+    undone: () => void = () => undefined,
   ): Promise<void> {
     const action = role === undefined ? undefined : this.actions[role];
-    await action?.(toLegacyBean(this.stored(bean)), gone, show);
+    await action?.(toLegacyBean(this.stored(bean)), gone, show, undone);
   }
 
   private readonly actions: Partial<
@@ -215,6 +243,7 @@ export class BeanMenu {
         bean: Bean,
         gone: () => void,
         show: (uuid: string) => (() => void) | undefined,
+        undone: () => void,
       ) => Promise<void>
     >
   > = {
@@ -229,7 +258,8 @@ export class BeanMenu {
     },
     [BEAN_ACTION.EDIT]: (bean) => this.uiBeanHelper.editBean(bean),
     [BEAN_ACTION.DELETE]: (bean, gone) => this.delete(bean, gone),
-    [BEAN_ACTION.BEANS_CONSUMED]: (bean, gone) => this.archive(bean, gone),
+    [BEAN_ACTION.BEANS_CONSUMED]: (bean, gone, _show, undone) =>
+      this.archive(bean, gone, undone),
     [BEAN_ACTION.PHOTO_GALLERY]: async (bean) => {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
@@ -247,8 +277,8 @@ export class BeanMenu {
       this.uiBrewHelper.showAssociatedBrews(bean.config.uuid, 'bean'),
     [BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW]: (bean) =>
       this.repeatLastOrBestBrew(bean.config.uuid),
-    [BEAN_ACTION.UNARCHIVE]: async (bean, gone) => {
-      if (await this.archiveFlow.unarchive(bean)) {
+    [BEAN_ACTION.UNARCHIVE]: async (bean, gone, _show, undone) => {
+      if (await this.archiveFlow.unarchive(bean, undone)) {
         gone();
       }
     },
@@ -266,7 +296,66 @@ export class BeanMenu {
     [BEAN_ACTION.COPY_FROZEN_ID]: async (bean) => {
       await this.uiHelper.copyToClipboard(bean.frozenId);
     },
+    TAKE_OUT: (bean, _gone, show, undone) =>
+      this.partBags(
+        bean,
+        () => this.packs.takeOut(bean.config.uuid),
+        'BEAN_PACK_TAKEN_OUT',
+        show,
+        undone,
+      ),
+    SEPARATE: (bean, _gone, show, undone) => {
+      const group = this.packGroups.groupOf().get(bean.config.uuid);
+      const count = this.packGroups.groups().get(group)?.length ?? 0;
+      return this.partBags(
+        bean,
+        () => this.packs.separate(group),
+        countKey('BEAN_PACK_SEPARATED', count, this.language()).key,
+        show,
+        undone,
+        { count: numberText(count, this.language(), { max: 0 }) },
+      );
+    },
   };
+
+  /** Gives bags of one coffee cards of their own, with Undo in the message after it. */
+  private async partBags(
+    bean: BeanEntry,
+    part: () => Promise<PacksDone | undefined>,
+    message: string,
+    show: (uuid: string) => void,
+    undone: () => void,
+    params: Record<string, string> = {},
+  ): Promise<void> {
+    let done: PacksDone | undefined;
+    const isStored = await storedOrReported(this.uiAlert, async () => {
+      done = await part();
+      return done !== undefined;
+    });
+    if (!isStored) {
+      return;
+    }
+    show(bean.config.uuid);
+    void this.offerBagsBack(message, params, done, undone);
+  }
+
+  private async offerBagsBack(
+    message: string,
+    params: Record<string, string>,
+    done: PacksDone,
+    undone: () => void,
+  ): Promise<void> {
+    if (
+      (await this.uiToast.showUndoToast(message, params)) &&
+      (await storedOrReported(
+        this.uiAlert,
+        async () => (await this.packs.undo(done)) === 'undone',
+      ))
+    ) {
+      this.uiToast.announceUndone();
+      undone();
+    }
+  }
 
   private roastLine(bean: BeanEntry): SheetLine | undefined {
     const day = settingsDay(bean.roastingDate, this.settings().date_format);
@@ -532,8 +621,12 @@ export class BeanMenu {
     );
   }
 
-  private async archive(bean: Bean, gone: () => void): Promise<void> {
-    if (await this.archiveFlow.archive(bean)) {
+  private async archive(
+    bean: Bean,
+    gone: () => void,
+    undone?: () => void,
+  ): Promise<void> {
+    if (await this.archiveFlow.archive(bean, {}, undone)) {
       gone();
     }
   }

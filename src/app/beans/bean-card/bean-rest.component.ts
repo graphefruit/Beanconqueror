@@ -147,7 +147,7 @@ import { BeanRestLine } from './bean-card-texts';
     <span class="row">
       @if (rest(); as rest) {
         <!-- prettier-ignore -->
-        <span class="text">@if (rest.figure; as figure) {<span class="strong bq-figure">{{ figure.number }}<small>&#160;{{ figure.unit }}</small></span>} @else if (rest.strong) {<span class="strong">{{ rest.strong }}</span>}@if (rest.quiet) {<span class="quiet">{{ rest.strong ? ' ' : '' }}{{ rest.quiet }}</span>}@if (rest.note) {<span class="quiet">&#160;· <span [class.low]="rest.share > 0">{{ rest.note }}</span></span>}</span>
+        <span class="text">@if (rest.figure; as figure) {<span class="strong bq-figure">{{ figure.number }}<small>&#160;{{ figure.unit }}</small></span>} @else if (rest.strong) {<span class="strong">{{ rest.strong }}</span>}@if (rest.quiet) {<span class="quiet">{{ rest.strong ? ' ' : '' }}{{ rest.quiet }}</span>}@if (rest.note) {<span class="quiet">&#160;· <span [class.low]="rest.low && rest.share > 0">{{ rest.note }}</span></span>}</span>
         @if (rest.side; as side) {
           <span class="side">{{ side }}</span>
         }

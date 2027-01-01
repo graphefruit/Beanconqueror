@@ -1236,5 +1236,87 @@ describe('BeanMenu', () => {
       expect(bean).toBe(TestBed.inject(BeanStore).byUuid().get('alpha'));
       expect(usage.brews).toBe(2);
     });
+
+    describe('for bags of one coffee', () => {
+      const bags = ['alpha', 'beta', 'gamma'].map((uuid) =>
+        storedBean(uuid, { name: 'Kiambu', packGroupId: 'kiambu' }),
+      );
+      const groups = () =>
+        beans.entries.map((bean) => (bean as IBean).packGroupId);
+      const roles = () =>
+        opened
+          .groups()
+          .flatMap((group) => group.actions.map(({ role }) => role));
+      let shown: jasmine.Spy;
+      let undone: jasmine.Spy;
+
+      beforeEach(async () => {
+        toast.showUndoToast = jasmine.createSpy('showUndoToast');
+        toast.showUndoToast.and.resolveTo(false);
+        toast.announceUndone = jasmine.createSpy('announceUndone');
+        shown = jasmine.createSpy('show');
+        undone = jasmine.createSpy('undone');
+        await beans.load(bags);
+      });
+      const run = (role: 'TAKE_OUT' | 'SEPARATE') =>
+        beanMenu.run(bags[0], role, gone, shown, undone);
+
+      it('offer to take a bag off its card only while others are on it', async () => {
+        await beanMenu.pick(bags[0]);
+        expect(roles()).toContain('TAKE_OUT');
+
+        beans.change([bags[0]]);
+        await beanMenu.pick(bags[0]);
+        expect(roles()).not.toContain('TAKE_OUT');
+      });
+
+      it('offer buying again and separating for the card of all', async () => {
+        choose('SEPARATE');
+
+        expect(await beanMenu.pickPacks(bags[0])).toBe('SEPARATE');
+
+        expect(opened.title).toBe('Kiambu');
+        expect(roles()).toEqual([BEAN_ACTION.REPEAT, 'SEPARATE']);
+      });
+
+      it('take one bag off, show it, and put it back with Undo', async () => {
+        toast.showUndoToast.and.resolveTo(true);
+
+        await run('TAKE_OUT');
+        expect(shown).toHaveBeenCalledOnceWith('alpha');
+        expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+          'BEAN_PACK_TAKEN_OUT',
+          {},
+        ]);
+        await new Promise((done) => setTimeout(done));
+
+        expect(beanWrites.calls.count()).toBe(2);
+        expect(groups()).toEqual(['kiambu', 'kiambu', 'kiambu']);
+        expect(toast.announceUndone).toHaveBeenCalledTimes(1);
+        expect(undone).toHaveBeenCalledTimes(1);
+      });
+
+      it('separate all of them with one save', async () => {
+        await run('SEPARATE');
+
+        expect(groups()).toEqual(['', '', '']);
+        expect(beanWrites.calls.count()).toBe(1);
+        expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+          'BEAN_PACK_SEPARATED_OTHER',
+          { count: '3' },
+        ]);
+      });
+
+      it('report what could not be saved and change nothing', async () => {
+        beans.failSaves = true;
+
+        await run('TAKE_OUT');
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(groups()).toEqual(['kiambu', 'kiambu', 'kiambu']);
+        expect(shown).not.toHaveBeenCalled();
+        expect(toast.showUndoToast).not.toHaveBeenCalled();
+      });
+    });
   });
 });

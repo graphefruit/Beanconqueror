@@ -53,6 +53,7 @@
       <app-bean-card
         [bean]="row.bean"
         [portions]="row.portions"
+        [packs]="row.packs"
         [portionNumbers]="portionNumbers()"
         [level]="cardLevel.level()"
         [stateInHead]="grouped()"
@@ -60,8 +61,8 @@
         [menuOpen]="menuFor() === row.bean.config.uuid"
         (toggled)="toggle(row)"
         (action)="act(row.bean, $event)"
-        (more)="more(row.bean, row.portions.length > 1)"
-        (portion)="more($event, true)"
+        (more)="row.packs ? morePacks(row.bean) : more(row.bean, row.portions.length > 1)"
+        (portion)="more($event, !row.packs || !!$event.frozenGroupId)"
         (portionAction)="act($event.portion, $event.role)"
         (favourite)="act(row.bean, 'TOGGLE_FAVOURITE')"
       />

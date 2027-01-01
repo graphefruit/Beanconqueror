@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
@@ -17,6 +17,7 @@ import { UIToast } from '../../../../services/uiToast';
 import { ArchivedValues } from '../../../../stores/beans/bean-archive-rules';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { PackGroupStore } from '../../../../stores/beans/pack-group.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanArchiveFlow } from '../bean-archive-flow';
@@ -48,7 +49,9 @@ describe('BeanArchiveFlow', () => {
   let shown: () => BeanArchiveSheetProps;
   let stored: unknown;
   let storage: { get: jasmine.Spy; set: jasmine.Spy };
-  let inStock: Map<string, { finished: boolean }>;
+  let inStock: Map<string, { finished: boolean; roastingDate?: string }>;
+  /** The bags that share a card with others. */
+  let groupOf: Map<string, string>;
 
   beforeEach(() => {
     commands = {
@@ -73,6 +76,7 @@ describe('BeanArchiveFlow', () => {
     track = jasmine.createSpy('trackEvent');
     settings = new Settings();
     stored = null;
+    groupOf = new Map();
     inStock = new Map([
       ['k', { finished: false }],
       ['old', { finished: true }],
@@ -109,6 +113,7 @@ describe('BeanArchiveFlow', () => {
           provide: BeanStore,
           useValue: { byUuid: () => inStock },
         },
+        { provide: PackGroupStore, useValue: { groupOf: () => groupOf } },
       ],
     });
     // The sheet stores what is chosen and closes with it.
@@ -459,6 +464,50 @@ describe('BeanArchiveFlow', () => {
         await flow.archive(bean);
         expect(commands.saveEdit).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('for one of several bags of a coffee', () => {
+    const year = new Date().getFullYear() - 1;
+    const messages = () =>
+      toast.showUndoToast.calls
+        .allArgs()
+        .map((args: unknown[]) => args.slice(0, 2));
+
+    beforeEach(() => {
+      groupOf.set('k', 'kiambu');
+      TestBed.inject(TranslateService).setTranslation('en', {
+        PREPARATION_LIST_DATE: 'D.M.',
+        PREPARATION_LIST_DATE_YEAR: 'D.M.YYYY',
+      });
+      TestBed.inject(TranslateService).use('en');
+    });
+
+    it('names the bag by its roast date, as its name would sound like all', async () => {
+      inStock.set('k', { finished: false, roastingDate: `${year}-12-08` });
+      toast.showUndoToast.and.resolveTo(true);
+      const undone = jasmine.createSpy('undone');
+
+      await flow.archive(bean, {}, undone);
+      await flow.unarchive(bean, undone);
+      await new Promise((done) => setTimeout(done));
+
+      const date = `8.12.${year}`;
+      expect(messages()).toEqual([
+        ['BEAN_PACK_ARCHIVED_UNDO', { date }],
+        ['BEAN_PACK_UNARCHIVED_UNDO', { date }],
+      ]);
+      expect(undone).toHaveBeenCalledTimes(2);
+    });
+
+    it('says so without a roast date', async () => {
+      await flow.archive(bean);
+      await flow.unarchive(bean);
+
+      expect(messages()).toEqual([
+        ['BEAN_PACK_ARCHIVED_UNDATED', {}],
+        ['BEAN_PACK_UNARCHIVED_UNDATED', {}],
+      ]);
     });
   });
 });

@@ -5,6 +5,7 @@ import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import { BeanRemaining } from '../../../stores/beans/bean-card-rules';
 import { BEAN_DETAIL_ICONS } from '../../../stores/beans/bean-detail-rules';
 import { BeanCardKey } from '../../../stores/beans/bean-field-rows-rules';
+import { PackState } from '../../../stores/beans/pack-card-rules';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { numberText, positiveDecimal } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
@@ -30,7 +31,7 @@ export interface BeanRestLine {
   readonly figure?: ValueFigure;
   /** "von 250 g", "in 3 Portionen", "Gewicht nicht erfasst". */
   readonly quiet: string;
-  /** "fast leer" or "leer" behind it, in compact "leer" alone. */
+  /** "fast leer", "leer" or "angebrochen" behind it, in compact "leer" alone. */
   readonly note?: string;
   /** "Rest 213 von 250 Gramm". */
   readonly spoken: string;
@@ -52,6 +53,8 @@ export interface BeanRestInput {
   readonly brewsLeft?: number;
   /** A frozen bean or bag. */
   readonly frozen?: boolean;
+  /** The first of several bags of one coffee: how far it is used, and whether the others are empty too. */
+  readonly pack?: { readonly state?: PackState; readonly last: boolean };
   /** An archived bag: its portions are only counted. */
   readonly archived?: boolean;
   readonly language: string;
@@ -119,18 +122,54 @@ export function beanRestLine(input: BeanRestInput): BeanRestLine {
   return input.frozen ? { ...line, frozen: true } : line;
 }
 
+/** How the rest of a bag is said: nearly empty, as one of several bags with its state, or as it is. */
+function restSaid(low: boolean, state: PackState | undefined): string {
+  if (low) {
+    return 'BEAN_CARD_REST_LOW_SCREEN_READER';
+  }
+  return state === 'opened'
+    ? 'BEAN_PACK_OPENED_REST_SCREEN_READER'
+    : state === 'full'
+      ? 'BEAN_PACK_FULL_REST_SCREEN_READER'
+      : 'BEAN_CARD_REST_SCREEN_READER';
+}
+
+/** "fast leer", or of one of several bags "angebrochen" or "voll"; '' in compact. */
+function restNote(low: boolean, { compact, pack, t }: BeanRestInput): string {
+  const key = low
+    ? 'BEAN_REST_LOW'
+    : pack?.state === 'opened'
+      ? 'BEAN_PACK_OPENED'
+      : pack?.state === 'full'
+        ? 'BEAN_PACK_FULL'
+        : undefined;
+  return key && !compact ? t(key) : '';
+}
+
+function missingLine(input: BeanRestInput): BeanRestLine {
+  const missing = input.t('BEAN_CARD_NO_WEIGHT');
+  const note = restNote(false, input);
+  return {
+    low: false,
+    strong: '',
+    quiet: missing,
+    ...(note ? { note } : {}),
+    spoken: missing,
+  };
+}
+
 function restLine(input: BeanRestInput): BeanRestLine {
-  const { remaining, language, t } = input;
+  const { remaining, pack, language, t } = input;
   if (remaining.level === undefined) {
-    const missing = t('BEAN_CARD_NO_WEIGHT');
-    return { low: false, strong: '', quiet: missing, spoken: missing };
+    return missingLine(input);
   }
   const number = (grams: number) => numberText(grams, language, { max: 1 });
   const grams = number(remaining.grams);
   const bag = number(Number(input.weight));
   const line = {
     share: remaining.share,
-    low: remaining.low,
+    // With another bag at hand a nearly empty one is no warning.
+    low: remaining.low && pack?.last !== false,
     ...ledByAmount(
       t('VALUE_REST', { rest: grams, weight: bag }),
       remaining.grams,
@@ -149,20 +188,13 @@ function restLine(input: BeanRestInput): BeanRestLine {
     remaining.low && input.brewsLeft < 1
       ? ''
       : enoughFor(input.brewsLeft, language, t);
+  const note = restNote(line.low, input);
   return {
     ...line,
     ...(input.compact ? { quiet: '' } : {}),
-    ...(remaining.low && !input.compact ? { note: t('BEAN_REST_LOW') } : {}),
+    ...(note ? { note } : {}),
     spoken: spokenName([
-      remaining.low
-        ? t('BEAN_CARD_REST_LOW_SCREEN_READER', {
-            restGrams: grams,
-            bagGrams: bag,
-          })
-        : t('BEAN_CARD_REST_SCREEN_READER', {
-            restGrams: grams,
-            bagGrams: bag,
-          }),
+      t(restSaid(line.low, pack?.state), { restGrams: grams, bagGrams: bag }),
       side,
     ]),
     ...(side ? { side } : {}),

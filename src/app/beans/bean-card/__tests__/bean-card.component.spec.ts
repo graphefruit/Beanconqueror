@@ -4,12 +4,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { BeanListViewParameter } from '../../../../classes/parameter/beanListViewParameter';
 import { Settings } from '../../../../classes/settings/settings';
+import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanParameter } from '../../../../interfaces/parameter/iBeanParameter';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
@@ -20,7 +22,7 @@ import {
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { BeanCardComponent } from '../bean-card.component';
+import { BeanCardComponent, PortionAction } from '../bean-card.component';
 
 const NOW = new Date(2026, 2, 1, 9).getTime();
 const DAY = 86_400_000;
@@ -918,5 +920,202 @@ describe('BeanCardComponent', () => {
       de.BEAN_DATA_AROMATICS,
     ]);
     expect(said()).toBe('Kiambu AA, Favorit');
+  });
+
+  describe('for several bags of one coffee', () => {
+    let locale: string;
+    beforeEach(() => {
+      locale = moment.locale();
+      moment.locale('de');
+    });
+    afterEach(() => moment.locale(locale));
+
+    const roasted = (daysAgo: number) =>
+      new Date(NOW - daysAgo * DAY).toISOString();
+    const bag = (uuid: string, fields: Partial<IBean> = {}) =>
+      stored({
+        config: { uuid } as never,
+        packGroupId: 'kiambu',
+        roastingDate: roasted(19),
+        ...fields,
+      });
+    const opened = bag('kiambu');
+    const full = bag('full', { roastingDate: roasted(5) });
+
+    async function showPacks(
+      beans: readonly IBean[],
+      inputs: Record<string, unknown> = {},
+      total = { packs: beans.length, portions: 0 },
+    ): Promise<void> {
+      await show(beans[0], {
+        packs: { group: 'kiambu', beans, total },
+        ...inputs,
+      });
+    }
+    const clean = (each: Element) =>
+      each.textContent
+        .replace(/\u00a0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const all = (selector: string) =>
+      [...element().querySelectorAll(selector)].map(clean);
+    const actions = () =>
+      [
+        ...element().querySelectorAll<HTMLElement>('app-bean-pack-rows .key'),
+      ].map(
+        (key) =>
+          `${clean(key)}${key.classList.contains('bq-outline-pill-main') ? ' red' : ''}`,
+      );
+
+    it('counts them with their sum, and shows rest and age of the first', async () => {
+      await showPacks([opened, full]);
+
+      expect(text('.packs')).toBe('2 Packungen · 428 g');
+      expect(text('app-bean-rest')).toBe(
+        '178 g von 250 g · angebrochen19 Tage alt',
+      );
+      expect(said()).toBe(
+        'Kiambu AA, The Barn, Filter, 2 Packungen, zusammen 428 Gramm, angebrochen, Rest 178 von 250 Gramm, 19 Tage alt, Favorit',
+      );
+      expect(element().querySelector('.stacked')).not.toBeNull();
+    });
+
+    it('names how many a filter left, without a sum', async () => {
+      await showPacks([opened, full], {}, { packs: 3, portions: 1 });
+      expect(text('.packs')).toBe('2 von 3 Packungen · 0 von 1 Portion');
+    });
+
+    it('has no sum where a weight is missing, and none in the archive', async () => {
+      await showPacks([opened, bag('b', { weight: null })]);
+      expect(text('.packs')).toBe('2 Packungen');
+
+      await showPacks([
+        bag('a', { finished: true }),
+        bag('b', { finished: true }),
+      ]);
+      expect(text('.packs')).toBe('2 Packungen');
+      expect(share()).toBeUndefined();
+    });
+
+    it('warns of a nearly empty bag only when no other has coffee left', async () => {
+      usage.set(
+        new Map([
+          ['kiambu', { brews: 12, grams: 220, lastBrewAt: 1 }],
+          ['empty', { brews: 14, grams: 250, lastBrewAt: 1 }],
+        ]),
+      );
+      const tone = () =>
+        element()
+          .querySelector('app-bean-rest app-rest-bar')
+          .getAttribute('data-tone');
+
+      await showPacks([opened, full]);
+      expect([tone(), text('app-bean-rest')]).toEqual([
+        'plain',
+        '30 g von 250 g · angebrochen19 Tage alt',
+      ]);
+      await showPacks([opened, bag('b', { weight: 0 })]);
+      expect(tone()).toBe('plain');
+      await showPacks([opened, bag('empty')]);
+      expect([tone(), text('app-bean-rest')]).toEqual([
+        'low',
+        '30 g von 250 g · fast leer19 Tage alt',
+      ]);
+    });
+
+    it('lists each with age, rest, brews and what it holds differently, and brews in red with the first', async () => {
+      await showPacks(
+        [
+          opened,
+          bag('thawed', {
+            roastingDate: '',
+            buyDate: '2026-02-02T10:00:00.000Z',
+            frozenDate: roasted(9),
+            unfrozenDate: roasted(2),
+            frozenId: 'A3F9K2',
+            bean_roasting_type: 'ESPRESSO' as never,
+            cost: 12,
+          }),
+          bag('undated', { roastingDate: null, decaffeinated: true }),
+        ],
+        { expanded: true },
+      );
+
+      expect(sub()).toBe('The Barn');
+      expect(all('app-bean-pack-rows .first')).toEqual([
+        'Geröstet 10. Feb.19 Tage alt',
+        'Gekauft 2. Feb.',
+        'ohne Röstdatum',
+      ]);
+      expect(all('app-bean-pack-rows app-bean-card-line')).toEqual([
+        '178 g von 250 g · angebrochen',
+        'Aufgetaut · A3F9K2 · 250 g · voll · Röstkategorie: Espresso',
+        '250 g · voll · Entkoffeiniert · Röstkategorie: Filter',
+      ]);
+      expect(all('app-bean-pack-rows .description')).toEqual([
+        '4 Brühungen · zuletzt 28. Feb. · Röstkategorie: Filter',
+      ]);
+      expect(actions()).toEqual(['Brühen red', 'Brühen', 'Brühen']);
+      const row = element().querySelector('app-bean-pack-rows li');
+      expect(
+        [...row.querySelectorAll('button')].map((button) =>
+          button.getAttribute('aria-label').replace(/\u00a0/g, ' '),
+        ),
+      ).toEqual([
+        'Geröstet 10. Februar, 19 Tage alt, 178 g von 250 g, angebrochen',
+        'Brühen, Geröstet 10. Februar',
+      ]);
+      // Its own "All details" comes with the page of the bags.
+      expect(element().querySelector('.details')).toBeNull();
+      expect(cells('open').some((cell) => cell.startsWith(de.LAST_USE))).toBe(
+        false,
+      );
+    });
+
+    it('archives an empty bag from its row, and buying again turns red once all are empty', async () => {
+      usage.set(
+        new Map([
+          ['kiambu', { brews: 14, grams: 250, lastBrewAt: 1 }],
+          ['full', { brews: 14, grams: 250, lastBrewAt: 1 }],
+        ]),
+      );
+      const acted: PortionAction[] = [];
+      fixture.componentInstance.portionAction.subscribe((one) =>
+        acted.push(one),
+      );
+      await showPacks([opened, full], { expanded: true });
+
+      expect(text('.packs')).toBe('2 Packungen · leer');
+      expect(actions()).toEqual(['Archivieren', 'Archivieren']);
+      expect(text('app-card-actions .bq-primary')).toBe('Nachkaufen');
+      element()
+        .querySelectorAll<HTMLElement>('app-bean-pack-rows .key')[1]
+        .click();
+      expect(acted).toEqual([
+        { portion: full, role: BEAN_ACTION.BEANS_CONSUMED },
+      ]);
+    });
+
+    it('takes an archived bag back from its row', async () => {
+      const acted: string[] = [];
+      fixture.componentInstance.portionAction.subscribe(({ role }) =>
+        acted.push(role),
+      );
+      await showPacks(
+        [bag('a', { finished: true }), bag('b', { finished: true })],
+        { expanded: true },
+      );
+
+      expect(actions()).toEqual(['Zurückholen', 'Zurückholen']);
+      element().querySelector<HTMLElement>('app-bean-pack-rows .key').click();
+      expect(acted).toEqual([BEAN_ACTION.UNARCHIVE]);
+    });
+
+    it('keeps one line with the number of bags below it in compact', async () => {
+      await showPacks([opened, full], { level: 'compact' });
+
+      expect(text('app-bean-rest')).toBe('178 g19 Tage alt');
+      expect(text('.packs')).toBe('2 Packungen · 428 g');
+    });
   });
 });

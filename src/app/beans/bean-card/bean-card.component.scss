@@ -57,12 +57,36 @@
   }
 }
 
+// "3 Packungen · 678 g", how many bags the card stands for.
+.packs {
+  margin: calc(var(--bq-space-1) * 0.75) 0 0;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    margin-inline-end: var(--bq-space-1);
+    font-size: 1.125rem;
+    color: var(--bq-brass);
+    vertical-align: -0.1875em;
+  }
+
+  &.small {
+    margin: 0;
+    font-size: var(--bq-type-label);
+    font-weight: 400;
+    color: var(--bq-text-secondary);
+  }
+}
+
 // In compact below the rest, as quiet as the values there.
 .lower {
   --bean-line-size: var(--bq-type-label);
 }
 
-.second + app-bean-quiet-values {
+.second + app-bean-quiet-values,
+.packs + app-bean-quiet-values {
   margin-block: var(--bq-space-1) calc(var(--bq-space-1) / -2);
 }
 
