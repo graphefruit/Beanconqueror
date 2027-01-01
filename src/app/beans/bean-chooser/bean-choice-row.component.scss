@@ -89,6 +89,14 @@
   }
 }
 
+// A tap takes one more.
+.plus {
+  flex: none;
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  color: var(--bq-text-link);
+}
+
 .words {
   flex: 1;
   min-width: 0;

@@ -2,9 +2,11 @@ import { inject, Service, Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
+import type { Blend } from '../app/beans/bean-chooser/blend';
 import { SelectResult } from '../app/equipment/selection-state';
 import type { SheetKey } from '../components/ui/sheet-keys/sheet-keys.component';
 import { openSheet } from '../components/ui/sheet/open-sheet';
+import type { Sentence } from '../interfaces/i18n/sentence';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
 
@@ -25,6 +27,10 @@ export interface ChooserInputs {
     readonly excluded?: readonly string[];
     /** Its heading; none for "Choose bean". */
     readonly title?: string;
+    /** A sentence below that. */
+    readonly lead?: Sentence;
+    /** The beans of a brew, to which each tap adds one. */
+    readonly blend?: Blend;
     /** What else can be done, at the foot of the sheet. */
     readonly keys?: readonly SheetKey[];
   };

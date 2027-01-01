@@ -1641,14 +1641,24 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BEAN_BLEND": {
+        "IN_BREW": "In dieser Brühung",
+        "TITLE": "Bohnen",
+        "ANOTHER": "Weitere Bohne dazu",
+        "ADD_SAID": "{{bean}}, dazunehmen",
+        "ADDED": "{{bean}} ist dabei",
+        "REMOVED": "{{bean}} entfernt",
+        "NEW": "Neue Bohne",
+        "SWAP": "Tauschen",
+        "SWAP_SAID": "{{bean}} tauschen",
+        "SWAP_TITLE": "Bohne tauschen",
+        "SWAP_LEAD": "Statt {{bean}}. Die Mengen bleiben stehen."
+    },
     "BEAN_CHOICE": {
         "ROASTED": "geröstet {{date}}",
         "ALL_IN_BREW": "Alle deine Bohnen sind schon in dieser Brühung.",
         "NONE_IN_STOCK": "Keine weitere Bohne vorrätig.",
-        "NEW": "Neue Bohne anlegen",
-        "ANOTHER": "Weitere Bohne",
-        "REMOVE": "Entfernen",
-        "CHOOSE_NTH": "Bohne {{number}} wählen"
+        "NEW": "Neue Bohne anlegen"
     },
     "BREW_HEAD": {
         "BEAN_OF": "Bohne {{index}} von {{count}}",

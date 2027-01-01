@@ -141,8 +141,7 @@ function hasOther({ values }: BrewDraft, before: BrewDraft): boolean {
 }
 
 /**
- * What is chosen again as it was is no choice. Nothing moves with one more bean, or with another
- * one behind the first, so there is nothing to take back, and the choice before it is not the last
+ * What is chosen again as it was is no choice. Nothing moves with one more bean, so there is nothing to take back, and the choice before it is not the last
  * one any more.
  */
 function withOther(

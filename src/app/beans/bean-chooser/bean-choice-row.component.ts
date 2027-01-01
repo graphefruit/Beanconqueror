@@ -7,7 +7,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmark } from 'ionicons/icons';
+import { addOutline, checkmark } from 'ionicons/icons';
 
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
@@ -29,17 +29,19 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
   imports: [IonIcon, PiecesComponent, ThumbComponent],
   styleUrl: './bean-choice-row.component.scss',
   host: {
-    '[attr.role]': "isMultiple() ? 'checkbox' : 'radio'",
-    '[attr.aria-checked]': 'isPicked()',
-    '[attr.aria-label]': 'row().said',
+    '[attr.role]': "adds() ? 'button' : isMultiple() ? 'checkbox' : 'radio'",
+    '[attr.aria-checked]': 'adds() ? null : isPicked()',
+    '[attr.aria-label]': 'adds() || row().said',
     '[attr.data-bean]': 'row().uuid',
   },
   template: `
-    <span class="mark" [class.box]="isMultiple()">
-      @if (isMultiple() && isPicked()) {
-        <ion-icon name="checkmark" />
-      }
-    </span>
+    @if (!adds()) {
+      <span class="mark" [class.box]="isMultiple()">
+        @if (isMultiple() && isPicked()) {
+          <ion-icon name="checkmark" />
+        }
+      </span>
+    }
     <app-thumb
       size="row"
       icon="beanconqueror-nodo-coffee-bean"
@@ -50,6 +52,9 @@ import type { DeepReadonly } from '../../../stores/core/read-only';
       <span class="name">{{ row().name }}</span>
       <app-pieces class="facts" [pieces]="facts()" [accentAt]="lowAt()" />
     </span>
+    @if (adds()) {
+      <ion-icon class="plus" name="add-outline" />
+    }
   `,
 })
 export class BeanChoiceRowComponent {
@@ -60,6 +65,12 @@ export class BeanChoiceRowComponent {
   public readonly isApart = input(false);
   public readonly isPicked = input(false);
   public readonly isMultiple = input(false);
+
+  /** What a screen reader says of a tap that takes one more; '' for a choice between them. */
+  public readonly addsAs = input<(said: string) => string>();
+  protected readonly adds = computed(
+    () => this.addsAs()?.(this.row().said) ?? '',
+  );
 
   protected readonly row = computed(() =>
     beanChoiceRow(this.bean(), this.usage(), this.words(), this.isApart()),
@@ -72,6 +83,6 @@ export class BeanChoiceRowComponent {
   );
 
   public constructor() {
-    addIcons({ checkmark });
+    addIcons({ addOutline, checkmark });
   }
 }

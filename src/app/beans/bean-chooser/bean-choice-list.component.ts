@@ -44,7 +44,7 @@ type BeanEntry = DeepReadonly<IBean>;
     }
   `,
   host: {
-    '[attr.role]': "isMultiple() ? 'group' : 'radiogroup'",
+    '[attr.role]': "isMultiple() || addsAs() ? 'group' : 'radiogroup'",
     '[attr.aria-label]': 'label()',
   },
   template: `
@@ -64,7 +64,10 @@ type BeanEntry = DeepReadonly<IBean>;
           [isApart]="namesArchived() && !!bean.finished"
           [isPicked]="picked().includes(uuid)"
           [isMultiple]="isMultiple()"
-          [attr.tabindex]="isMultiple() || uuid === tabStop() ? 0 : -1"
+          [addsAs]="addsAs()"
+          [attr.tabindex]="
+            isMultiple() || addsAs() || uuid === tabStop() ? 0 : -1
+          "
           (focus)="focused.set(uuid)"
           (click)="taken.emit(uuid)"
           (keydown)="key($event, uuid)"
@@ -82,6 +85,8 @@ export class BeanChoiceListComponent {
   public readonly label = input.required<string>();
   public readonly picked = input.required<readonly string[]>();
   public readonly isMultiple = input(false);
+  /** Each tap takes one more: its name for a screen reader, from what the row says. */
+  public readonly addsAs = input<(said: string) => string>();
   public readonly usage = input.required<ReadonlyMap<string, BeanUsage>>();
   public readonly words = input.required<ChoiceWords>();
   /** One from the archive says so, as it is not in the group of these. */

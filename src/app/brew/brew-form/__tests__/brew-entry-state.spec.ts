@@ -548,7 +548,8 @@ describe('a choice in the form of a brew', () => {
 
     brew.editor.chooseBean('peru', 1);
     expect(brew.state.entry().draft.values.bean_parts?.[1].bean).toBe('peru');
-    expect(changed(brew)).toBeUndefined();
+    // Nothing goes with it, but it can be taken back.
+    expect(changed(brew)).toBe('bean: ');
 
     brew.editor.chooseBean('brazil', 1);
     brew.editor.removeBean(0);
@@ -559,7 +560,7 @@ describe('a choice in the form of a brew', () => {
       'bean: grind_size changed, grind_weight changed',
     );
 
-    // Nothing follows a second bean, so the last choice is not that of the first any more.
+    // Nothing follows one more bean, so the last choice is not that of the first any more.
     brew.editor.addBean('kenya');
     expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();

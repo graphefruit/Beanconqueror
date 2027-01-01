@@ -121,7 +121,7 @@ describe('BeanChooserComponent', () => {
     expect(chooser.folds()).toEqual(['Gefroren, 1 Bohne: false']);
   });
 
-  it('knows no frozen beans while freezing is switched off', async () => {
+  it('has the frozen beans also while freezing is switched off', async () => {
     chooser = new OpenedBeanChooser(...SOME);
     chooser.settings.update((settings) => ({
       ...settings,
@@ -129,7 +129,7 @@ describe('BeanChooserComponent', () => {
     }));
     await chooser.open();
 
-    expect(chooser.folds()).toEqual([]);
+    expect(chooser.folds()).toEqual(['Gefroren, 1 Bohne: false']);
   });
 
   it('sorts the beans anew only for what it shows of them', async () => {
@@ -171,12 +171,9 @@ describe('BeanChooserComponent', () => {
 
   it('does not say that all are in the brew where some are only not on offer', async () => {
     chooser = new OpenedBeanChooser(
-      ...SOME.filter(({ name }) => name !== 'Daterra'),
+      storedBean('Kiambu'),
+      storedBean('Empty', ARCHIVED),
     );
-    chooser.settings.update((settings) => ({
-      ...settings,
-      freeze_coffee_beans: false,
-    }));
     await chooser.open({ excluded: ['Kiambu'] });
 
     expect(chooser.element.textContent).toContain(
