@@ -742,10 +742,9 @@ export function scaleSearchNow(
   if (sameId(search.id, connectedId)) {
     return { id: search.id, state: 'connected' };
   }
-  return {
-    id: search.id,
-    state: search.state === 'connected' ? 'searching' : search.state,
-  };
+  return search.state === 'connected'
+    ? { id: search.id, state: 'searching' }
+    : search;
 }
 
 /**

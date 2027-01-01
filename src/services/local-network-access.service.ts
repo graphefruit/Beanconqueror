@@ -1,5 +1,6 @@
 import { inject, InjectionToken, Injector, Service } from '@angular/core';
 
+import { AppLauncher } from '@capacitor/app-launcher';
 import { Capacitor } from '@capacitor/core';
 
 import {
@@ -12,13 +13,18 @@ import { UILog } from './uiLog';
 /** The plugin, replaced in tests. */
 export const LOCAL_NETWORK = new InjectionToken('LocalNetwork', {
   // No plugin itself: it answers to every name, also to the ngOnDestroy Angular looks for.
-  factory: (): Pick<
-    LocalNetworkPlugin,
-    'access' | 'requestAccess' | 'openSettings'
-  > => ({
+  factory: (): Pick<LocalNetworkPlugin, 'access' | 'requestAccess'> & {
+    openSettings(): Promise<boolean>;
+  } => ({
     access: (options) => LocalNetwork.access(options),
     requestAccess: () => LocalNetwork.requestAccess(),
-    openSettings: () => LocalNetwork.openSettings(),
+    openSettings: async () => {
+      if (Capacitor.getPlatform() === 'ios') {
+        return (await AppLauncher.openUrl({ url: 'app-settings:' })).completed;
+      }
+      await LocalNetwork.openSettings();
+      return true;
+    },
   }),
 });
 
@@ -93,13 +99,28 @@ export class LocalNetworkAccess {
     return this.allowed(url, 'unasked', wanted);
   }
 
-  /** Resolves once the user is back from the settings of the app. */
-  public async openSettings(): Promise<void> {
+  /**
+   * Opens the page of the app in the settings of the phone and resolves whether
+   * that worked: on Android once the user is back and with a message if it did
+   * not, on an iPhone at once.
+   */
+  public async openSettings(): Promise<boolean> {
     try {
-      await this.plugin.openSettings();
+      return await this.plugin.openSettings();
     } catch (error) {
       this.uiLog.error('Local network - settings did not open', error);
     }
+    if (this.needed) {
+      await this.injector
+        .get(UIAlert)
+        .showMessage(
+          'DEVICES.OPEN_APP_SETTINGS_FAILED',
+          undefined,
+          undefined,
+          true,
+        );
+    }
+    return false;
   }
 
   private async askFor(

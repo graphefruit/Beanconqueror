@@ -7,6 +7,7 @@ import {
   input,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   IonItem,
@@ -27,10 +28,15 @@ import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row
 import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { SearchAccess } from '../../../services/search-access.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
-import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  DeviceState,
+  problemOf,
+  ScaleSearchState,
+} from '../../../stores/devices/device-state';
 import {
   acaiaModeOptions,
   effectiveAcaiaMode,
@@ -54,6 +60,10 @@ import {
   setupValues,
   swapPartner,
 } from '../../../stores/settings/scale-role-rules';
+import {
+  SearchBlocked,
+  toldAnew,
+} from '../../../stores/settings/search-blocked-rules';
 import { openChoice } from '../../settings/group/open-choice';
 import { SaveOnReleaseDirective } from '../../settings/group/save-on-release.directive';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
@@ -67,22 +77,11 @@ import { DEVICE_SETTING_ID, DEVICES_PATH } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
 import { openScaleRoleSheet } from './scale-role-sheet.component';
 
-/**
- * The state word while a search started here looks for the scale, did not
- * find it or could not search; iOS does not tell Bluetooth off from not
- * allowed.
- */
-const SEARCH_KEYS = {
+/** The state word of a search started here; why it could not search says `SearchBlocked`. */
+const SEARCH_KEYS: Partial<Record<ScaleSearchState, string>> = {
   searching: 'SCALE_SEARCH.SEARCHING',
   'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
-  'bluetooth-off': 'SCALE_SEARCH.BLUETOOTH_OFF',
-  permission: 'SCALE_SEARCH.NO_ACCESS',
-} as const;
-const IOS_SEARCH_KEYS = {
-  ...SEARCH_KEYS,
-  'bluetooth-off': 'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED',
-  permission: 'SCALE_SEARCH.BLUETOOTH_OFF_OR_NOT_ALLOWED',
-} as const;
+};
 
 /** The known device of a scale with its name, to rename and forget it. */
 function knownScale(
@@ -116,6 +115,8 @@ function knownScale(
  * one takes the role), the live weight, then the values that differ by
  * brand (those of Acaia only for an Acaia). A search started here shows as
  * the state word, "searching …" or "not found", and its end is announced.
+ * Where it could not search, the word says why and "Connect" gives way to what
+ * helps.
  */
 @Component({
   selector: 'app-scale-setup',
@@ -210,7 +211,7 @@ function knownScale(
             [attr.aria-disabled]="s.searching ? 'true' : null"
             (click)="connect()"
           >
-            {{ 'CONNECT' | translate }}
+            {{ s.blocked?.button ?? 'CONNECT' | translate }}
           </button>
         }
         <button
@@ -221,6 +222,16 @@ function knownScale(
         >
           {{ 'BLUETOOTH_SWITCH_DEVICE' | translate }}
         </button>
+        @if (s.blocked?.settingsToo && access.settingsReachable()) {
+          <button
+            type="button"
+            class="bq-textlink"
+            id="scale.setup.openSettings"
+            (click)="openSettings()"
+          >
+            {{ 'SCAN_OPEN_SETTINGS' | translate }}
+          </button>
+        }
       </div>
       <!-- Only one scale is connected at a time. -->
       @if (!s.alone && !s.connected) {
@@ -325,9 +336,11 @@ export class ScaleSetupComponent {
   private readonly openChoice = openChoice();
   protected readonly editor = new SettingsEditor();
   private readonly devices = inject(DeviceCommands);
+  protected readonly access = inject(SearchAccess);
+  /** The settings of the phone were opened from here for this scale. */
+  private inSettingsFor: string | undefined;
   private readonly actions = new KnownDeviceActions(this.editor);
   private readonly isIos = inject(Platform).is('ios');
-  private readonly searchKeys = this.isIos ? IOS_SEARCH_KEYS : SEARCH_KEYS;
   private readonly acaiaModes = acaiaModeOptions(this.isIos);
 
   private readonly setups = computed(() => readSetups(this.editor.settings()));
@@ -343,18 +356,12 @@ export class ScaleSetupComponent {
     const known = knownScale(settings, setup.id, connected);
     const search = connected
       ? undefined
-      : scaleSearchNow(this.deviceState.scaleSearch(), connectedId);
-    const searchState =
-      search?.id.toLowerCase() === setup.id.toLowerCase() &&
-      search.state !== 'connected'
-        ? search.state
-        : undefined;
+      : this.searchFor(setup.id, connectedId);
     const battery = connected ? this.deviceState.scale()?.battery() : undefined;
-    const searchKey = searchState && this.searchKeys[searchState];
     const word = this.translate.instant(
       connected
         ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
-        : (searchKey ?? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED'),
+        : (search?.word ?? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED'),
     ) as string;
     const line = deviceLine(known.title, known.short, [
       word,
@@ -372,7 +379,8 @@ export class ScaleSetupComponent {
       roleKey: ROLE_NAME_KEYS[setup.role],
       alone: this.setups().length === 1,
       connected,
-      searching: searchState === 'searching',
+      searching: search?.searching,
+      blocked: search?.blocked,
       word,
       line: line.line,
       // With the words below it, so that the name holds what is shown.
@@ -384,6 +392,21 @@ export class ScaleSetupComponent {
     };
   });
 
+  /** How the search for the scale `id` stands, while it is not connected. */
+  private searchFor(id: string, connectedId: string) {
+    const search = scaleSearchNow(this.deviceState.scaleSearch(), connectedId);
+    if (search?.id.toLowerCase() !== id.toLowerCase()) {
+      return undefined;
+    }
+    const problem = problemOf(search);
+    const blocked = problem && this.access.told(problem);
+    return {
+      searching: search.state === 'searching',
+      blocked,
+      word: blocked?.word ?? SEARCH_KEYS[search.state],
+    };
+  }
+
   protected readonly acaiaModeLabel = computed(() =>
     choiceLabel(
       this.acaiaModes,
@@ -392,6 +415,16 @@ export class ScaleSetupComponent {
   );
 
   public constructor() {
+    this.access.returned.pipe(takeUntilDestroyed()).subscribe(() => {
+      const id = this.inSettingsFor;
+      this.inSettingsFor = undefined;
+      const before = this.scale()?.id === id && this.scale()?.blocked;
+      if (id !== undefined && before) {
+        void this.devices
+          .resumeScaleSearch(id)
+          .then((blocked) => this.announceBlocked(toldAnew(before, blocked)));
+      }
+    });
     // Only the end of a search started here is spoken, as in the brew.
     let before: 'searching' | 'other' = 'other';
     effect(() => {
@@ -467,11 +500,40 @@ export class ScaleSetupComponent {
     );
   }
 
-  /** A search of its own; while it runs a second one is not started. */
+  /**
+   * A search of its own; while it runs a second one is not started. Where the
+   * search cannot run, first what helps.
+   */
   protected connect(): void {
     const scale = this.scale();
-    if (scale && !scale.searching) {
-      this.devices.connectScaleNow(scale.id);
+    if (!scale || scale.searching) {
+      return;
+    }
+    switch (scale.blocked?.action) {
+      case 'ask':
+        void this.devices
+          .allowScaleSearch(scale.id)
+          .then((blocked) => this.announceBlocked(blocked));
+        break;
+      case 'settings':
+        void this.openSettings();
+        break;
+      default:
+        this.devices.connectScaleNow(scale.id);
+    }
+  }
+
+  /** No search ran whose end would be spoken. */
+  private announceBlocked(blocked: SearchBlocked | undefined): void {
+    if (blocked) {
+      this.announcer.announce(this.translate.instant(blocked.said));
+    }
+  }
+
+  protected async openSettings(): Promise<void> {
+    this.inSettingsFor = this.scale()?.id;
+    if (!(await this.access.openSettings())) {
+      this.inSettingsFor = undefined;
     }
   }
 

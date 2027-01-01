@@ -16,6 +16,8 @@ import IntentHandlerTracking from '../../data/tracking/intentHandlerTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
+import type { AppText } from '../../interfaces/i18n/appText';
+import { sentenceOf } from '../../interfaces/i18n/sentence';
 import { ServerBean } from '../../models/bean/serverBean';
 import {
   classifyCode,
@@ -30,6 +32,7 @@ import {
   HandoffTooMuchError,
   waitsForChoice,
 } from '../../stores/brews/brew-handoff-rules';
+import { numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import {
   BrewImportService,
@@ -377,12 +380,7 @@ export class IntentHandlerService {
         collectHandoffPayload(_url),
       );
       const outcomes = await this.takeOver(envelopes, 'exact', (at) =>
-        this.uiAlert.setLoadingSpinnerMessage(
-          this.translate.instant('BREW_IMPORT_BATCH_PROGRESS', {
-            current: at + 1,
-            total: envelopes.length,
-          }),
-        ),
+        this.showBatchProgress(at, envelopes.length),
       );
       if (!outcomes) {
         return;
@@ -425,6 +423,26 @@ export class IntentHandlerService {
       await this.uiAlert.hideLoadingSpinner();
       this.showBrewImportFailure(ex);
     }
+  }
+
+  /** Names the brew that is on its way, the one after the `done` ones. */
+  private showBatchProgress(done: number, total: number): void {
+    const text: AppText = (key, params) =>
+      this.translate.instant(key, params) as string;
+    const figure = (count: number) => ({
+      number: numberText(count, this.translate.getCurrentLang() ?? 'en', {
+        max: 0,
+      }),
+      unit: '',
+    });
+    this.uiAlert.setLoadingProgress(
+      sentenceOf(text, 'BREW_IMPORT_BATCH_PROGRESS', {
+        current: figure(done + 1),
+        total: figure(total),
+      }),
+      done,
+      total,
+    );
   }
 
   private importVisualizerShot(_shareCode) {

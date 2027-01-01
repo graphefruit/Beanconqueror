@@ -315,11 +315,6 @@
       "count": 1
     }
   },
-  "e2e/share-logs.spec.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/shared-overlays.spec.ts": {
     "playwright/no-raw-locators": {
       "count": 1
