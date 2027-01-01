@@ -41,7 +41,9 @@ describe('DetailPhotoComponent', () => {
     expect(element().querySelector('.count')).toBeNull();
 
     await show({ photos: ['a.jpg', 'b.jpg'] });
-    expect(element().querySelector('.count')?.textContent).toBe('1 / 2');
+    expect(element().querySelector('.count')?.getAttribute('data-text')).toBe(
+      '1 / 2',
+    );
     button()?.click();
     expect(opened).toHaveBeenCalledTimes(1);
   });

@@ -44,7 +44,8 @@
 }
 
 app-card-values {
-  --bq-places: minmax(0, 1.5fr) minmax(0, 1.04fr) minmax(0, 1.16fr);
+  --bq-places: minmax(min-content, 1.5fr) minmax(min-content, 1.04fr)
+    minmax(min-content, 1.16fr);
   display: block;
   margin-block-start: calc(var(--bq-space-1) * 1.5);
 }

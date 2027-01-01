@@ -117,6 +117,10 @@
     font-size: var(--bq-type-card-value);
     line-height: 1.15;
   }
+
+  .joint {
+    font-size: 0.8em;
+  }
 }
 
 @container (width < 17.5em) {

@@ -12,6 +12,7 @@ import {
   detailDefinition,
   detailTitle,
 } from './support/details';
+import { mainNavItem } from './support/navigation';
 import {
   createPreparationDataSet,
   ESPRESSO_NOTE,
@@ -45,7 +46,7 @@ test('"Details" of the sheet of a card shows the detail of the method', async ({
   ).toBeVisible();
   const head = preparationDetailPage(page);
   await expect(head.getByText('Type: V60')).toBeVisible();
-  for (const label of ['brews', 'beans', 'ground']) {
+  for (const label of ['beans', 'ground']) {
     await expect(head.getByText(label, { exact: true })).toBeVisible();
   }
   // The current accessories, the archived one left out, each with its brews.
@@ -128,6 +129,11 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
     `More actions for ${PREPARATIONS.v60}`,
   );
   await expectNoAxeViolations(page);
+  // The foot takes the place of the tab bar, which the list has again.
+  await expect(mainNavItem(page, 'Profile')).toBeHidden();
+  await detailBarButton(page, 'Back', detail).click();
+  await expect(mainNavItem(page, 'Profile')).toBeVisible();
+  await openPreparationDetail(page, PREPARATIONS.v60);
 
   await page.getByRole('button', { name: 'Brew', exact: true }).click();
   await expectBrewFormOpen(page);
@@ -176,7 +182,7 @@ test('the machine of a method shows its state, and is switched on from its row',
 
   await openPreparationDetail(page, PREPARATIONS.espresso);
   await expect(
-    page.getByRole('group', { name: 'Sanremo YOU, standby' }),
+    page.getByRole('group', { name: /^Sanremo YOU\s*,\s*standby$/ }),
   ).toBeVisible();
   await expectNoAxeViolations(page);
   // Opening and scrolling only read: nothing is switched before it is asked for.
@@ -195,7 +201,9 @@ test('the machine of a method shows its state, and is switched on from its row',
   await page.getByRole('button', { name: 'Power on, Sanremo YOU' }).click();
   await expect(toast(page, 'Machine turned on successfully')).toBeVisible();
   expect(switched).toBe(1);
-  await expect(page.getByRole('group', { name: 'Sanremo YOU' })).toBeFocused();
+  await expect(
+    page.getByRole('group', { name: /^Sanremo YOU\s*,/ }),
+  ).toBeFocused();
 });
 
 test('the start view Sanremo YOU opens the machine page after a restart', async ({

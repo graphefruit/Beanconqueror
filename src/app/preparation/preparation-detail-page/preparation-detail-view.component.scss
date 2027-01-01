@@ -48,10 +48,7 @@ app-value-row.values {
 }
 
 .lamp {
-  @include lamp.lamp(
-    calc(var(--bq-space-1) * 3.25),
-    calc(var(--bq-space-1) / 2)
-  );
+  @include lamp.lamp(0.8125rem, 0.125rem);
   display: inline-block;
   margin-inline-end: calc(var(--bq-space-1) * 1.5);
   vertical-align: -1px;
@@ -113,6 +110,24 @@ app-value-row.values {
 
 .fields ion-icon {
   margin-inline-end: var(--bq-space-3);
-  font-size: 1.5rem;
-  color: var(--bq-text-primary);
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
+}
+
+// The user's own text: broken where it must be, never hyphenated, and it can be copied.
+.note {
+  hyphens: manual;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+:host(.large) {
+  .fields ion-icon {
+    display: none;
+  }
+
+  // On a line of its own below the heading.
+  .manage {
+    margin-block: 0;
+  }
 }

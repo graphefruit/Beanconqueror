@@ -174,16 +174,8 @@ function partsOf(line: string): string[] {
                 class="visually-hidden"
                 >,
               </span>
-              <span class="hint" [class.on]="row.state === 'on'">
-                @if (row.state) {
-                  <span
-                    class="lamp"
-                    aria-hidden="true"
-                    [class.on]="row.state === 'on'"
-                  ></span>
-                }
-                {{ row.line }}</span
-              >
+              <!-- prettier-ignore -->
+              <span class="hint" [class.on]="row.state === 'on'">@if (row.state) {<span class="lamp" aria-hidden="true" [class.on]="row.state === 'on'"></span>}{{ row.line }}</span>
             </div>
             @if (row.switchOn) {
               <button

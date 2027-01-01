@@ -279,7 +279,9 @@ describe('PreparationDetailViewComponent', () => {
     expect(photo?.getAttribute('aria-label')).toBe(
       'Photo 1 of 2 of the preparation V60 02, show full screen',
     );
-    expect(text(photo?.querySelector('.count') ?? null)).toBe('1 / 2');
+    expect(photo?.querySelector('.count')?.getAttribute('data-text')).toBe(
+      '1 / 2',
+    );
     photo?.click();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
     expect(viewPhotos.calls.mostRecent().args[0].config.uuid).toBe('v60');

@@ -55,6 +55,10 @@ import { ThumbComponent } from '../thumb/thumb.component';
       font-weight: 600;
       line-height: var(--bq-leading-caption);
       font-variant-numeric: tabular-nums;
+
+      &::before {
+        content: attr(data-text);
+      }
     }
 
     .photos {
@@ -86,9 +90,11 @@ import { ThumbComponent } from '../thumb/thumb.component';
       >
         <app-thumb size="head" [icon]="icon()" [photo]="path" />
         @if (photos().length > 1) {
-          <span class="count" aria-hidden="true"
-            >1 / {{ photos().length }}</span
-          >
+          <!-- No text of the button, whose name says it in words. -->
+          <span
+            class="count"
+            [attr.data-text]="'1 / ' + photos().length"
+          ></span>
         }
       </button>
     } @else {
