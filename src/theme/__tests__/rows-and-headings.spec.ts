@@ -208,6 +208,21 @@ describe('a card of rows and the heading above it', () => {
       );
     });
 
+    it('draws the arrows of a card in one size, which grows with the text', async () => {
+      const rows = card(
+        '<ion-item button detail="true"><ion-label>Felder</ion-label></ion-item><ion-item><ion-label>Sprachtest</ion-label><ion-icon slot="end"></ion-icon></ion-item>',
+      );
+      const sizes = (host: HTMLElement) =>
+        [
+          host.querySelector('ion-item').shadowRoot.querySelector('ion-icon'),
+          host.querySelector('ion-icon'),
+        ].map((sign) => getComputedStyle(sign).fontSize);
+      expect(sizes(await show(rows))).toEqual(['20px', '20px']);
+
+      document.documentElement.style.fontSize = '200%';
+      expect(sizes(await show(rows))).toEqual(['40px', '40px']);
+    });
+
     it('sets a switch beside the first line of its name at large text, in a card only', async () => {
       defineToggle();
       document.documentElement.style.fontSize = '200%';

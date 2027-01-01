@@ -889,12 +889,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   :is(.bq-section-card, .bq-fold) ion-list.bq-rows {
     @include paper-card.rows;
 
-    --row-sign: calc(var(--bq-space-1) * 5);
+    // The arrow or the sign at the end of a row, as large as that of a choice.
+    --row-sign: 1.25rem;
     // A line of the name.
     --name-line: calc(var(--bq-type-body) * var(--bq-leading-subhead));
 
     ion-item {
       --min-height: var(--bq-row-height);
+      --detail-icon-font-size: var(--row-sign);
     }
 
     ion-item > ion-label,
@@ -934,10 +936,6 @@ $bq-page: ':where(.bq-page):is(html *)';
       margin: 0;
       font-size: var(--row-sign);
       color: var(--bq-text-secondary);
-    }
-
-    ion-item:has(> ion-icon[slot='end']) {
-      --row-sign: 1.25rem;
     }
 
     // Over an explanation the arrow or the sign stands beside the name, over the state of a
