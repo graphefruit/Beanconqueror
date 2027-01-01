@@ -29,15 +29,15 @@ import {
 } from '../../../services/move2-reading';
 import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { machinePageSections } from '../../../stores/preparations/machine-rules';
+import {
+  machinePageSections,
+  MachineReport,
+} from '../../../stores/preparations/machine-rules';
 import { closeMachineSheet } from './machine-sheet';
-
-/** What the second step of the test reads: values, profiles or the last shot. */
-export type TestReading = 'values' | 'profiles' | 'shot';
 
 export type TestStepState = Exclude<StepState, 'notRun'>;
 
-const READING_KEYS: Record<TestReading, string> = {
+const READING_KEYS: Record<MachineReport, string> = {
   values: 'PREPARATION_MACHINE_TEST_VALUES',
   profiles: 'PREPARATION_MACHINE_TEST_PROFILES',
   shot: 'PREPARATION_MACHINE_TEST_LAST_SHOT',
@@ -78,27 +78,26 @@ const STATE_KEYS: Record<TestStepState, string> = {
     <ion-content>
       <app-sheet-edge />
       <app-step-list
+        roomForDetails
         [label]="'PREPARATION_MACHINE_TEST_STEPS' | translate"
         [steps]="steps()"
       />
-      <p class="m-intro">
+      <p class="aside">
         {{ 'PREPARATION_MACHINE_TEST_READ_ONLY' | translate }}
       </p>
-      <div class="m-btnrow">
-        <button
-          type="button"
-          class="m-outline"
-          [attr.aria-disabled]="running()"
-          (click)="run()"
-        >
-          {{
-            (running()
-              ? 'PREPARATION_MACHINE_TEST_RUNNING'
-              : 'PREPARATION_MACHINE_TEST_AGAIN'
-            ) | translate
-          }}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="bq-outline-pill again"
+        [attr.aria-disabled]="running()"
+        (click)="run()"
+      >
+        {{
+          (running()
+            ? 'PREPARATION_MACHINE_TEST_RUNNING'
+            : 'PREPARATION_MACHINE_TEST_AGAIN'
+          ) | translate
+        }}
+      </button>
     </ion-content>
   `,
 })
@@ -111,7 +110,7 @@ export class MachineTestSheetComponent {
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   public readonly name = input.required<string>();
-  public readonly reading = input.required<TestReading>();
+  public readonly reading = input.required<MachineReport>();
 
   private readonly reach = signal<TestStepState>('waiting');
   private readonly read = signal<TestStepState>('waiting');
@@ -232,7 +231,7 @@ export class MachineTestSheetComponent {
   }
 
   /** What the machine reported, as shown after the step; undefined for nothing. */
-  private async reportOf(reading: TestReading): Promise<string | undefined> {
+  private async reportOf(reading: MachineReport): Promise<string | undefined> {
     const preparation = this.preparation();
     switch (reading) {
       case 'values': {

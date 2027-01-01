@@ -53,6 +53,11 @@ export function normalizeDeviceUrl(inputUrl: string | undefined): string {
   return url.replace(/\/+$/, '');
 }
 
+/** An address without the `http://` that the app adds; any other protocol is the user's and stays. */
+export function shownAddress(url: string | undefined): string {
+  return (url ?? '').replace(/^http:\/\//i, '');
+}
+
 function unset(value: unknown): boolean {
   return value === undefined || value === 0;
 }

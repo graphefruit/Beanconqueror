@@ -24,6 +24,14 @@ li {
   }
 }
 
+:host(.roomy) li {
+  align-content: start;
+  min-block-size: calc(
+    2 * var(--bq-space-3) + 1.3em + var(--bq-leading-caption) * 1em +
+      var(--bq-space-1)
+  );
+}
+
 ion-icon {
   justify-self: center;
   inline-size: 1.375rem;
