@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -13,19 +14,19 @@ import { chevronBackOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
+import { headBelowBar } from '../../../components/header/rolling-heads';
 import { GROUP_LABEL_KEYS } from '../../../stores/settings/settings-registry';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { focusOnEnter } from '../../settings/group/focus-on-enter';
 import { scrollLock } from '../../settings/group/scroll-lock';
-import {
-  DEVICE_PAGE_TITLES,
-  DeviceContentComponent,
-} from './device-content.component';
+import { DeviceContentComponent } from './device-content.component';
+import { DeviceHeadComponent } from './device-head.component';
 import {
   DevicePage,
   devicePageTitle,
   DEVICES_PATH,
   SCALE_SETUP_PAGES,
+  SCALES_TITLE,
 } from './devices';
 
 /**
@@ -47,7 +48,17 @@ import {
   ],
   template: `
     <ion-header>
-      <app-header [title]="title() | translate" titleId="device-page-title">
+      <app-header
+        [title]="title() | translate"
+        titleId="device-page-title"
+        [class.bq-head-goes-on]="head()?.rolled() === false"
+        [rolled]="head()?.rolled()"
+        [runningName]="head()?.block?.name() ?? ''"
+        [runningState]="
+          head()?.block?.isConnected() ? head()!.block.word() : ''
+        "
+        (runningPressed)="toTop()"
+      >
         <ng-container ngProjectAs="[header-slot=start]">
           <ion-back-button
             icon="chevron-back-outline"
@@ -75,11 +86,13 @@ export class DevicePageComponent {
   private readonly route = inject(ActivatedRoute).snapshot;
   protected readonly page = this.route.data.page as DevicePage;
   private readonly settings = inject(SettingsStore).settings;
-  /** A key, or the name of the scale of a page of one scale. */
   protected readonly title = computed(() =>
-    devicePageTitle(this.page, this.settings(), DEVICE_PAGE_TITLES),
+    devicePageTitle(this.page, this.settings()),
   );
-  /** A page of one scale goes back to the scale page. */
+  /** The head of the device, which goes on below the bar; some pages have none. */
+  protected readonly head = headBelowBar(DeviceHeadComponent);
+  private readonly content = viewChild.required(IonContent);
+  /** The page of one of two scales goes back to their list. */
   private readonly ofOneScale = SCALE_SETUP_PAGES.includes(this.page);
   protected readonly backHref = this.ofOneScale
     ? `${DEVICES_PATH}/waage`
@@ -91,7 +104,7 @@ export class DevicePageComponent {
   protected readonly backTo = this.route.queryParamMap.has('focus')
     ? ''
     : this.ofOneScale
-      ? DEVICE_PAGE_TITLES.waage
+      ? SCALES_TITLE
       : GROUP_LABEL_KEYS.geraete;
 
   protected readonly scroll = scrollLock();
@@ -99,6 +112,10 @@ export class DevicePageComponent {
 
   public constructor() {
     addIcons({ chevronBackOutline });
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
   }
 
   public async ionViewDidEnter(): Promise<void> {

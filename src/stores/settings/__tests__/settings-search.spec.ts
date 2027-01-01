@@ -39,6 +39,16 @@ describe('settings search', () => {
       );
       expect(normalizeForSearch('ｽｹｰﾙ')).toBe(normalizeForSearch('スケール'));
     });
+
+    it('leaves out the places where a long word may be hyphenated', () => {
+      expect(normalizeForSearch('Sprech\u00adgeschwindigkeit')).toBe(
+        'sprechgeschwindigkeit',
+      );
+      expect(markHits('Sprech\u00adgeschwindigkeit', 'sprechge')).toEqual([
+        { text: 'Sprech\u00adge', hit: true },
+        { text: 'schwindigkeit', hit: false },
+      ]);
+    });
   });
 
   it('finds nothing for an empty or blank query', () => {

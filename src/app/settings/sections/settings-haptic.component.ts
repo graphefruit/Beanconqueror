@@ -5,7 +5,7 @@ import { IonItem, IonList, IonToggle } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ControlDescriptionDirective } from '../../../directive/control-description.directive';
-import { SectionTitleComponent } from '../group/section-title.component';
+import { SectionCardComponent } from '../group/section-card.component';
 import { SettingsEditor } from '../settings-editor';
 
 @Component({
@@ -16,7 +16,7 @@ import { SettingsEditor } from '../settings-editor';
   imports: [
     TranslatePipe,
     ControlDescriptionDirective,
-    SectionTitleComponent,
+    SectionCardComponent,
     IonItem,
     IonList,
     IonToggle,

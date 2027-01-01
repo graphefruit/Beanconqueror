@@ -1375,7 +1375,7 @@
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP": "Macht eine ältere Acaia Probleme, verkürze die Zeit.",
     "SHARE_BEAN_URL": "Als Link teilen",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Stoppe die Brühung automatisch",
-    "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT": "Nur bei Espresso: Stoppt, sobald weniger fließt, frühestens nach 5 Sekunden und 1 : 1.",
+    "SMART_SCALE_ESPRESSO_STOP_BELOW_HINT": "Nur bei Espresso: Stoppt, sobald weniger fließt, frühestens nach 5 Sekunden und 1\u00a0:\u00a01.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Das Brühverhältnis wird für alle Zubereitungen außer 'Espresso' hiermit berechnet",
     "BREW_DATA_BREW_BEVERAGE_QUANTITY_TOOLTIP_BREW_RATIO": "Das Brühverhältnis wird hiermit für alle Zubereitungen mit 'Espresso' berechnet",
     "POPOVER_BEST_BREW": "Beste Brühung",
@@ -1544,14 +1544,14 @@
         "FOLLOWING_NUMBERS_WILL_BE_TEST_SPOKEN": "Folgende Nummern werden testgesprochen",
         "TEST_SPEAK": "Sprachtest starten",
         "PITCH": "Tonhöhe",
-        "RATE": "Sprechgeschwindigkeit",
+        "RATE": "Sprech\u00adgeschwindigkeit",
         "SCREEN_READER_HINT": "Ist ein Screenreader an, spricht er die Ansagen mit seiner Stimme und seinem Tempo und unterbricht dafür, was er gerade vorliest.",
         "WEIGHT": "Gewicht ansagen",
         "BREW_TIME": "Brühzeit ansagen",
         "BREW_START_END": "Brühbeginn und Brühende ansagen",
         "WHOLE_GRAMS": "Ganze Gramm ansagen",
         "WHOLE_GRAMS_DESCRIPTION": "Gilt für alle Zubereitungsarten und jede Gewichtsansage: Das Gewicht wird ohne Nachkommastelle angesagt; so ist jede Ansage kürzer.",
-        "ANDROID_RATE_HINT": "Unter Android dauert jede Ansage rund eine Sekunde länger. Kommen die Ansagen zu spät, stelle oben die „Sprechgeschwindigkeit“ höher. Beim Gewicht hilft auch „Ganze Gramm ansagen“."
+        "ANDROID_RATE_HINT": "Unter Android dauert jede Ansage rund eine Sekunde länger. Kommen die Ansagen zu spät, stelle oben die „Sprech\u00adgeschwindigkeit“ höher. Beim Gewicht hilft auch „Ganze Gramm ansagen“."
     },
     "PAGE_SETTINGS_HAPTIC_FEEDBACK_SECTION": "Haptisches Feedback",
     "HAPTIC_FEEDBACK": {
@@ -1995,7 +1995,7 @@
         "NOT_SET_UP": "nicht eingerichtet",
         "NO_SCALE": "keine Waage",
         "SCALE_SEARCHING": "Waage sucht …",
-        "SCALE_NOT_FOUND": "Waage nicht gefunden",
+        "SCALE_NOT_FOUND": "Waage nicht erreichbar",
         "GONE": {
             "MACHINE": "{{machine}} nicht erreichbar",
             "SCALE": "Waage nicht verbunden",
@@ -2060,7 +2060,6 @@
         "STATUS": {
             "CONNECTED": "verbunden",
             "IN_RANGE": "in Reichweite",
-            "NOT_FOUND": "nicht gefunden",
             "OTHER_PHONE": "von anderem Gerät",
             "NOT_CONNECTED": "nicht verbunden"
         },
@@ -2129,7 +2128,8 @@
         "SWAP": "Bisher {{name}} – sie wird „{{role}}“.",
         "SWAPPED": "{{name}} verwendet jetzt: {{role}}",
         "ALL_TAKEN": "{{name}} ist schon für alles.",
-        "ADD_SECOND": "Zweite Waage hinzufügen",
+        "ADD_SECOND": "Eigene Waage für Espresso oder Filter",
+        "ADD_SECOND_HINT": "Die App nimmt je nach Zubereitung die passende.",
         "SCALE_FOR": "Waage für {{role}}",
         "SCALE_FOR_ALL": "Waage für alles",
         "USE_OTHER_SCALE": "{{name}} verwenden",
@@ -4625,7 +4625,7 @@
         "CUSTOM_HEADER_NAME": "Header-Name",
         "CUSTOM_HEADER_NAME_PLACEHOLDER": "z.B. X-API-Key",
         "CUSTOM_HEADER_VALUE": "Header-Wert",
-        "HTTP_AUTH_WARNING": "Warnung: Die Übermittlung von Anmeldeinformationen über http:\/\/ kann abgefangen werden. Verwende https:\/\/ oder stellen sicher, dass du dich in einem vertrauenswürdigen lokalen Netzwerk befinden.",
+        "HTTP_AUTH_WARNING": "Warnung: Die Übermittlung von Anmelde\u00adinformationen über http:\/\/ kann abgefangen werden. Verwende https:\/\/ oder stelle sicher, dass du dich in einem vertrauens\u00adwürdigen lokalen Netzwerk befindest.",
         "TEST": "Webhook testen",
         "TEST_SUCCESS": "Webhook wurde erfolgreich ausgelöst.",
         "TEST_FAILED": "Der Webhook konnte nicht erreicht werden. Überprüfen Sie die URL und Ihr Netzwerk.",
@@ -5076,6 +5076,7 @@
         "OPEN_APP_SETTINGS_FAILED": "Die Einstellungen ließen sich nicht öffnen.",
         "KIND": {
             "SCALE": "Waage",
+            "SCALES": "Waagen",
             "PRESSURE": "Drucksensor",
             "TEMPERATURE": "Thermometer",
             "REFRACTOMETER": "Refraktometer"
@@ -5093,6 +5094,7 @@
             "ESPRESSO": "Espresso",
             "READINGS": "Messwerte",
             "EXPERT": "Fehlersuche & Experten",
+            "ONLY_THIS_SCALE": "Nur für diese Waage",
             "AUTOMATION": "Automatik",
             "MEASURING": "Messen",
             "FULL_SCREEN": "Vollbild"
@@ -5126,15 +5128,21 @@
         "RESET_QUESTION": "Die Werte für {{name}}, die vom Standard abweichen ({{count}}), werden zurückgesetzt.",
         "RESET_DONE": "{{name}}: auf Standard zurückgesetzt",
         "RESET_NOTHING": "Alle Werte stehen schon auf Standard.",
+        "SCALE_PAGE_NOW_DISCONNECTED_SCREEN_READER": "{{scaleName}}, nicht verbunden",
+        "SCALE_PAGE_NOW_CONNECTED_SCREEN_READER": "{{scaleName}}, verbunden",
+        "SCALE_PAGE_NOW_UNREACHABLE_SCREEN_READER": "{{scaleName}}, nicht erreichbar",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_SCREEN_READER": "{{scaleName}}, Bluetooth ist aus",
+        "SCALE_PAGE_NOW_BLUETOOTH_OFF_OR_NOT_ALLOWED_SCREEN_READER": "{{scaleName}}, Bluetooth aus oder nicht erlaubt",
+        "SCALE_PAGE_NOW_NO_ACCESS_SCREEN_READER": "{{scaleName}}, kein Zugriff erlaubt",
         "LIVE": {
             "WEIGHT": "{{weight}} g",
             "WEIGHT_SPOKEN": "{{weight}} Gramm",
             "ANNOUNCE_WEIGHT_BUTTON": "Ansagen",
-            "DRIP_MARK": "Erster Tropfen ab {{weight}} g",
-            "START_MARK": "Timer-Start ab {{weight}} g",
+            "DRIP_MARK": "Erster Tropfen ab {{weight}} g",
+            "START_MARK": "Timer-Start ab {{weight}} g",
             "START_OFF": "Timer-Start nach Gewicht: aus",
-            "DRIP_REACHED": "Erster Tropfen erkannt ab {{weight}} g",
-            "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
+            "DRIP_REACHED": "Erster Tropfen erkannt ab {{weight}} g",
+            "START_REACHED": "Der Timer würde jetzt starten (ab {{weight}} g)",
             "NOT_CONNECTED": "Ist die Waage verbunden, steht hier das Live-Gewicht mit deinen Schwellen.",
             "TARE_FAILED": "Die Waage konnte nicht tariert werden."
         },

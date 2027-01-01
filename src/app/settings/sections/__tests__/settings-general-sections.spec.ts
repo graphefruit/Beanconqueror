@@ -430,9 +430,15 @@ describe('settings sections of the general tab', () => {
       expect(harness.stored().brew_by_weight_webhook.url).toBe(
         'http://192.168.1.50/off',
       );
-      expect(harness.element.textContent).toContain(
+      const warning = harness.element.querySelector('app-note-line.warn.quiet');
+      expect(warning?.textContent.trim()).toBe(
         harness.t('BREW_BY_WEIGHT_WEBHOOK.HTTP_AUTH_WARNING'),
       );
+      expect(
+        warning?.querySelector('ion-icon')?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      // A line of the card like the others, not a block of colour.
+      expect(warning?.closest('ion-item').getAttribute('color')).toBeNull();
     });
 
     it('saves a typed address once, when the field is left, not per key', async () => {
@@ -764,6 +770,33 @@ describe('settings sections of the general tab', () => {
 
       expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.PITCH'));
       expect(shown()).toContain(harness.t('TEXT_TO_SPEECH.RATE'));
+    });
+
+    it('takes all it says off the page when it is switched off, and keeps the focus on the switch', async () => {
+      await openSpeech();
+      document.body.append(harness.element);
+      try {
+        const rows = () => [
+          ...harness.element.querySelectorAll('.bq-stepper-label, ion-range'),
+          ...[...harness.element.querySelectorAll('ion-label')].filter((row) =>
+            row.textContent.includes(harness.t('TEXT_TO_SPEECH.TEST_SPEAK')),
+          ),
+        ];
+        expect(rows().length).toBe(5);
+        const active = harness.switch(harness.t('TEXT_TO_SPEECH.ACTIVATE'));
+        active.focus();
+        const focused = document.activeElement;
+        expect(focused).not.toBe(document.body);
+
+        await harness.tap(active);
+
+        expect(harness.stored().text_to_speech_active).toBeFalse();
+        expect(rows()).toEqual([]);
+        expect(harness.switches().length).toBe(1);
+        expect(document.activeElement).toBe(focused);
+      } finally {
+        harness.element.remove();
+      }
     });
 
     it('shows a stored pitch and rate and keeps them as they are', async () => {

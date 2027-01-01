@@ -13,7 +13,7 @@ import {
 import { toast } from './support/toast';
 
 /**
- * Two scales by brewing style: the scale page lists them with their role,
+ * Two scales by brewing style: their page lists them with their role,
  * each has a page of its own with "Use for", and a brew looks for the scale
  * of its method. The browser has no Bluetooth: a scale is never found here.
  * Settings from before two scales keep working, and nothing is written for
@@ -90,7 +90,9 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   // Below the name: the end of its id and the role; a word only when connected.
   await expect(devicePage(page).getByText('EE0F · for Filter')).toBeVisible();
   await expect(
-    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+    devicePage(page).getByRole('button', {
+      name: /^Separate scale for espresso or filter/,
+    }),
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
 
@@ -98,17 +100,17 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
   await expect(page).toHaveURL(/\/home\/profile\/settings\/geraete\/waage-2$/);
   // The scale page stays below until the new page slid in.
   await expect(
-    page.getByRole('heading', { level: 1, name: 'LUNAR-F', exact: true }),
+    page.getByRole('heading', { level: 2, name: 'LUNAR-F', exact: true }),
   ).toBeVisible();
-  // The status card opens renaming and forgetting.
-  const card = devicePage(page).getByRole('button', {
-    name: 'LUNAR-F, EE0F, not connected, Rename · Forget',
-  });
-  await expect(card).toBeVisible();
   await expect(
-    devicePage(page).getByText('EE0F · not connected'),
+    devicePage(page).getByText('not connected', { exact: true }),
   ).toBeVisible();
-  await expect(devicePage(page).getByText('Rename · Forget')).toBeVisible();
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
+  ).toHaveAccessibleDescription('Connecting disconnects the other scale.');
+  await expect(
+    devicePage(page).getByRole('button', { name: 'Rename · Forget' }),
+  ).toBeVisible();
 
   await devicePage(page)
     .getByRole('button', { name: /^Use for/ })
@@ -182,19 +184,23 @@ test('a scale from before two scales is the one for everything, and nothing is w
   );
   await openDevicePage(page, 'Scale');
 
-  // Listed as the one for everything, with the offer of a second one below it.
-  await expect(scaleRows(page)).toHaveCount(1);
-  await expect(scaleRows(page).first()).toHaveAccessibleName(
-    'Decent Scale, EE0E',
-  );
+  // All of it is here, with the offer of another one and no list.
   await expect(
-    devicePage(page).getByRole('button', { name: 'Add a second scale' }),
+    devicePage(page).getByRole('heading', { level: 2, name: 'Decent Scale' }),
   ).toBeVisible();
-  // Its values are on its page, without a role to choose.
-  await scaleRows(page).first().click();
+  await expect(scaleRows(page)).toHaveCount(0);
   await expect(
-    devicePage(page).getByText('EE0E · not connected'),
+    devicePage(page).getByRole('button', {
+      name: /^Separate scale for espresso or filter/,
+    }),
   ).toBeVisible();
+  // Its values are there, too, without a role to choose.
+  await expect(
+    devicePage(page).getByText('not connected', { exact: true }),
+  ).toBeVisible();
+  await devicePage(page)
+    .getByRole('button', { name: /^Troubleshooting & expert/ })
+    .click();
   await expect(
     devicePage(page).getByRole('slider', { name: /command delay/i }),
   ).toBeVisible();
@@ -238,7 +244,7 @@ test('a scale an older version switched to takes the role of the scale it replac
   ]);
 });
 
-test('a brew looks for the scale of its method and offers the other one when it is not found', async ({
+test('a brew looks for the scale of its method and offers the other one when it is unreachable', async ({
   page,
 }) => {
   await startOnSettings(page, withTwoScales);
@@ -247,7 +253,7 @@ test('a brew looks for the scale of its method and offers the other one when it 
 
   // The V60 is a pour over: the scale for filter; the browser never finds it.
   const missing = page.getByRole('group', {
-    name: 'LUNAR-F, Scale for Filter, not found',
+    name: 'LUNAR-F, Scale for Filter, unreachable',
   });
   await untilShown(page, missing);
   await expect(
@@ -263,7 +269,7 @@ test('a brew looks for the scale of its method and offers the other one when it 
   await untilShown(
     page,
     page.getByRole('group', {
-      name: 'Decent Scale, Scale for everything, not found',
+      name: 'Decent Scale, Scale for everything, unreachable',
     }),
   );
   expect(await storedSetting(page, 'scale_setups')()).toEqual([

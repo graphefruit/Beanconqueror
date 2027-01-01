@@ -129,7 +129,7 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ]);
   await expect(
     group.getByRole('button', { name: /^Scale/ }),
-  ).toHaveAccessibleName(/DECENT · EE01 · not connected/);
+  ).toHaveAccessibleName('Scale, DECENT, EE01, not connected');
   await expect(
     group.getByRole('button', { name: /^Thermometer/ }),
   ).toHaveAccessibleName(/Not set up/);
@@ -138,11 +138,8 @@ test('the devices group lists the devices by kind and opens a page per device', 
   ).not.toBeChecked();
   await expectNoAxeViolations(page);
 
-  // The scale is listed; saved, not connected, its page offers only to connect it.
+  // Saved, not connected: its page offers to connect it.
   await openDevicePage(page, 'Scale');
-  await devicePage(page)
-    .getByRole('button', { name: 'DECENT, EE01', exact: true })
-    .click();
   await expect(
     devicePage(page).getByRole('button', { name: 'Connect', exact: true }),
   ).toBeVisible();
@@ -150,10 +147,6 @@ test('the devices group lists the devices by kind and opens a page per device', 
     devicePage(page).getByRole('button', { name: 'Disconnect', exact: true }),
   ).toHaveCount(0);
   await expectNoAxeViolations(page);
-  await devicePage(page)
-    .getByRole('button', { name: 'Back to Scale', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/geraete\/waage$/);
   // The one Bluetooth log is switched on the logs page, with focus on it.
   await devicePage(page)
     .getByRole('button', { name: /^Troubleshooting & expert/ })
@@ -300,8 +293,10 @@ test('a device page starts its head at the edge of its cards, starts its rows at
     expect(Math.abs(start - edge), row).toBeLessThanOrEqual(1);
   }
   const [size] = Object.values(scale.labelSizes);
+  // The value of a slider is larger than the names.
+  const sizeOf = (row: string) => (row.endsWith(' value') ? 18 : size);
   for (const [row, each] of Object.entries(scale.labelSizes)) {
-    expect(each, row).toBe(size);
+    expect(each, row).toBe(sizeOf(row));
   }
 
   await backToDevices(page);
@@ -312,11 +307,11 @@ test('a device page starts its head at the edge of its cards, starts its rows at
     .poll(async () => (await devicePageLayout(page)).slidersInAccent)
     .toBe(true);
   for (const [row, each] of Object.entries(graph.labelSizes)) {
-    expect(each, row).toBe(size);
+    expect(each, row).toBe(sizeOf(row));
   }
 });
 
-test('the devices group starts every row with its name at one edge and lists no machine, the method tiles of Fields stay 40', async ({
+test('the devices group puts a sign before each kind, starts the names of a card at one edge and lists no machine, the method tiles of Fields stay 40', async ({
   page,
 }) => {
   await page.clock.install({ time: BREW_TEST_START });
@@ -328,17 +323,14 @@ test('the devices group starts every row with its name at one edge and lists no 
   await expect(group.getByRole('button', { name: /^Scale/ })).toBeVisible();
   // A machine is connected on its method, not here.
   await expect(group.getByText(/Sanremo/)).toHaveCount(0);
-  expect(
-    await group.evaluate(
-      (root) => root.querySelectorAll('ion-list.bq-rows [slot="start"]').length,
-    ),
-  ).toBe(0);
   const starts = await deviceRowNameStarts(page);
-  expect(Object.keys(starts)).toEqual(
-    expect.arrayContaining(['Scale', 'Refractometer', 'Known devices']),
-  );
-  for (const [row, start] of Object.entries(starts)) {
-    expect(start, row).toBeCloseTo(starts['Scale'], 0);
+  const kinds = ['Scale', 'Pressure sensor', 'Thermometer', 'Refractometer'];
+  // 16 to the edge of the card, a place of 40 for the sign and 12 to the name.
+  for (const kind of kinds) {
+    expect(starts[kind], kind).toBeCloseTo(68, 0);
+  }
+  for (const row of ['Known devices', 'Live graph']) {
+    expect(starts[row], row).toBeCloseTo(16, 0);
   }
 
   await openFromProfile(page, 'Fields');
@@ -414,14 +406,11 @@ test('connecting a scale in the browser ends in a search that finds nothing', as
   ).toBeVisible();
 });
 
-test('a saved scale offers Connect, not Disconnect, and is forgotten from the sheet of its page at once, the pressure device stays', async ({
+test('a saved scale offers Connect, not Disconnect, and is forgotten from the sheet of the page at once, the pressure device stays', async ({
   page,
 }) => {
   await startOnSettings(page, withScaleAndPressureDevice, 'Devices');
   await openDevicePage(page, 'Scale');
-  await devicePage(page)
-    .getByRole('button', { name: 'DECENT, EE01', exact: true })
-    .click();
   const scale = devicePage(page);
   await expect(
     scale.getByRole('button', { name: 'Connect', exact: true }),
@@ -432,7 +421,7 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten from the sh
 
   await scale
     .getByRole('button', {
-      name: 'DECENT, EE01, not connected, Rename · Forget',
+      name: 'Rename · Forget',
     })
     .click();
   const sheet = page.getByRole('dialog', { name: 'DECENT' });
@@ -445,7 +434,7 @@ test('a saved scale offers Connect, not Disconnect, and is forgotten from the sh
   await page.getByRole('menuitem', { name: 'Forget Brews stay' }).click();
   await dialogsClosed(page);
   await expect(toast(page, 'DECENT · EE01 forgotten')).toBeVisible();
-  // Back on the scale page, which offers to connect a scale again, with focus on it.
+  // The page stays and offers to connect a scale again, with focus on that.
   await expect(page).toHaveURL(/\/geraete\/waage(\?|$)/);
   await expect(devicePage(page)).toHaveCount(1);
   await expect(
@@ -626,9 +615,6 @@ test('the known scales come first, picking one only selects it, and one not foun
   await startOnSettings(page, withKnownScales, 'Devices');
   await openDevicePage(page, 'Scale');
   // The chooser opens from the page of the scale in use, to switch it.
-  await devicePage(page)
-    .getByRole('button', { name: 'Decent Scale, EE01', exact: true })
-    .click();
   await devicePage(page)
     .getByRole('button', { name: 'Switch device', exact: true })
     .click();

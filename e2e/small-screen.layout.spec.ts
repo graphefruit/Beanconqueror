@@ -85,6 +85,28 @@ const withLongScaleName = (data: FirstBrewData) => {
   ];
 };
 
+const withTwoScales = (data: FirstBrewData) => {
+  withLongScaleName(data);
+  const settings: StoredSettings = data.SETTINGS[0];
+  const second = 'AA:BB:CC:DD:EE:03';
+  settings.known_bluetooth_devices = [
+    ...(settings.known_bluetooth_devices as object[]),
+    {
+      kind: 'SCALE',
+      type: 'LUNAR',
+      id: second,
+      name: 'LUNAR-F',
+      label: '',
+      last_connected: 1758000000,
+      platform: 'android',
+    },
+  ];
+  settings.scale_setups = [
+    { id: settings.scale_id, role: 'all' },
+    { id: second, role: 'filter' },
+  ];
+};
+
 const withLongPressureName = (data: FirstBrewData) => {
   const settings: StoredSettings = data.SETTINGS[0];
   settings.pressure_id = 'AA:BB:CC:DD:EE:02';
@@ -111,7 +133,7 @@ const fromDevices = (pane: string) => async (page: Page) => {
   await expect(page.locator('app-device-page ion-content')).toBeVisible();
 };
 
-/** The page of the first scale, from the list of the scales. */
+/** The page of the first of two scales, from their list. */
 const fromScaleList = async (page: Page) => {
   await fromDevices('waage')(page);
   // eslint-disable-next-line playwright/no-raw-locators -- the row is named by the scale, which the seed sets
@@ -247,17 +269,21 @@ const SCREENS: Screen[] = [
     open: fromProfile('settings/geraete', 'app-settings-group-page'),
     rows: true,
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
   },
   {
     name: 'scale',
     open: fromDevices('waage'),
     rows: true,
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
   },
   {
-    // The status card of a device set up.
+    name: 'two scales',
+    open: fromDevices('waage'),
+    rows: true,
+    seed: withTwoScales,
+  },
+  {
+    // A device set up, in its head and among the known ones.
     name: 'pressure sensor',
     open: fromDevices('drucksensor'),
     rows: true,
@@ -278,15 +304,10 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    name: 'page of a scale',
+    name: 'page of one of two scales',
     open: fromScaleList,
     rows: true,
-    known: {
-      overflow:
-        'the head title, the name of the scale as one long word, reaches past the screen edge; Ionic ends it in "…"',
-    },
-    // The name stands only in the head title there (known finding above).
-    seed: withLongScaleName,
+    seed: withTwoScales,
   },
   {
     // The curves to choose, with those of the second weight a filter scale records.

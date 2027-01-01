@@ -1,8 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -15,6 +19,7 @@ import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row
 import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
@@ -59,16 +64,33 @@ const TEXTS: Readonly<
   },
 };
 
+/** How long a lowered maximum rests before it is stored or asked about, so not at every step. */
+export const ASK_AFTER_MS = 900;
+
+/**
+ * A lower scale on its way: a maximum until it rests, one that hides ratings until the answer.
+ * Nothing is stored until then.
+ */
+interface Lowering {
+  readonly bounds: RatingBounds;
+  /** How many entries are rated above it. */
+  readonly count: number;
+  /** What was changed; the question stands below it. */
+  readonly from: 'scale' | 'max';
+}
+
 /**
  * The rating scale of brews or beans as one choice (5 stars, 5 stars with
  * halves, 10 points, 100 points, custom) instead of a maximum and a step.
- * Lowering it asks first when entries are rated above the new maximum;
- * their ratings stay stored and are shown as above the scale.
+ * Lowering it asks first when entries are rated above the new maximum, a maximum
+ * that is stepped down only once it rests; their ratings stay stored and are
+ * shown as above the scale.
  */
 @Component({
   selector: 'app-rating-scale',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     ChoiceRowComponent,
     StepperComponent,
@@ -82,22 +104,12 @@ const TEXTS: Readonly<
         [label]="texts().label | translate"
         [valueLabel]="scaleKey() | translate"
         [description]="shownAs()"
-        [describedFrom]="pending() ? warningId() : null"
+        [describedFrom]="asked()?.from === 'scale' ? warningId() : null"
         (opened)="chooseScale()"
       />
     </ion-item>
-    @if (pending(); as pending) {
-      <ion-item lines="none">
-        <div class="pending">
-          <p [id]="warningId()">{{ warning() }}</p>
-          <ion-button fill="outline" (click)="confirm()">
-            {{ 'SETTINGS_RATING.LOWER_TO' | translate: { max: pending.max } }}
-          </ion-button>
-          <ion-button fill="clear" (click)="pendingBounds.set(null)">
-            {{ 'CANCEL' | translate }}
-          </ion-button>
-        </div>
-      </ion-item>
+    @if (asked()?.from === 'scale') {
+      <ng-container [ngTemplateOutlet]="question" />
     }
     @if (showCustom()) {
       <ion-item>
@@ -108,7 +120,7 @@ const TEXTS: Readonly<
           <app-stepper
             [controlId]="texts().id + '.ratingMax'"
             [label]="'SETTINGS_RATING.MAX' | translate"
-            [value]="bounds().max"
+            [value]="shownBounds().max"
             [min]="maxBounds.min"
             [max]="maxBounds.max"
             [step]="maxBounds.step"
@@ -117,6 +129,10 @@ const TEXTS: Readonly<
           />
         </div>
       </ion-item>
+      <!-- Below its stepper, which stays under the finger. -->
+      @if (asked()?.from === 'max') {
+        <ng-container [ngTemplateOutlet]="question" />
+      }
       <ion-item>
         <app-choice-row
           [controlId]="texts().id + '.ratingSteps'"
@@ -126,6 +142,28 @@ const TEXTS: Readonly<
         />
       </ion-item>
     }
+    <ng-template #question>
+      <ion-item>
+        <div class="pending">
+          <p [id]="warningId()">{{ warning() }}</p>
+          <div class="bq-btnline">
+            <ion-button
+              class="bq-secondary"
+              fill="outline"
+              (click)="answer(true)"
+            >
+              {{
+                'SETTINGS_RATING.LOWER_TO'
+                  | translate: { max: shownBounds().max }
+              }}
+            </ion-button>
+            <ion-button class="bq-text" fill="clear" (click)="answer(false)">
+              {{ 'CANCEL' | translate }}
+            </ion-button>
+          </div>
+        </div>
+      </ion-item>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -133,11 +171,23 @@ const TEXTS: Readonly<
     }
 
     .pending {
-      padding-block: var(--bq-space-2);
+      width: 100%;
+      padding-block: var(--bq-space-3) var(--bq-section-after);
     }
 
     .pending p {
-      margin: 0 0 var(--bq-space-2);
+      margin: 0 0 calc(var(--bq-space-1) * 2.5);
+      line-height: 1.4;
+    }
+
+    /* The answers share the line while both fit it. */
+    .pending .bq-btnline ion-button {
+      --padding-start: calc(var(--bq-space-1) * 2.5);
+      --padding-end: calc(var(--bq-space-1) * 2.5);
+      flex: 1 1 0;
+      min-width: fit-content;
+      min-height: max(var(--bq-touch-target), 1.75rem);
+      font-size: var(--bq-type-group);
     }
   `,
 })
@@ -148,6 +198,8 @@ export class RatingScaleComponent {
   private readonly beans = inject(UIBeanStorage);
   private readonly announcer = inject(Announcer);
   private readonly openChoice = openChoice();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   public readonly kind = input.required<RatingKind>();
 
@@ -155,9 +207,13 @@ export class RatingScaleComponent {
   protected readonly maxBounds = RATING_MAX_BOUNDS;
   private readonly editor = new SettingsEditor();
   private readonly customChosen = signal(false);
-  /** A lower maximum that waits for the confirmation. */
-  protected readonly pendingBounds = signal<RatingBounds | null>(null);
-  private readonly pendingCount = signal(0);
+  private readonly lowering = signal<Lowering | null>(null);
+  private readonly rested = signal(false);
+  private restTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What the question is about, once it is asked. */
+  protected readonly asked = computed(() =>
+    this.rested() ? this.lowering() : null,
+  );
 
   protected readonly texts = computed(() => TEXTS[this.kind()]);
   protected readonly bounds = computed(() =>
@@ -172,21 +228,36 @@ export class RatingScaleComponent {
   );
   protected readonly scaleKey = computed(() => SCALE_KEYS[this.scale()]);
   protected readonly showCustom = computed(() => this.scale() === 'custom');
-  protected readonly pending = this.pendingBounds.asReadonly();
+  /** With the lower maximum that is not confirmed yet. */
+  protected readonly shownBounds = computed(
+    () => this.lowering()?.bounds ?? this.bounds(),
+  );
   protected readonly warningId = computed(
     () => `${this.texts().id}.ratingWarning`,
   );
   protected readonly stepText = computed(() => this.number(this.bounds().step));
-  protected readonly shownAs = computed(() => this.sampleText(this.bounds()));
+  /** A scale that was chosen shows once it is confirmed, a maximum at once. */
+  protected readonly shownAs = computed(() =>
+    this.sampleText(
+      this.lowering()?.from === 'max' ? this.shownBounds() : this.bounds(),
+    ),
+  );
   protected readonly warning = computed((): string => {
-    const pending = this.pendingBounds();
-    return pending === null
+    const lowering = this.lowering();
+    return lowering === null
       ? ''
       : (this.translate.instant(this.texts().above, {
-          max: this.number(pending.max),
-          count: this.pendingCount(),
+          max: this.number(lowering.bounds.max),
+          count: lowering.count,
         }) as string);
   });
+
+  public constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.restTimer);
+      void this.storeHarmless();
+    });
+  }
 
   protected async chooseScale(): Promise<void> {
     const options: ChoiceOption<RatingScale>[] = [
@@ -209,7 +280,7 @@ export class RatingScaleComponent {
     }
     this.customChosen.set(chosen === 'custom');
     if (chosen !== 'custom') {
-      await this.propose(RATING_SCALES[chosen]);
+      await this.propose(RATING_SCALES[chosen], 'scale');
     }
   }
 
@@ -220,6 +291,10 @@ export class RatingScaleComponent {
       this.bounds().step,
     );
     if (step !== undefined) {
+      this.lowering.update(
+        (lowering) =>
+          lowering && { ...lowering, bounds: { ...lowering.bounds, step } },
+      );
       await this.editor.change(
         ratingPatch(this.kind(), { max: this.bounds().max, step }),
       );
@@ -228,35 +303,81 @@ export class RatingScaleComponent {
 
   protected async changeMax(max: number | null): Promise<void> {
     if (max !== null) {
-      await this.propose({ max, step: this.bounds().step });
+      await this.propose({ max, step: this.bounds().step }, 'max');
     }
   }
 
-  protected async confirm(): Promise<void> {
-    const pending = this.pendingBounds();
-    this.pendingBounds.set(null);
-    if (pending !== null) {
-      await this.editor.change(ratingPatch(this.kind(), pending));
+  /** The question is gone then, so the focus goes on to what was changed. */
+  protected async answer(lower: boolean): Promise<void> {
+    const lowering = this.asked();
+    if (lowering === null) {
+      return;
+    }
+    clearTimeout(this.restTimer);
+    this.lowering.set(null);
+    focusAfterRender(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(
+        lowering.from === 'max'
+          ? 'app-stepper button'
+          : 'app-choice-row button',
+      ),
+    );
+    if (lower) {
+      await this.editor.change(ratingPatch(this.kind(), lowering.bounds));
     }
   }
 
   /** Stores the scale, or first asks when it hides ratings above it. */
-  private async propose(bounds: RatingBounds): Promise<void> {
-    this.pendingBounds.set(null);
-    if (bounds.max < this.bounds().max) {
-      const stored =
-        this.kind() === 'brew'
-          ? this.brews.getRawEntries()
-          : this.beans.getRawEntries();
-      const count = ratingsAbove(stored, bounds.max);
-      if (count > 0) {
-        this.pendingCount.set(count);
-        this.pendingBounds.set(bounds);
-        this.announcer.announce(this.warning(), 'polite');
-        return;
-      }
+  private async propose(
+    bounds: RatingBounds,
+    from: Lowering['from'],
+  ): Promise<void> {
+    clearTimeout(this.restTimer);
+    const count =
+      bounds.max < this.bounds().max
+        ? ratingsAbove(
+            this.kind() === 'brew'
+              ? this.brews.getRawEntries()
+              : this.beans.getRawEntries(),
+            bounds.max,
+          )
+        : 0;
+    if (count === 0 && !(from === 'max' && bounds.max < this.bounds().max)) {
+      this.lowering.set(null);
+      await this.editor.change(ratingPatch(this.kind(), bounds));
+      return;
     }
-    await this.editor.change(ratingPatch(this.kind(), bounds));
+    // A question that stands already goes along with each step that hides ratings.
+    this.rested.set(count > 0 && this.asked()?.from === from);
+    this.lowering.set({ bounds, count, from });
+    if (from === 'scale') {
+      this.ask();
+    } else {
+      this.restTimer = setTimeout(() => void this.settle(), ASK_AFTER_MS);
+    }
+  }
+
+  /** A maximum has come to rest. */
+  private async settle(): Promise<void> {
+    if (!(await this.storeHarmless())) {
+      this.ask();
+    }
+  }
+
+  /** Stores a lowered maximum that hides no rating; whether there was one. */
+  private async storeHarmless(): Promise<boolean> {
+    const lowering = this.lowering();
+    if (lowering?.count !== 0) {
+      return false;
+    }
+    this.lowering.set(null);
+    await this.editor.change(ratingPatch(this.kind(), lowering.bounds));
+    return true;
+  }
+
+  private ask(): void {
+    this.rested.set(true);
+    this.announcer.announce(this.warning(), 'polite');
   }
 
   private sampleText(bounds: RatingBounds): string {

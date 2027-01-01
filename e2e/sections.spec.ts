@@ -78,6 +78,9 @@ test('water switched on by keyboard joins the profile, records the water and sta
       return [settings.show_water_section, settings.manage_parameters.water];
     })
     .toEqual([true, true]);
+  // Every method is saved with it behind a spinner, which leaves the focus there.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(water).toBeFocused();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/home\/profile$/);

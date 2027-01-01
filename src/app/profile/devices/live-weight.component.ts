@@ -3,11 +3,14 @@ import {
   Component,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
-import { IonButton } from '@ionic/angular';
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { checkmarkCircleOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { combineLatest, EMPTY, map, startWith, switchMap } from 'rxjs';
@@ -23,14 +26,15 @@ import {
   marksReached,
   WeightMark,
 } from '../../../stores/settings/device-rules';
+import { sameId } from '../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 const DRIP = 'DEVICES.LIVE.DRIP_REACHED';
 const START = 'DEVICES.LIVE.START_REACHED';
 
 /**
- * The weight of the connected scale with the first drip and timer start
- * thresholds as marks. The weight is no live region, it is read on request;
+ * The weight of its scale, while that is connected, with the first drip and timer start
+ * thresholds as gaps in a bar. The weight is no live region, it is read on request;
  * only reaching a mark is announced, once, and shown below. It listens to the
  * scale only while its page is in front: a mark reached before that shows, but
  * is not announced any more.
@@ -38,30 +42,40 @@ const START = 'DEVICES.LIVE.START_REACHED';
 @Component({
   selector: 'app-live-weight',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonButton],
+  imports: [TranslatePipe, IonIcon],
   template: `
     @if (connected()) {
-      <div class="weight-row">
-        <p class="weight">
-          {{ 'DEVICES.LIVE.WEIGHT' | translate: { weight: shown() } }}
+      <div class="top" [class.long]="shown().length > 6">
+        <p class="weight">{{ shown() }}<small> g</small></p>
+        <p class="reached">
+          @if (reachedText(); as text) {
+            <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
+            <span>{{ text }}</span>
+          }
         </p>
-        @if (canTare()) {
-          <ion-button fill="outline" size="small" (click)="tare()">
-            {{ 'A11Y.TARE_SCALE' | translate }}
-          </ion-button>
-        }
-        <ion-button fill="clear" size="small" (click)="announce()">
-          {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
-        </ion-button>
+        <div class="keys">
+          @if (canTare()) {
+            <button
+              type="button"
+              class="bq-outline-pill bq-outline-pill-key"
+              (click)="tare()"
+            >
+              {{ 'A11Y.TARE_SCALE' | translate }}
+            </button>
+          }
+          <button
+            type="button"
+            class="bq-outline-pill bq-outline-pill-key"
+            (click)="announce()"
+          >
+            {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
+          </button>
+        </div>
       </div>
       <div class="bar" aria-hidden="true">
         <span class="fill" [style.width.%]="fill()"></span>
         @for (mark of placedMarks(); track mark.key) {
-          <span
-            class="mark"
-            [class.start]="mark.key === start"
-            [style.inset-inline-start.%]="mark.at"
-          ></span>
+          <span class="mark" [style.inset-inline-start.%]="mark.at"></span>
         }
       </div>
       <ul class="legend">
@@ -79,68 +93,143 @@ const START = 'DEVICES.LIVE.START_REACHED';
     } @else {
       <p class="hint">{{ 'DEVICES.LIVE.NOT_CONNECTED' | translate }}</p>
     }
-    <p class="reached">{{ reachedText() }}</p>
   `,
   styles: `
     :host {
       display: block;
-      padding: var(--bq-space-2) var(--bq-space-4);
+      container-type: inline-size;
+      padding: calc(var(--bq-space-1) * 4.5) var(--bq-section-pad);
     }
-    .weight-row {
-      display: flex;
-      flex-wrap: wrap;
+
+    /* What was reached stands beside the weight. Where that leaves no room it
+       stands below the buttons, which so keep their place under the finger. */
+    .top {
+      display: grid;
+      grid-template: 'weight reached' 'keys keys' / auto minmax(0, 1fr);
       align-items: center;
-      gap: var(--bq-space-2);
+      column-gap: var(--bq-space-3);
     }
+
+    @container (max-width: 22.5em) {
+      .top.long {
+        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+
+        .reached {
+          margin-block-start: var(--bq-space-2);
+        }
+      }
+    }
+
+    @container (max-width: 19.3em) {
+      .top {
+        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+
+        .reached {
+          margin-block-start: var(--bq-space-2);
+        }
+      }
+    }
+
+    /* As large as the weight of a scale, and no larger than its card at large text. */
     .weight {
-      flex: 1 1 auto;
+      grid-area: weight;
       margin: 0;
       font-family: var(--bq-font-family-digits);
-      font-size: var(--bq-type-headline);
+      font-size: min(4rem, 72px);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+      line-height: 1;
+      white-space: nowrap;
       color: var(--bq-text-primary);
+
+      small {
+        font-size: min(1.25rem, 30px);
+        font-weight: 500;
+        color: var(--bq-text-secondary);
+      }
     }
+
+    .reached {
+      display: flex;
+      grid-area: reached;
+      gap: calc(var(--bq-space-1) * 1.5);
+      min-width: 0;
+      margin: 0;
+      font-size: var(--bq-type-group);
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--bq-text-primary);
+
+      &:not(:has(*)) {
+        display: none;
+      }
+    }
+
+    ion-icon {
+      flex: none;
+      font-size: 1.25rem;
+      color: var(--bq-brass);
+    }
+
+    .keys {
+      display: flex;
+      grid-area: keys;
+      flex-wrap: wrap;
+      gap: var(--bq-space-2);
+      margin-block-start: var(--bq-space-3);
+
+      > button {
+        flex: 1 1 auto;
+      }
+    }
+
     .bar {
       position: relative;
-      height: 8px;
-      margin: var(--bq-space-3) 0;
+      height: calc(var(--bq-space-1) * 2.5);
+      margin-block: var(--bq-space-4) calc(var(--bq-space-1) * 2.5);
+      overflow: hidden;
       border-radius: var(--bq-radius-pill);
-      background: var(--bq-surface-mid);
+      background: var(--bq-track);
     }
+
     .fill {
       display: block;
       height: 100%;
-      border-radius: inherit;
-      background: var(--bq-text-secondary);
+      background: var(--bq-brass);
     }
+
+    /* A gap in the bar, so the marks need no colour. */
     .mark {
       position: absolute;
-      top: -4px;
-      width: 2px;
-      height: 16px;
-      background: var(--bq-text-primary);
+      inset-block: 0;
+      width: 3px;
+      margin-inline-start: -1.5px;
+      background: var(--bq-surface-card);
     }
-    .mark.start {
-      width: 4px;
-      background: var(--bq-text-accent);
-    }
-    .legend,
-    .hint,
-    .reached {
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: calc(var(--bq-space-1) / 2) var(--bq-space-4);
       margin: 0;
       padding: 0;
       list-style: none;
       font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
+      line-height: 1.4;
       color: var(--bq-text-secondary);
     }
-    .reached:empty {
-      display: none;
+
+    .hint {
+      margin: calc(var(--bq-space-1) / -2) 0;
+      line-height: 1.45;
+      color: var(--bq-text-secondary);
     }
   `,
 })
 export class LiveWeightComponent {
+  /** Of the scale, '' while none is set up. */
+  public readonly scaleId = input.required<string>();
+
   private readonly deviceState = inject(DeviceState);
   private readonly settings = inject(SettingsStore).settings;
   private readonly translate = inject(TranslateService);
@@ -148,11 +237,15 @@ export class LiveWeightComponent {
   private readonly uiLog = inject(UILog);
   private readonly uiToast = inject(UIToast);
 
-  protected readonly start = START;
-  protected readonly connected = this.deviceState.scaleConnected;
+  /** Undefined while it is not connected, also while another one is. */
+  private readonly scale = computed(() => {
+    const scale = this.deviceState.scale();
+    return scale && sameId(scale.device_id, this.scaleId()) ? scale : undefined;
+  });
+  protected readonly connected = computed(() => this.scale() !== undefined);
   /** Some scales only send their weight and take no command. */
   protected readonly canTare = computed(
-    () => this.deviceState.scale()?.supportsTaring === true,
+    () => this.scale()?.supportsTaring === true,
   );
 
   private readonly weight = signal(0);
@@ -199,7 +292,8 @@ export class LiveWeightComponent {
   });
 
   public constructor() {
-    combineLatest([pageInFront(), toObservable(this.deviceState.scale)])
+    addIcons({ checkmarkCircleOutline });
+    combineLatest([pageInFront(), toObservable(this.scale)])
       .pipe(
         switchMap(([inFront, scale]) =>
           inFront && scale
@@ -245,7 +339,7 @@ export class LiveWeightComponent {
 
   public async tare(): Promise<void> {
     try {
-      await this.deviceState.scale()?.tare();
+      await this.scale()?.tare();
     } catch (error: unknown) {
       this.uiLog.error('Taring the scale failed', error);
       await this.uiToast.showErrorToast('DEVICES.LIVE.TARE_FAILED');

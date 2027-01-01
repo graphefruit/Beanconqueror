@@ -235,7 +235,7 @@ describe('BrewScaleRowComponent', () => {
 
     const notFound = group(element);
     expect(notFound?.getAttribute('aria-label')).toBe(
-      'Bookoo Themis, Scale for Espresso, not found',
+      'Bookoo Themis, Scale for Espresso, unreachable',
     );
     const buttons = [...element.querySelectorAll('button')];
     expect(buttons.map((button) => text(button))).toEqual([
@@ -261,7 +261,7 @@ describe('BrewScaleRowComponent', () => {
     const off =
       'Bluetooth is off or not allowed. Turn it on or allow it in the settings.';
     expect(group(element)?.getAttribute('aria-label')).toContain(
-      'Bookoo Themis, Scale for Espresso, not found, ' + off,
+      'Bookoo Themis, Scale for Espresso, unreachable, ' + off,
     );
     expect(text(element.querySelector('.hint'))).toContain(off);
     expect(
@@ -280,7 +280,7 @@ describe('BrewScaleRowComponent', () => {
     const { element } = await render(true);
 
     expect(element.querySelectorAll('button').length).toBe(0);
-    expect(text(element)).toContain('not found');
+    expect(text(element)).toContain('unreachable');
   });
 
   it('announces only the end of a search', async () => {
@@ -291,6 +291,6 @@ describe('BrewScaleRowComponent', () => {
     deviceState.setScaleSearch({ id: E, state: 'not-found' });
     await fixture.whenStable();
 
-    expect(announce).toHaveBeenCalledOnceWith('Bookoo Themis, not found');
+    expect(announce).toHaveBeenCalledOnceWith('Bookoo Themis, unreachable');
   });
 });

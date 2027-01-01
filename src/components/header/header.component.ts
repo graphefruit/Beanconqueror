@@ -68,7 +68,12 @@ import { largeTextOfApp } from '../ui/cell-grid/large-text';
               (pointerdown)="$event.preventDefault()"
               (click)="runningPressed.emit()"
             >
-              @if (runningName()) {
+              @if (runningState()) {
+                <span class="in-bar" [class.large]="large()">
+                  <span class="who" dir="auto">{{ runningName() }}</span>
+                  <span class="state">{{ runningState() }}</span>
+                </span>
+              } @else if (runningName()) {
                 <span class="name" dir="auto">{{ runningName() }}</span>
               }
               <ng-content select="[header-running]" />
@@ -92,6 +97,8 @@ export class HeaderComponent {
   /** Beside a list, whose title is the heading of the page. */
   public readonly inPane = input(false, { transform: booleanAttribute });
   public readonly runningName = input('');
+  /** A word behind that name, which would be out of sight with the head: "connected". */
+  public readonly runningState = input('');
   /** Whether the rest of the head has rolled away; undefined where none does. */
   public readonly rolled = input<boolean>();
   public readonly runningPressed = output<void>();

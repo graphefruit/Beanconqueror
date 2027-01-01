@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { HEADING_OFFSET } from '../../../../app/settings/group/section-title.component';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { DetailBarComponent } from '../detail-bar.component';
 import { DetailGroupComponent } from '../detail-group.component';
@@ -77,6 +78,16 @@ class PhotoHostComponent {}
   `,
 })
 class PageHostComponent {}
+
+@Component({
+  imports: [DetailHeadComponent],
+  providers: [{ provide: HEADING_OFFSET, useValue: 1 }],
+  template: `<app-detail-head name="Kiambu AA" /><app-detail-head
+      name="Acaia Lunar"
+      [level]="3"
+    />`,
+})
+class PaneHostComponent {}
 
 describe('detail building blocks', () => {
   beforeEach(() => {
@@ -172,6 +183,21 @@ describe('detail building blocks', () => {
     expect(head.querySelector('h2 button')).toBeNull();
     expect(head.querySelector('p.lines').textContent).toContain('The Barn');
     expect(head.classList).not.toContain('bare');
+  });
+
+  it('heads the detail beside a list with its name, and only a page with a title above it one level lower', async () => {
+    const fixture = TestBed.createComponent(PaneHostComponent);
+    await fixture.whenStable();
+    const names = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-detail-head .name',
+    );
+
+    expect(
+      [...names].map((name) => [name.tagName, name.textContent.trim()]),
+    ).toEqual([
+      ['H2', 'Kiambu AA'],
+      ['H3', 'Acaia Lunar'],
+    ]);
   });
 
   it('has no heading in a form, and a name that stands in for one is quiet', async () => {
