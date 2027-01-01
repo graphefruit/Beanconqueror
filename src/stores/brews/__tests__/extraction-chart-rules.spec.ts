@@ -1,12 +1,15 @@
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import {
   ESPRESSO_EXTRACTION_SCALE,
   EXTRACTION_CHART_MARGIN,
   extractionScaleFor,
   FILTER_EXTRACTION_SCALE,
+  isIdealExtraction,
+  isInExtractionChart,
   layoutExtractionChart,
+  withIdealNameAbove,
   zoneLabelLines,
-} from '../extraction-chart';
+} from '../extraction-chart-rules';
 
 // A plot of 280 × 700 px: 20 px per yield percent; 1000 px per TDS percent
 // for filter, about 58 px per TDS percent for espresso.
@@ -147,6 +150,67 @@ describe('extraction chart', () => {
 
     expect(layout.point.x).toBeCloseTo(320);
     expect(layout.point.y).toBeCloseTo(-200);
+  });
+
+  it('leaves the room around the plot that its place wants', () => {
+    const layout = layoutExtractionChart(
+      FILTER_EXTRACTION_SCALE,
+      342,
+      318,
+      { yield: 21, tds: 1.38 },
+      { margins: { top: 10, right: 10, bottom: 48, left: 44 } },
+    );
+
+    expect(layout.transform).toBe('translate(44,10)');
+    expect([layout.width, layout.height]).toEqual([288, 260]);
+    expect(layout.point.x).toBeCloseTo(144);
+  });
+
+  it('writes its numbers as a language does where one is given', () => {
+    const labels = (language?: string) =>
+      layoutExtractionChart(
+        FILTER_EXTRACTION_SCALE,
+        WIDTH,
+        HEIGHT,
+        { yield: 21, tds: 1.38 },
+        { language },
+      ).tdsTicks.map(({ label }) => label);
+
+    expect(labels('de').slice(0, 2)).toEqual(['1,1', '1,2']);
+    expect(labels('en').slice(0, 2)).toEqual(['1.1', '1.2']);
+  });
+
+  it('knows whether it has a place for a brew, and whether that is ideal', () => {
+    for (const [yields, tds, isIn, isIdeal] of [
+      [21, 1.38, true, true],
+      [19, 1.5, true, true],
+      [18.9, 1.38, true, false],
+      [21, 1.51, true, false],
+      [28, 1.8, true, false],
+      [28.1, 1.38, false, false],
+      [21, 1.09, false, false],
+    ] as const) {
+      const brew = { yield: yields, tds };
+      expect([
+        isInExtractionChart(FILTER_EXTRACTION_SCALE, brew),
+        isIdealExtraction(FILTER_EXTRACTION_SCALE, brew),
+      ])
+        .withContext(`${yields} at ${tds}`)
+        .toEqual([isIn, isIdeal]);
+    }
+  });
+
+  it('can have the name of the ideal zone clear of a brew in its middle', () => {
+    const tdsOfIdeal = (scale: typeof FILTER_EXTRACTION_SCALE) =>
+      scale.zones
+        .filter(({ key }) => key === 'EXTRACTION_CHART_LABEL_IDEAL')
+        .map(({ tds }) => tds);
+
+    expect(tdsOfIdeal(FILTER_EXTRACTION_SCALE)).toEqual([1.4]);
+    const moved = withIdealNameAbove(FILTER_EXTRACTION_SCALE);
+    expect(tdsOfIdeal(moved)).toEqual([1.475]);
+    expect(moved.zones.length).toBe(9);
+    expect(withIdealNameAbove(ESPRESSO_EXTRACTION_SCALE).zones).toEqual([]);
   });
 
   it('has no layout while the box is too small for a plot', () => {

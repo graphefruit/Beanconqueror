@@ -9,7 +9,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   IonCard,
@@ -19,22 +18,17 @@ import {
   ModalController,
 } from '@ionic/angular';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { Observable } from 'rxjs';
+import { TranslatePipe } from '@ngx-translate/core';
 
 import { Brew } from 'src/classes/brew/brew';
 import { PREPARATION_STYLE_TYPE } from 'src/enums/preparations/preparationStyleTypes';
+import { ExtractionChartComponent } from '../../../components/brews/extraction-chart/extraction-chart.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import {
   extractionScaleFor,
-  FILTER_EXTRACTION_SCALE,
   layoutExtractionChart,
-  zoneLabelLines,
-} from './extraction-chart';
-
-const ZONE_KEYS = FILTER_EXTRACTION_SCALE.zones.map((zone) => zone.key);
-const NO_TEXTS: Record<string, string> = {};
+} from '../../../stores/brews/extraction-chart-rules';
 
 @Component({
   selector: 'app-brew-popover-extraction',
@@ -43,6 +37,7 @@ const NO_TEXTS: Record<string, string> = {};
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    ExtractionChartComponent,
     IonHeader,
     IonContent,
     IonCard,
@@ -53,17 +48,12 @@ const NO_TEXTS: Record<string, string> = {};
 })
 export class BrewPopoverExtractionComponent {
   private readonly modalController = inject(ModalController);
-  private readonly translate = inject(TranslateService);
 
   public static COMPONENT_ID = 'brew-extraction';
   public readonly brew = input.required<Brew>();
 
   private readonly chartBox = viewChild<ElementRef<HTMLElement>>('chartBox');
   private readonly size = signal({ width: 0, height: 0 });
-  private readonly zoneTexts = toSignal(
-    this.translate.stream(ZONE_KEYS) as Observable<Record<string, string>>,
-    { initialValue: NO_TEXTS },
-  );
 
   protected readonly espresso = computed(
     () =>
@@ -80,23 +70,12 @@ export class BrewPopoverExtractionComponent {
   protected readonly layout = computed(() => {
     const { width, height } = this.size();
     const values = this.extractionValues();
-    const layout = layoutExtractionChart(
+    return layoutExtractionChart(
       extractionScaleFor(this.brew().getPreparation().style_type),
       width,
       height,
       { yield: Number(values.yield), tds: Number(values.tds) },
     );
-    if (!layout) {
-      return undefined;
-    }
-    const texts = this.zoneTexts();
-    return {
-      ...layout,
-      zones: layout.zones.map((zone) => ({
-        ...zone,
-        lines: zoneLabelLines(texts[zone.key]),
-      })),
-    };
   });
 
   public constructor() {

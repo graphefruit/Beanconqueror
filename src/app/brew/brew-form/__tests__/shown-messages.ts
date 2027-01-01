@@ -13,6 +13,7 @@ type Messages = Pick<
   | 'showActionToast'
   | 'showUndoToast'
   | 'closeToast'
+  | 'announceUndone'
 >;
 
 /**
@@ -21,6 +22,8 @@ type Messages = Pick<
  */
 export class ShownMessages implements Messages {
   private shown: Message[] = [];
+  /** How often a screen reader was told that something is back. */
+  public undone = 0;
 
   /** Those that stand there, "text · button". */
   public get texts(): string[] {
@@ -78,6 +81,10 @@ export class ShownMessages implements Messages {
     ...[text, , at]: Parameters<UIToast['showUndoToast']>
   ): Promise<boolean> {
     return this.show(text, 'TOAST_UNDO_BUTTON', at);
+  }
+
+  public announceUndone(): void {
+    this.undone++;
   }
 
   public closeToast(key: string): void {

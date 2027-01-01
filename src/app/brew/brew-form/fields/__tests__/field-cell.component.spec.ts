@@ -187,6 +187,19 @@ describe('FieldCellComponent', () => {
       ]);
     });
 
+    it('shows what has come of that: a value that flashes, or what the scale does', async () => {
+      const weighed: FieldView = { ...BEANS_IN, tools: ['scale'] };
+      await show(weighed);
+      expect(page.all('.taken, .reading')).toEqual([]);
+
+      await show({ ...weighed, scaleShows: '0\u00a0g' });
+      expect(page.find('.scale .reading').textContent).toBe('0\u00a0g');
+
+      await show({ ...weighed, text: '17,6', taken: 1 });
+      expect(page.all('.reading')).toEqual([]);
+      expect(page.find('.figure').classList).toContain('taken');
+    });
+
     it('says besides what to look at, and that it is new since the last choice', async () => {
       await show({ ...BEANS_IN, note: 'aus der Packung' });
       expect(described()).toEqual(['aus der Packung']);

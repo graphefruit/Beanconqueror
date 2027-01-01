@@ -1,6 +1,5 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
@@ -12,6 +11,7 @@ import {
 } from '../../../stores/brews/device-line-rules';
 import { deviceWarnings } from '../../../stores/brews/device-warning-rules';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
+import type { FieldView } from '../../../stores/brews/field-view';
 import {
   beanWeightView,
   fieldView,
@@ -26,8 +26,9 @@ import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
-import { cardViews, workedOutIn } from './cards/card-views';
+import { cardViews, offersUnits, workedOutIn } from './cards/card-views';
 import { webhookLine } from './cards/webhook-line';
+import { FieldAnswers } from './field-answers';
 import { FormTyping } from './form-typing';
 import { headLine } from './head-line';
 import { LiveLayer } from './live-layer';
@@ -44,7 +45,7 @@ import {
   recipeView,
   type RecipeFacts,
 } from './plate/recipe-view-rules';
-import { ValueTakes } from './value-takes';
+import { withAnswers } from './tool-answers';
 
 /**
  * What each part of the form is given, by the rule of that part. A part gets something new only
@@ -58,7 +59,7 @@ export class BrewFormView {
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
-  private readonly takes = inject(ValueTakes);
+  private readonly answers = inject(FieldAnswers);
   private readonly typing = inject(FormTyping);
   private readonly saving = inject(BrewFormSave);
 
@@ -71,15 +72,7 @@ export class BrewFormView {
 
   /** Of all the fields that the brew has, in their order. */
   private readonly fields = computed(
-    () =>
-      new Map(
-        this.brew
-          .fields()
-          .map((key) => [
-            key,
-            fieldView(key, this.facts.now(), this.facts.words()),
-          ]),
-      ),
+    () => new Map(this.brew.fields().map((key) => [key, this.fieldNow(key)])),
   );
 
   /**
@@ -94,6 +87,11 @@ export class BrewFormView {
   private readonly workedOut = keptView(
     () => workedOutIn(this.fields()),
     () => this.typing.isTyping() || isUnderWay({ phase: this.placedFor() }),
+  );
+
+  private readonly offersUnits = keptView(
+    () => offersUnits(this.fields()),
+    () => this.typing.isTyping(),
   );
 
   /** The form shows the result. */
@@ -139,7 +137,6 @@ export class BrewFormView {
       isStopFresh:
         !this.brew.isUntold() && isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: this.facts.now().sources.weight !== null,
-      scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
       isTyping: this.typing.isTyping(),
       words: this.facts.words(),
@@ -208,14 +205,10 @@ export class BrewFormView {
   public readonly names = computed(() => cellsNamedBy(this.cells()));
   /** Where the brew stands, for what measures it. */
   public readonly state = this.shown(() => this.devices.facts().state);
-  /** The machine sends nothing in the shot to come, its curve is taken over afterwards. */
-  public readonly importsCurve = this.shown(() => {
-    const { machine, state } = this.devices.facts();
-    return (
-      state.phase === 'before' &&
-      MACHINE_CAPABILITIES[machine?.type]?.importOnly === true
-    );
-  });
+  /** Said of the shot to come alone. */
+  public readonly importsCurve = this.shown(
+    () => this.phase() === 'before' && this.devices.importsCurve(),
+  );
   public readonly warnings = this.shown(() =>
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
@@ -237,6 +230,7 @@ export class BrewFormView {
       leadsToAmount: recipe.target !== undefined,
       timeSet: at !== undefined,
       workedOut: this.workedOut(),
+      offersUnits: this.offersUnits(),
       filled: new Set([
         ...(this.changed() ? (['changed'] as const) : []),
         ...(this.machine().line || this.webhook()
@@ -250,6 +244,11 @@ export class BrewFormView {
       ]),
     });
   });
+
+  private fieldNow(key: BrewFieldKey): FieldView {
+    const view = fieldView(key, this.facts.now(), this.facts.words());
+    return withAnswers(view, this.answers.now());
+  }
 
   /** The grams that end the shot of this or of an earlier entry, each by its own method. */
   private stopOf(entry: BrewEntry): number {

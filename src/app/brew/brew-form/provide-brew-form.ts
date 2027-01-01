@@ -22,11 +22,13 @@ import { BrewFormView } from './brew-form-view';
 import { BrewPlace } from './brew-place';
 import { ChoiceUndo } from './choice-undo';
 import { DeviceKeys } from './device-keys';
+import { FieldAnswers } from './field-answers';
 import { MACHINE_OF_BREW } from './form-machine';
 import { FormTyping } from './form-typing';
 import { LiveLayer } from './live-layer';
 import { ProfileLink } from './profile-link';
 import { RefractometerReader } from './refractometer-reader';
+import { TakenValueSpeech } from './taken-value-speech';
 import { ValueTakes } from './value-takes';
 
 /**
@@ -58,10 +60,12 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewPlace,
     ChoiceUndo,
     DeviceKeys,
+    FieldAnswers,
     FormTyping,
     LiveLayer,
     ProfileLink,
     RefractometerReader,
+    TakenValueSpeech,
     ValueTakes,
   ];
 }

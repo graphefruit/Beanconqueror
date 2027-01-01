@@ -62,6 +62,7 @@ export class BrewFormSheets {
   private readonly editor = inject(BrewEntryEditor);
   private readonly change = inject(BrewFormChange);
   private readonly barInUse = injectBarInUse();
+  private readonly destroyRef = inject(DestroyRef);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -75,7 +76,7 @@ export class BrewFormSheets {
       this.tapped = (target as HTMLElement).closest<HTMLElement>(KEYS);
     };
     this.page.addEventListener('click', note, { capture: true });
-    inject(DestroyRef).onDestroy(() =>
+    this.destroyRef.onDestroy(() =>
       this.page.removeEventListener('click', note, { capture: true }),
     );
   }
@@ -118,7 +119,7 @@ export class BrewFormSheets {
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
     this.isLoading = false;
-    if (!loaded) {
+    if (!loaded || this.destroyRef.destroyed) {
       return false;
     }
     const above = this.barInUse();

@@ -115,6 +115,8 @@ export class StepperComponent {
   public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   /** Where − and + take a value that is not set; null if it is always set. */
   public readonly start = input<number | null>(null);
+  /** With `start`: − on the smallest value takes it back to not set, and stops there. */
+  public readonly clears = input(false, { transform: booleanAttribute });
   /** Unit shown after the value, e.g. "g". */
   public readonly unit = input('');
   /** Unit as a screen reader says it, e.g. "grams"; the shown unit by default. */
@@ -161,12 +163,14 @@ export class StepperComponent {
   protected readonly canUnset = computed(() => this.start() !== null);
   protected readonly isOff = computed(() => this.off() === true);
   protected readonly isUnset = computed(() => this.canUnset() && this.unset());
-  protected readonly atMin = computed(
-    () =>
-      this.isOff() ||
-      (!this.isUnset() &&
-        !this.canSwitchOff() &&
-        this.value() <= (this.stepMin() ?? this.min())),
+  /** Below the smallest value there is something else, "Off" or "–". */
+  private readonly goesBelow = computed(
+    () => this.canSwitchOff() || (this.canUnset() && this.clears()),
+  );
+  protected readonly atMin = computed(() =>
+    this.isOff() || this.isUnset()
+      ? this.isOff() || this.clears()
+      : !this.goesBelow() && this.value() <= (this.stepMin() ?? this.min()),
   );
   protected readonly atMax = computed(
     () => !this.isOff() && !this.isUnset() && this.value() >= this.max(),
@@ -250,7 +254,7 @@ export class StepperComponent {
           typed === undefined ? this.isOff() : typed === null,
           direction,
           { ...this.bounds(), min: this.stepMin() ?? this.min() },
-          this.canSwitchOff(),
+          this.goesBelow(),
         );
     if (this.textBefore() !== null) {
       this.endTyping();

@@ -40,6 +40,7 @@ import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
+import { brewSuggestions } from './brew-suggestions';
 import { AdjustLineComponent } from './cards/adjust-line.component';
 import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
@@ -47,10 +48,8 @@ import { FieldsCardComponent } from './cards/fields-card.component';
 import { GraphCardComponent } from './cards/graph-card.component';
 import { GrindCardComponent } from './cards/grind-card.component';
 import { MeasuringCardComponent } from './cards/measuring-card.component';
-import {
-  RatingCardComponent,
-  type RatingScale,
-} from './cards/rating-card.component';
+import { RatingCardComponent } from './cards/rating-card.component';
+import type { RatingScale } from './cards/rating-rules';
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
 import { FormLineComponent } from './form-line.component';
@@ -108,6 +107,7 @@ export class BrewFormComponent {
   protected readonly live = inject(LiveLayer);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
   protected readonly saving = inject(BrewFormSave);
+  protected readonly suggestions = brewSuggestions();
 
   protected readonly phase = computed(() => this.session.state().phase);
 

@@ -1850,6 +1850,27 @@
         "LOCKED": "locked during the brew",
         "NOTHING_TO_CHOOSE": "none to choose from"
     },
+    "BREW_AMOUNT": {
+        "UNITS": "Units and calculator",
+        "GRAMS": "Grams (g)",
+        "MILLILITRES": "Millilitres (ml)",
+        "TAKE_WEIGHT": "Take over calculated weight as beverage quantity",
+        "BRIX": "Brix",
+        "TAKE_TDS": "Take over TDS",
+        "READ": "Read",
+        "READS": "reading …",
+        "READS_SAID": "Refractometer is reading",
+        "CHART": "Chart",
+        "SHOW_CHART": "Show extraction chart",
+        "EXTRACTION": "TDS {{tds}} · Extraction yield {{yield}}",
+        "IDEAL": "within the target range",
+        "NOT_IDEAL": "outside the target range",
+        "OFF_CHART": "The value lies outside the chart.",
+        "NO_ANSWER": "Refractometer does not answer"
+    },
+    "BREW_RATING": {
+        "OF": "of {{max}}"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "weight ignored",

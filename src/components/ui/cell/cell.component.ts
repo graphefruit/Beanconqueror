@@ -17,6 +17,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { flashWithCount } from '../../../classes/angular/flash-with-count';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
@@ -82,6 +83,8 @@ export class CellComponent {
   public readonly multiline = input(false);
   /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
   public readonly literal = input(false);
+  /** Names and terms: a sentence with its capitals, but the phone neither corrects nor marks a word. */
+  public readonly terms = input(false);
   /** What the empty field shows, where "–" does not say enough. */
   public readonly placeholder = input(NO_VALUE);
   /** Shown after a value, e.g. "g". */
@@ -92,6 +95,10 @@ export class CellComponent {
   public readonly unitSaid = input('');
   /** Translation key of the name of the scale button; none without. */
   public readonly scaleLabel = input('');
+  /** For a moment beside that button: what the scale shows that is nothing to take, "0 g". */
+  public readonly scaleShows = input('');
+  /** Another count with each value that a device has handed over, for the number to flash. */
+  public readonly taken = input<number>();
   /** A short line below the value, e.g. "from the scale". */
   public readonly source = input('');
   /** The text of what to look at, e.g. "only 9 g left in the bag"; it holds nothing up. Replaces the source. */
@@ -148,6 +155,7 @@ export class CellComponent {
   protected readonly words = computed(
     () => this.kind() === 'text' || this.kind() === 'url',
   );
+  protected readonly flashes = flashWithCount(this.taken);
   /** A text with suggestions is a line: a combobox cannot be a text area. */
   protected readonly isArea = computed(
     () => this.multiline() && !this.suggest(),
@@ -156,6 +164,12 @@ export class CellComponent {
     const kind = this.kind();
     return kind === 'text' || kind === 'figure' ? null : kind;
   });
+  protected readonly capitals = computed(() =>
+    this.literal() ? 'none' : this.terms() ? 'sentences' : null,
+  );
+  protected readonly corrected = computed(
+    () => !this.literal() && !this.terms(),
+  );
   /**
    * A line break stored by an older version shows as a space in a field of
    * one line, which would drop it; the stored value stays until it is typed in.

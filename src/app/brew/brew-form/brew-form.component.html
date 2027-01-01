@@ -82,14 +82,19 @@
               [reference]="chart.reference()"
               [marks]="chart.marks()"
               [views]="card.views"
+              [endsWithUnits]="card.endsWithUnits"
               (told)="run($event)"
             />
           }
           @case ('rating') {
             <app-rating-card
+              [title]="card.title"
+              [icon]="card.icon"
               [views]="card.views"
               [scale]="ratingScale()"
               [photos]="photos()"
+              [name]="view.beans()[0]?.name ?? ''"
+              [suggestCoffeeType]="suggestions.coffee_type"
               (told)="run($event)"
             />
           }
@@ -101,6 +106,7 @@
               [title]="card.title"
               [icon]="card.icon"
               [views]="card.views"
+              [endsWithUnits]="card.endsWithUnits"
               (told)="run($event)"
             />
           }

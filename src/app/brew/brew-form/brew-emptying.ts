@@ -17,7 +17,7 @@ import { BrewEntryEditor } from './brew-entry-editor';
 import { BREW_SESSION } from './brew-form-session';
 import { formFoot } from './form-foot';
 
-const MESSAGE = { key: 'brew-emptied', inReach: true } as const;
+const MESSAGE = { key: 'brew-emptied' } as const;
 
 /**
  * "Empty": leaves out what was filled in from an earlier brew, as if prefilling were off. It can

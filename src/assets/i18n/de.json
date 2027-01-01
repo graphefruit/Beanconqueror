@@ -1850,6 +1850,27 @@
         "LOCKED": "während der Brühung gesperrt",
         "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
+    "BREW_AMOUNT": {
+        "UNITS": "Einheiten und Rechner",
+        "GRAMS": "Gramm (g)",
+        "MILLILITRES": "Milliliter (ml)",
+        "TAKE_WEIGHT": "Berechnetes Gewicht als Getränkemenge übernehmen",
+        "BRIX": "Brix",
+        "TAKE_TDS": "TDS übernehmen",
+        "READ": "Lesen",
+        "READS": "liest …",
+        "READS_SAID": "Refraktometer liest",
+        "CHART": "Diagramm",
+        "SHOW_CHART": "Diagramm zur Extraktion anzeigen",
+        "EXTRACTION": "TDS {{tds}} · Extraktionsausbeute {{yield}}",
+        "IDEAL": "im Zielbereich",
+        "NOT_IDEAL": "außerhalb des Zielbereichs",
+        "OFF_CHART": "Der Wert liegt außerhalb des Diagramms.",
+        "NO_ANSWER": "Refraktometer antwortet nicht"
+    },
+    "BREW_RATING": {
+        "OF": "von {{max}}"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "Gewicht ignoriert",
