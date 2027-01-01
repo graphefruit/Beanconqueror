@@ -354,6 +354,8 @@ test('the devices group starts every row with its name at one edge and lists no 
 test('a graph colour is stored and reset after the question', async ({
   page,
 }) => {
+  // The checks with axe of this long page take most of the time of a usual test.
+  test.slow();
   await startOnSettings(page, undefined, 'Devices');
   await openDevicePage(page, 'Live graph');
   const before = (await storedSettings(page)).graph_colors as Record<
