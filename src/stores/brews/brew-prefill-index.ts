@@ -261,15 +261,16 @@ function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
   }
 }
 
+/** `ofGroup` is the key of group and preparation; undefined without a bean. */
 function setNewest(
   brews: FillingBrews,
   dated: DatedBrew,
   preparation: string,
-  group: string,
+  ofGroup: string | undefined,
 ): void {
   setNewer(brews.byPreparation, preparation, dated);
-  if (group !== '') {
-    setNewer(brews.byGroupPreparation, groupKey(group, preparation), dated);
+  if (ofGroup !== undefined) {
+    setNewer(brews.byGroupPreparation, ofGroup, dated);
   }
 }
 
@@ -286,13 +287,14 @@ function addBrew(
   if (!index.newest || dated.at > index.newest.at) {
     index.newest = dated;
   }
-  setNewest(index, dated, preparation, group);
+  const ofGroup = group === '' ? undefined : groupKey(group, preparation);
+  setNewest(index, dated, preparation, ofGroup);
   // Few brews have one of these.
   if (storedNumber(brew['target_weight']) > 0) {
-    setNewest(index.withTarget, dated, preparation, group);
+    setNewest(index.withTarget, dated, preparation, ofGroup);
   }
   if (hasReminders(brew['reminders'])) {
-    setNewest(index.withReminders, dated, preparation, group);
+    setNewest(index.withReminders, dated, preparation, ofGroup);
   }
   const machine = (
     field(brew, 'preparationDeviceBrew', null) as {
