@@ -57,10 +57,10 @@ import { FormatDatePipe } from '../../pipes/formatDate';
 import { PreparationFunction } from '../../pipes/preparation/preparationFunction';
 import { ToFixedPipe } from '../../pipes/toFixed';
 import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
-import { buildBrewImportProvenanceChip } from '../../services/brewImport/brew-import-provenance';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { brewActions } from '../../stores/brews/brew-action-rules';
 import { BrewActionRunner } from '../../stores/brews/brew-action-runner';
+import { brewSource } from '../../stores/brews/brew-source-rules';
 import { brewFieldVisible } from '../../stores/brews/brew-visibility-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
@@ -193,8 +193,8 @@ export class BrewInformationComponent implements OnInit {
       ),
     ];
   });
-  protected readonly importedProvenanceChip = computed(() =>
-    buildBrewImportProvenanceChip(this.brew().customInformation?.imported),
+  protected readonly importedFrom = computed(() =>
+    brewSource(this.brew().customInformation?.imported),
   );
 
   /**
@@ -232,7 +232,7 @@ export class BrewInformationComponent implements OnInit {
     this.emitAction(BREW_ACTION.DETAIL);
   }
 
-  public openImportedProvenance(event: Event, sourceUrl: string): void {
+  public openImportedFrom(event: Event, sourceUrl: string): void {
     event.stopPropagation();
     event.stopImmediatePropagation();
     this.runner.openLink(sourceUrl);

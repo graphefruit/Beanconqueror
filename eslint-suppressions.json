@@ -2310,14 +2310,6 @@
       "count": 2
     }
   },
-  "src/services/intentHandler/__tests__/intent-handler.service.spec.ts": {
-    "@typescript-eslint/no-unsafe-enum-comparison": {
-      "count": 6
-    },
-    "@typescript-eslint/unbound-method": {
-      "count": 16
-    }
-  },
   "src/services/intentHandler/brew-handoff.decoder.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
@@ -2328,13 +2320,7 @@
   },
   "src/services/intentHandler/intent-handler.service.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 9
-    },
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 3
+      "count": 7
     },
     "no-useless-escape": {
       "count": 1
