@@ -39,7 +39,7 @@ const PHOTO_APP: Targets = {
   lead: 'app-ai-import p.bq-lead',
   empty: 'app-ai-import app-empty-state',
   emptyIcon: 'app-ai-import app-empty-state .picture',
-  emptyText: 'app-ai-import app-empty-state p',
+  emptyText: 'app-ai-import app-empty-state h2',
   take: 'app-ai-import app-empty-state ion-button',
   choose: 'app-ai-import .choose ion-button',
   photosTitle: '#ai-import-photos',

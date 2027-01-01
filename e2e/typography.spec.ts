@@ -263,8 +263,8 @@ test.describe('screen text at 200 % text size', () => {
     await page.getByRole('tab', { name: 'Home' }).click();
     await expectTextToGrow(
       page,
-      // The title keeps the size of the empty state's heading token.
-      page.locator('dashboard app-empty-state').locator('p'),
+      // Its heading and the hint below the button.
+      page.locator('dashboard app-empty-state').locator('h2, .hint'),
       'empty Home text',
     );
   });
