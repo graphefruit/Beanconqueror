@@ -1,0 +1,65 @@
+@use '../../../theme/row-key';
+
+// From edge to edge of the card, and down to its end.
+:host {
+  display: block;
+  margin-inline: calc(-1 * var(--bq-section-pad));
+  margin-block-end: calc(-1 * var(--bq-section-after));
+}
+
+:host:not(:first-child) {
+  margin-block-start: var(--bq-space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--bq-space-1) * 15);
+  padding: calc(var(--bq-space-1) * 2.5) var(--bq-section-pad);
+  border-block-start: 1px solid var(--bq-card-line);
+  border-end-start-radius: var(--bq-radius-tile);
+  border-end-end-radius: var(--bq-radius-tile);
+  color: var(--bq-text-primary);
+}
+
+button.row {
+  @include row-key.look;
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+app-thumb {
+  --bq-thumb-sign: 24px;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  display: block;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+}
+
+.name {
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+
+  + .line {
+    margin-block-start: calc(var(--bq-space-1) / 4);
+  }
+}
+
+.opens {
+  flex: none;
+  color: var(--bq-text-secondary);
+  font-size: calc(var(--bq-space-1) * 5);
+}

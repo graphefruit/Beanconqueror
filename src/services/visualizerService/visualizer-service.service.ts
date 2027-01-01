@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 
 import { CapacitorCookies, CapacitorHttp } from '@capacitor/core';
+import { firstValueFrom, from, timeout } from 'rxjs';
 
 import BaristamodeBrew from '../../classes/brew/baristamodeBrew';
 import { Brew } from '../../classes/brew/brew';
@@ -20,6 +21,13 @@ import { UIBrewHelper } from '../uiBrewHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
+
+interface SharedShot {
+  brewdata?: { application?: string; brewFlow?: BrewFlow };
+}
+
+/** A request of the app itself waits for ever, and nothing closes the card over it. */
+const SHARED_SHOT_TIMEOUT_MS = 30_000;
 
 @Service()
 export class VisualizerService {
@@ -73,16 +81,16 @@ export class VisualizerService {
   public async importShotWithSharedCode(_shareCode: string): Promise<void> {
     let errorOccured = true;
     try {
-      const url =
-        'https://visualizer.coffee/api/shots/shared?' +
-        new URLSearchParams({
-          code: _shareCode,
-          with_data: '1',
-        });
       this.uiLog.info('Get SHOT-Data from visualizer');
-
-      const result = await fetch(url);
-      const responseJSON = await result.json();
+      const responseJSON = await this.uiAlert.withLoadingSpinner(
+        () =>
+          firstValueFrom(
+            from(this.sharedShot(_shareCode)).pipe(
+              timeout(SHARED_SHOT_TIMEOUT_MS),
+            ),
+          ),
+        'WAIT.BREW',
+      );
       const isArrayResp = Array.isArray(responseJSON);
       if (
         (isArrayResp && responseJSON[0].hasOwnProperty('brewdata')) ||
@@ -114,6 +122,19 @@ export class VisualizerService {
         true,
       );
     }
+  }
+
+  private async sharedShot(
+    shareCode: string,
+  ): Promise<SharedShot | SharedShot[]> {
+    const url =
+      'https://visualizer.coffee/api/shots/shared?' +
+      new URLSearchParams({
+        code: shareCode,
+        with_data: '1',
+      });
+    const answer = await fetch(url);
+    return (await answer.json()) as SharedShot | SharedShot[];
   }
 
   /** The shot of `brew` with its bean, water, method and grinder, as visualizer.coffee reads it. */

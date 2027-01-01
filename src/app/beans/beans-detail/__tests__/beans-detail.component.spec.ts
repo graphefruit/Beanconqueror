@@ -9,8 +9,10 @@ import { By } from '@angular/platform-browser';
 import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
@@ -56,7 +58,12 @@ describe('BeansDetailComponent', () => {
   const roastsIndex = computed(() => roastIndex([...stored().values()]));
   let menu: jasmine.SpyObj<BeanMenu>;
 
+  let locale: string;
+  beforeAll(() => (locale = moment.locale()));
+  afterAll(() => moment.locale(locale));
+
   beforeEach(() => {
+    moment.locale('en');
     stored.set(new Map());
     usage.set(new Map());
     settings = new Settings();
@@ -200,6 +207,224 @@ describe('BeansDetailComponent', () => {
     ]);
   }
 
+  /** The keys at the foot, from the start. */
+  function foot(element: HTMLElement): string[] {
+    return [...element.querySelectorAll('ion-footer ion-button')].map(readable);
+  }
+
+  const frozenOn = new Date(NOW - 100 * DAY).toISOString();
+
+  it('offers at the foot what the state of the bean allows', async () => {
+    const cases: [string, Partial<IBean>, string[]][] = [
+      ['in stock', {}, ['Buy again', 'Brew']],
+      [
+        'thawed',
+        { frozenDate: frozenOn, unfrozenDate: new Date(NOW).toISOString() },
+        ['Buy again', 'Brew'],
+      ],
+      ['frozen', { frozenDate: frozenOn }, ['Brew', en.BEAN_ACTION_THAW]],
+      ['archived', { finished: true }, [en.BEANS_UNARCHIVE]],
+      [
+        'roasted by the user',
+        {
+          bean_roast_information: {
+            bean_uuid: 'green',
+          } as IBean['bean_roast_information'],
+        },
+        ['Buy again', 'Brew'],
+      ],
+    ];
+    for (const [state, fields, keys] of cases) {
+      const fixture = await open({ ...kiambu(), ...fields });
+      expect(foot(fixture.nativeElement as HTMLElement))
+        .withContext(state)
+        .toEqual(keys);
+    }
+    const fixture = await open(kiambu());
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('ion-footer .beside')
+      .click();
+    expect(menu.run.calls.mostRecent().args[1]).toBe(BEAN_ACTION.REPEAT);
+  });
+
+  it('shows what is stored of freezing also with freezing switched off, and brews', async () => {
+    storedSettings.set(
+      Object.assign(new Settings(), settings, { freeze_coffee_beans: false }),
+    );
+    const fixture = await open({
+      ...kiambu(),
+      roastingDate: new Date(NOW - 110 * DAY).toISOString(),
+      frozenDate: frozenOn,
+      frozenId: 'TA1',
+      frozenNote: 'Upper drawer',
+    });
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
+      'Frozen ·, The Barn ·, Filter',
+    );
+    expect(cells(element, 'freshness').slice(3)).toEqual([
+      ['Frozen date', '21.11.2025'],
+      ['Frozen id', 'TA1'],
+      ['Frozen notes', 'Upper drawer'],
+    ]);
+    expect(foot(element)).toEqual(['Brew']);
+  });
+
+  it('says since when a bean is frozen beside its rest, not how many brews are left', async () => {
+    usage.set(
+      new Map([['kiambu', { brews: 2, grams: 37, lastBrewAt: undefined }]]),
+    );
+    const fixture = await open({ ...kiambu(), frozenDate: frozenOn });
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
+
+    expect(readable(head.querySelector('app-bean-rest .side'))).toBe(
+      'frozen since Nov 21, 2025',
+    );
+    const said = [...head.querySelectorAll('.rest p')].map(readable);
+    expect(said[0]).toBe('Remaining 213 of 250 grams');
+    expect(said[1]).toMatch(/^Frozen since .*November.*\.$/);
+  });
+
+  it('gives a kilogram price only to a bag of another weight than that', async () => {
+    const cost = async (fields: object) => {
+      const fixture = await open({ ...kiambu(), ...fields });
+      return cells(fixture.nativeElement as HTMLElement, 'purchase').find(
+        ([label]) => label === 'Cost',
+      )?.[1];
+    };
+
+    expect(await cost({ cost: 16.9 })).toBe('16.90 € (67.60 €/kg)');
+    expect(await cost({ cost: '16,90', weight: '250' })).toBe(
+      '16.90 € (67.60 €/kg)',
+    );
+    expect(await cost({ cost: 16.9, weight: 1000 })).toBe('16.90 €');
+    expect(await cost({ cost: 16.9, weight: 0 })).toBe('16.90 €');
+    expect(await cost({ cost: null })).toBeUndefined();
+  });
+
+  it('says at the end of the purchase how the bean came into the app', async () => {
+    const source = async (fields: object) => {
+      const fixture = await open({ ...kiambu(), ...fields });
+      const group = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-group="purchase"]',
+      );
+      return readable(group?.querySelector('.quiet') ?? null);
+    };
+
+    expect(await source({ qr_code: 'qr' })).toBe('Added by QR code');
+    expect(await source({ qr_code: 'qr', shared: true })).toBe(
+      'Added by QR code ·, Received as a share',
+    );
+    expect(await source({ qr_code: null, shared: null })).toBe('');
+    // Also where nothing else is known of the purchase.
+    const nothing = { cost: 0, buyDate: '', weight: 0, url: '' };
+    expect(await source({ ...nothing, shared: true })).toBe(
+      'Received as a share',
+    );
+  });
+
+  it('says that a roast date lies ahead', async () => {
+    const hint = async (days: number) => {
+      const fixture = await open({
+        ...kiambu(),
+        roastingDate: new Date(NOW + days * DAY).toISOString(),
+      });
+      return readable(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-group="freshness"] .quiet',
+        ),
+      );
+    };
+
+    expect(await hint(2)).toBe('The roast date is in the future.');
+    expect(await hint(0)).toBe('');
+  });
+
+  it('opens the gallery from the photo in the head, and from its words at large text', async () => {
+    const bean = { ...kiambu(), attachments: ['a.jpg', 'b.jpg'] };
+    const fixture = await open(bean);
+    const head = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-detail-head',
+    );
+    const name = 'View photos, 2 photos of Kiambu AA';
+
+    expect(head.querySelector('.photos')).toBeNull();
+    const photo = head.querySelector<HTMLButtonElement>('.photo');
+    expect(photo.getAttribute('aria-label')).toBe(name);
+    expect(photo.closest('[aria-hidden="true"]')).toBeNull();
+    photo.click();
+    expect(menu.run.calls.mostRecent().args[1]).toBe(BEAN_ACTION.PHOTO_GALLERY);
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      await fixture.whenStable();
+      const words = head.querySelector<HTMLButtonElement>('.photos');
+      expect(readable(words)).toBe('View photos');
+      expect(words.getAttribute('aria-label')).toBe(name);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+    // Without a photo there is nothing to open.
+    const plain = await open(kiambu());
+    expect(
+      (plain.nativeElement as HTMLElement).querySelector('.photo, .photos'),
+    ).toBeNull();
+  });
+
+  it('puts a single short value beside the heading of its group', async () => {
+    const single = async (fields: object, group: string) => {
+      const fixture = await open({ ...kiambu(), ...fields });
+      return (fixture.nativeElement as HTMLElement)
+        .querySelector(`[data-group="${group}"]`)
+        .classList.contains('single');
+    };
+    const only = {
+      roast: 'UNKNOWN',
+      beanMix: 'UNKNOWN',
+      bean_roasting_type: 'UNKNOWN',
+    };
+
+    expect(await single(only, 'roast')).toBeTrue();
+    expect(await single({}, 'roast')).toBeFalse();
+    // A text over the full width keeps the line below.
+    expect(await single({}, 'tasting')).toBeFalse();
+    expect(await single({}, 'note')).toBeFalse();
+    // A name too long to stand beside it.
+    const from = (country: string) => ({
+      bean_information: [{ country }] as IBean['bean_information'],
+    });
+    expect(await single(from('Kenya'), 'origin')).toBeTrue();
+    expect(
+      await single(from('Democratic Republic of the Congo'), 'origin'),
+    ).toBeFalse();
+  });
+
+  it('shows the degree of roast with its colour, the scale behind it as a unit', async () => {
+    const fixture = await open(kiambu());
+    const degree = (fixture.nativeElement as HTMLElement).querySelector(
+      '.bq-card-value[data-key="roast_range"] dd',
+    );
+
+    expect(degree.querySelector('app-roast-swatch')).not.toBeNull();
+    expect(readable(degree.querySelector('.unit'))).toBe('of 5');
+  });
+
+  it('shares the bean as a picture from the last row, also without brews', async () => {
+    const fixture = await open(kiambu());
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.brews')).toBeNull();
+    const share = element.querySelector<HTMLButtonElement>('.share');
+    expect(readable(share)).toBe(en.SHARE_CARD.MENU);
+    share.click();
+    expect(menu.run.calls.mostRecent().args[1]).toBe(BEAN_ACTION.SHARE_IMAGE);
+  });
+
   it('heads the details with the bean and the rest of its bag, and shows its values in groups', async () => {
     usage.set(
       new Map([
@@ -211,7 +436,7 @@ describe('BeansDetailComponent', () => {
 
     const head = element.querySelector('app-detail-head');
     expect(readable(head.querySelector('h2'))).toBe('Kiambu AA');
-    expect(readable(head.querySelector('p.lines'))).toBe('The Barn');
+    expect(readable(head.querySelector('p.lines'))).toBe('The Barn ·, Filter');
     expect(readable(head.querySelector('app-card-rating'))).toContain('4.5');
     expect(head.querySelector('.heart').getAttribute('aria-pressed')).toBe(
       'true',
@@ -243,11 +468,14 @@ describe('BeansDetailComponent', () => {
       ['Region', 'Kiambu'],
       ['Variety', 'SL28'],
     ]);
-    expect(cells(element, 'purchase')[0]).toEqual(['Cost', '18.90 €']);
+    expect(cells(element, 'purchase')[0]).toEqual([
+      'Cost',
+      '18.90 € (75.60 €/kg)',
+    ]);
     expect(element.querySelector('.brews').getAttribute('aria-label')).toBe(
       'Brews of this bean, 4, last 28.02.2026',
     );
-    expect(readable(element.querySelector('ion-footer'))).toBe('Brew');
+    expect(foot(element)).toEqual(['Buy again', 'Brew']);
   });
 
   it('says beside the rest how many brews it is enough for', async () => {
@@ -393,10 +621,10 @@ describe('BeansDetailComponent', () => {
     const line = readable(element.querySelector('app-detail-head p.lines'));
     expect(line).toContain('The Barn');
     expect(line).not.toContain('TA1');
-    expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.BEAN_ACTION_THAW,
-    );
-    element.querySelector<HTMLElement>('ion-footer ion-button').click();
+    expect(foot(element)).toEqual(['Brew', en.BEAN_ACTION_THAW]);
+    element
+      .querySelector<HTMLElement>('ion-footer ion-button.bq-primary')
+      .click();
     await fixture.whenStable();
     expect(menu.run.calls.allArgs()).toContain([
       jasmine.anything(),
@@ -438,7 +666,7 @@ describe('BeansDetailComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
 
     expect(readable(element.querySelector('app-detail-head p.lines'))).toBe(
-      'Frozen ·, Portion 3 ·, K1-3 ·, Self-roasted',
+      'Frozen ·, Portion 3 ·, K1-3 ·, Self-roasted ·, Filter',
     );
     const signs = element.querySelectorAll<HTMLElement & { name: string }>(
       'app-detail-head app-card-sign ion-icon',
@@ -457,9 +685,7 @@ describe('BeansDetailComponent', () => {
       'Whole roast',
       '250 g → 212 g · 3 portions',
     ]);
-    expect(readable(element.querySelector('ion-footer'))).toBe(
-      en.BEAN_ACTION_THAW,
-    );
+    expect(foot(element)).toEqual(['Brew', en.BEAN_ACTION_THAW]);
   });
 
   it('shows the roast log of a bean roasted by the user', async () => {
@@ -586,6 +812,60 @@ describe('BeansDetailComponent', () => {
     expect(edited.bean_information).not.toBe(bean.bean_information);
   });
 
+  it('tells the portions of a bought bag apart by place and id, a thawed one by its id', async () => {
+    const portions = ['K6', 'K7', 'K8'].map((frozenId, at) => {
+      const bean = { ...kiambu(), frozenId, frozenGroupId: 'bag' };
+      bean.config = { uuid: frozenId, unix_timestamp: at };
+      bean.frozenDate = frozenOn;
+      bean.unfrozenDate = at === 0 ? new Date(NOW - DAY).toISOString() : '';
+      return bean;
+    });
+    stored.set(new Map(portions.map((bean) => [bean.config.uuid, bean])));
+    const line = async (bean: IBean) =>
+      readable(
+        ((await open(bean)).nativeElement as HTMLElement).querySelector(
+          'app-detail-head p.lines',
+        ),
+      );
+
+    expect(await line(portions[0])).toBe('Thawed ·, K6 ·, The Barn ·, Filter');
+    expect(await line(portions[1])).toBe(
+      'Frozen ·, Portion 2 ·, K7 ·, The Barn ·, Filter',
+    );
+    expect(await line(portions[2])).toContain('Portion 3 ·, K8');
+  });
+
+  it('fills five stars to the rating as the card does, also to one stored as text', async () => {
+    const stars = async (rating: unknown) => {
+      const fixture = await open({ ...kiambu(), rating } as IBean);
+      const shown = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-card-rating',
+      );
+      return [
+        shown
+          ?.querySelector<HTMLElement>('.stars')
+          ?.style.getPropertyValue('--share'),
+        readable(shown?.querySelector('[aria-hidden]:not(.stars)') ?? null),
+      ];
+    };
+
+    expect(await stars(4.5)).toEqual(['90%', '4.5']);
+    expect(await stars('4')).toEqual(['80%', '4']);
+    expect(await stars(0)).toEqual([undefined, '']);
+  });
+
+  it('shows the points of the roaster as a figure and a web address without its scheme', async () => {
+    const fixture = await open({ ...kiambu(), cupping_points: '86,5' });
+    const value = (key: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        `.bq-card-value[data-key="${key}"] dd`,
+      );
+
+    expect(value('cupping_points').classList).toContain('figure');
+    expect(readable(value('cupping_points'))).toBe('86,5');
+    expect(readable(value('url'))).toBe('example.com');
+  });
+
   it('shows a rating on a custom scale as a number', async () => {
     settings.bean_rating = 10;
     const fixture = await open({ ...blend(), rating: 7.5 });
@@ -617,6 +897,7 @@ describe('BeansDetailComponent', () => {
     expect(menu.run.calls.allArgs()).toContain([
       jasmine.anything(),
       BEAN_ACTION.SHOW_BREWS,
+      jasmine.any(Function),
     ]);
     expect(menu.pick.calls.allArgs()).toContain([
       jasmine.anything(),

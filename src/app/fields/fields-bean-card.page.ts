@@ -1,7 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
+import {
+  IonBackButton,
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonIcon,
+} from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -9,6 +22,7 @@ import { BeanCardLevelsComponent } from '../../components/beans/bean-card-levels
 import { BeanCardPreviewComponent } from '../../components/beans/bean-card-preview/bean-card-preview.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { provideSettingsEditor } from '../../components/parameter/custom-parameter-editor';
+import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
 import { FieldsPreviewSplitComponent } from '../../components/ui/fields-preview-split/fields-preview-split.component';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 
@@ -32,17 +46,37 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
     BeanCardPreviewComponent,
     IonHeader,
     IonBackButton,
+    IonButton,
+    IonIcon,
     IonContent,
   ],
   template: `
     <ion-header>
-      <app-header [title]="'BEAN_CARD_LEVELS_TITLE' | translate">
-        <ion-back-button
-          header-slot="start"
-          icon="chevron-back-outline"
-          [attr.aria-label]="'BACK' | translate"
-          [defaultHref]="back"
-        />
+      <app-header
+        [title]="'BEAN_CARD_LEVELS_TITLE' | translate"
+        [titleId]="paneTitle()"
+        [inPane]="pane() === 'beside'"
+      >
+        @if (pane() === 'alone') {
+          <ion-button
+            header-slot="start"
+            [attr.aria-label]="'BACK' | translate"
+            (click)="closed.emit()"
+          >
+            <ion-icon
+              slot="icon-only"
+              name="chevron-back-outline"
+              aria-hidden="true"
+            />
+          </ion-button>
+        } @else if (!pane()) {
+          <ion-back-button
+            header-slot="start"
+            icon="chevron-back-outline"
+            [attr.aria-label]="'BACK' | translate"
+            [defaultHref]="back"
+          />
+        }
       </app-header>
     </ion-header>
     <ion-content>
@@ -57,7 +91,17 @@ import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.s
   `,
 })
 export class FieldsBeanCardPage {
-  protected readonly split = inject(TabletLayoutService).split;
+  private readonly tabletSplit = inject(TabletLayoutService).split;
+  /** The fields beside the preview; a column of the overview has no room for both. */
+  protected readonly split = computed(
+    () => this.tabletSplit() && this.pane() === undefined,
+  );
+  /** In a column of the overview; not set on its own page. */
+  public readonly pane = input<FieldsPane>();
+  /** The id for its heading, which names the column. */
+  public readonly paneTitle = input<string>();
+  /** Back of what stands alone in the place of the overview. */
+  public readonly closed = output<void>();
   /** From the list of the beans back to it, else to Profile › Fields. */
   protected readonly back =
     (inject(ActivatedRoute).snapshot.data.back as string | undefined) ??

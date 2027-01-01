@@ -2,6 +2,8 @@ import { inject, Service } from '@angular/core';
 
 import { numberText } from '../../stores/core/number-text';
 import {
+  isUnnamedVessel,
+  vesselGrams,
   VesselLabel,
   vesselLabel,
   VesselWords,
@@ -38,12 +40,17 @@ export class VesselWording {
     return this.water.lastUsed(lastBrew);
   }
 
+  /** "238.5", without its unit. */
+  public weight(value: number): string {
+    return numberText(value, this.language(), { max: 1 });
+  }
+
   public grams(value: number): string {
-    return `${numberText(value, this.language(), { max: 1 })}\u00a0g`;
+    return `${this.weight(value)}\u00a0g`;
   }
 
   public gramsSaid(value: number): string {
-    return `${numberText(value, this.language(), { max: 1 })} ${this.t('SETTINGS_STEPPER.UNIT_GRAMS')}`;
+    return `${this.weight(value)} ${this.t('SETTINGS_STEPPER.UNIT_GRAMS')}`;
   }
 
   /** Name and weight as shown (vesselLabel): "Carafe" over "238 g". */
@@ -55,6 +62,23 @@ export class VesselWording {
   public labelSaid(vessel: Shown): string {
     const label = vesselLabel(vessel, (value) => this.gramsSaid(value));
     return [label.name, label.weight].filter((part) => part !== '').join(', ');
+  }
+
+  /** The name of a vessel where its weight stands beside it: one without says so. */
+  public title(vessel: Shown): string {
+    return isUnnamedVessel(vessel)
+      ? this.t('VESSEL.UNNAMED')
+      : this.label(vessel).name;
+  }
+
+  /** The same where nothing else tells vessels without a name apart. */
+  public titleSaid(vessel: Shown): string {
+    const grams = vesselGrams(vessel);
+    return isUnnamedVessel(vessel) && grams > 0
+      ? this.t('VESSEL.UNNAMED_WEIGHT_SCREEN_READER', {
+          weightInGrams: this.gramsSaid(grams),
+        })
+      : this.title(vessel);
   }
 
   public shownWords(): VesselWords {

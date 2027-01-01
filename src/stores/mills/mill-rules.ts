@@ -140,6 +140,28 @@ export function millsUsedWith(
   return used;
 }
 
+/** Grinders by their last use, those of these brews of a method before the others. */
+export function millsInUse<
+  M extends { readonly config: { readonly uuid: string } },
+>(
+  mills: readonly M[],
+  usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
+  brewsOfMethod: readonly unknown[],
+): M[] {
+  const withMethod = millsUsedWith(brewsOfMethod);
+  const lastUse = ({ config: { uuid } }: M) => {
+    const config = field(usage.get(uuid)?.lastBrew ?? {}, 'config', null) as {
+      unix_timestamp?: number;
+    } | null;
+    return config?.unix_timestamp ?? 0;
+  };
+  const withIt = ({ config }: M) => withMethod.get(config.uuid) ?? 0;
+  return [...mills].sort(
+    (one, other) =>
+      withIt(other) - withIt(one) || lastUse(other) - lastUse(one),
+  );
+}
+
 /** The sections of the grinder chooser, each in the order of `millChoices`. */
 export interface MillPickSections<C> {
   /** Last used with the method, the last first. */

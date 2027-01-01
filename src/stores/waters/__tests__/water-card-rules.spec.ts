@@ -124,7 +124,7 @@ describe('waterSubline', () => {
 });
 
 describe('waterCardValues', () => {
-  it('gives dissolved solids, calcium and magnesium where entered', () => {
+  it('gives dissolved solids and every mineral that was entered', () => {
     const stored = water({
       tds: 150,
       magnesium: 12,
@@ -135,6 +135,7 @@ describe('waterCardValues', () => {
     expect(waterCardValues(stored)).toEqual([
       { field: 'tds', amount: { value: 150, unit: 'TDS' } },
       { field: 'magnesium', amount: { value: 12, unit: 'MG_L' } },
+      { field: 'sodium', amount: { value: 6, unit: undefined } },
     ]);
   });
 });

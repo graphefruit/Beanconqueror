@@ -1,4 +1,9 @@
-import { Provider, Type, WritableSignal } from '@angular/core';
+import {
+  EnvironmentProviders,
+  Provider,
+  Type,
+  WritableSignal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideIonicAngular } from '@ionic/angular';
@@ -28,7 +33,7 @@ export class DrawnPart<H extends PageOfPart> {
   /** In German, whose words are the longest. */
   public async open(
     host: Type<H>,
-    providers: readonly Provider[] = [],
+    providers: readonly (Provider | EnvironmentProviders)[] = [],
   ): Promise<void> {
     TestBed.configureTestingModule({
       imports: [host],

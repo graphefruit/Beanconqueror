@@ -25,7 +25,12 @@ import {
   OpenedEntry,
   openEntry,
 } from './brew-entry-open-rules';
-import { resumed, started, withoutShot } from './brew-entry-rules';
+import {
+  resumed,
+  started,
+  withoutChange,
+  withoutShot,
+} from './brew-entry-rules';
 import { withoutPrefilled } from './brew-entry-source-rules';
 import { thrownAway, undone } from './brew-entry-undo-rules';
 import { isUnderWay } from './field-use-rules';
@@ -259,10 +264,12 @@ function afterReset(held: HeldEntry, shot: Shot | undefined): HeldEntry {
 /** "Empty": the brew without all that was filled in; a second time there is nothing to empty. */
 export function withEmptied(held: HeldEntry): NextHeld {
   const { entry, undos } = held;
-  const after = withoutPrefilled(entry);
-  if (isEqual(after.draft, entry.draft)) {
+  const emptied = withoutPrefilled(entry);
+  if (isEqual(emptied.draft, entry.draft)) {
     return { held };
   }
+  // The choice before it is not the last step any more.
+  const after = withoutChange(emptied);
   return {
     held: {
       ...held,
@@ -385,7 +392,8 @@ function withValuesBack(held: HeldEntry, step: UndoStep): NextHeld {
   return {
     held: {
       ...held,
-      entry: undone(held.entry, step),
+      // The choice before them was not the last step any more.
+      entry: withoutChange(undone(held.entry, step)),
       undos: omit(held.undos, 'emptied'),
     },
   };

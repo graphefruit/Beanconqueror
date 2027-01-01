@@ -286,6 +286,10 @@ describe('BeanCardComponent as it is drawn', () => {
         `${de.BREW_DATA_RATING} 4,5 von 5`,
       );
 
+      // Older data hold it as text.
+      await show(stored({ rating: '4' as never }));
+      expect(text('app-card-rating [aria-hidden]:not(.stars)')).toBe('4');
+
       settings.update((each) => ({ ...each, bean_rating: 10 }));
       await show(stored({ rating: 8 }));
       expect(part.all('app-card-rating .stars').length).toBe(0);

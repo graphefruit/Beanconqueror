@@ -159,7 +159,7 @@ type Pane<E, F> =
     };
 
 /** Roles of the sheet that leave a form beside the list as it is. */
-const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
+export const KEEPS_FORM: ReadonlySet<string> = new Set(['SHOW_BREWS']);
 
 /**
  * An equipment list (V5 T10), such as the grinders and the waters: the
@@ -358,8 +358,8 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       ),
   );
   /**
-   * The name of the button "Sort and filter" with the sort ("…, sorted by
-   * A to Z"); none, and so no button, without an entry. It does not wait
+   * The name of the button "Sort and filter" with the sort and its order ("…,
+   * sorted by Name, A to Z"); none, and so no button, without an entry. It does not wait
    * for the search: the button is in the bar.
    */
   public readonly filterSay = computed(() => {
@@ -370,9 +370,12 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     const t: AppText = (key, params) =>
       this.translate.instant(key, params) as string;
     return filterSaid(
-      t('LIST_FILTER_SAY', {
-        order: t(sort === 'own' ? 'LIST_SORT_OWN' : orderKey(sort, reversed)),
-      }),
+      sort === 'own'
+        ? t('LIST_FILTER_SAY', { order: t('LIST_SORT_OWN') })
+        : t('LIST_FILTER_SORTED_SCREEN_READER', {
+            sortName: t(this.sortLabel(sort)),
+            orderName: t(orderKey(sort, reversed)),
+          }),
       this.chips().length,
       this.translate.getCurrentLang() ?? 'en',
       t,
@@ -388,6 +391,17 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.shownEntries().length === 0 &&
       !this.searching() &&
       this.segment() === 'open',
+  );
+  /**
+   * Nothing but the archive is there: its own button on the card of the empty list
+   * leads there, in place of the row.
+   */
+  public readonly offersArchive = computed(
+    () =>
+      this.archiveShown() &&
+      this.segment() === 'open' &&
+      !this.searching() &&
+      this.shownEntries().length === 0,
   );
   /** The entries shown, by name. */
   public readonly shownEntries = computed(() =>
@@ -568,6 +582,13 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
     this.focusFilter();
   }
 
+  private sortLabel(sort: UsageSort): string {
+    return (
+      this.kind.sortLabels?.[sort] ??
+      `PREPARATION_LIST_SORT_${sort.toUpperCase()}`
+    );
+  }
+
   /** The sections of the sheet in the words of the list. */
   private filterModel(): FilterSheetModel {
     const t = (key: string, params?: Record<string, unknown>) =>
@@ -580,10 +601,7 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       sorts: [
         ...SORTS.map((value) => ({
           value,
-          label: t(
-            this.kind.sortLabels?.[value] ??
-              `PREPARATION_LIST_SORT_${value.toUpperCase()}`,
-          ),
+          label: t(this.sortLabel(value)),
         })),
         ...own,
       ],
@@ -729,27 +747,28 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
   }
 
   /**
-   * Back from the archive: the current ones, with the focus
-   * on the archive row that leads back (V4 2.1).
+   * Back from the archive: the current ones, with the focus on what leads
+   * back: the archive row, or without a current entry its button on the card
+   * of the empty list.
    */
   private backToOpen(): void {
     this.chosen.set('open');
     this.open.set(new Set());
     this.list()?.scrollToKey(ARCHIVE_ROW_KEY);
-    afterNextRender(() => void this.focusArchiveRow(), {
+    afterNextRender(() => void this.focusWayToArchive(), {
       injector: this.injector,
     });
   }
 
   /** The list draws the archive row once it has scrolled there. */
-  private async focusArchiveRow(): Promise<void> {
+  private async focusWayToArchive(): Promise<void> {
     for (let frame = 0; frame < ROW_WITHIN_FRAMES; frame++) {
       const row = this.host.nativeElement.querySelector<HTMLElement>(
-        'app-archive-row button',
+        'app-archive-row button, app-empty-state ion-button.second',
       );
       if (row) {
         await whenShown(row);
-        row.focus();
+        focusWhenShown(row);
         return;
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));

@@ -105,7 +105,10 @@ describe('Saving preparation methods', () => {
     TestBed.configureTestingModule({
       providers: [
         ...db.providers(),
-        { provide: UIToast, useValue: { showInfoToast } },
+        {
+          provide: UIToast,
+          useValue: { showInfoToast, closeToast: () => undefined },
+        },
         { provide: UIAlert, useValue: { showMessage } },
         { provide: ModalController, useValue: { create, dismiss } },
         {

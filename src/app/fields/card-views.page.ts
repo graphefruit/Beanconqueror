@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
-
-import { TranslatePipe } from '@ngx-translate/core';
-
-import { HeaderComponent } from '../../components/header/header.component';
-import { FieldsOverviewComponent } from './fields-overview.component';
+import { FIELDS_LIST_IMPORTS, FieldsListPage } from './fields-list-page';
 
 /**
  * Views of the brew card: the template, with whom it applies to, and every current method
@@ -13,32 +8,23 @@ import { FieldsOverviewComponent } from './fields-overview.component';
  */
 @Component({
   selector: 'app-card-views-page',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
-  imports: [
-    TranslatePipe,
-    HeaderComponent,
-    FieldsOverviewComponent,
-    IonHeader,
-    IonBackButton,
-    IonContent,
+  templateUrl: './fields-list.page.html',
+  styleUrls: [
+    '../equipment/equipment-list.page.scss',
+    './fields-list.page.scss',
   ],
-  template: `
-    <ion-header>
-      <app-header [title]="'CARD_VIEWS_TITLE' | translate">
-        <ion-back-button
-          header-slot="start"
-          icon="chevron-back-outline"
-          [attr.aria-label]="'BACK' | translate"
-          defaultHref="/home/brews"
-        />
-      </app-header>
-    </ion-header>
-    <ion-content>
-      <app-fields-overview mode="views" />
-    </ion-content>
-  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    class: 'bq-page',
+    '[class.bq-split-page]': "layout() !== 'list'",
+  },
+  imports: [FIELDS_LIST_IMPORTS],
 })
-export class CardViewsPage {}
+export class CardViewsPage extends FieldsListPage {
+  protected readonly mode = 'views';
+  protected readonly title = 'CARD_VIEWS_TITLE';
+  protected readonly home = '/home/brews';
+  protected readonly chooseText = 'FIELDS_CHOOSE_PANE_VIEWS';
+}
 
 export default CardViewsPage;

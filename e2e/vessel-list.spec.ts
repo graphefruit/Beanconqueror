@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectScreenContract } from './support/a11y-contract';
 import { answerDeleteQuestion, dialogsClosed } from './support/beans';
 import { associatedBrewCards } from './support/brew-list';
 import {
   cardAction,
   cardBarAction,
+  cardFacts,
   cardSubline,
   listCard,
+  listCardButton,
   listNames,
   openCardMenu,
 } from './support/list-cards';
@@ -43,10 +46,16 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
     VESSELS.typo,
     VESSELS.mug,
   ]);
-  expect(
-    (await cardSubline(listCard(page, VESSELS.carafe))).slice(0, 2),
-  ).toEqual(['238 g', '3 brews']);
-  expect(await cardSubline(listCard(page, VESSELS.mug))).toEqual(['310.5 g']);
+  // The empty weight stands at the end of the line with the brews.
+  const carafe = listCard(page, VESSELS.carafe);
+  expect((await cardSubline(carafe))[0]).toBe('3 brews');
+  await expect(carafe.getByText('238\u00a0g', { exact: true })).toBeVisible();
+  const mug = listCard(page, VESSELS.mug);
+  expect(await cardSubline(mug)).toEqual([]);
+  await expect(mug.getByText('310.5\u00a0g', { exact: true })).toBeVisible();
+  await expect(listCardButton(page, VESSELS.mug)).toHaveAccessibleName(
+    /^Mug ?, 310\.5 grams$/,
+  );
   await expect(
     page.getByRole('button', { name: /^Archive, 1 vessel$/ }),
   ).toBeVisible();
@@ -87,6 +96,34 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
   ]);
 });
 
+test('a vessel without a name says so and keeps its weight apart, also once it is opened', async ({
+  page,
+}) => {
+  const data = createVesselDataSet();
+  await startWithVessels(page, {
+    ...data,
+    // As the data update names a vessel that had a weight only.
+    VESSEL: data.VESSEL.map((vessel) =>
+      vessel.name === VESSELS.carafe ? { ...vessel, name: '238 g' } : vessel,
+    ),
+  });
+  const unnamed = 'Vessel without a name';
+
+  await expect(listCardButton(page, unnamed)).toHaveAccessibleName(
+    /^Vessel without a name ?, 238 grams, 3 brews, /,
+  );
+  await listCardButton(page, unnamed).click();
+  await expect(
+    page.getByRole('button', {
+      name: 'More actions for Vessel without a name, 238 grams',
+    }),
+  ).toBeVisible();
+  expect(await cardFacts(listCard(page, unnamed))).toEqual([
+    expect.stringMatching(/^Preparations: .+ \(3\)$/),
+  ]);
+  await expectScreenContract(page, { heading: 'Vessels' });
+});
+
 test('an edited vessel is the vessel of its brews at once; their quantities stay', async ({
   page,
 }) => {
@@ -119,13 +156,12 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
     .toBe(240);
   // The brews point at the vessel: nothing in them was written.
   expect(await readStoredValue(page, 'BREWS')).toEqual(data.BREWS);
-  expect((await cardSubline(listCard(page, 'Hario jug'))).slice(0, 2)).toEqual([
-    '240 g',
-    '3 brews',
-  ]);
+  const jug = listCard(page, 'Hario jug');
+  expect((await cardSubline(jug))[0]).toBe('3 brews');
+  await expect(jug.getByText('240\u00a0g', { exact: true })).toBeVisible();
 
   // Its brews show the vessel by its name as it is now.
-  await cardAction(page, 'Hario jug', /^Show brews ?, 3$/);
+  await cardAction(page, 'Hario jug', /^Brews ?, 3$/);
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await expect(
     associatedBrewCards(page).getByText('Hario jug', { exact: true }),

@@ -429,7 +429,7 @@ export class BeanMenu {
     if (choice !== 'YES') {
       return;
     }
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('WAIT.BEAN');
     let failed = false;
     try {
       const loaded = await this.server.getBeanInformation(bean.qr_code);

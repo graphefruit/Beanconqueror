@@ -919,6 +919,7 @@ describe('BrewInformationComponent', () => {
       alert.withLoadingSpinner.and.callFake(
         UIAlert.prototype.withLoadingSpinner.bind(alert) as (
           action: () => Promise<unknown>,
+          message: string,
         ) => Promise<unknown>,
       );
       render(makeBrew());
@@ -932,7 +933,9 @@ describe('BrewInformationComponent', () => {
       expect(visualizer.uploadToVisualizer).toHaveBeenCalledOnceWith(
         fixture.componentInstance.brew(),
       );
-      expect(alert.showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(alert.showLoadingSpinner.calls.allArgs()).toEqual([
+        ['WAIT.UPLOAD_ONE', true],
+      ]);
       expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
     });
 

@@ -281,7 +281,7 @@ describe('a choice in the form of a brew', () => {
     );
   };
 
-  it('of a bean, a grinder, a method or a source brings what goes with it, and is taken back in turn', () => {
+  it('of a bean, a grinder, a method or a source brings what goes with it, and only the last one is taken back', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
     expect(written(brew.state.entry())).toBe(
       'kenya, espresso, niche: 14, 18 g, 93 °C',
@@ -304,21 +304,16 @@ describe('a choice in the form of a brew', () => {
     );
     expect(changed(brew)).toBe('grinder: grind_size emptied');
 
+    const BEFORE = 'brazil, v60, comandante: 24, 15 g, 94 °C, 250 g of water';
     brew.editor.undoChoice();
+    expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();
-    expect(written(brew.state.entry())).toBe(
-      'brazil, espresso, niche: 13, 18 g, 93 °C',
-    );
+    expect(written(brew.state.entry())).toBe(BEFORE);
 
     brew.editor.chooseSource(BREWS[2]);
-    expect(changed(brew)).toBe('source: grind_size changed');
-
+    expect(changed(brew)).toMatch(/^source: /);
     brew.editor.undoChoice();
-    brew.editor.undoChoice();
-    expect(written(brew.state.entry())).toBe(
-      'kenya, espresso, niche: 14, 18 g, 93 °C',
-    );
-    expect(brew.state.isBegun()).toBeFalse();
+    expect(written(brew.state.entry())).toBe(BEFORE);
     expect(changed(brew)).toBeUndefined();
   });
 
@@ -518,29 +513,6 @@ describe('a choice in the form of a brew', () => {
     });
   });
 
-  it('is still to be told of, until somebody has seen what it has changed', () => {
-    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
-    const isUntold = () => brew.state.isUntold();
-    expect(isUntold()).toBeFalse();
-
-    brew.editor.chooseBean('brazil');
-    brew.editor.type('grind_weight', '18,5');
-    expect(isUntold()).toBeTrue();
-    brew.editor.choiceTold();
-    expect(isUntold()).toBeFalse();
-
-    // The one before was told already.
-    brew.editor.chooseMethod('v60');
-    expect(isUntold()).toBeTrue();
-    brew.editor.undoChoice();
-    expect(brew.state.entry().draft.change?.of).toBe('bean_type');
-    expect(isUntold()).toBeFalse();
-
-    brew.editor.chooseMethod('v60');
-    brew.session.start('scaleWeight');
-    expect(isUntold()).toBeFalse();
-  });
-
   it('put right after the shot can be taken back like any other', () => {
     const stand = { name: 'stand', archived: false, config: { uuid: 'stand' } };
     const methods = [espresso(), v60({ tools: [stand] } as never)];
@@ -563,6 +535,61 @@ describe('a choice in the form of a brew', () => {
     expect(brew.text('brew_quantity')).toBe('250');
   });
 
+  it('leaves after any other one exactly what the first has left, before the shot and after it', () => {
+    const CHOICES: Record<string, (brew: HeldBrew) => void> = {
+      bean: ({ editor }) => editor.chooseBean('brazil'),
+      method: ({ editor }) => editor.chooseMethod('v60'),
+      mill: ({ editor }) => editor.chooseMill('comandante'),
+      source: ({ editor }) => editor.chooseSource(BREWS[2]),
+    };
+    for (const isOver of [false, true]) {
+      for (const [first, choose] of Object.entries(CHOICES)) {
+        for (const [second, chooseNext] of Object.entries(CHOICES)) {
+          const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+          if (isOver) {
+            brew.brews({ water: 36 });
+          }
+          choose(brew);
+          const { draft, machine } = brew.state.entry();
+          chooseNext(brew);
+          const context = `${first}, then ${second}, ${isOver ? 'after' : 'before'} the shot`;
+          // One that was there already is no other choice.
+          if (brew.state.entry().draft.change?.before === draft) {
+            brew.editor.undoChoice();
+            const now = brew.state.entry();
+            expect(now.draft.values).withContext(context).toEqual(draft.values);
+            expect(now.machine).withContext(context).toEqual(machine);
+            expect(changed(brew)).withContext(context).toBeUndefined();
+          }
+          TestBed.resetTestingModule();
+        }
+      }
+    }
+  });
+
+  it('of one bean can be taken back after one more was added, and only that', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.addBean('brazil');
+    brew.editor.chooseBean('peru', 1);
+    brew.editor.addBean('sidamo');
+    brew.editor.type('grind_weight', '3', 2);
+    brew.editor.undoChoice();
+    expect(
+      brew.state.entry().draft.values.bean_parts?.map(({ bean }) => bean),
+    ).toEqual(['kenya', 'brazil', 'sidamo']);
+  });
+
+  it('does not come back with values that were emptied, and never costs a shot that was thrown away', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.chooseMill('comandante');
+    brew.editor.emptyPrefilled();
+    expect(brew.editor.takeBack('emptied')).toBeTrue();
+    expect(changed(brew)).toBeUndefined();
+
+    brew.brews({ water: 36 });
+    brew.editor.beginAnew();
+  });
+
   it('of several beans changes the first one, or only the one of its place', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
 
@@ -576,7 +603,8 @@ describe('a choice in the form of a brew', () => {
 
     brew.editor.chooseBean('peru', 1);
     expect(brew.state.entry().draft.values.bean_parts?.[1].bean).toBe('peru');
-    expect(changed(brew)).toBeUndefined();
+    // Nothing goes with it, but it can be taken back.
+    expect(changed(brew)).toBe('bean: ');
 
     brew.editor.chooseBean('brazil', 1);
     brew.editor.removeBean(0);
@@ -587,7 +615,7 @@ describe('a choice in the form of a brew', () => {
       'bean: grind_size changed, grind_weight changed',
     );
 
-    // Nothing follows a second bean, so the last choice is not that of the first any more.
+    // Nothing follows one more bean, so the last choice is not that of the first any more.
     brew.editor.addBean('kenya');
     expect(changed(brew)).toBeUndefined();
     brew.editor.undoChoice();

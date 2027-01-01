@@ -1015,6 +1015,59 @@ describe('UIExcel', () => {
       });
     });
 
+    describe('the card while a file is read', () => {
+      let steps: string[];
+
+      beforeEach(() => {
+        steps = [];
+        const noted = (step: string) => () => {
+          steps.push(step);
+          return Promise.resolve();
+        };
+        showLoadingSpinner.and.callFake((key: string) => noted(key)());
+        hideLoadingSpinner.and.callFake(noted('gone'));
+        showMessage.and.callFake((key: string) => noted(key)());
+        for (const storage of [beanStorage, greenBeanStorage]) {
+          storage.addMany.and.callFake(
+            (added: { config: { uuid: string } }[]) => {
+              steps.push(`stored ${added.length}`);
+              return Promise.resolve({ saved: true, added });
+            },
+          );
+        }
+      });
+
+      const beans = Array.from({ length: 500 }, (_, i) => ({
+        Name: `Bean ${i}`,
+      }));
+
+      it('stands before the file is read and is gone before the message, for roasted and green beans', async () => {
+        await importBeans(beans);
+        await importGreenBeans(beans);
+
+        expect(steps).toEqual(
+          [
+            'BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION',
+            'GREEN_BEANS_IMPORTED_SUCCESSFULLY_DESCRIPTION',
+          ].flatMap((message) => [
+            'WAIT.EXCEL_IMPORT',
+            'stored 500',
+            'gone',
+            message,
+          ]),
+        );
+      });
+
+      it('is gone before the message also when the file cannot be read', async () => {
+        const broken = new Uint8Array([80, 75, 3, 4, 0, 1]).buffer;
+        await excel.importBeansByExcel(broken);
+        await excel.importGreenBeansByExcel(broken);
+
+        const each = ['WAIT.EXCEL_IMPORT', 'gone', 'ERROR_OCCURED'];
+        expect(steps).toEqual([...each, ...each]);
+      });
+    });
+
     describe('when something fails', () => {
       const notSavedMessage = [
         'BEANS_IMPORTED_UNSUCCESSFULLY_NOT_SAVED',
@@ -1631,7 +1684,7 @@ describe('UIExcel', () => {
       expect(file.rows('NAV_BEANS').length).toBe(2);
       expect(file.rows('NAV_PREPARATION').length).toBe(2);
       expect(file.rows('NAV_MILL').length).toBe(4);
-      expect(showLoadingSpinner).toHaveBeenCalledTimes(1);
+      expect(showLoadingSpinner).toHaveBeenCalledOnceWith('WAIT.EXPORT');
       expect(hideLoadingSpinner).toHaveBeenCalled();
       expect(showMessage).not.toHaveBeenCalled();
     });
@@ -2510,7 +2563,11 @@ describe('UIExcel importing beans into the real storage', () => {
     database = new MemoryDatabase();
     showMessage = jasmine.createSpy('showMessage').and.resolveTo(undefined);
     showBeans = jasmine.createSpy('showBeans');
-    const alert = { showMessage };
+    const alert = {
+      showMessage,
+      showLoadingSpinner: () => Promise.resolve(),
+      hideLoadingSpinner: () => Promise.resolve(),
+    };
     const providers = database.providers();
     // The import and the storage show their messages in the same place.
     (UIAlert.getInstance as jasmine.Spy).and.returnValue(alert);

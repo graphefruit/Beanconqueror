@@ -42,7 +42,6 @@ import {
   SheetKeysComponent,
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { HeldKeyDirective } from '../../../directive/held-key.directive';
-import { sentenceOf } from '../../../interfaces/i18n/sentence';
 import {
   findShotBean,
   shotClock,
@@ -55,7 +54,8 @@ import {
   shotTimeOfDay,
 } from '../../../stores/brews/shot-import-rules';
 import { AppClock } from '../../../stores/core/app-clock';
-import { languageTag, numberText } from '../../../stores/core/number-text';
+import { countsSentence } from '../../../stores/core/counts-sentence';
+import { languageTag } from '../../../stores/core/number-text';
 import { ShotEntry, ShotLoader, ShotPage } from './shot-loaders';
 
 /** What the sheet hands back on "Take over". */
@@ -149,14 +149,10 @@ export class BrewImportSheetComponent implements OnInit {
     const { current, total } = this.progress();
     const text = (key: string, params?: object) =>
       this.translate.instant(key, params) as string;
-    const figure = (count: number) => ({
-      number: numberText(count, this.lang(), { max: 0 }),
-      unit: '',
-    });
     return total > 0
-      ? sentenceOf(text, 'SHOT_IMPORT.LOADING_COUNT', {
-          current: figure(current),
-          total: figure(total),
+      ? countsSentence(text, this.lang(), 'SHOT_IMPORT.LOADING_COUNT', {
+          current,
+          total,
         })
       : text('SHOT_IMPORT.LOADING');
   });

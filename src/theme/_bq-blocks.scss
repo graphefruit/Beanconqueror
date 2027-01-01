@@ -711,9 +711,16 @@ $bq-page: ':where(.bq-page):is(html *)';
   // Beside "Save" it moves to the middle as far as it has the room, and else
   // takes all of it, over two lines: most of what gives way is the room before it.
   ion-toolbar.bq-head:has(app-head-save) :is(.titles, .bq-form-title.centred) {
+    position: relative;
     display: flex;
     align-items: center;
     padding-inline: 0 var(--bq-space-1);
+
+    // It takes the place of the title, not room beside it.
+    > .running {
+      position: absolute;
+      inset-inline: 0;
+    }
 
     &::before,
     &::after {
@@ -980,6 +987,10 @@ $bq-page: ':where(.bq-page):is(html *)';
       --border-width: 0;
     }
 
+    > :not(ion-item, ion-radio-group) + app-choice-row {
+      border-block-start: 1px solid var(--bq-card-line);
+    }
+
     // A section without a heading that is seen begins with its first row.
     &:is(:first-child, .visually-hidden:first-child + *) {
       margin-block-start: calc(-1 * var(--bq-section-before));
@@ -1038,14 +1049,14 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // As high as the line of the heading, touched on 44; its word or its sign
-    // ends where the fields do.
+    // ends where the fields do, and on a line of its own begins there.
     > button {
       display: grid;
       place-items: center;
       min-width: var(--bq-touch-target);
       min-height: var(--bq-touch-target);
       margin-block: calc(-1 * var(--key-reach));
-      margin-inline-end: calc(var(--bq-space-1) * -2.5);
+      margin-inline: calc(var(--bq-space-1) * -2.5);
       padding: 0 calc(var(--bq-space-1) * 2.5);
       border: 0;
       border-radius: var(--bq-radius-pill);
@@ -1208,16 +1219,20 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     // The row of what is shown beside the list (tablet): area and an ink
-    // stripe on the native box, which would cover a stripe on the row itself.
+    // stripe, straight to the corners of the card, which cut it. Above the
+    // native box, which Ionic raises and would cover it.
     ion-item[aria-current='true'] {
       --background: var(--bq-surface-icon);
 
-      &::part(native) {
-        box-shadow: inset 3px 0 0 var(--bq-text-primary);
-      }
-
-      &:dir(rtl)::part(native) {
-        box-shadow: inset -3px 0 0 var(--bq-text-primary);
+      &::before {
+        content: '';
+        position: absolute;
+        z-index: 2;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: var(--bq-space-1);
+        background: var(--bq-text-primary);
+        pointer-events: none;
       }
 
       .bq-state {
@@ -2107,6 +2122,7 @@ $bq-page: ':where(.bq-page):is(html *)';
   }
 
   :is(ion-input, ion-textarea).bq-field {
+    --placeholder-color: var(--bq-text-secondary);
     --background: var(--bq-surface-card);
     --highlight-height: 0;
     --padding-top: 0;

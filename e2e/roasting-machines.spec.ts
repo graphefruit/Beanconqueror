@@ -57,7 +57,7 @@ test('the profile leads to the machines, used last first, and Details to the roa
   ).toHaveCount(0);
   await expect(
     page.getByRole('banner').filter({ visible: true }).getByRole('button', {
-      name: 'Sort and filter, sorted by Used last first',
+      name: 'Sort and filter, sorted by Last used, Newest first',
     }),
   ).toBeVisible();
 

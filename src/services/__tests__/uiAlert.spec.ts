@@ -5,6 +5,8 @@ import { AlertController, ModalController } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 
 import { AppEventType } from '../../enums/appEvent/appEvent';
+import { sentenceText } from '../../interfaces/i18n/sentence';
+import type { LoadingState } from '../../popover/loading-popover/loading-popover.component';
 import {
   advance,
   drainMicrotasks,
@@ -275,6 +277,47 @@ describe('UIAlert loading spinner', () => {
     uiAlert.setLoadingProgress(message, 2, 12);
     await advance(PROGRESS_INTERVAL_MS);
     expect(liveRegion.heard).toEqual(['Please wait...', '3 of 12']);
+    void uiAlert.hideLoadingSpinner();
+    await drainMicrotasks();
+  });
+
+  it('counts what is done from none to all, and tells no number where there is only one', async () => {
+    const told: unknown[] = [];
+    TestBed.inject(EventQueueService)
+      .on(AppEventType.UPDATE_LOADING_SPINNER_MESSAGE)
+      .subscribe(({ payload }) => {
+        const { message, done, total } = payload as LoadingState;
+        told.push([sentenceText(message), done, total]);
+      });
+    const opened = () => {
+      const { message, done, total } = modals.at(-1).options[
+        'componentProps'
+      ] as LoadingState;
+      return [sentenceText(message), done, total];
+    };
+    (TestBed.inject(TranslateService).instant as jasmine.Spy).and.callFake(
+      (key: string, params?: { done: string; total: string }) =>
+        params ? `${params.done} of ${params.total}` : key,
+    );
+
+    void uiAlert.showLoadingCount('COUNT', 2, 'ONE');
+    await drainMicrotasks();
+    // From the start on, so the card does not change its look right after it opened.
+    expect(opened()).toEqual(['0 of 2', 0, 2]);
+    expect(told).toEqual([]);
+    uiAlert.setLoadingCount('COUNT', 1, 2);
+    uiAlert.setLoadingCount('COUNT', 2, 2);
+    expect(told).toEqual([
+      ['1 of 2', 1, 2],
+      ['2 of 2', 2, 2],
+    ]);
+
+    told.length = 0;
+    void uiAlert.showLoadingCount('COUNT', 1, 'ONE');
+    await drainMicrotasks();
+    uiAlert.setLoadingCount('COUNT', 1, 1);
+    expect(opened()).toEqual(['ONE', undefined, undefined]);
+    expect(told).toEqual([]);
     void uiAlert.hideLoadingSpinner();
     await drainMicrotasks();
   });

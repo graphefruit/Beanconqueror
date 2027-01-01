@@ -40,19 +40,20 @@ import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state
 import {
   FilterSheetComponent,
   FilterSheetModel,
-  FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
 import { toggled, without } from '../../components/ui/list-row/open-cards';
 import { revealCard } from '../../components/ui/list-row/reveal-card';
-import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
+import {
+  SplitShown,
+  SplitViewComponent,
+} from '../../components/ui/split-view/split-view.component';
 import {
   VirtualListComponent,
   VirtualRowDirective,
 } from '../../components/virtual-list/virtual-list.component';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
 import { PREPARATION_ACTION } from '../../enums/preparations/preparationAction';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import {
   focusAfterRender,
@@ -76,25 +77,24 @@ import {
   activeChips,
   afterBack,
   DEFAULT_LIST_STATE,
+  EmptyList,
   filterCount,
   ListRow,
   listRows,
-  ListSort,
   listSortOf,
   orderKey,
   paneChoice,
   preparationList,
   PreparationListState,
-  showKey,
   showsListStatus,
   storedSortOf,
-  styleKey,
   withoutChip,
 } from '../../stores/preparations/preparation-list-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { RecentSearches } from '../../stores/recent-searches';
 import { SettingsCommands } from '../../stores/settings/settings-commands';
 import { SettingsStore } from '../../stores/settings/settings.store';
+import { KEEPS_FORM } from '../equipment/equipment-list-page';
 import { MachineColumnComponent } from './machine/machine-column.component';
 import { MachineWizardComponent } from './machine/machine-wizard.component';
 import { PreparationCardComponent } from './preparation-card/preparation-card.component';
@@ -102,18 +102,21 @@ import {
   PREPARATION_PANE_TITLE,
   PreparationDetailPaneComponent,
 } from './preparation-detail-page/preparation-detail-pane.component';
+import {
+  PREPARATION_FORM_TITLE,
+  PreparationFormComponent,
+} from './preparation-edit/preparation-form.component';
+import { emptyList } from './preparation-empty-list';
+import {
+  filterModel,
+  fromFilterState,
+  sortKey,
+  toFilterState,
+} from './preparation-filter-state';
 import { PreparationMenu } from './preparation-menu';
 
 type PreparationEntry = DeepReadonly<IPreparation>;
 type Row = ListRow<PreparationEntry>;
-
-const SORTS: readonly ListSort[] = ['lastUsed', 'name', 'style', 'brews'];
-const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
-  PREPARATION_STYLE_TYPE.POUR_OVER,
-  PREPARATION_STYLE_TYPE.ESPRESSO,
-  PREPARATION_STYLE_TYPE.FULL_IMMERSION,
-  PREPARATION_STYLE_TYPE.PERCOLATION,
-];
 
 /**
  * The methods: a head with title, search and "Sort and filter", the
@@ -126,12 +129,13 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
   templateUrl: './preparation.page.html',
   styleUrl: './preparation.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page', '[class.bq-split-page]': 'split()' },
+  host: { class: 'bq-page', '[class.bq-split-page]': "layout() !== 'list'" },
   imports: [
     TranslatePipe,
     NgTemplateOutlet,
     SplitViewComponent,
     PreparationDetailPaneComponent,
+    PreparationFormComponent,
     MachineColumnComponent,
     MachineWizardComponent,
     HeaderComponent,
@@ -172,6 +176,7 @@ export class PreparationPage {
   private readonly list =
     viewChild<VirtualListComponent<Row>>(VirtualListComponent);
   private readonly content = viewChild(IonContent);
+  private readonly listHead = viewChild(ListHeadComponent);
   public readonly rowKey = (row: Row): string => row.key;
 
   /** The search and the filters; the sort is stored in the settings. */
@@ -185,6 +190,21 @@ export class PreparationPage {
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
   public readonly paneTitle = PREPARATION_PANE_TITLE;
+  public readonly formTitle = PREPARATION_FORM_TITLE;
+  /**
+   * The method edited or copied in the column, as it was when its form opened: a copy the
+   * store hands later would reset the form.
+   */
+  public readonly editing = signal<PreparationEntry | undefined>(undefined);
+  /** The form adds a copy of it: the uuids of the methods there were before. */
+  public readonly copiedAmong = signal<ReadonlySet<string> | undefined>(
+    undefined,
+  );
+  private readonly form = viewChild(PreparationFormComponent);
+  /** The form stays, and alone, when the tablet is turned. */
+  public readonly layout = computed((): SplitShown =>
+    this.split() ? 'both' : this.editing() ? 'detail' : 'list',
+  );
   /** The uuid of the method whose machine is being connected in the column. */
   private readonly toConnect = signal<string | null>(null);
   /** The uuid of the method whose machine pages are in the column. */
@@ -235,7 +255,9 @@ export class PreparationPage {
   );
   /** The method beside the list: the chosen card, else the first. */
   public readonly pane = computed(() => paneChoice(this.rows(), this.chosen()));
-  public readonly paneKey = computed(() => this.pane()?.config.uuid ?? null);
+  public readonly paneKey = computed(
+    () => (this.editing() ?? this.pane())?.config.uuid ?? null,
+  );
   /** That method, while it stands in the column. */
   public readonly connecting = computed(() => {
     const pane = this.pane();
@@ -280,11 +302,12 @@ export class PreparationPage {
       label: this.t(chip.label),
     })),
   );
-  /** "Sort and filter, sorted by used last first, 2 filters set". */
+  /** "Sort and filter, sorted by Last used, Newest first, 2 filters set". */
   public readonly filterSay = computed(() => {
     const state = this.shownState();
-    const order = this.t('LIST_FILTER_SAY', {
-      order: this.t(orderKey(state.sort, state.reversed)),
+    const order = this.t('LIST_FILTER_SORTED_SCREEN_READER', {
+      sortName: this.t(sortKey(state.sort)),
+      orderName: this.t(orderKey(state.sort, state.reversed)),
     });
     return filterSaid(order, this.filters(), this.language(), this.t);
   });
@@ -296,40 +319,20 @@ export class PreparationPage {
     () => !this.searchable() || !this.narrowed(),
   );
 
-  /**
-   * What shows without a row: no current method, or nothing found with a
-   * sentence about matching archived methods.
-   */
-  public readonly empty = computed(() => {
+  /** What shows without a row, and what its buttons do. */
+  public readonly empty = computed((): EmptyList | undefined => {
     if (this.rows().length > 0) {
       return undefined;
     }
-    if (this.nothingToReset()) {
-      return {
-        text: this.t('PREPARATION_LIST_EMPTY'),
-        note: '',
-        action: this.t('ADD_PREPARATION'),
-        live: false,
-      };
-    }
-    const query = this.state().query.trim();
-    const archived =
-      this.archive() && this.shownState().show === 'active'
-        ? this.shown().archived
-        : 0;
-    const note = countKey(
-      'PREPARATION_LIST_ARCHIVE_MATCHES',
-      archived,
-      this.language(),
-    );
-    return {
-      text: query
-        ? this.t('PREPARATION_LIST_NO_HITS', { query })
-        : this.t('PREPARATION_LIST_NONE_SHOWN'),
-      note: archived > 0 ? this.t(note.key, note.params) : '',
-      action: this.t('LIST_FILTER_RESET_ALL'),
-      live: true,
-    };
+    const { show, styles } = this.shownState();
+    const { counts, archived } = this.shown();
+    return emptyList(this.t, this.language(), {
+      nothingToReset: this.nothingToReset(),
+      query: this.state().query.trim(),
+      isFiltered: styles.length > 0,
+      inArchive: this.archive() ? counts.archive : 0,
+      alsoArchived: this.archive() && show === 'active' ? archived : 0,
+    });
   });
 
   /** "Archive · 4 methods" and "In the archive · 1", shown and said. */
@@ -408,11 +411,15 @@ export class PreparationPage {
     this.list()?.scrollToTop();
   }
 
+  /** The archive instead of the current methods; focus on its first one. */
   public showArchive(): void {
     this.state.update((state) => ({ ...state, show: 'archive' }));
     this.open.set(new Set());
     this.list()?.scrollToTop();
-    this.focusAfterRender('app-active-chips .chip');
+    const first = this.rows()[0]?.key ?? '';
+    this.focusAfterRender(
+      `[data-preparation="${CSS.escape(first)}"] button.head`,
+    );
   }
 
   /** The chips move the focus to the next chip; without one it goes to the head. */
@@ -439,12 +446,19 @@ export class PreparationPage {
     );
   }
 
-  /** The button of the empty list: add the first method, or show all again. */
+  /** The button of the empty list. */
   public async emptyAction(): Promise<void> {
-    if (this.nothingToReset()) {
-      await this.add();
-    } else {
-      this.resetFilters();
+    switch (this.empty()?.button) {
+      case 'add':
+        await this.add();
+        break;
+      case 'search':
+        this.search('');
+        this.listHead()?.focusSearch();
+        break;
+      case 'filters':
+        this.resetFilters();
+        break;
     }
   }
 
@@ -486,12 +500,14 @@ export class PreparationPage {
         PREPARATION_TRACKING.TITLE,
         PREPARATION_TRACKING.ACTIONS.CONNECT_DEVICE,
       );
-      this.choose(preparation);
-      this.toConnect.set(preparation.config.uuid);
+      if (await this.choose(preparation)) {
+        this.toConnect.set(preparation.config.uuid);
+      }
       return;
     }
-    this.choose(preparation);
-    this.toSetUp.set(preparation.config.uuid);
+    if (await this.choose(preparation)) {
+      this.toSetUp.set(preparation.config.uuid);
+    }
   }
 
   /** Back from the pages of a machine, or it is disconnected. */
@@ -520,14 +536,55 @@ export class PreparationPage {
     }
   }
 
-  /** Beside the detail: a card shows its method in the column. */
-  public choose(preparation: PreparationEntry): void {
+  /**
+   * Beside the detail: a card shows its method in the column. Unsaved input there is
+   * asked about first; resolves whether the column shows the method now.
+   */
+  public async choose(preparation: PreparationEntry): Promise<boolean> {
+    const uuid = preparation.config.uuid;
+    if (this.editing()) {
+      if (!(await this.leaveForm())) {
+        return false;
+      }
+      this.moveFocus(uuid);
+    }
     this.toConnect.set(null);
     this.toSetUp.set(null);
-    this.chosen.set(preparation.config.uuid);
+    this.chosen.set(uuid);
+    return true;
   }
 
-  /** A button of an opened card, or an entry of its sheet. */
+  /** Whether the column may show something else: the form in it, if any, has been left. */
+  private async leaveForm(): Promise<boolean> {
+    const left = await (this.form()?.confirmLeave() ?? true);
+    if (left) {
+      this.editing.set(undefined);
+    }
+    return left;
+  }
+
+  /**
+   * The form in the column is done: back to the detail, of a copy once it is added, with
+   * the focus on its Edit.
+   */
+  public formClosed(saved: boolean): void {
+    const before = this.copiedAmong();
+    const added =
+      saved && before
+        ? this.entries().find((entry) => !before.has(entry.config.uuid))
+        : undefined;
+    this.chosen.set(added?.config.uuid ?? this.paneKey());
+    this.editing.set(undefined);
+    focusAfterRender(
+      this.injector,
+      () =>
+        this.host.nativeElement.querySelector<HTMLElement>(
+          'app-detail-bar .edit',
+        ) ?? this.host.nativeElement.querySelector<HTMLElement>(WAY_TO_ADD),
+    );
+  }
+
+  /** A key of an opened card, or an entry of its sheet. */
   public async act(preparation: PreparationEntry, role: string): Promise<void> {
     if (
       this.split() &&
@@ -537,6 +594,21 @@ export class PreparationPage {
       ].includes(role)
     ) {
       await this.openMachine(preparation);
+      return;
+    }
+    const copies = role === (PREPARATION_ACTION.REPEAT as string);
+    if (
+      (copies || role === (PREPARATION_ACTION.EDIT as string)) &&
+      this.split()
+    ) {
+      if (await this.choose(preparation)) {
+        this.copiedAmong.set(
+          copies
+            ? new Set(this.entries().map((entry) => entry.config.uuid))
+            : undefined,
+        );
+        this.editing.set({ ...preparation });
+      }
       return;
     }
     const uuid = preparation.config.uuid;
@@ -553,18 +625,21 @@ export class PreparationPage {
     this.menuFor.set(uuid);
     const role = await this.menu.pick(preparation, this.split());
     this.menuFor.set(null);
+    if (role && !KEEPS_FORM.has(role) && !(await this.leaveForm())) {
+      return;
+    }
     await this.act(preparation, role ?? '');
   }
 
   /**
    * The guard of the route: Back (`to`, where it goes) while the archive
-   * shows goes back to the current methods first (12.1); anything else
-   * leaves.
+   * shows goes back to the current methods first; anything else leaves once
+   * unsaved input in the column is given up.
    */
-  public mayLeave(to?: string): boolean {
+  public mayLeave(to?: string): boolean | Promise<boolean> {
     const back = afterBack(this.shownState());
     if (!back || to !== '/home/profile') {
-      return true;
+      return this.form()?.confirmLeave() ?? true;
     }
     this.state.set(back);
     this.open.set(new Set());
@@ -573,44 +648,19 @@ export class PreparationPage {
   }
 
   private filterModel(): FilterSheetModel {
-    const counts = this.shown().counts;
-    return {
-      sorts: SORTS.map((sort) => ({
-        value: sort,
-        label: this.t(`PREPARATION_LIST_SORT_${sort.toUpperCase()}`),
-      })),
-      orders: (sort) => [
-        this.t(orderKey(sort as ListSort, false)),
-        this.t(orderKey(sort as ListSort, true)),
-      ],
-      only: this.archive()
-        ? [
-            {
-              value: 'archive',
-              label: this.t(showKey('archive')),
-              count: counts.archive,
-            },
-          ]
-        : [],
-      groups: [
-        {
-          title: this.t('PREPARATION_LIST_STYLES'),
-          options: STYLES.map((style) => ({
-            value: style,
-            label: this.t(styleKey(style)),
-          })),
-        },
-      ],
-      result: (chosen) => {
+    return filterModel(
+      this.t,
+      this.archive() ? this.shown().counts.archive : undefined,
+      (state) => {
         const { shown } = preparationList(
           this.entries(),
           this.usageStore.byPreparation(),
-          { ...fromFilterState(chosen), query: this.state().query },
+          { ...state, query: this.state().query },
         );
         const text = countKey('PREPARATION_LIST_COUNT', shown, this.language());
         return this.t(text.key, text.params);
       },
-    };
+    );
   }
 
   /** The card after `uuid`, or the one before; focus goes there next. */
@@ -620,7 +670,10 @@ export class PreparationPage {
     return (cards[at + 1] ?? cards[at - 1])?.key;
   }
 
-  /** Once a card has left the list: the card `uuid`, else the search. */
+  /**
+   * Once a card has left the list, or the form beside it: the card `uuid`, else the archive
+   * row, else the way to add.
+   */
   private moveFocus(uuid: string | undefined): void {
     afterNextRender(
       () => {
@@ -630,7 +683,7 @@ export class PreparationPage {
             root.querySelector<HTMLElement>(
               `[data-preparation="${CSS.escape(uuid)}"] button.head`,
             )) ||
-          root.querySelector<HTMLElement>(HEAD_FILTER) ||
+          root.querySelector<HTMLElement>('app-archive-row button') ||
           root.querySelector<HTMLElement>(WAY_TO_ADD);
         focusWhenShown(target);
       },
@@ -643,26 +696,6 @@ export class PreparationPage {
       this.host.nativeElement.querySelector<HTMLElement>(selector),
     );
   }
-}
-
-function toFilterState(state: PreparationListState): FilterState {
-  return {
-    sort: state.sort,
-    reversed: state.reversed,
-    only: state.show === 'archive' ? ['archive'] : [],
-    picked: state.styles,
-  };
-}
-
-/** The sheet sets only the values the list offered it. */
-function fromFilterState(state: FilterState): PreparationListState {
-  return {
-    ...DEFAULT_LIST_STATE,
-    sort: state.sort as ListSort,
-    reversed: state.reversed,
-    show: state.only.includes('archive') ? 'archive' : 'active',
-    styles: state.picked as PREPARATION_STYLE_TYPE[],
-  };
 }
 
 export default PreparationPage;

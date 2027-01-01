@@ -8,6 +8,7 @@ import {
   beanMenu,
   BeanRole,
   beanShareMenu,
+  detailKeys,
   newShareCode,
   pickRepeatBrew,
   randomShareCode,
@@ -462,6 +463,42 @@ describe('bean action rules', () => {
       for (const key of beanKeys(bean({}), true)) {
         expect(sheet).toContain(key.id);
       }
+    });
+  });
+
+  describe('detailKeys', () => {
+    const roles = (fields: Partial<IBean>, freezeEnabled = true) => {
+      const { main, beside } = detailKeys(bean(fields), freezeEnabled);
+      return [beside?.role, main.role];
+    };
+
+    it('brews with a bean in stock or thawed and buys it again beside it', () => {
+      expect(roles({})).toEqual([A.REPEAT, 'BREW']);
+      expect(roles({ frozenDate: FROZEN_AT, unfrozenDate: THAWED_AT })).toEqual(
+        [A.REPEAT, 'BREW'],
+      );
+      // Roasted by the user as well.
+      const roast = { bean_uuid: 'green' } as IBean['bean_roast_information'];
+      expect(roles({ bean_roast_information: roast })).toEqual([
+        A.REPEAT,
+        'BREW',
+      ]);
+    });
+
+    it('thaws a frozen bean and brews with it beside that, which is all there is with freezing off', () => {
+      expect(roles({ frozenDate: FROZEN_AT })).toEqual(['BREW', A.UNFREEZE]);
+      expect(roles({ frozenDate: FROZEN_AT }, false)).toEqual([
+        undefined,
+        'BREW',
+      ]);
+    });
+
+    it('only takes an archived bean back, a frozen one as well', () => {
+      expect(roles({ finished: true })).toEqual([undefined, A.UNARCHIVE]);
+      expect(roles({ finished: true, frozenDate: FROZEN_AT })).toEqual([
+        undefined,
+        A.UNARCHIVE,
+      ]);
     });
   });
 

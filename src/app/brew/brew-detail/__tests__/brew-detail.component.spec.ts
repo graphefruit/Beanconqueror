@@ -10,9 +10,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
+import {
+  provideTranslateService,
+  TranslatePipe,
+  TranslateService,
+} from '@ngx-translate/core';
 import moment from 'moment';
 
+import de from '../../../../assets/i18n/de.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -21,6 +26,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
+import { BrewSourceRowComponent } from '../../../../components/brews/brew-source/brew-source-row.component';
 import { FlowProfileReader } from '../../../../components/brews/graph/flow-profile-reader.service';
 import { GraphButtonComponent } from '../../../../components/brews/graph/graph-button/graph-button.component';
 import { ActionSheetComponent } from '../../../../components/ui/action-sheet/action-sheet.component';
@@ -157,6 +163,7 @@ describe('BrewDetailComponent', () => {
       set: {
         imports: [
           TranslatePipe,
+          BrewSourceRowComponent,
           GraphButtonComponent,
           PhotoViewStubComponent,
           CardValuesComponent,
@@ -785,6 +792,125 @@ describe('BrewDetailComponent', () => {
         .querySelector('app-detail-head .heart')
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  describe('of another app', () => {
+    const XBLOOM = {
+      source: 'xbloom',
+      sourceName: 'xBloom',
+      device: 'xBloom Studio',
+      sourceUrl: 'https://example.com/brews/42',
+      schema: 1,
+    };
+
+    beforeEach(() => {
+      TestBed.inject(TranslateService).setTranslation('de', de);
+      TestBed.inject(TranslateService).use('de');
+    });
+
+    async function showFrom(imported: unknown, brew = fullBrew()) {
+      brew.customInformation = {
+        imported,
+      } as unknown as Brew['customInformation'];
+      await show(brew);
+    }
+
+    function row(): HTMLElement | null {
+      return root().querySelector('app-brew-source-row');
+    }
+
+    /** The lines of the row, as they are shown. */
+    function lines(): string[] {
+      return [...row().querySelectorAll('.line')].map((line) =>
+        line.textContent.trim(),
+      );
+    }
+
+    it('ends the equipment with the app, its device and where a tap leads', async () => {
+      await showFrom(XBLOOM);
+
+      const group = row().closest('app-detail-group');
+      expect(group.getAttribute('data-group')).toBe('equipment');
+      expect(group.querySelector('.bq-section-body').lastElementChild).toBe(
+        row(),
+      );
+      expect(lines()).toEqual([
+        'Von xBloom',
+        'xBloom Studio',
+        'öffnet example.com',
+      ]);
+
+      const key = row().querySelector('button');
+      expect(key.getAttribute('aria-label')).toBe(
+        'Von xBloom, xBloom Studio, öffnet example.com im Browser',
+      );
+      const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
+      expect(helper.openExternalWebpage.calls.count()).toBe(0);
+      key.click();
+      expect(helper.openExternalWebpage.calls.allArgs()).toEqual([
+        ['https://example.com/brews/42'],
+      ]);
+    });
+
+    it('is no key without a safe address, and says nothing of opening', async () => {
+      for (const sourceUrl of [
+        undefined,
+        'http://example.com/42',
+        'javascript:alert(1)',
+        42,
+      ]) {
+        await showFrom({ ...XBLOOM, sourceUrl });
+
+        expect(row().querySelector('button, a')).toBeNull();
+        expect(lines()).toEqual(['Von xBloom', 'xBloom Studio']);
+      }
+    });
+
+    it('says that the brew was added where the app sent no device', async () => {
+      await showFrom({ ...XBLOOM, device: undefined });
+
+      expect(lines()).toEqual([
+        'Von xBloom',
+        'Übernommen',
+        'öffnet example.com',
+      ]);
+      expect(row().querySelector('button').getAttribute('aria-label')).toBe(
+        'Von xBloom, übernommen, öffnet example.com im Browser',
+      );
+    });
+
+    it('shortens both names to 80 characters, at a word', async () => {
+      await showFrom({
+        ...XBLOOM,
+        sourceName: 'Brew '.repeat(100),
+        device: 'x'.repeat(512),
+        sourceUrl: undefined,
+      });
+
+      const [app, device] = lines();
+      expect(app).toBe(`Von ${'Brew '.repeat(16).trim()}…`);
+      expect(device).toBe(`${'x'.repeat(79)}…`);
+    });
+
+    it('shows it although no other equipment is shown', async () => {
+      storedSettings.set(settingsWithAll(false));
+      await showFrom(XBLOOM);
+
+      expect(headings()).toContain(de.BREW_DETAIL_GROUP_EQUIPMENT);
+      expect(lines()[0]).toBe('Von xBloom');
+    });
+
+    it('shows nothing for what a backup holds instead of a source', async () => {
+      for (const imported of ['xBloom', 42, null, undefined, [], {}]) {
+        await showFrom(imported);
+        expect(row()).toBeNull();
+      }
+      const brew = fullBrew();
+      brew.customInformation = null;
+      await show(brew);
+      expect(row()).toBeNull();
+      expect(headings().length).toBeGreaterThan(3);
+    });
   });
 
   it('closes once the brew is deleted', async () => {

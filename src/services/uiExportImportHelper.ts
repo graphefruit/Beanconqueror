@@ -36,6 +36,7 @@ import {
 import {
   AttachmentExportService,
   ExportFolder,
+  ExportProgress,
   FullExportResult,
   PickedFolderResult,
 } from './attachmentManifest/attachment-export.service';
@@ -454,10 +455,16 @@ export class UIExportImportHelper {
    */
   public async writeFullExport(
     _folder: ExportFolder,
+    _onProgress?: ExportProgress,
   ): Promise<FullExportResult> {
     return this.injector
       .get(AttachmentExportService)
-      .writeExport(_folder, await this.buildExportZIP());
+      .writeExport(
+        _folder,
+        await this.buildExportZIP(),
+        undefined,
+        _onProgress,
+      );
   }
 
   /** See AttachmentExportService.moveToPickedFolder(). */
@@ -906,7 +913,7 @@ export class UIExportImportHelper {
       return { kind: 'renew', backup: await this.__internalBackupToRestore() };
     }
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('PLEASE_WAIT_DO_NOT_CLOSE_APP');
       await this.databaseRenewal.renew();
     } catch (ex) {
       this.uiLog.error('The database could not be deleted', ex);
@@ -928,7 +935,7 @@ export class UIExportImportHelper {
 
   /** What the start restores into an empty database, when there is something. */
   private async __internalBackupToRestore(): Promise<StartBackup | undefined> {
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('FULL_IMPORT_READING');
     try {
       const { fileData } = await this.__getBiggerFileBackupOrAutomatic();
       if (!fileData) {
@@ -1075,7 +1082,7 @@ export class UIExportImportHelper {
     }
     let parsed: unknown;
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('FULL_IMPORT_READING');
       parsed = await this.getJSONFromZIPArrayBufferContent(
         await this.uiFileHelper.readFileAsUint8Array(uri),
       );
@@ -1312,8 +1319,9 @@ export class UIExportImportHelper {
    * is said; the start goes on with the stored data.
    */
   private async __restoreSilently(_backup: BackupEntries): Promise<void> {
+    await this.__useStartLanguage(false);
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('DATA_BACKUP.RUNNING_TITLE');
     } catch (ex) {
       this.uiLog.error('Spinner for restoring the backup not shown', ex);
     }

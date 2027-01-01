@@ -24,7 +24,7 @@
   background: var(--bq-tile);
 }
 
-@each $size, $side in (small: 40px, row: 48px, head: 76px) {
+@each $size, $side in (small: 40px, row: 48px, head: 76px, form: 76px) {
   :host([data-size='#{$size}']) {
     --side: #{$side};
   }

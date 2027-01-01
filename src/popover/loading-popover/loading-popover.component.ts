@@ -72,13 +72,17 @@ export class LoadingPopoverComponent implements OnInit {
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   public readonly showDismissAfterSpecificTimeout = input(false);
-  public readonly message = input('');
+  public readonly message = input<Sentence>('');
+  public readonly done = input<number>();
+  public readonly total = input<number>();
   /** Closing the app now can do harm: a sign says so for as long as the card is shown. */
   public readonly warns = input(false);
 
-  /** Starts with the opening message; what comes later arrives as events. */
+  /** Starts with what it opens with; what comes later arrives as events. */
   protected readonly state = linkedSignal<LoadingState>(() => ({
     message: this.message(),
+    done: this.done(),
+    total: this.total(),
   }));
   /** From 0 to 1; undefined where the app knows no number, or there is only one to do. */
   protected readonly share = computed(() => {

@@ -14,13 +14,14 @@ import type {
 import type { Undos } from '../../../stores/brews/brew-entry-held';
 import {
   addedBean,
-  choiceTold,
   chosenBean,
   chosenMethod,
   chosenMill,
   chosenSource,
   removedBean,
+  withChosen,
   withoutChoice,
+  type Choice,
 } from '../../../stores/brews/brew-entry-held-choice-rules';
 import {
   begunAnew,
@@ -80,6 +81,13 @@ export class BrewEntryEditor {
     );
   }
 
+  /** One of the choices below, by its name. */
+  public choose(choice: Choice): boolean {
+    return this.state.change((held, sources) =>
+      withChosen(held, choice, sources),
+    );
+  }
+
   /** In the place of the first bean, or of another one of several. */
   public chooseBean(uuid: string, at = 0): boolean {
     return this.state.change((held, sources) =>
@@ -123,11 +131,6 @@ export class BrewEntryEditor {
   /** Takes the last bean, method, grinder or source back. */
   public undoChoice(): boolean {
     return this.state.change(withoutChoice);
-  }
-
-  /** Somebody has seen what the last choice has changed. */
-  public choiceTold(): void {
-    this.state.change(choiceTold);
   }
 
   /** What a field could have got with the last choice. */

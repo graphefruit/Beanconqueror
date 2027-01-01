@@ -48,7 +48,6 @@ export const open: SheetOpener = async ({ above }) => {
     focus: 'title',
     ...(above && { above }),
   });
-  editor.choiceTold();
   if (role === UNDO_ROLE) {
     choice.undo();
   } else {

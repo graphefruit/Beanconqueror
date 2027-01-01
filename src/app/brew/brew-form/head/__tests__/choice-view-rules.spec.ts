@@ -85,7 +85,7 @@ describe('the row of method and grinder', () => {
 
   it('has the style, and how the machine stands', () => {
     const style = 'PREPARATION_STYLE_ESPRESSO';
-    const machine = { state: 'connecting', isBusy: true };
+    const machine = { state: 'connecting', isBusy: true, isThere: false };
     expect(
       methodRow(NICHE, { isAnyThere: true, style, machine }, t).notes,
     ).toEqual([{ text: style }, { text: 'connecting', isBusy: true }]);

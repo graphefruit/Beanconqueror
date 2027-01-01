@@ -88,7 +88,7 @@ describe('the beans of a brew in its form', () => {
   it('have another one in a place with the weights of the one before', () => {
     const draft = draftWith(BLEND);
 
-    const second = withBeanAt(draft, 1, 'peru', never);
+    const second = withBeanAt(draft, 1, 'peru', chooseIn(draft));
 
     expect(beansOf(second.values)).toEqual({
       ...beansOf(draft.values),
@@ -97,7 +97,13 @@ describe('the beans of a brew in its form', () => {
         { bean: 'peru', grind_weight: 8 },
       ],
     });
-    expect(second.change).toBeUndefined();
+    // The one that leads is the same, so nothing else goes with it.
+    expect(second.change).toEqual({
+      of: 'bean_type',
+      fields: [],
+      entered: [],
+      before: draft,
+    });
 
     const first = withBeanAt(draft, 0, 'peru', chooseIn(draft));
 
@@ -114,7 +120,9 @@ describe('the beans of a brew in its form', () => {
   it('are one with both weights where the same is chosen twice', () => {
     const draft = draftWith(BLEND);
 
-    expect(beansOf(withBeanAt(draft, 1, 'kenya', never).values)).toEqual({
+    expect(
+      beansOf(withBeanAt(draft, 1, 'kenya', chooseIn(draft)).values),
+    ).toEqual({
       bean: 'kenya',
       bean_parts: undefined,
       grind_weight: 18,

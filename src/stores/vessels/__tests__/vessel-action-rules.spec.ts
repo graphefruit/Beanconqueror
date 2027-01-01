@@ -41,10 +41,9 @@ describe('vesselMenu', () => {
     ]);
   });
 
-  it('has edit and details on the opened card', () => {
+  it('has edit on the opened card', () => {
     expect(VESSEL_CARD_BAR.map((entry) => entry.role)).toEqual([
       VESSEL_ACTION.EDIT,
-      VESSEL_ACTION.DETAIL,
     ]);
   });
 });

@@ -13,7 +13,7 @@ const EDIT: ActionEntry<MILL_ACTION> = {
 
 const DETAIL: ActionEntry<MILL_ACTION> = {
   role: MILL_ACTION.DETAIL,
-  translationKey: 'DETAIL',
+  translationKey: 'DETAIL_ALL',
   icon: 'list-outline',
 };
 
@@ -63,16 +63,16 @@ const UNARCHIVE: ActionEntry<MILL_ACTION> = {
   icon: 'arrow-undo-outline',
 };
 /**
- * The buttons of an opened grinder card before its "…": edit and the main
- * action, details, or restoring for an archived grinder – but not
- * for one that was `merged`, which comes back by splitting only. Deleting
- * never has a fixed place.
+ * The keys of an opened grinder card before its "…", below the row to all
+ * details: edit, and restoring for an archived grinder – but not for one
+ * that was `merged`, which comes back by splitting only. Deleting never has
+ * a fixed place.
  */
 export function millCardBar(
   mill: Pick<DeepReadonly<IMill>, 'finished'>,
   merged: boolean,
 ): ActionEntry<MILL_ACTION>[] {
-  return [EDIT, isArchived(mill) && !merged ? UNARCHIVE : DETAIL];
+  return isArchived(mill) && !merged ? [EDIT, UNARCHIVE] : [EDIT];
 }
 
 const DELETE: ActionEntry<MILL_ACTION> = {

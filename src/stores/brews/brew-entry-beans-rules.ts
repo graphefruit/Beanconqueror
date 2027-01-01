@@ -37,7 +37,7 @@ export function withAnotherBean(
   return withBeans(draft, eachOnce(parts));
 }
 
-/** Another bean in the place of one, with the weights of that: only the first one is a choice. */
+/** Another bean in the place of one, with the weights of that. */
 export function withBeanAt(
   draft: BrewDraft,
   at: number,
@@ -48,10 +48,7 @@ export function withBeanAt(
     return choose({ bean });
   }
   const parts = withPartBean(beanPartsOfBrew(draft.values), at, bean);
-  const beans = eachOnce(parts);
-  return beans.bean === draft.values.bean
-    ? withBeans(draft, beans)
-    : choose(beans);
+  return choose(eachOnce(parts));
 }
 
 /**

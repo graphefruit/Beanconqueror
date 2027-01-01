@@ -23,7 +23,7 @@ import { CardValue, CardValuesComponent } from '../card-values.component';
 })
 class HostComponent {
   public readonly width = signal(326);
-  public readonly labels = signal<'below' | 'before'>('below');
+  public readonly labels = signal<'below' | 'before' | 'brief'>('below');
   public readonly places = signal<2 | 3 | undefined>(3);
   public readonly cards = signal<readonly (readonly CardValue[])[]>([]);
 }
@@ -126,12 +126,13 @@ describe('the fixed places of a card', () => {
     async function showBefore(
       width: number,
       cards: readonly (readonly CardValue[])[],
+      labels: 'before' | 'brief' = 'before',
     ): Promise<HTMLElement> {
       refreshTextScale(document);
       const fixture = TestBed.createComponent(HostComponent);
       fixture.componentInstance.width.set(width);
       fixture.componentInstance.places.set(2);
-      fixture.componentInstance.labels.set('before');
+      fixture.componentInstance.labels.set(labels);
       fixture.componentInstance.cards.set(cards);
       document.body.append(fixture.nativeElement as HTMLElement);
       await fixture.whenStable();
@@ -159,6 +160,47 @@ describe('the fixed places of a card', () => {
       expect(at(host, 'Letzter Mahlgrad', 'dd').right).toBeLessThanOrEqual(
         host.firstElementChild.getBoundingClientRect().right,
       );
+      host.remove();
+    });
+
+    it('keeps 10,000 brews and more in the line of their label', async () => {
+      for (const [brews, size] of [
+        ['999', '20px'],
+        ['1.312', '18px'],
+        ['10.639', '16px'],
+      ]) {
+        const host = await showBefore(254, [
+          [number('Brühungen', brews), grind('14,5')],
+        ]);
+        // The digits of the app are wider than those of a test: smaller by steps.
+        expect(
+          getComputedStyle(host.querySelector('[data-key=Brühungen] dd'))
+            .fontSize,
+        ).toBe(size);
+        expect(at(host, 'Brühungen', 'dd').top)
+          .withContext(brews)
+          .toBeLessThan(at(host, 'Brühungen', 'dt').bottom);
+        expect(at(host, 'Brühungen', 'dd').right)
+          .withContext(brews)
+          .toBeLessThanOrEqual(at(host, 'Letzter Mahlgrad', 'dt').left);
+        host.remove();
+      }
+    });
+
+    it('keeps brief labels side by side on a narrow card', async () => {
+      const water = ['GH', 'KH'].map((key) => ({
+        ...number(key, '8,5'),
+        figure: { number: '8,5', unit: '°dH' },
+      }));
+      const host = await showBefore(211, [water], 'brief');
+      const [hardness, alkalinity] = [
+        at(host, 'GH', 'dd'),
+        at(host, 'KH', 'dd'),
+      ];
+
+      expect(alkalinity.top).toBe(hardness.top);
+      expect(alkalinity.left).toBeGreaterThan(hardness.right);
+      expect(at(host, 'GH', 'dt').bottom).toBeGreaterThan(hardness.top);
       host.remove();
     });
 

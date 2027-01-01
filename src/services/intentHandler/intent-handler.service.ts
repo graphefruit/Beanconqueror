@@ -16,8 +16,6 @@ import IntentHandlerTracking from '../../data/tracking/intentHandlerTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_CODE_ACTION } from '../../enums/beans/beanCodeAction';
 import type { IHandoffEnvelope } from '../../interfaces/brew/IHandoff';
-import type { AppText } from '../../interfaces/i18n/appText';
-import { sentenceOf } from '../../interfaces/i18n/sentence';
 import { ServerBean } from '../../models/bean/serverBean';
 import {
   classifyCode,
@@ -32,7 +30,7 @@ import {
   HandoffTooMuchError,
   waitsForChoice,
 } from '../../stores/brews/brew-handoff-rules';
-import { numberText } from '../../stores/core/number-text';
+import { countsSentence } from '../../stores/core/counts-sentence';
 import { pluralKey } from '../../stores/core/plural-key';
 import {
   BrewImportService,
@@ -328,7 +326,7 @@ export class IntentHandlerService {
       this.uiBrewHelper.canImportBrewIfNotShowMessage();
       return undefined;
     }
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('WAIT.BREW');
     const take = ({ envelopes: brews, choices }: DefaultTakeover) =>
       this.brewImportService.take(brews, choices, beforeBrew);
     let taken = await take(chosen);
@@ -427,19 +425,13 @@ export class IntentHandlerService {
 
   /** Names the brew that is on its way, the one after the `done` ones. */
   private showBatchProgress(done: number, total: number): void {
-    const text: AppText = (key, params) =>
-      this.translate.instant(key, params) as string;
-    const figure = (count: number) => ({
-      number: numberText(count, this.translate.getCurrentLang() ?? 'en', {
-        max: 0,
-      }),
-      unit: '',
-    });
     this.uiAlert.setLoadingProgress(
-      sentenceOf(text, 'BREW_IMPORT_BATCH_PROGRESS', {
-        current: figure(done + 1),
-        total: figure(total),
-      }),
+      countsSentence(
+        (key, params) => this.translate.instant(key, params) as string,
+        this.translate.getCurrentLang() ?? 'en',
+        'BREW_IMPORT_BATCH_PROGRESS',
+        { current: done + 1, total },
+      ),
       done,
       total,
     );
@@ -454,7 +446,7 @@ export class IntentHandlerService {
   }
   public async addBeanFromServer(qrCodeId: string | null): Promise<void> {
     this.uiLog.log('Load bean information from server: ' + qrCodeId);
-    await this.uiAlert.showLoadingSpinner();
+    await this.uiAlert.showLoadingSpinner('WAIT.BEAN');
     const loaded = await this.loadRoasterBean(qrCodeId);
     if (loaded.ok === false) {
       await this.showRoasterBeanError(loaded.reason);
@@ -515,7 +507,7 @@ export class IntentHandlerService {
     );
 
     try {
-      await this.uiAlert.showLoadingSpinner();
+      await this.uiAlert.showLoadingSpinner('WAIT.BEAN');
       this.uiAnalytics.trackEvent(
         IntentHandlerTracking.TITLE,
         IntentHandlerTracking.ACTIONS.ADD_USER_SHARED_BEAN,

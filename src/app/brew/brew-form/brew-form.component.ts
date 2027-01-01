@@ -16,6 +16,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IonContent, IonHeader, IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { swapHorizontalOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -151,10 +153,15 @@ export class BrewFormComponent {
     step: this.settings().brew_rating_steps,
   }));
   protected readonly undo = computed<NoteAction<'undo'>[]>(() => [
-    { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
+    {
+      press: 'undo',
+      text: this.text('TOAST_UNDO_BUTTON'),
+      said: `${this.text('TOAST_UNDO_BUTTON')}: ${this.view.changed()?.title ?? ''}`,
+    },
   ]);
 
   public constructor() {
+    addIcons({ swapHorizontalOutline });
     this.placeNextCard();
     // In its other place the foot is drawn anew. Runs before that, while its key has the focus.
     effect(() => {

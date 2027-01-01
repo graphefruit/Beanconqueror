@@ -87,8 +87,13 @@ export class ActiveChipsComponent {
   /** "Reset filters" already beside one chip, e.g. the reference curves. */
   public readonly resetWithOne = input(false, { transform: booleanAttribute });
 
+  /** The page has a button for that of its own, as below where nothing is found. */
+  public readonly resetElsewhere = input(false);
+
   protected readonly resettable = computed(
-    () => this.chips().length >= (this.resetWithOne() ? 1 : 2),
+    () =>
+      !this.resetElsewhere() &&
+      this.chips().length >= (this.resetWithOne() ? 1 : 2),
   );
   /** The line runs on past its end. */
   protected readonly more = signal(false);

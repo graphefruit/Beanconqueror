@@ -20,15 +20,15 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
   page,
 }) => {
   await startWithWaters(page);
-  await waterBarAction(page, WATERS.tap, 'Details');
+  await waterBarAction(page, WATERS.tap, 'All details');
 
   await expect(
     waterDetailPage(page).getByRole('heading', { level: 2, name: WATERS.tap }),
   ).toBeVisible();
-  // "150 ppm" is in the opened card of the list in the stack, too.
+  // They are on the card of the list in the stack, too.
   for (const value of ['8.5 °dH', '5 °dH']) {
     await expect(
-      page.getByText(value, { exact: true }).filter({ visible: true }),
+      waterDetailPage(page).getByText(value, { exact: true }),
     ).toBeVisible();
   }
   // In the unit of the water.
@@ -56,7 +56,7 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
   page,
 }) => {
   await startWithWaters(page);
-  await waterBarAction(page, WATERS.bottled, 'Details');
+  await waterBarAction(page, WATERS.bottled, 'All details');
 
   await page
     .getByRole('button', { name: /^Brews with this water, 3 brews/ })
@@ -73,7 +73,7 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
     .click();
   expect(await sheetEntryNames(page)).toEqual([
     'Edit',
-    'Show brews, 3',
+    'Brews, 3',
     'Duplicate',
     'Archive',
     'Delete',
@@ -82,7 +82,7 @@ test('"Brews with this water" lists its brews, and the sheet has no details', as
 
 test('archiving from the page goes back to the list', async ({ page }) => {
   await startWithWaters(page);
-  await waterBarAction(page, WATERS.spring, 'Details');
+  await waterBarAction(page, WATERS.spring, 'All details');
   await expect(
     waterDetailPage(page).getByRole('heading', {
       level: 2,
@@ -108,7 +108,7 @@ test('the first photo is shown above the name', async ({ page, baseURL }) => {
     `${baseURL}/assets/img/water-presets/empirical-water-spring.png`,
   ];
   await startWithWaters(page, data);
-  await waterBarAction(page, WATERS.tap, 'Details');
+  await waterBarAction(page, WATERS.tap, 'All details');
 
   await expect(
     page.getByRole('button', {

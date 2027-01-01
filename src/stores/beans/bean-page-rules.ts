@@ -42,6 +42,7 @@ const TEMPLATE_FIELDS = [
   'cupping_points',
   'roast_range',
   'qr_code',
+  'shared',
 ] as const satisfies readonly (keyof IBean)[];
 
 /**
@@ -81,7 +82,7 @@ export function newBeanStart(template: Template | undefined): Partial<IBean> {
 
 /**
  * What buying `bean` again starts from: the bean without what belongs to the
- * old bag alone, its roast date, note and code. A frozen portion and the bag
+ * old bag alone, its roast date, note, code and that someone shared it. A frozen portion and the bag
  * it came from also leave out weight and cost, which are a share of the bag.
  */
 export function rebuyTemplate(bean: Template): Template {
@@ -90,6 +91,7 @@ export function rebuyTemplate(bean: Template): Template {
     roastingDate: undefined,
     note: undefined,
     qr_code: undefined,
+    shared: undefined,
     ...(bean.frozenGroupId ? { weight: undefined, cost: undefined } : {}),
   };
 }

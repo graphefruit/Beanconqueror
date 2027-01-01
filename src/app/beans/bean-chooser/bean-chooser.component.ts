@@ -26,6 +26,7 @@ import { ActiveChipsComponent } from '../../../components/ui/active-chips/active
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { FoldSectionComponent } from '../../../components/ui/fold-section/fold-section.component';
 import { revealCard } from '../../../components/ui/list-row/reveal-card';
+import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
@@ -34,6 +35,7 @@ import {
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import type { Sentence } from '../../../interfaces/i18n/sentence';
 import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
 import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
 import { appText } from '../../../services/i18n/app-language';
@@ -42,7 +44,10 @@ import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { BeanChoiceFilter } from './bean-choice-filter';
 import { BeanChoiceListComponent } from './bean-choice-list.component';
+import { ADD_PRESS } from './bean-chooser-keys';
 import { BeansOnOffer, type FoldedState } from './beans-on-offer';
+import { swapKey, type Blend } from './blend';
+import { BlendBeansComponent } from './blend-beans.component';
 
 /** Runs `then` once what is shown now has been laid out and measured. */
 const twoFramesOn = (then: () => void) =>
@@ -60,12 +65,14 @@ const twoFramesOn = (then: () => void) =>
   imports: [
     ActiveChipsComponent,
     BeanChoiceListComponent,
+    BlendBeansComponent,
     EmptyStateComponent,
     FoldSectionComponent,
     IonContent,
     IonIcon,
     IonSearchbar,
     SearchbarNameDirective,
+    SentenceComponent,
     SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
@@ -92,13 +99,19 @@ export class BeanChooserComponent {
   public readonly excluded = input<readonly string[]>([]);
   public readonly showFinished = input(false);
   public readonly multiple = input(false);
+  /** A sentence below the title. */
+  public readonly lead = input<Sentence>();
+  /** The last grind size of the chosen one. */
+  public readonly last = input('');
+  /** The beans of a brew, to which each tap adds one. */
+  public readonly blend = input<Blend>();
   /** What else can be done, at the foot of the sheet. */
   public readonly keys = input<readonly SheetKey[]>([]);
 
   private readonly content = viewChild.required(IonContent);
   private readonly lists = viewChildren(BeanChoiceListComponent);
-  private readonly addKey =
-    viewChild.required<ElementRef<HTMLElement>>('addKey');
+  private readonly addKey = viewChild<ElementRef<HTMLElement>>('addKey');
+  private readonly blendBeans = viewChild(BlendBeansComponent);
 
   protected readonly picked = linkedSignal(() => this.selectedValues());
   protected readonly footKeys = computed((): readonly SheetKey[] =>
@@ -106,6 +119,20 @@ export class BeanChooserComponent {
       ? [{ press: 'take', text: this.t('CHOOSE'), isMain: true }]
       : this.keys(),
   );
+  protected readonly heading = computed(() => {
+    const blend = this.blend();
+    if (blend) {
+      const isBlend = blend.beans().length > 1;
+      return this.t(isBlend ? 'BEAN_BLEND.TITLE' : 'BEAN_BLEND.ANOTHER');
+    }
+    const choose = this.multiple() ? 'CHOOSE_BEANS' : 'BREW_BEAN_PART_CHOOSE';
+    return this.title() || this.t(choose);
+  });
+  /** At the foot, or else as a line at the end of the list. */
+  protected readonly hasAddKey = computed(() =>
+    this.keys().some(({ press }) => press === ADD_PRESS),
+  );
+  protected readonly swapKey = swapKey;
 
   public constructor() {
     addIcons({
@@ -116,7 +143,7 @@ export class BeanChooserComponent {
     this.beans.follow(
       computed(() => ({
         chosen: this.selectedValues(),
-        excluded: this.excluded(),
+        excluded: this.blend()?.inBrew() ?? this.excluded(),
         withArchive: this.showFinished(),
       })),
     );
@@ -160,6 +187,12 @@ export class BeanChooserComponent {
   }
 
   protected take(uuid: string): void {
+    const blend = this.blend();
+    if (blend) {
+      blend.add(uuid);
+      this.blendBeans()?.focusHead();
+      return;
+    }
     if (!this.multiple()) {
       this.close({ uuids: [uuid] });
       return;
@@ -182,11 +215,23 @@ export class BeanChooserComponent {
       this.take(added.config.uuid);
     }
     if (!added || this.multiple()) {
-      this.addKey().nativeElement.focus();
+      this.focusAddKey();
     }
   }
 
+  private focusAddKey(): void {
+    const at = this.keys().findIndex(({ press }) => press === ADD_PRESS);
+    const keys = this.host.nativeElement.querySelectorAll<HTMLElement>(
+      'app-sheet-keys button',
+    );
+    (this.addKey()?.nativeElement ?? keys[at])?.focus();
+  }
+
   protected press(pressed: string): void {
+    if (pressed === ADD_PRESS) {
+      void this.add();
+      return;
+    }
     this.close(
       this.multiple()
         ? { uuids: this.picked() }
