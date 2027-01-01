@@ -5752,7 +5752,7 @@
       "REACHABLE": "reachable",
       "ON_AND_WIFI": "On and in the Wi-Fi?",
       "CHECK": "Check connection",
-      "READS_LINK": "Checks the connection",
+      "READS_LINK": "Without a command to the machine",
       "READS_VALUES": "Reads the temperature",
       "READS_PROFILES": "Reads the profiles",
       "READS_SHOT": "Reads the last shot",
