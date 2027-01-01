@@ -253,6 +253,7 @@ describe('beanCardView', () => {
         ],
         more: ['beanMix', 'cost', 'aromatics'],
       },
+      chosen: [],
       value: (key) => cell(key, values),
       facts: FACTS,
       note: '',

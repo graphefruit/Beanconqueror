@@ -69,10 +69,11 @@ img {
   display: block;
 }
 
-// Whole, as the photos of the machines are wider or taller than the tile.
+// Whole, as the photos of the machines are wider or taller than the tile, and off its edges.
 img {
-  width: 100%;
-  height: 100%;
+  width: 80%;
+  height: 84%;
+  margin: auto;
   object-fit: contain;
 }
 
@@ -82,6 +83,7 @@ img {
   --drawn: min(var(--most) * 1cqw / var(--wide), 86cqh / var(--high));
   position: relative;
   inset: auto;
+  margin: 0;
   width: var(--drawn);
   height: var(--drawn);
   max-width: none;

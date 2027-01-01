@@ -82,9 +82,9 @@ test('the list shows the beans in stock by name, compact with the age and the re
   await expect(beanCardHead(page, BEANS.overused)).toHaveAccessibleName(
     /, Remaining empty$/,
   );
-  // Without a weight the card says so.
-  await expect(beanCardHead(page, BEANS.ethiopia)).toHaveAccessibleName(
-    /, Weight not recorded$/,
+  // What was not recorded, such as a weight, is left out.
+  await expect(beanCardHead(page, BEANS.ethiopia)).not.toHaveAccessibleName(
+    /not recorded/,
   );
   // The heart can be tapped on the closed card.
   await expect(

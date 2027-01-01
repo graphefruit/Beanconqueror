@@ -232,6 +232,8 @@ export interface BeanCardViewInput {
     readonly short: readonly BeanCardKey[];
     readonly more: readonly BeanCardKey[];
   };
+  /** Every value chosen for the closed card, also those the bean lacks: they give the columns. */
+  readonly chosen: readonly BeanCardKey[];
   /** The value of a key; its texts are empty where the bean has none. */
   readonly value: (key: BeanCardKey) => BeanCardCell;
   /** "Herkunft": the whole origin as one cell. */
@@ -318,11 +320,19 @@ export function beanCardView(input: BeanCardViewInput): BeanCardView {
     inLine.has(key) ||
     key === 'weight' ||
     (ageInLine && key === 'roastingDate');
+  const apart = level !== 'detailed';
+  // Each value in the column it has on every card of the list, whatever a bean lacks.
+  const columns = input.chosen.filter(
+    (key) => !placed(key) && !input.value(key).wide,
+  );
   const cells = withOrigin(
     keys.short.filter((key) => !placed(key) && filled(key)),
     input,
-    level !== 'detailed',
-  );
+    apart,
+  ).map((cell) => {
+    const column = apart ? columns.findIndex((key) => key === cell.key) : -1;
+    return column < 0 ? cell : { ...cell, column };
+  });
   const notes = noteCells(input.note, t('NOTES'), level === 'detailed');
   const further = withOrigin(
     keys.more.filter((key) => key !== 'rating' && filled(key)),

@@ -61,11 +61,12 @@ export class CardRatingComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
   styles: `
-    /* 4 more beside the rating, so the heart never reads as part of it. */
+    /* 4 more beside the rating, so the heart never reads as part of it, and 8 off the
+       arrow. */
     :host {
       display: inline-grid;
       place-items: center;
-      margin-inline-start: var(--bq-space-1);
+      margin-inline: var(--bq-space-1) var(--bq-space-2);
     }
 
     /* 18 as the trophy, in the colour of the toggle. */

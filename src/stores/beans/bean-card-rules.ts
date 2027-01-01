@@ -597,8 +597,8 @@ export function beanLevelKeys(
     level,
     (key) => bagCardValue(bean, portions, key) !== undefined,
     {
-      // The card says that the weight of the bag or its roast date was not recorded;
-      // any other value the bean lacks is left out.
+      // The weight of the bag and its roast date keep their place among the values of the
+      // view, so none of the next view moves up for them.
       held: (key) =>
         key === 'weight' ||
         (key === 'roastingDate' &&
@@ -610,17 +610,20 @@ export function beanLevelKeys(
   );
 }
 
-/**
- * The names (label keys) of the values a bean card shows closed in `level`
- * when the bean has them all.
- */
+/** The values a bean card shows closed in `level` when the bean has them all. */
+export function beanLevelChosen(
+  settings: BeanCardSettings,
+  level: CardLevel,
+): BeanCardKey[] {
+  return cardLevelKeys(beanCardSource(settings), level, () => true).short;
+}
+
+/** The names (label keys) of those values. */
 export function beanLevelLabels(
   settings: BeanCardSettings,
   level: CardLevel,
 ): string[] {
-  return cardLevelKeys(beanCardSource(settings), level, () => true).short.map(
-    beanCardLabel,
-  );
+  return beanLevelChosen(settings, level).map(beanCardLabel);
 }
 
 /** A portion of a frozen bag as its row shows it. */

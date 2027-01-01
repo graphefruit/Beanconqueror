@@ -39,6 +39,7 @@ import {
   bagDay,
   bagFrozenDate,
   BeanCardValue,
+  beanLevelChosen,
   beanLevelKeys,
   beanLine,
   beanOrigin,
@@ -165,7 +166,7 @@ const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
       @if (view().rating; as rating) {
         <app-card-rating bqRating [rating]="rating" />
       }
-      @if (withActions()) {
+      @if (heartTaps()) {
         <app-card-heart
           bqMarks
           [on]="!!bean().favourite"
@@ -362,7 +363,14 @@ export class BeanCardComponent {
   );
   /** Opened, the bar; a bag of portions acts through each portion. */
   protected readonly actionsShown = computed(
-    () => this.expanded() && this.withActions() && this.portions().length <= 1,
+    () => this.expanded() && this.heartTaps(),
+  );
+  /**
+   * The heart can be tapped; that of a bag would be the one of its first portion alone,
+   * which another order of the list changes.
+   */
+  protected readonly heartTaps = computed(
+    () => this.withActions() && this.portions().length <= 1,
   );
   protected readonly bar = computed((): CardAction[] =>
     beanBar(this.bean(), this.settings().freeze_coffee_beans === true).map(
@@ -387,6 +395,7 @@ export class BeanCardComponent {
       level: this.level(),
       expanded: this.expanded(),
       keys: this.keys(),
+      chosen: beanLevelChosen(this.cardSettings(), this.level()),
       value: (key) => this.cell(bean, key, this.portions()),
       facts: this.facts(),
       origin: () => this.originCell(bean),
@@ -395,11 +404,12 @@ export class BeanCardComponent {
     });
   });
 
-  /** The rest of the bag below the head, where the view shows it. */
+  /** The rest of the bag below the head, where the view shows it and its weight is known. */
   protected readonly rest = computed(() => {
     const portions = this.portionsOfBag();
     const frozen = this.frozen();
-    if (!this.view().rest && !portions && !frozen) {
+    const known = this.remaining().level !== undefined;
+    if (!portions && !(known && (this.view().rest || frozen))) {
       return undefined;
     }
     return beanRestLine({
@@ -455,11 +465,8 @@ export class BeanCardComponent {
     this.stateInHead() ? '' : this.archived(),
   );
 
-  /** "26 Tage alt", or "ohne Röstdatum"; none with an age that cannot be. */
+  /** "26 Tage alt"; none without a roast date or with an age that cannot be. */
   private readonly ageInLine = computed(() => {
-    if (!this.bean().roastingDate) {
-      return this.t('BEAN_CARD_NO_ROAST_DATE');
-    }
     const days = this.ageDays();
     if (days === undefined) {
       return undefined;
@@ -763,6 +770,12 @@ export class BeanCardComponent {
             : { grams: this.remaining().grams, weight: bean.weight };
         return rest
           ? restText(rest.grams, rest.weight, language, this.t)
+          : undefined;
+      }
+      case 'roast_range': {
+        const degree = bagCardValue(bean, bag, key);
+        return degree && 'text' in degree
+          ? asShown(numberText(Number(degree.text), language, { max: 1 }))
           : undefined;
       }
       default: {

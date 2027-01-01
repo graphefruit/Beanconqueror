@@ -2,11 +2,12 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { CardValuesComponent } from '../../card-values/card-values.component';
 import { DetailGroupComponent } from '../detail-group.component';
 import { DetailHeadComponent } from '../detail-head.component';
 
 @Component({
-  imports: [DetailGroupComponent, DetailHeadComponent],
+  imports: [CardValuesComponent, DetailGroupComponent, DetailHeadComponent],
   encapsulation: ViewEncapsulation.None,
   styleUrls: [
     '../../../../theme/bq-tokens.scss',
@@ -14,10 +15,22 @@ import { DetailHeadComponent } from '../detail-head.component';
   ],
   template: `<app-detail-head name="Kiambu AA" />
     <app-detail-group heading="Recipe" icon="star"
-      ><p>18 g</p></app-detail-group
-    >`,
+      ><p>18 g</p>
+      <app-card-values [values]="values"
+    /></app-detail-group>
+    <app-card-values class="on-card" [values]="values" />`,
 })
-class HostComponent {}
+class HostComponent {
+  protected readonly values = [
+    { key: 'country', label: 'Country', shown: 'Kenya' },
+    {
+      key: 'dose',
+      label: 'Dose',
+      shown: '18 g',
+      figure: { number: '18', unit: 'g' },
+    },
+  ];
+}
 
 describe('DetailGroupComponent with the tokens of the app', () => {
   async function draw(): Promise<HTMLElement> {
@@ -41,6 +54,31 @@ describe('DetailGroupComponent with the tokens of the app', () => {
       parseFloat(value.fontSize),
     );
     expect(heading.fontWeight).toBe('700');
+  });
+
+  it('sets its values stronger than their labels and larger than those of a card', async () => {
+    const page = await draw();
+    const look = (place: string, part: string) => {
+      const style = getComputedStyle(page.querySelector(`${place} ${part}`));
+      return `${style.fontSize}/${style.fontWeight}`;
+    };
+    const looks = (place: string) =>
+      ['dt', '[data-key=country] dd', 'dd.figure', '.unit'].map((part) =>
+        look(place, part),
+      );
+
+    expect(looks('app-detail-group')).toEqual([
+      '13px/400',
+      '16px/600',
+      '19px/600',
+      '13px/500',
+    ]);
+    expect(looks('.on-card')).toEqual([
+      '13px/400',
+      '16px/400',
+      '17px/600',
+      '14px/400',
+    ]);
   });
 
   it('stands off the card above it, its words off its edge', async () => {

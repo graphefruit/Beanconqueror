@@ -79,6 +79,17 @@ p {
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  .word {
+    hyphens: auto;
+    hyphenate-limit-chars: 6 3 3;
+  }
+
+  // The sign of a state goes down with its word.
+  .signed {
+    display: inline-block;
+    max-width: 100%;
+  }
 }
 
 :host(.typing) h2 {

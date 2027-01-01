@@ -72,6 +72,30 @@ describe('ListRowComponent with its picture at the edge', () => {
     expect(box('.title').left).toBe(card.left + 94);
   });
 
+  it('leaves the name the room up to the arrow, which stands 6 off the edge, in lines of 1.3', () => {
+    const [card, name] = [box('app-list-row'), box('.text')];
+
+    expect(box('.chevron').right).toBe(card.right - 6);
+    expect(name.right).toBe(box('.chevron').left);
+    expect(name.width).toBe(238);
+    expect(getComputedStyle(find('.title')).lineHeight).toBe('20.8px');
+  });
+
+  it('sets what an open card adds apart by a line from edge to edge, right below the picture', async () => {
+    expect(find('.rule')).toBeNull();
+
+    host.open.set(true);
+    await draw();
+    const [card, line] = [box('app-list-row'), box('.rule')];
+
+    expect([line.left, line.right, line.height]).toEqual([
+      card.left,
+      card.right,
+      1,
+    ]);
+    expect(line.top).toBe(box('app-thumb').bottom);
+  });
+
   it('is 60 wide on a phone of 320 and 56 in the compact view', async () => {
     host.width.set(320);
     await draw();

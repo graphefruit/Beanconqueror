@@ -154,6 +154,20 @@ describe('detail building blocks', () => {
     expect(head.classList).not.toContain('bare');
   });
 
+  it('breaks a long word of a head without a picture with a hyphen, and keeps a state with its sign together', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.name.set('Rohrzuckerkaffeespezialitätenmischung');
+    await fixture.whenStable();
+    const head = host.querySelector('app-detail-head');
+
+    expect(head.classList).toContain('bare');
+    expect(getComputedStyle(head.querySelector('.word')).hyphens).toBe('auto');
+    const [plain, signed] = [...head.querySelectorAll('.part')];
+    expect(getComputedStyle(plain).display).toBe('inline');
+    expect(getComputedStyle(signed).display).toBe('inline-block');
+  });
+
   it('lies on the dark ground with its rating below the lines, read after them, and the sign of a state', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();

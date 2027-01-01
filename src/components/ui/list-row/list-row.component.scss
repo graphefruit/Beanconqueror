@@ -29,7 +29,9 @@
 
 :host(.open) {
   background: var(--bq-surface-card-open);
-  box-shadow: var(--bq-shadow-card-open);
+  box-shadow:
+    var(--bq-shadow-card-open),
+    inset 0 0 0 1px var(--bq-card-edge);
 }
 
 // The head: the button, and on a brew or bean card the marks beside it.
@@ -287,8 +289,7 @@
 
   > :not(.edge) {
     grid-column: 2;
-    margin-inline: calc(var(--bq-space-2) + var(--bq-space-1) / 2)
-      var(--bq-card-pad);
+    margin-inline: calc(var(--bq-space-2) + var(--bq-space-1) / 2);
   }
 
   > .top {
@@ -298,21 +299,34 @@
 
   .head {
     align-items: flex-start;
+    gap: 0;
   }
 
   .text {
     gap: calc(var(--bq-space-1) / 2);
   }
 
+  .title {
+    line-height: var(--bq-leading-subhead);
+  }
+
+  // Its symbol has room of its own at both sides, so it stands right after the words.
   .chevron {
     --chevron-size: min(1.25rem, var(--bq-space-8));
     align-self: flex-start;
+    margin-inline-end: calc(-1 * var(--bq-space-1));
     padding-inline: 0;
   }
 
   > .below,
   > .values {
     margin-block: calc(var(--bq-stack) - var(--bq-card-pad)) var(--bq-card-pad);
+  }
+
+  // What opens is set apart from edge to edge, so the picture does not end in the card.
+  > .rule {
+    grid-column: 1 / -1;
+    margin: 0;
   }
 
   > .extra,
@@ -409,6 +423,11 @@
     // "GH 150 · KH 125 ppm" becomes "GH 150 ppm" over "KH 125 ppm".
     .piece {
       display: block;
+    }
+
+    // The word of a state stays beside its sign.
+    .signed .piece {
+      display: inline;
     }
 
     .piece[data-unit]::after {
@@ -555,6 +574,10 @@
   height: 1px;
   margin-block: calc(var(--bq-space-1) / 2);
   background: var(--bq-card-line);
+
+  &:has(+ .values:empty) {
+    display: none;
+  }
 }
 
 // A second one between the values and what an open card adds, also 10 from

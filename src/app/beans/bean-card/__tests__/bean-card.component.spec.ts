@@ -66,7 +66,6 @@ describe('BeanCardComponent', () => {
       .map((part) => (part.querySelector('.long') ?? part).textContent)
       .join(' · ');
   }
-  /** How full each segment of the rest is drawn. */
   /** How full the bar of the rest is; undefined without one. */
   function share(): number | undefined {
     const bar = element().querySelector<HTMLElement>(
@@ -230,13 +229,51 @@ describe('BeanCardComponent', () => {
     ).not.toBeNull();
   });
 
+  it('has only the mark on a bag of several portions, whose heart would be that of one of them', async () => {
+    const bag = ['P1', 'P2'].map((uuid) =>
+      stored({ favourite: true, config: { ...stored().config, uuid } }),
+    );
+    await show(bag[0], { portions: bag });
+
+    expect(element().querySelector('button.heart')).toBeNull();
+    expect(
+      element().querySelector('.marks app-card-favourite-mark'),
+    ).not.toBeNull();
+  });
+
+  it('keeps the columns of the values where a bean has no roast date', async () => {
+    const column = () =>
+      getComputedStyle(
+        element().querySelector('.values [data-key=bean_roasting_type]'),
+      ).gridColumnStart;
+    await show(stored());
+    expect(column()).toBe('2');
+
+    await show(stored({ roastingDate: '' }));
+    expect(element().querySelector('[data-key=roastingDate]')).toBeNull();
+    expect(column()).toBe('2');
+  });
+
+  it('writes the degree of roast in the language of the app', async () => {
+    settings.update((each) => ({
+      ...each,
+      bean_visible_list_view_parameters: {
+        ...each.bean_visible_list_view_parameters,
+        roast_range: true,
+      },
+    }));
+    await show(stored({ roast_range: 3.5 }), { level: 'detailed' });
+
+    expect(cells()).toContain(`${de.BEAN_DATA_ROAST_NAME}: 3,5`);
+  });
+
   it('says no favourite for a bean that is none', async () => {
     await show(stored({ favourite: false }));
     expect(element().querySelector('app-card-favourite-mark')).toBeNull();
     expect(said()).not.toContain('Favorit');
   });
 
-  it('marks a nearly empty bag red, calls an empty one empty and one without a weight not recorded', async () => {
+  it('marks a nearly empty bag red, calls an empty one empty and says nothing of a weight not recorded', async () => {
     await show(stored({ weight: 80 }));
     expect(share()).toBe(0.1);
     expect(element().querySelector('app-bean-rest.low')).not.toBeNull();
@@ -248,8 +285,8 @@ describe('BeanCardComponent', () => {
 
     await show(stored({ weight: 0 }));
     expect(share()).toBeUndefined();
-    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst');
-    expect(said()).toMatch(/, Gewicht nicht erfasst$/);
+    expect(element().querySelector('app-bean-rest')).toBeNull();
+    expect(said()).not.toContain('Gewicht');
   });
 
   it('shows only the roast category and blend of a stored bean without other values', async () => {
@@ -266,7 +303,7 @@ describe('BeanCardComponent', () => {
 
     expect(sub()).toBe('');
     expect(element().querySelector('app-card-rating')).toBeNull();
-    expect(text('app-bean-rest')).toBe('Gewicht nicht erfasst');
+    expect(element().querySelector('app-bean-rest')).toBeNull();
     expect(cells()).toEqual([
       `${de.BEAN_DATA_ROASTING_TYPE}: Filter`,
       'Bohnenmischung: Single Origin',
@@ -397,12 +434,13 @@ describe('BeanCardComponent', () => {
       );
     });
 
-    it('says a bean has no roast date, and an empty bag only that it is empty', async () => {
+    it('says nothing of a roast date not recorded, and of an empty bag only that it is empty', async () => {
       await show(stored({ roastingDate: '', weight: 72 }), {
         level: 'compact',
       });
 
-      expect(sub()).toBe('ohne Röstdatum');
+      expect(sub()).toBe('');
+      expect(said()).not.toContain('Röstdatum');
       expect(text('app-bean-rest')).toBe('leer');
     });
 

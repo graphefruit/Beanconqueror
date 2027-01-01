@@ -11,11 +11,14 @@
   gap: var(--bq-values-gap, calc(var(--bq-space-2) + var(--bq-space-1) / 2))
     var(--bq-space-3);
   margin: 0;
+  // The section of a detail sets its values stronger and larger (app-detail-group).
+  font-weight: var(--bq-values-weight, 400);
 }
 
 .bq-card-value {
   display: flex;
   flex-direction: column;
+  grid-column: var(--in-two, auto);
   min-width: 0;
 }
 
@@ -63,6 +66,10 @@
 @container (width >= 520px) {
   .bq-card-values {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bq-card-value {
+    grid-column: var(--in-three, auto);
   }
 
   :host(:not(.list)) .bq-card-value {
@@ -149,6 +156,7 @@
 // No colon; a label breaks between words only, never inside one.
 .bq-card-value-label {
   font-size: var(--bq-type-label);
+  font-weight: 400;
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
   hyphens: manual;
@@ -159,7 +167,6 @@
 .bq-card-value-text {
   margin: 0;
   font-size: var(--bq-type-body);
-  font-weight: 400;
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-primary);
   overflow-wrap: break-word;
@@ -168,7 +175,7 @@
 // A number, its unit set smaller.
 .bq-card-value-text.figure {
   font-family: var(--bq-font-family-digits);
-  font-size: var(--bq-type-value);
+  font-size: var(--bq-values-figure, var(--bq-type-value));
   font-weight: 600;
   line-height: var(--bq-leading-subhead);
   font-variant-numeric: tabular-nums;
@@ -176,8 +183,8 @@
 
 .unit {
   font-family: var(--bq-font-family-brand);
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
+  font-size: var(--bq-values-unit, var(--bq-type-caption));
+  font-weight: var(--bq-values-unit-weight, 400);
   color: var(--bq-text-secondary);
 }
 

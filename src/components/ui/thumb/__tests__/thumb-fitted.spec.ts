@@ -200,12 +200,17 @@ describe('ThumbComponent in a size of its own', () => {
     expect(side('ion-icon')).toEqual([44, 44]);
   });
 
-  it('shows a picture that is no drawing whole, as before', async () => {
+  it('shows a picture that is no drawing whole, off the edges of the tile and in its middle', async () => {
     host.image.set('/assets/img/water-presets/empirical-water-spring.png');
+    host.size.set('edge');
     await render();
 
-    const { width, height, objectFit } = getComputedStyle(find('img'));
-    expect([width, height, objectFit]).toEqual(['48px', '48px', 'contain']);
+    const [picture, tile] = [box('img'), box('app-thumb')];
+    expect(picture.width).toBeCloseTo(0.8 * 84, 1);
+    expect(picture.height).toBeCloseTo(0.84 * 84, 1);
+    expect(picture.left - tile.left).toBeCloseTo(tile.right - picture.right, 1);
+    expect(picture.top - tile.top).toBeCloseTo(tile.bottom - picture.bottom, 1);
+    expect(getComputedStyle(find('img')).objectFit).toBe('contain');
   });
 
   it('is coloured by the degree of roast, half degrees as the darker one', async () => {

@@ -17,9 +17,14 @@ let nextId = 0;
   imports: [IonIcon],
   host: { '[class.bq-large]': 'large()' },
   styles: `
-    /* The values it holds stand 14 below each other. */
+    /* The values it holds stand 14 below each other, a text 16/600, a number 19/600 and
+       its unit 13/500, so none reads as its label. */
     :host {
       --bq-values-gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+      --bq-values-weight: 600;
+      --bq-values-figure: 1.1875rem;
+      --bq-values-unit: var(--bq-type-label);
+      --bq-values-unit-weight: 500;
 
       display: block;
     }

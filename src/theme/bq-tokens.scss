@@ -153,8 +153,7 @@ $bq-on-action-primary: #ffffff;
   // keeps a list of shadows valid.
   --bq-shadow-card: 0 1px 2px rgba(33, 25, 20, 0.08);
   --bq-card-edge: transparent;
-  // A brew or bean card: an edge in dark mode only, where its surface
-  // alone is too close to the page.
+  // The same edge where a sheet keeps it (.bq-sheet takes the other one away).
   --bq-list-card-edge: transparent;
   // The one line between the head and the values of a brew or bean card.
   --bq-card-line: rgba(33, 25, 20, 0.16);
@@ -662,8 +661,7 @@ brew-timer,
   --bq-border-field: #{mode.$field-edge-dark};
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-shadow-card: 0 0 transparent;
-  // Dark cards are a lighter surface without an outline.
-  --bq-card-edge: transparent;
+  --bq-card-edge: var(--bq-border-card);
   --bq-list-card-edge: var(--bq-border-card);
   --bq-card-line: rgba(234, 217, 196, 0.18);
   --bq-surface-card-open: #33291f;

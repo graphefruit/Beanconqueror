@@ -144,7 +144,7 @@ export interface SublineGroup {
               ><span class="parts">
                 @for (part of parts(); track $index) {
                   <!-- prettier-ignore -->
-                  <span class="part" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
+                  <span class="part" [class.signed]="!!part.sign" [class.yields]="!!part.yields">@if (part.sign) {<app-card-sign [kind]="part.sign" [word]="false" />}@if (part.short) {<span class="long">{{ part.pieces[0] }}</span><span class="shorter">{{ part.short }}</span>} @else {@for (piece of part.pieces; track $index; let last = $last) {<span class="piece" [attr.data-unit]="last || !part.unit ? null : part.unit">{{ piece }}</span>@if (!last) {<span class="dot">&nbsp;· </span>}}}</span>
                 }
               </span></span
             >
@@ -197,6 +197,9 @@ export interface SublineGroup {
       <ng-content select="[bqValues]" />
     </div>
     @if (expanded()) {
+      @if (leadFill() && !objectCard()) {
+        <div class="rule" aria-hidden="true"></div>
+      }
       <div class="extra"><ng-content select="[bqExtra]" /></div>
       <div class="panel" [id]="panelId()">
         <ng-content />
@@ -220,7 +223,7 @@ export class ListRowComponent {
   /**
    * The card of a brew or a bean: the title in bold, at its end what
    * `[bqMarks]` projects (trophy, heart) before the arrow, the rating
-   * (`[bqRating]`) below them, and a line between the head and the values.
+   * (`[bqRating]`) below them, and a line between the head and the values, if any.
    */
   public readonly objectCard = input(false, { transform: booleanAttribute });
   /** The line below the head of such a card; the compact view has none. */

@@ -61,7 +61,7 @@ export interface DetailHeadPart {
           <p class="lines">
             @for (part of line; track $index; let last = $last) {
               <!-- prettier-ignore -->
-              <span class="part">@if (part.sign) {<app-card-sign aria-hidden="true" [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span
+              <span class="part" [class.signed]="!!part.sign">@if (part.sign) {<app-card-sign aria-hidden="true" [kind]="part.sign" [word]="false" />}{{ part.text }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span
               >{{ last ? '' : ' ' }}
             }
           </p>
