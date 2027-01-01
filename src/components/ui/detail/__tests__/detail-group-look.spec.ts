@@ -2,17 +2,35 @@ import { Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { CardValuesComponent } from '../../card-values/card-values.component';
 import { DetailGroupComponent } from '../detail-group.component';
 import { DetailHeadComponent } from '../detail-head.component';
 
 @Component({
-  imports: [DetailGroupComponent, DetailHeadComponent],
+  imports: [CardValuesComponent, DetailGroupComponent, DetailHeadComponent],
   encapsulation: ViewEncapsulation.None,
-  styleUrl: '../../../../theme/bq-tokens.scss',
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
   template: `<app-detail-head name="Kiambu AA" />
-    <app-detail-group heading="Recipe"><p>18 g</p></app-detail-group>`,
+    <app-detail-group heading="Recipe" icon="star"
+      ><p>18 g</p>
+      <app-card-values [values]="values"
+    /></app-detail-group>
+    <app-card-values class="on-card" [values]="values" />`,
 })
-class HostComponent {}
+class HostComponent {
+  protected readonly values = [
+    { key: 'country', label: 'Country', shown: 'Kenya' },
+    {
+      key: 'dose',
+      label: 'Dose',
+      shown: '18 g',
+      figure: { number: '18', unit: 'g' },
+    },
+  ];
+}
 
 describe('DetailGroupComponent with the tokens of the app', () => {
   async function draw(): Promise<HTMLElement> {
@@ -36,40 +54,60 @@ describe('DetailGroupComponent with the tokens of the app', () => {
       parseFloat(value.fontSize),
     );
     expect(heading.fontWeight).toBe('700');
-    expect(heading.marginBottom).toBe('12px');
   });
 
-  it('stands off its edge and the card above it', async () => {
-    const card = getComputedStyle(
-      (await draw()).querySelector('app-detail-group'),
-    );
+  it('sets its values stronger than their labels and larger than those of a card', async () => {
+    const page = await draw();
+    const look = (place: string, part: string) => {
+      const style = getComputedStyle(page.querySelector(`${place} ${part}`));
+      return `${style.fontSize}/${style.fontWeight}`;
+    };
+    const looks = (place: string) =>
+      ['dt', '[data-key=country] dd', 'dd.figure', '.unit'].map((part) =>
+        look(place, part),
+      );
 
-    expect(card.marginTop).toBe('12px');
-    expect(card.paddingBlock).toBe('18px');
+    expect(looks('app-detail-group')).toEqual([
+      '13px/400',
+      '16px/600',
+      '19px/600',
+      '13px/500',
+    ]);
+    expect(looks('.on-card')).toEqual([
+      '13px/400',
+      '16px/400',
+      '17px/600',
+      '14px/400',
+    ]);
   });
 
-  it('gives its words more room at large text', async () => {
+  it('stands off the card above it, its words off its edge', async () => {
+    const page = await draw();
+    const style = (part: string) => getComputedStyle(page.querySelector(part));
+
+    expect(style('.bq-section-card').marginTop).toBe('12px');
+    expect(style('.bq-section-head').padding).toBe('18px 16px 0px');
+    expect(style('.bq-section-body').padding).toBe('12px 16px 18px');
+  });
+
+  it('leads the heading with a sign of 22 in brass, not at large text', async () => {
+    const sign = async () =>
+      getComputedStyle(
+        (await draw()).querySelector('.bq-section-head ion-icon'),
+      );
+    const { fontSize, color } = await sign();
+    expect([fontSize, color]).toEqual(['22px', 'rgb(130, 86, 52)']);
+
     document.documentElement.style.fontSize = '200%';
-    const card = getComputedStyle(
-      (await draw()).querySelector('app-detail-group'),
-    );
-
-    expect(card.paddingInline).toBe('14px');
+    expect((await sign()).display).toBe('none');
   });
 
-  for (const size of ['100%', '200%']) {
-    it(`starts its words where those of the head start, at ${size} text`, async () => {
-      document.documentElement.style.fontSize = size;
-      const page = await draw();
-      // As on a phone of 320, where the edge is narrower.
-      if (size === '100%') {
-        page.style.setProperty('--bq-section-pad', '12px');
-      }
-      const edge = (card: string) =>
-        getComputedStyle(page.querySelector(card)).paddingInline;
+  it('gives its words less edge at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    const body = getComputedStyle(
+      (await draw()).querySelector('.bq-section-body'),
+    );
 
-      expect(edge('app-detail-head')).toBe(size === '100%' ? '12px' : '14px');
-      expect(edge('app-detail-head')).toBe(edge('app-detail-group'));
-    });
-  }
+    expect(body.paddingInline).toBe('14px');
+  });
 });

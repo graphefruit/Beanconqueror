@@ -127,8 +127,7 @@ for (const theme of ['light', 'dark'] as const) {
     await startWithSkippedFirstRun(page);
     await setTheme(page, theme);
 
-    await expectFocusRing(page, page.getByRole('button', { name: 'New brew' }));
-    // Home without a brew: after the floating "New brew" its empty state leads to the setup.
+    // Home without a brew: its empty state leads to the setup.
     await expectFocusRing(
       page,
       page.getByRole('button', { name: 'Set up', exact: true }),

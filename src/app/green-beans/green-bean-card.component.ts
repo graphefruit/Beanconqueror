@@ -33,12 +33,7 @@ import { hasPhotos } from '../../stores/beans/bean-rules';
 import { AppClock } from '../../stores/core/app-clock';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
-import {
-  costValue,
-  dayText,
-  heldEmpty,
-  ratingText,
-} from '../../stores/core/value-text';
+import { costValue, dayText, ratingText } from '../../stores/core/value-text';
 import { greenBeanBar } from '../../stores/green-beans/green-bean-action-rules';
 import {
   greenBeanLine,
@@ -100,13 +95,18 @@ type GreenBeanEntry = DeepReadonly<IGreenBean>;
       (held)="more.emit()"
     >
       @if (photo(); as path) {
-        <app-thumb bqLead icon="beanconqueror-nodo-sack" [photo]="path" />
+        <app-thumb
+          bqLead
+          size="row"
+          icon="beanconqueror-nodo-sack"
+          [photo]="path"
+        />
       }
       @if (rating(); as shown) {
-        <app-card-rating bqMarks [rating]="shown" />
+        <app-card-rating bqRating [rating]="shown" />
       }
       <app-bean-rest bqBelow [rest]="rest()" />
-      <app-card-values bqValues [values]="values()" />
+      <app-card-values bqValues [places]="2" [values]="values()" />
       @if (extra().length > 0) {
         <app-card-values bqExtra [values]="extra()" />
       }
@@ -204,7 +204,7 @@ export class GreenBeanCardComponent {
     });
   });
 
-  /** Roasts and the last roast, "–" before the first. */
+  /** Roasts and the last roast; its place is free before the first. */
   protected readonly values = computed((): CardValue[] => {
     const roasts = this.roasts();
     const count = numberText(roasts.count, this.language(), { max: 0 });
@@ -216,15 +216,12 @@ export class GreenBeanCardComponent {
         shown: count,
         figure: { number: count, unit: '' },
       },
-      heldEmpty(
-        {
-          key: 'lastRoast',
-          label: this.t('GREEN_BEAN_LAST_ROASTED'),
-          shown: last?.shown ?? '',
-          spoken: last?.spoken,
-        },
-        this.t('ROASTING_SECTION.GREEN_BEAN.NO_ROASTS_YET'),
-      ),
+      {
+        key: 'lastRoast',
+        label: this.t('GREEN_BEAN_LAST_ROASTED'),
+        shown: last?.shown ?? '',
+        spoken: last?.spoken,
+      },
     ];
   });
 

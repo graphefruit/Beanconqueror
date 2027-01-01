@@ -635,7 +635,7 @@ describe('what a brew has at its machine', () => {
 
   it('is looked at in the very turn in which that answers, and says what is gone until something is chosen', () => {
     const brew = openedAt(METICULOUS, { chosenProfileId: 'gone' });
-    brew.machine.isLookedFor(METICULOUS);
+    brew.machine.searches(METICULOUS);
     expect(brew.state.plan().choice?.params).toEqual({
       chosenProfileId: 'gone',
     });

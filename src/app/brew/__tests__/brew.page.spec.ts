@@ -692,7 +692,7 @@ describe('BrewPage', () => {
     expect(shown.empty()).toEqual(
       jasmine.objectContaining({
         text: 'No brews added yet',
-        action: 'Add the first brew',
+        action: 'New brew',
       }),
     );
     await shown.emptyAction();
@@ -705,7 +705,6 @@ describe('BrewPage', () => {
         text: 'No brew matches the filters.',
         note: '1 matching brew is in the archive.',
         action: 'Reset filters',
-        main: true,
       }),
     );
   });

@@ -1,6 +1,10 @@
 import { expect, test } from './fixtures';
 import { FIRST_BREW_DATA } from './support/first-brew-data';
-import { completeFirstRun, SKIPPED_FIRST_RUN_DATA } from './support/first-run';
+import {
+  completeFirstRun,
+  homeStartButton,
+  SKIPPED_FIRST_RUN_DATA,
+} from './support/first-run';
 import { comparable, readStoredValue } from './support/stored-values';
 
 const UUID_V4 =
@@ -44,7 +48,7 @@ test('a new installation gets a stable device id and the beginner mode', async (
   }
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
 
   expect(await readStoredValue<StoredDevice>(page, 'DEVICE')).toEqual(
     firstStart,

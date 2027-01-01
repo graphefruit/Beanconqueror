@@ -208,7 +208,7 @@ test('without any method the page offers the first one and no search', async ({
   await expect(
     page.getByRole('button', { name: /^Sort and filter/ }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add the first preparation' }).click();
+  await page.getByRole('button', { name: 'Add preparation' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'New preparation' }),
   ).toBeVisible();

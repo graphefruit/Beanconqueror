@@ -42,8 +42,8 @@ const STARTED_BY_HAND: Machines = [
 
 /**
  * A machine that reports values of its own delivers them and says when its shot
- * begins; a sensor beside it stays connected and does neither. Only a Move 2
- * leaves the temperature to it.
+ * begins; a sensor beside it stays connected and does neither, also where that
+ * machine tells no temperature, or only the one of its start.
  */
 describe('A sensor beside', () => {
   let driver: BrewSessionDriver;
@@ -116,16 +116,15 @@ describe('A sensor beside', () => {
       expect(pressures()).not.toContain(BAR);
     });
 
-    it('starts the clock with its temperature', async () => {
+    it('starts nothing with its temperature, which that machine tells itself as well', async () => {
       await openIt({ thermometer });
-      thermometer.put(CELSIUS);
-      await driver.wait(3000);
-      expect(phase()).toBe('before');
-
       thermometer.put(HOT);
       await driver.wait(3000);
-      expect([phase(), commands()]).toEqual(['running', []]);
-      expect(driver.result().brew.brew_time).toBeGreaterThan(1);
+      expect([phase(), commands()]).toEqual(['before', []]);
+
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(phase()).toBe('running');
       expect(temperatures()).not.toContain(HOT);
     });
   });
@@ -183,17 +182,18 @@ describe('A sensor beside', () => {
     });
   }
 
-  it('a Meticulous delivers the temperature that it does not tell, and leaves it the flow of each second', async () => {
+  it('a Meticulous delivers no temperature, and leaves it the flow of each second', async () => {
     await brewBesideThermometer(aMeticulous());
-    expect(new Set(temperatures())).toEqual(new Set([CELSIUS]));
+    expect(temperatures()).toEqual([]);
     const seconds = driver
       .result()
       .flow.waterFlow.map(({ brew_time }) => brew_time);
     expect([...new Set(seconds)]).toEqual(['0', '1', '2', '3', '4']);
   });
 
-  it('a Move 2 delivers the temperature of the brew, of which that machine only tells the one at the start', async () => {
+  it('a Move 2 leaves the temperature to that of the machine, which it tells once at the start', async () => {
     await brewBesideThermometer(new Move2Stub());
-    expect(new Set(temperatures())).toEqual(new Set([CELSIUS]));
+    expect(temperatures().length).toBeGreaterThan(8);
+    expect(temperatures()).not.toContain(CELSIUS);
   });
 });

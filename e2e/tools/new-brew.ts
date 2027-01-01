@@ -43,7 +43,6 @@ export const PARTS = {
     'components/brews/devices-sheet/',
     'components/brews/live/',
     'components/parameter/brew-form-preview/',
-    'test-utils/',
   ],
 } as const;
 

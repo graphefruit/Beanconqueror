@@ -92,10 +92,6 @@
                 {
                   "replace": "src/components/parameter/form-preview.ts",
                   "with": "src/components/parameter/form-preview.new.ts"
-                },
-                {
-                  "replace": "src/brew-session/brew-sessions.service.ts",
-                  "with": "src/test-utils/played-brew/brew-sessions.service.ts"
                 }
               ]
             },
@@ -112,10 +108,6 @@
                 {
                   "replace": "src/components/parameter/form-preview.ts",
                   "with": "src/components/parameter/form-preview.new.ts"
-                },
-                {
-                  "replace": "src/brew-session/brew-sessions.service.ts",
-                  "with": "src/test-utils/played-brew/brew-sessions.service.ts"
                 }
               ]
             }

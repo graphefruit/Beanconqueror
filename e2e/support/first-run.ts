@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { FIRST_BREW_DATA, NEW_INSTALL_SETTINGS } from './first-brew-data';
 import { currentMainNavItem } from './navigation';
@@ -33,6 +33,11 @@ export const SKIPPED_FIRST_RUN_DATA = {
   VERSION: FIRST_BREW_DATA.VERSION,
 };
 
+/** What begins a brew on a Home without one: "Set up" while a bean, method or grinder is missing. */
+export function homeStartButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^(New brew|Set up)$/ });
+}
+
 /**
  * Starts the app with what `completeFirstRun` stores, written into the database before the start,
  * and ends on the Home tab as that does. For tests that do not check the first run itself: through
@@ -42,5 +47,5 @@ export async function startWithSkippedFirstRun(page: Page): Promise<void> {
   await seedDatabase(page, SKIPPED_FIRST_RUN_DATA);
   await page.goto('/');
   await expect(currentMainNavItem(page, 'Home')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New brew' })).toBeVisible();
+  await expect(homeStartButton(page)).toBeVisible();
 }

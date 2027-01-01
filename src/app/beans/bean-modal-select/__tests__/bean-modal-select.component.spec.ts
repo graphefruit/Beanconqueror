@@ -341,7 +341,7 @@ describe('BeanModalSelectComponent', () => {
     expect(fixture.debugElement.query(By.css('ion-header hr'))).toBeNull();
   });
 
-  it('marks a frozen bean with a snowflake and a thawed one as thawed', async () => {
+  it('names a frozen and a thawed bean by a sign with its word', async () => {
     const frozen = { frozenId: 'A1', frozenDate: '2026-11-01T00:00:00.000Z' };
     entries.set([
       bean('Brazil', 'open', { frozenId: 'A2' }),
@@ -359,12 +359,15 @@ describe('BeanModalSelectComponent', () => {
 
     const signs = (
       fixture.nativeElement as HTMLElement
-    ).querySelectorAll<HTMLIonIconElement>('.choice-label ion-icon');
+    ).querySelectorAll<HTMLElement>('app-card-sign');
     expect(
-      [...signs].map((sign) => [sign.name, sign.getAttribute('aria-label')]),
+      [...signs].map((sign) => [
+        sign.querySelector<HTMLIonIconElement>('ion-icon').name,
+        sign.textContent.trim(),
+      ]),
     ).toEqual([
       ['beanconqueror-nodo-snowflake', 'FROZEN_BEANS'],
-      ['beanconqueror-iconoven-thaw', 'A11Y.UNFROZEN'],
+      ['beanconqueror-iconoven-thaw', 'BEAN_CARD_THAWED'],
     ]);
   });
 

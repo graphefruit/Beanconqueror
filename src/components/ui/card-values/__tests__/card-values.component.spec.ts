@@ -101,6 +101,7 @@ describe('CardValuesComponent', () => {
     '--bq-space-2': '8px',
     '--bq-space-3': '12px',
     '--bq-type-caption': '0.875rem',
+    '--bq-type-label': '0.8125rem',
     '--bq-type-body': '1rem',
     '--bq-type-value': '1.0625rem',
     '--bq-leading-caption': '1.4',
@@ -147,7 +148,7 @@ describe('CardValuesComponent', () => {
     expect(cell('rating').querySelector('ion-icon.star')).not.toBeNull();
   });
 
-  it('sets a number 17/600 in tabular figures, its unit 14/400, a text 16/400 and the label 14/400', () => {
+  it('sets a number 17/600 in tabular figures, its unit 14/400, a text 16/400 and the label 13', () => {
     const dose = cell('dose').querySelector('dd');
     expect(getComputedStyle(dose).fontSize).toBe('17px');
     expect(getComputedStyle(dose).fontWeight).toBe('600');
@@ -160,7 +161,7 @@ describe('CardValuesComponent', () => {
     expect(getComputedStyle(mill).fontSize).toBe('16px');
     expect(getComputedStyle(mill).fontWeight).toBe('400');
     const label = cell('dose').querySelector('dt');
-    expect(getComputedStyle(label).fontSize).toBe('14px');
+    expect(getComputedStyle(label).fontSize).toBe('13px');
     expect(getComputedStyle(label).hyphens).toBe('manual');
   });
 

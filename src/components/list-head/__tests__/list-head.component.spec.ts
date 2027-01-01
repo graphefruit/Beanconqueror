@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
@@ -8,6 +8,8 @@ import { HeadSuggestion } from '../list-search.component';
 
 @Component({
   imports: [ListHeadComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../theme/bq-tokens.scss',
   template: `<app-list-head
     searchName="Mühlen durchsuchen"
     [recent]="recent()"
@@ -83,6 +85,17 @@ describe('ListHeadComponent', () => {
     });
     fixture = TestBed.createComponent(HostComponent);
     await settle();
+  });
+
+  it('keeps the list 14 off the head, with and without the search', async () => {
+    const below = () =>
+      getComputedStyle(element().querySelector('app-list-head')).marginBlockEnd;
+    await settle();
+    expect(below()).toBe('14px');
+
+    fixture.componentInstance.searchable.set(false);
+    await settle();
+    expect(below()).toBe('14px');
   });
 
   it('has the search and at its end the button to sort and filter, then what the page adds', async () => {

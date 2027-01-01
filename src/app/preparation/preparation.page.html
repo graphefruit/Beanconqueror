@@ -14,7 +14,7 @@
     (recentCleared)="recent.clear()"
   >
     <!-- Right after the search when tabbing; it floats over the bottom end of the list. -->
-    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
+    <app-add-button [label]="'ADD_PREPARATION' | translate" [away]="addAway()" [absent]="empty()?.live === false" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
 </ng-template>
 
@@ -48,7 +48,6 @@
             [text]="empty.text"
             [note]="empty.note"
             [action]="empty.action"
-            [main]="empty.main"
             [live]="empty.live"
             (acted)="emptyAction()"
           />

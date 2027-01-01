@@ -28,6 +28,24 @@
   }
 }
 
+// The heading of a section that is a card of its own: larger and stronger than the names
+// and values it leads.
+@mixin section-heading {
+  @include heading;
+
+  gap: calc(var(--bq-space-1) * 2.5);
+  padding: var(--bq-section-before) var(--bq-section-pad) 0;
+  font-size: var(--bq-type-section);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: var(--bq-text-primary);
+  overflow-wrap: anywhere;
+
+  ion-icon {
+    font-size: 1.375rem;
+  }
+}
+
 // The boxes of its fields, below the heading, 8 apart.
 @mixin boxes {
   --bq-field-gap: var(--bq-space-2);

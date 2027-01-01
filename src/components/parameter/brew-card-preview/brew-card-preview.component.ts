@@ -108,11 +108,12 @@ interface PreviewCard {
       >
         <app-thumb
           bqLead
+          size="small"
           [icon]="card().picture.icon"
           [image]="card().picture.image"
         />
         @if (view().rating; as rating) {
-          <app-card-rating bqMarks [rating]="rating" />
+          <app-card-rating bqRating [rating]="rating" />
         }
         @if (view().line; as line) {
           <app-brew-line bqLine [line]="line" />

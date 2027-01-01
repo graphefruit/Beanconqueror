@@ -4,6 +4,7 @@ import {
   ChosenMachine,
   MACHINE_CAPABILITIES,
   readingsOf,
+  type MachineReading,
 } from './machine-capabilities';
 import type { MeasureSources, Suppliers } from './measure-sources';
 
@@ -70,6 +71,8 @@ export function startAtMachine(
 export interface StartInput {
   /** That of the brew; undefined while none is connected. */
   readonly machine: ChosenMachine | undefined;
+  /** It was looked for in vain, or has gone since: what it would do then begins no brew. */
+  readonly machineAway: boolean;
   /** See holdsUpStart(). */
   readonly looksForMachine: boolean;
   readonly barista: boolean;
@@ -103,13 +106,18 @@ export type StartTriggers = Readonly<
  * a shot the app starts, or the machine reports, the first weight is too late,
  * and a start from it would reach the machine in the middle of the shot. Nor does
  * a pressure sensor where the machine tells the pressure itself, as a Xenia does
- * that tells nobody of its shot: the brew takes nothing from that sensor. While the machine is
- * looked for nobody knows which of these it is.
+ * that tells nobody of its shot: the brew takes nothing from that sensor, and the same goes for a
+ * thermometer. While the machine is looked for nobody knows which of these it is, and in the place
+ * of one that is away each device starts what it measures.
  */
 export function startTriggers(input: StartInput): StartTriggers {
   const { looksForMachine, machine, devices, settings } = input;
   const shot = shotStart(machine);
-  const unseen = !input.barista && !looksForMachine && shot === 'unseen';
+  const { machineAway } = input;
+  const isSeen = shot !== 'unseen' && !machineAway;
+  const unseen = !input.barista && !looksForMachine && !isSeen;
+  const measures = (value: MachineReading) =>
+    !machineAway && readingsOf(machine?.type).includes(value);
   return {
     machine: shot === 'machine',
     scaleWeight:
@@ -120,11 +128,12 @@ export function startTriggers(input: StartInput): StartTriggers {
       unseen &&
       input.espresso &&
       devices.pressureSensor &&
-      !readingsOf(machine?.type).includes('pressure') &&
+      !measures('pressure') &&
       settings.pressure_threshold_active === true,
     temperature:
       unseen &&
       devices.thermometer &&
+      !measures('temperature') &&
       settings.temperature_threshold_active === true,
   };
 }

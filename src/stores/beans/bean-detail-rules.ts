@@ -13,6 +13,18 @@ export type BeanDetailGroupId =
   | 'note'
   | 'photos';
 
+/** The sign of each group of the details of a bean or green bean. */
+export const BEAN_DETAIL_ICONS: Readonly<Record<BeanDetailGroupId, string>> = {
+  freshness: 'beanconqueror-nodo-stopwatch',
+  roast: 'beanconqueror-nodo-flame',
+  roastLog: 'beanconqueror-nodo-chart-line-multiple',
+  origin: 'beanconqueror-nodo-sack',
+  purchase: 'bag-outline',
+  tasting: 'beanconqueror-nodo-coffee',
+  note: 'document-text-outline',
+  photos: 'images-outline',
+};
+
 type VarietyKey =
   | 'country'
   | 'region'

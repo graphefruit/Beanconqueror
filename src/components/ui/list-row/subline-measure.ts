@@ -5,6 +5,7 @@ export interface MeasurableSublinePart {
   readonly pieces: readonly string[];
   readonly short?: string;
   readonly yields?: boolean;
+  readonly sign?: unknown;
 }
 
 // The stylistic set of the app (ss04) widens I and l; a canvas knows no
@@ -30,6 +31,9 @@ export interface SublineLine {
   readonly width: number;
   readonly font: SublineFont | 'free';
 }
+
+/** A sign before its word with the room after it, in em (`app-card-sign`). */
+const SIGN_EM = 1.4;
 
 const MAX_CACHE_ENTRIES = 2000;
 const widthCache = new Map<string, number>();
@@ -195,9 +199,11 @@ export function measureSublineParts(
       complete = false;
       continue;
     }
+    // The dot is 1em wide.
+    const lead = font.dot * (part.sign ? 1 + SIGN_EM : 1);
     measured.push({
-      long: font.dot + long,
-      short: font.dot + short,
+      long: lead + long,
+      short: lead + short,
       yields: Boolean(part.yields),
     });
   }

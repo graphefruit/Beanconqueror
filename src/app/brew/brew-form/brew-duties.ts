@@ -11,12 +11,14 @@ import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { DoubleTap } from './double-tap';
 import { injectResetMessage } from './reset-message';
+import { injectWebhookAccess } from './webhook-access';
 import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
  * on leaving, the place, the screen, which stays on in a brew and by the settings all the time,
- * the double tap, the lesson of the webhook, and the message of a shot that was thrown away.
+ * the double tap, the access to the webhook and its lesson, and the message of a shot that was
+ * thrown away.
  */
 @Injectable()
 export class BrewDuties {
@@ -30,6 +32,7 @@ export class BrewDuties {
     const { settings } = inject(BrewFormSources);
     const { state } = inject(BREW_SESSION);
     injectScreenOn(() => settings().wake_lock || isUnderWay(state()));
+    injectWebhookAccess();
     injectWebhookLesson();
     injectResetMessage();
   }

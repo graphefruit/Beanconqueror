@@ -281,9 +281,8 @@ has no switch, and nothing of the swap is left once the form of today goes (R6).
 | run the unit tests of whole brews and of the form on it | `pnpm test:new-brew`                                            |
 | put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
 
-As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
-screens (`src/test-utils/played-brew/`), so there is something to look at. The devices that they
-play count as connected.
+In a browser, which has no Bluetooth, a brew is recorded with readings that are made up
+(`src/brew-session/made-up-readings.ts`), and these devices count as connected.
 
 A new part of the form is a component with data as its inputs and `told` as its output, the rule
 that makes this data in a file beside it, one line in `BrewFormView` and its place in
@@ -1252,7 +1251,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A list and its preview: segment on a phone, side by side on a tablet     | `app-fields-preview-split`                                                              | `src/components/ui/fields-preview-split/`                     |
 | The text of a value of the brew card                                     | `brewCardText()`, `brewCardWords()`                                                     | `src/app/brew/brew-card/brew-card-texts.ts`                   |
 | A brew card in a view: rating in the head, compact line, recipe pairs    | `brewCardView()`                                                                        | `src/app/brew/brew-card/brew-card-texts.ts`                   |
-| The values of a card as a grid (columns by the card's width)             | `app-card-values` (pairs, `hiddenIn`), `fullAmong()`, `valuesAsList()`                  | `src/components/ui/card-values/`                              |
+| The values of a card as a grid, or in fixed places alike in a list       | `app-card-values` (`hiddenIn`, `places`, `column`), `valuesAsList()`                    | `src/components/ui/card-values/`                              |
 | A brew card in a list with the heads of its day, opening and actions     | `app-brew-card-row`, `BrewCards`                                                        | `src/app/brew/brew-card-row/`                                 |
 | Filter brews in the sheet of a list: properties, rating, boxes, chips    | `BrewFilterParts`                                                                       | `src/app/brew/brew-filter/brew-filter-parts.ts`               |
 | Heads of days and months of the brew list sorted by date                 | `withDayHeads()` (in the first card row of a day), `app-brew-day-head`                  | `brew-list-view-rules.ts`, `src/app/brew/brew-day-head/`      |
@@ -1310,7 +1309,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What runs for a brew that listens to a machine, and ends with it         | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …                    | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on     | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`                              | `src/brew-session/machines/shot-stop.ts`                      |
 | Access to an address in the user's Wi-Fi (Android 17 asks for it)        | `LocalNetworkAccess`: `allowed()`, `allowedOrTold()`                                    | `src/services/local-network-access.service.ts`                |
-| Rating, heart (a toggle), snowflake and flame in the head of a card      | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`                     | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
+| Rating and heart (a toggle) in the head of a card or detail              | `app-card-rating`, `app-card-heart`                                                     | `src/components/ui/card-marks/`                               |
+| A frozen, thawed or self-roasted bean: its sign and its word             | `app-card-sign` (`kind`), `signOf()`, `withStates()`                                    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
+| A star within a text in the colour of stars                              | `app-star-text`                                                                         | `src/components/ui/card-marks/`                               |
 | Compact line of a brew card                                              | `app-brew-line`                                                                         | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said               | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                                     | `src/app/beans/bean-card/`                                    |
 | Four segments of a bag filled in proportion, red from a quarter          | `beanRemaining()`, `portionsRest()`                                                     | `src/stores/beans/bean-card-rules.ts`                         |
@@ -1325,7 +1326,12 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A count that changes with the size of the window                         | `windowSizes()`                                                                         | `src/classes/angular/window-size.ts`                          |
 | A number and its unit for a card (not parsed back from text)             | `figureText()`, `amountValue()`, `countFigure()`                                        | `src/stores/core/value-text.ts`                               |
 | The user's text size as a signal                                         | `appTextScale()`, `measureTextScale()`                                                  | `src/classes/angular/text-scale.ts`                           |
-| Head, marks (rating, heart), arrow and line of a brew or bean card       | `app-list-row objectCard`, `[bqMarks]`, `[bqBelow]`                                     | `src/components/ui/list-row/`                                 |
+| Head, heart, arrow, rating and line of a brew or bean card               | `app-list-row objectCard`, `[bqMarks]`, `[bqRating]`, `[bqBelow]`                       | `src/components/ui/list-row/`                                 |
+| A card whose picture fills its edge                                      | `app-list-row leadFill` with `app-thumb size="edge"`                                    | `src/components/ui/list-row/`                                 |
+| The dark head of a detail or form below its bar                          | `app-detail-head` (`typing` while its name is typed)                                    | `src/components/ui/detail/`                                   |
+| A section of a page as a card of its own                                 | `.bq-section-card`, `-head`, `-body`; `app-detail-group`                                | `src/theme/_bq-blocks.scss`, `src/components/ui/detail/`      |
+| The head of the entries in a state, or of a group of cards               | `app-group-head` (`strong`, `dense`)                                                    | `src/components/ui/group-head/`                               |
+| A list without entries, nothing found, nothing chosen                    | `app-empty-state` (`live`, `quiet`, `unheaded`), `WAY_TO_ADD`                           | `src/components/ui/empty-state/`, `add-button/`               |
 | Name key of a method type or style (unknown type included)               | `typeNameKey()`, `styleKey()`                                                           | `preparation-type-rules.ts`, `preparation-list-rules.ts`      |
 | Search by name (case, accents, "ae" for "ä")                             | `nameMatches()`, `nameMatching()`                                                       | `src/stores/core/name-match.ts`, `archive-list.ts`            |
 | Whether a name of another app means an entry (exact, longer, several)    | `matchByName()`, `beanMatch()`, `preparationMatch()`, `millMatch()`                     | `src/stores/brews/brew-handoff-rules.ts`                      |
@@ -1452,8 +1458,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The card over a page that has to wait, with a number where it is known   | `UIAlert.withLoadingSpinner()`, `setLoadingProgress()`                                  | `src/services/uiAlert.ts`                                     |
 | The steps of a process that runs, each with its state in a word          | `app-step-list`, filling a card or a sheet                                              | `src/components/ui/step-list/`                                |
 | A field of names and terms that the phone does not correct               | `app-cell` with `terms`                                                                 | `src/components/ui/cell/`                                     |
-| How full something is, or that it is waited for, as a quiet bar          | `app-rest-bar`: `value`, `waiting`, or `--bq-rest` written to it                        | `src/components/ui/rest-bar/`                                 |
 | An exact number set with − and +, in a row; large where it leads a sheet | `app-stepper` in `.bq-stepper-row`, `longest`, `clears`, `holds`; `big` with `notation` | `src/components/ui/stepper/`                                  |
+| How full something is, what goes, or that it is waited for, as a bar     | `app-rest-bar`: `value`, `after`, `parts`, `tone`, `waiting`                            | `src/components/ui/rest-bar/`                                 |
 | A key that steps a value and goes on while it is held down               | `(appHoldRepeat)`                                                                       | `src/components/ui/hold-repeat/`                              |
 | The digits a step has changed roll to their place                        | `app-digit-roll`: `step` with `from`, `to`, `by`                                        | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view             | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)                         | `src/theme/_field-box.scss`                                   |

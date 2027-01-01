@@ -120,10 +120,11 @@ test('sort and filter hold for all groups and can be taken back', async ({
   await expect(filterKey(page)).toBeFocused();
   await expect(filterKey(page)).toHaveAccessibleName(/1 filter set$/);
 
-  // It can be touched beyond what is drawn of it, also here at the edge of what scrolls.
+  // It is as high as a finger needs, also here at the edge of what scrolls.
   const chip = page.getByRole('button', { name: 'Favourites, remove filter' });
-  const { x, y } = (await chip.boundingBox())!;
-  await page.mouse.click(x + 20, y - 4);
+  const { x, y, height } = (await chip.boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(44);
+  await page.mouse.click(x + 20, y + 1);
   await expect(row(page, BEANS.ethiopia)).toBeVisible();
   await expect(filterKey(page)).toBeFocused();
 });
