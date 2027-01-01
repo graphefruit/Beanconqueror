@@ -244,7 +244,7 @@ test('a scale an older version switched to takes the role of the scale it replac
   ]);
 });
 
-test('a brew looks for the scale of its method and offers the other one when it is not found', async ({
+test('a brew looks for the scale of its method and offers the other one when it is unreachable', async ({
   page,
 }) => {
   await startOnSettings(page, withTwoScales);
@@ -253,7 +253,7 @@ test('a brew looks for the scale of its method and offers the other one when it 
 
   // The V60 is a pour over: the scale for filter; the browser never finds it.
   const missing = page.getByRole('group', {
-    name: 'LUNAR-F, Scale for Filter, not found',
+    name: 'LUNAR-F, Scale for Filter, unreachable',
   });
   await untilShown(page, missing);
   await expect(
@@ -269,7 +269,7 @@ test('a brew looks for the scale of its method and offers the other one when it 
   await untilShown(
     page,
     page.getByRole('group', {
-      name: 'Decent Scale, Scale for everything, not found',
+      name: 'Decent Scale, Scale for everything, unreachable',
     }),
   );
   expect(await storedSetting(page, 'scale_setups')()).toEqual([

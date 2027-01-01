@@ -1938,7 +1938,7 @@
         "NOT_SET_UP": "nicht eingerichtet",
         "NO_SCALE": "keine Waage",
         "SCALE_SEARCHING": "Waage sucht …",
-        "SCALE_NOT_FOUND": "Waage nicht gefunden",
+        "SCALE_NOT_FOUND": "Waage nicht erreichbar",
         "GONE": {
             "MACHINE": "{{machine}} nicht erreichbar",
             "SCALE": "Waage nicht verbunden",

@@ -779,12 +779,14 @@ describe('the devices of a brew', () => {
     it('say how a search has ended', () => {
       const facts = with2('-scale', 'not-found');
 
-      expect(cells(facts)).toEqual(['weight –: Bookoo Themis nicht gefunden']);
+      expect(cells(facts)).toEqual([
+        'weight –: Bookoo Themis nicht erreichbar',
+      ]);
       expect(warnings(facts)).toEqual([
-        ['Waage nicht gefunden', 'Erneut versuchen'],
+        ['Waage nicht erreichbar', 'Erneut versuchen'],
       ]);
       expect(line(facts, 'Bookoo Themis')).toBe(
-        'Bookoo Themis · Waage · ○ nicht gefunden! · onScale · [Erneut versuchen]',
+        'Bookoo Themis · Waage · ○ nicht erreichbar! · onScale · [Erneut versuchen]',
       );
     });
 
@@ -802,7 +804,7 @@ describe('the devices of a brew', () => {
         warnings(with2('-scale', 'bluetooth-off', { stopsAt: BY_MACHINE })),
       ).toEqual([
         [
-          'Waage nicht gefunden',
+          'Waage nicht erreichbar',
           'Ohne Waage stoppt die App nicht. Bluetooth aus oder nicht erlaubt. Einschalten oder in den Einstellungen erlauben.',
           'Erneut versuchen',
         ],
