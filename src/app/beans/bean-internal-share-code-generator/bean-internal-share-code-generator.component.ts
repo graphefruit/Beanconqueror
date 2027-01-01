@@ -54,6 +54,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
+import { UIToast } from '../../../services/uiToast';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
 import {
   nfcWriteProblem,
@@ -96,6 +97,7 @@ export class BeanInternalShareCodeGeneratorComponent {
   private readonly uiHelper = inject(UIHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
+  private readonly uiToast = inject(UIToast);
   private readonly nfc = inject(NFC_PORT);
   private readonly platform = inject(Platform);
   private readonly announcer = inject(Announcer);
@@ -193,8 +195,10 @@ export class BeanInternalShareCodeGeneratorComponent {
     }
   }
 
-  public download() {
-    void this.shareService.shareImage(this.imageSrc());
+  public async download(): Promise<void> {
+    if (!(await this.shareService.shareFile('', this.imageSrc()))) {
+      await this.uiToast.showErrorToast('BEAN_QR_CODE_NOT_SHARED');
+    }
   }
 
   /** Writes the link of the code to the next tag; the outcome heads the sheet, in words. */

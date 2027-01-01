@@ -18,6 +18,7 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
+import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { FakeNfcPort } from '../../../../test-utils/fake-nfc-port';
 import { BeanInternalShareCodeGeneratorComponent } from '../bean-internal-share-code-generator.component';
@@ -27,7 +28,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
   let nfc: FakeNfcPort;
   let android: boolean;
   let copyToClipboard: jasmine.Spy;
-  let shareImage: jasmine.Spy;
+  let shareFile: jasmine.Spy;
+  let showErrorToast: jasmine.Spy;
   let showMessageWithDetails: jasmine.Spy;
   let announce: jasmine.Spy;
   let dismiss: jasmine.Spy;
@@ -41,7 +43,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     nfc = new FakeNfcPort();
     android = true;
     copyToClipboard = jasmine.createSpy('copyToClipboard');
-    shareImage = jasmine.createSpy('shareImage');
+    shareFile = jasmine.createSpy('shareFile').and.resolveTo(true);
+    showErrorToast = jasmine.createSpy('showErrorToast').and.resolveTo();
     showMessageWithDetails = jasmine
       .createSpy('showMessageWithDetails')
       .and.resolveTo();
@@ -69,7 +72,8 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
           provide: Platform,
           useValue: { is: (name: string) => (name === 'android') === android },
         },
-        { provide: ShareService, useValue: { shareImage } },
+        { provide: ShareService, useValue: { shareFile } },
+        { provide: UIToast, useValue: { showErrorToast } },
         { provide: UIHelper, useValue: { copyToClipboard } },
         { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
         {
@@ -420,6 +424,19 @@ describe('BeanInternalShareCodeGeneratorComponent', () => {
     expect(copyToClipboard).toHaveBeenCalledOnceWith(
       'beanconqueror://int/bean/3E95E1/START_BREW',
     );
-    expect(shareImage).toHaveBeenCalledOnceWith(component.imageSrc());
+    expect(shareFile).toHaveBeenCalledOnceWith('', component.imageSrc());
+    await fixture.whenStable();
+    expect(showErrorToast).not.toHaveBeenCalled();
+  });
+
+  it('says when the image could not be shared', async () => {
+    shareFile.and.resolveTo(false);
+    await open();
+    await qrImage();
+
+    rows()[0].click();
+    await fixture.whenStable();
+
+    expect(showErrorToast).toHaveBeenCalledOnceWith('BEAN_QR_CODE_NOT_SHARED');
   });
 });

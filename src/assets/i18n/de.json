@@ -2067,6 +2067,7 @@
     },
     "BEAN_CODE_LINK_COPY": "Link kopieren",
     "DOWNLOAD_QR_CODE": "QR-Code herunterladen",
+    "BEAN_QR_CODE_NOT_SHARED": "Der QR-Code konnte nicht geteilt werden. Bitte versuche es noch einmal.",
     "NFC": {
         "WRITE_NFC_TAG": "NFC-Tag beschreiben"
     },

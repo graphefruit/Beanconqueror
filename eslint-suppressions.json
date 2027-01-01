@@ -2326,7 +2326,7 @@
       "count": 1
     },
     "no-empty": {
-      "count": 3
+      "count": 2
     }
   },
   "src/services/uiAnalytics.ts": {
