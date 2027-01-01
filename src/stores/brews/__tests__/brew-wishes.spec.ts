@@ -3,6 +3,7 @@ import type { DraftValues } from '../brew-draft';
 import {
   changeBean,
   changePreparation,
+  changeSource,
   enterValue,
   type PreparationSources,
 } from '../brew-draft-change-rules';
@@ -104,7 +105,14 @@ describe('what somebody wants of a brew', () => {
       expect(wishOf(openWith(stored('36')))[0]).toBe(36);
       for (const none of [-5, null, 'x', Number.NaN]) {
         expect(wishOf(openWith(stored(none)))[0]).toBe(0);
+        const [brew] = stored(none);
+        const repeated = openWith([brew], { by: 'repeat', brew });
+        expect(wishOf(repeated)[0]).toBe(0);
       }
+      const [brew] = [
+        brewAt(10, { ...ESPRESSO, target_weight: 250, target_ratio: -2 }),
+      ];
+      expect(wishOf(openWith([brew]))).toEqual([250, 0]);
     });
 
     it('is none where nothing is filled in', () => {
@@ -143,6 +151,70 @@ describe('what somebody wants of a brew', () => {
       expect(brazil.values.target_weight).toBe(42);
       expect(filter.values.target_weight).toBe(250);
       expect(filter.values.brew_quantity).toBe(0);
+    });
+
+    describe('never stands beside the water of an earlier filter', () => {
+      const A = brewAt(10, { ...V60, target_weight: 250, brew_quantity: 256 });
+      const B = brewAt(20, { ...V60, brew_quantity: 300 });
+      const stored = [
+        A,
+        B,
+        brewAt(5, {
+          ...V60,
+          bean: 'brazil',
+          target_weight: 240,
+          brew_quantity: 244,
+        }),
+      ];
+      const all = { ...sources, index: () => prefillIndex(stored), tools: [] };
+      const both = ({ values }: BrewEntry['draft']) => [
+        values.target_weight,
+        values.brew_quantity,
+      ];
+      const cleared = (draft: BrewEntry['draft']) =>
+        enterValue(draft, 'target_weight', 'emptied', 'own');
+
+      it('as another brew is chosen to take the values from', () => {
+        const { draft } = openWith(stored);
+        expect(both(draft)).toEqual([250, 0]);
+
+        const likeB = changeSource(draft, B, all);
+        expect(both(likeB)).toEqual([0, 300]);
+        expect(both(changeSource(likeB, A, all))).toEqual([250, 0]);
+        // Somebody wants no target, so the water is what the brew leads to.
+        expect(both(changeSource(cleared(draft), A, all))).toEqual([0, 256]);
+      });
+
+      it('as another bean is chosen after that', () => {
+        const likeB = changeSource(openWith(stored).draft, B, all);
+
+        expect(both(changeBean(likeB, { bean: 'brazil' }, all))).toEqual([
+          240, 0,
+        ]);
+      });
+
+      it('but comes with another method that has no target in the end', () => {
+        const shot = brewAt(30, { ...ESPRESSO, target_weight: 36 });
+        const toV60 = (
+          brewsThen: Brews,
+          changes: Partial<PreparationSources> = {},
+          from = (draft: BrewEntry['draft']) => draft,
+        ) =>
+          both(
+            changePreparation(from(openWith(brewsThen).draft), 'v60', {
+              ...all,
+              index: () => prefillIndex(brewsThen),
+              ...changes,
+            }),
+          );
+
+        expect(toV60([B, shot])).toEqual([0, 300]);
+        // The fields of that method have none.
+        const shows = (field: string) => field !== 'target_weight';
+        expect(toV60([A, B, shot], { shows })).toEqual([0, 300]);
+        expect(toV60([A, B, shot], {}, cleared)).toEqual([0, 300]);
+        expect(toV60([A, B, shot])).toEqual([250, 0]);
+      });
     });
 
     it('stays where somebody has typed it, and is suggested', () => {
@@ -227,6 +299,20 @@ describe('what somebody wants of a brew', () => {
       expect(
         (brewOf(entry, undefined, BREW_ORDER_FIELDS) as IBrew).reminders,
       ).toEqual(OFF);
+    });
+
+    it('are those of the bean that the brew was begun at', () => {
+      const before = (grams: number) => ({
+        ...OFF,
+        target: { ...OFF.target, before: grams },
+      });
+      const brews = [
+        withReminders(10, ESPRESSO, before(3)),
+        withReminders(20, { ...ESPRESSO, bean: 'brazil' }, before(7)),
+      ];
+      const entry = openWith(brews, { by: 'bean', bean: 'kenya' });
+
+      expect(entry.reminders).toEqual(before(3));
     });
 
     it('are those of the brew that is repeated, or none', () => {

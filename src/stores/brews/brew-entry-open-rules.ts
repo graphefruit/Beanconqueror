@@ -122,12 +122,13 @@ function openNew(way: NewWay, sources: OpenSources): OpenedEntry {
   const taken: BrewDraft = from
     ? draftFrom(from.brew, draftStart(kind, from.rule, values, sources))
     : { entry: kind, values, origins: {} };
-  const reminders = from && earlierReminders(from, taken, sources);
   const missing = from ? missingOf(from.brew, taken, sources) : [];
   const bean = 'bean' in way ? way.bean : undefined;
+  const draft = bean ? withBean(taken, bean, sources) : taken;
+  const reminders = from && earlierReminders(from, draft, sources);
   const entry: BrewEntry = {
     uuid,
-    draft: bean ? withBean(taken, bean, sources) : taken,
+    draft,
     corrected: {},
     oneOfTwoCups: false,
     photos: { config: { uuid }, attachments: [] },

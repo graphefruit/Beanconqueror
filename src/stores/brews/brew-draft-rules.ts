@@ -180,6 +180,8 @@ const WISHES = DRAFT_KEYS.target_weight as readonly (
   'target_weight' | 'target_ratio'
 )[];
 
+const IS_WISH: ReadonlySet<keyof DraftValues> = new Set(WISHES);
+
 /** Units: without an amount they are no value of their own. */
 const UNITS: ReadonlySet<keyof DraftValues> = new Set([
   'brew_quantity_type',
@@ -224,10 +226,10 @@ export function valuesOfBrew(brew: object): DraftValues {
     ...EMPTY_VALUES,
     ...(stored as Partial<DraftValues>),
   };
-  const numbers = NUMBERS.map((key) => [key, storedNumber(values[key])]);
-  for (const key of WISHES) {
-    values[key] = Math.max(0, storedNumber(values[key]));
-  }
+  const numbers = NUMBERS.map((key) => {
+    const number = storedNumber(values[key]);
+    return [key, IS_WISH.has(key) ? Math.max(0, number) : number];
+  });
   return Object.assign(values, Object.fromEntries(numbers)) as DraftValues;
 }
 

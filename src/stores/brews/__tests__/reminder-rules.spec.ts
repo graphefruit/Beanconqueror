@@ -39,6 +39,10 @@ describe('the reminders of a brew', () => {
       expect(isDue(when, { counted: 33 })).toBeTrue();
       expect(isDue(when, { counted: 20, weight: 50, onScale: 50 })).toBeFalse();
       expect(isDue(when, { counted: 40 }, { target: undefined })).toBeFalse();
+      // Nothing has come yet, however small the target is.
+      const far = { at: 'target', before: 10 } as const;
+      expect(isDue(far, { counted: 0 }, { target: 8 })).toBeFalse();
+      expect(isDue(far, { counted: 0.1 }, { target: 8 })).toBeTrue();
       expect(isDue(when, {})).toBeFalse();
     });
 
@@ -122,7 +126,7 @@ describe('the reminders of a brew', () => {
     });
 
     it('are none where there is nothing of the kind, but some where all are off', () => {
-      for (const none of [undefined, null, 'x', 7, []]) {
+      for (const none of [undefined, null, 'x', 7, [], {}, { own: [] }]) {
         expect(read(none)).withContext(JSON.stringify(none)).toBeUndefined();
       }
       const off = { target: { ...TARGET, on: false }, own: [] };

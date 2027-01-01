@@ -50,7 +50,6 @@ const MODE_KEYS: Record<StopMode, string> = {
   brew: 'PREPARATION_MACHINE_STOP_BREW',
 };
 
-/** `single`: the hint for a machine without programs, without "same program". */
 /** Somebody has chosen it, or nobody has chosen anything: both begin with the last brew. */
 const LAST = {
   label: 'PREPARATION_MACHINE_STOP_START_LAST',
@@ -58,6 +57,7 @@ const LAST = {
   single: 'PREPARATION_MACHINE_STOP_START_LAST_HINT_SINGLE',
 };
 
+/** `single`: the hint for a machine without programs, without "same program". */
 const START_KEYS: Record<
   StopStart,
   { label: string; hint: string; single: string }

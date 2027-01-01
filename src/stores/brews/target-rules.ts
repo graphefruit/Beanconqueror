@@ -1,4 +1,4 @@
-import type { DraftValues } from './brew-draft';
+import type { DraftField, DraftValues, FoundValue } from './brew-draft';
 
 /**
  * What somebody wants to get out of a brew, as pure functions: grams of the beverage of an
@@ -39,4 +39,30 @@ export function waterPrefilled({
   target_weight,
 }: Readonly<Partial<DraftValues>>): boolean {
   return !(target_weight > 0);
+}
+
+/** What a choice means for a field; without a value found it is emptied. */
+export interface Offer {
+  readonly field: DraftField;
+  readonly found?: FoundValue;
+}
+
+/**
+ * The same offers, but none for the water, and nothing left in it that was taken over, where the
+ * brew has a target after them: beside that the water is only what is measured. `values` are those
+ * before the choice.
+ */
+export function withoutWater(
+  offers: readonly Offer[],
+  values: Readonly<DraftValues>,
+  isEntered: (field: DraftField) => boolean,
+): readonly Offer[] {
+  const offered = offers.find(({ field }) => field === 'target_weight');
+  const isTaken = offered !== undefined && !isEntered('target_weight');
+  return waterPrefilled(isTaken ? (offered.found?.values ?? {}) : values)
+    ? offers
+    : [
+        ...offers.filter(({ field }) => field !== 'brew_quantity'),
+        { field: 'brew_quantity' },
+      ];
 }

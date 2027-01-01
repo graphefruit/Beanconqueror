@@ -83,7 +83,7 @@ function isReached(
   }
   switch (when.at) {
     case 'target':
-      return target > 0 && counted >= target - when.before;
+      return target > 0 && counted > 0 && counted >= target - when.before;
     case 'weight': {
       const grams = when.grams ?? when.ratio * dose;
       return grams > 0 && counted >= grams;
@@ -96,7 +96,11 @@ function isReached(
 
 /** Whether that is something of the kind, as it is stored with a brew; not whether any is on. */
 export function hasReminders(stored: unknown): stored is object {
-  return isStoredObject(stored) && !Array.isArray(stored);
+  return (
+    isStoredObject(stored) &&
+    (isStoredObject(stored['target']) ||
+      (Array.isArray(stored['own']) && stored['own'].length > 0))
+  );
 }
 
 /**

@@ -51,7 +51,7 @@ import {
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
 import { FoundBrew, newestWith } from './prefill-rules';
-import { waterPrefilled } from './target-rules';
+import { withoutWater, type Offer } from './target-rules';
 
 /**
  * What follows when bean, preparation or grinder of a brew change, or the
@@ -77,12 +77,6 @@ export type PreparationSources = ChangeSources &
 export type EarlierBrewSources = ChangeSources &
   Pick<DraftStart, 'milliseconds'> &
   Pick<DraftPreparation, 'tools'>;
-
-/** What the choice means for a field; without a value found it is emptied. */
-interface Offer {
-  readonly field: DraftField;
-  readonly found?: FoundValue;
-}
 
 /** Fields that follow a preparation in a way of their own, or never. */
 const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
@@ -176,23 +170,14 @@ export function changePreparation(
     draft.entry === 'new' ? newestOf(draft, uuid, sources) : undefined;
   const recipe =
     draft.entry === 'new' ? recipeOffers(draft, newest, sources) : [];
-  const target = targetOffers(draft, chosen, sources);
-  const hasTarget = !waterPrefilled({
-    ...draft.values,
-    ...target[0]?.found?.values,
-  });
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
   const next = changed(
     draft,
     'method_of_preparation',
     chosen,
     [
-      ...recipe.map((offer) =>
-        hasTarget && offer.field === 'brew_quantity'
-          ? { field: offer.field }
-          : offer,
-      ),
-      ...target,
+      ...recipe,
+      ...targetOffers(draft, chosen, sources),
       ...grindOffers(
         draft,
         { ...chosen, ...mill },
@@ -261,7 +246,11 @@ export function changeSource(
       // That of a new brew goes with its preparation, whatever brew it is.
       (field !== 'vessel' || draft.entry === 'repeat'),
   ).map((field): Offer => {
-    const found = takenValue(field, from, taking, values);
+    // Whether the water goes with the target is told once that is known, see withoutWater().
+    const found = takenValue(field, from, taking, {
+      ...values,
+      target_weight: 0,
+    });
     return found && !isEmpty(field, found.values)
       ? { field, found }
       : { field };
@@ -472,7 +461,11 @@ function changed(
   offers: readonly Offer[] = [],
   dropped: readonly DraftField[] = [],
 ): BrewDraft {
-  const open = offers.filter(({ field }) => !dropped.includes(field));
+  const shown = offers.filter(({ field }) => !dropped.includes(field));
+  const open =
+    follows(draft) && !dropped.includes('target_weight')
+      ? withoutWater(shown, draft.values, (field) => isEntered(draft, field))
+      : shown;
   const taken = open.filter(
     ({ field }) =>
       // Accessories belong to the preparation, also those the user chose.
