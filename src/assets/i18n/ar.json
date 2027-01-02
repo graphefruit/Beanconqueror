@@ -731,7 +731,6 @@
                 "MAGNESIUM": "",
                 "SODIUM": "",
                 "TDS": "",
-                "NAME": "",
                 "NOTES": "",
                 "POTASSIUM": "",
                 "CHLORIDE": "الكلوريد (Cl)",
@@ -1132,6 +1131,7 @@
     "ADD_GRAPH": "",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "",
             "NOTES": ""
         },
         "UPLOAD": "",

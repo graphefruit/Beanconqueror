@@ -731,7 +731,6 @@
                 "MAGNESIUM": "マグネシウム (Mg)",
                 "SODIUM": "ナトリウム (Na)",
                 "TDS": "総溶解固形物 (TDS)",
-                "NAME": "水の名前を追加",
                 "NOTES": "水のメモを追加",
                 "POTASSIUM": "カリウム (K)",
                 "CHLORIDE": "塩化物 (Cl)",
@@ -1147,6 +1146,7 @@
     "ADD_GRAPH": "グラフを追加",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "グラフ名",
             "NOTES": "メモ"
         },
         "UPLOAD": "グラフをアップロード",

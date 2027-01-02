@@ -731,7 +731,6 @@
                 "MAGNESIUM": "Magnesio (Mg)",
                 "SODIUM": "Sodio (Na)",
                 "TDS": "Sólidos disueltos totales (TDS)",
-                "NAME": "Agregar el nombre del agua",
                 "NOTES": "Agrega algunas notas a tu agua",
                 "POTASSIUM": "Potasio (K)",
                 "CHLORIDE": "Cloro (Cl)",
@@ -1147,6 +1146,7 @@
     "ADD_GRAPH": "Añadir gráfico",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "Nombre del gráfico",
             "NOTES": "Notas"
         },
         "UPLOAD": "Subir gráfico",

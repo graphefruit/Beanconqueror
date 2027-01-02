@@ -731,7 +731,6 @@
                 "MAGNESIUM": "Magnez (Mg)",
                 "SODIUM": "Sód (Na)",
                 "TDS": "Całkowita zawartość rozpuszczonych substancji stałych (TDS)",
-                "NAME": "Dodaj nazwę wody",
                 "NOTES": "Dodaj kilka notatek do swojej wody",
                 "POTASSIUM": "Potas (K)",
                 "CHLORIDE": "Chlorek (Cl)",
@@ -1147,6 +1146,7 @@
     "ADD_GRAPH": "Dodaj wykres",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "Nazwa wykresu",
             "NOTES": "Notatki"
         },
         "UPLOAD": "Prześlij wykres",

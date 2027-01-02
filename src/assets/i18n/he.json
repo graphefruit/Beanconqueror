@@ -731,7 +731,6 @@
                 "MAGNESIUM": "",
                 "SODIUM": "",
                 "TDS": "",
-                "NAME": "",
                 "NOTES": "",
                 "POTASSIUM": "אשלגן (K)",
                 "CHLORIDE": "",
@@ -1132,6 +1131,7 @@
     "ADD_GRAPH": "הוסף גרף",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "שם הגרף",
             "NOTES": "הערות"
         },
         "UPLOAD": "העלה גרף",

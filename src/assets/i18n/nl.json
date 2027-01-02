@@ -731,7 +731,6 @@
                 "MAGNESIUM": "Magnesium (Mg)",
                 "SODIUM": "Natrium (Na)",
                 "TDS": "Totaal opgeloste vaste stoffen (TDS)",
-                "NAME": "Voeg waternaam toe",
                 "NOTES": "Voeg wat notities toe voor je water",
                 "POTASSIUM": "Kalium (K)",
                 "CHLORIDE": "Chloride (Cl)",
@@ -1147,6 +1146,7 @@
     "ADD_GRAPH": "Grafiek toevoegen",
     "GRAPH": {
         "PLACE_HOLDER": {
+            "NAME": "Grafiek naam",
             "NOTES": "Notities"
         },
         "UPLOAD": "Grafiek uploaden",
