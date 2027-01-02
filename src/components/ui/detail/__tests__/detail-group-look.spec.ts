@@ -14,7 +14,7 @@ import { DetailHeadComponent } from '../detail-head.component';
     '../../../../theme/_bq-blocks.scss',
   ],
   template: `<app-detail-head name="Kiambu AA" />
-    <app-detail-group heading="Recipe" icon="star"
+    <app-detail-group heading="Recipe" icon="star" [tone]="tone()"
       ><p>18 g</p>
       <app-card-values [values]="values"
     /></app-detail-group>
@@ -27,6 +27,7 @@ import { DetailHeadComponent } from '../detail-head.component';
 })
 class HostComponent {
   public readonly width = signal(390);
+  public readonly tone = signal<'plain' | 'frozen'>('plain');
   protected readonly alone = [
     {
       key: 'after',
@@ -134,6 +135,20 @@ describe('DetailGroupComponent with the tokens of the app', () => {
 
     document.documentElement.style.fontSize = '200%';
     expect((await sign()).display).toBe('none');
+  });
+
+  it('has the sign of frozen beans in the colour of ice', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.tone.set('frozen');
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    const color = (part: string) =>
+      getComputedStyle(page.querySelector(part)).color;
+
+    expect(color('.bq-section-head ion-icon')).not.toBe(
+      color('.alone .bq-section-head ion-icon'),
+    );
+    expect(color('.bq-section-head')).toBe(color('.alone .bq-section-head'));
   });
 
   it('puts a single value beside the heading, and stands as any other group where it does not fit', async () => {

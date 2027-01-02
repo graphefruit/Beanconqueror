@@ -174,6 +174,7 @@ describe('BeanMenu', () => {
     helper = spies([
       'getAllBrewsForThisBean',
       'detailBean',
+      'showPacks',
       'cupBean',
       'generateQRCode',
       'editBean',
@@ -1305,6 +1306,18 @@ describe('BeanMenu', () => {
         expect(roles()).not.toContain('TAKE_OUT');
       });
 
+      it('lead to the page of all of them, and a bean alone to none', async () => {
+        await beanMenu.run(bags[0], 'PACKS', gone, shown, undone);
+        expect(helper.showPacks).toHaveBeenCalledOnceWith('kiambu', beanMenu, {
+          show: shown,
+          undone,
+        });
+
+        beans.change([bags[0]]);
+        await beanMenu.run(bags[0], 'PACKS');
+        expect(helper.showPacks).toHaveBeenCalledTimes(1);
+      });
+
       it('name the sheet of one bag as its row, the bean below it', async () => {
         TestBed.inject(TranslateService).setTranslation(
           'en',
@@ -1328,13 +1341,19 @@ describe('BeanMenu', () => {
         expect(opened.title).toBe('ohne Röstdatum');
       });
 
-      it('offer buying again and separating for the card of all', async () => {
+      it('offer the way to all, buying again and separating for the card, and on their page without the way', async () => {
         choose('SEPARATE');
 
         expect(await beanMenu.pickPacks(bags[0])).toBe('SEPARATE');
 
         expect(opened.title).toBe('Kiambu');
+        expect(roles()).toEqual(['PACKS', BEAN_ACTION.REPEAT, 'SEPARATE']);
+
+        choose(undefined);
+        await beanMenu.pickPacks(bags[0], { inDetail: true });
         expect(roles()).toEqual([BEAN_ACTION.REPEAT, 'SEPARATE']);
+        await beanMenu.pickPacks(bags[0], { inDetail: true, grouped: false });
+        expect(roles()).toEqual([BEAN_ACTION.REPEAT]);
       });
 
       it('take one bag off, show it, and put it back with Undo', async () => {

@@ -5,9 +5,9 @@ import { DeepReadonly } from '../core/read-only';
 import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** Brewing with a bean, the choice "Share …" and what parts bags have no role of the old menu. */
+/** Brewing with a bean, the choice "Share …", the page of the bags and what parts them have no role of the old menu. */
 export type BeanRole =
-  BEAN_ACTION | 'BREW' | 'SHARE_CHOICE' | 'TAKE_OUT' | 'SEPARATE';
+  BEAN_ACTION | 'BREW' | 'SHARE_CHOICE' | 'TAKE_OUT' | 'SEPARATE' | 'PACKS';
 
 /** An action of a bean card or of its sheet "More actions". */
 export interface BeanActionEntry {
@@ -119,6 +119,14 @@ export function detailKeys(
   return main === BREW && !isFrozen(bean) ? { main, beside: REBUY } : { main };
 }
 
+/** The keys at the foot of the page of several bags: with one to brew with, that is red. */
+export function packPageKeys(canBrew: boolean): {
+  readonly main: BeanActionEntry;
+  readonly beside?: BeanActionEntry;
+} {
+  return canBrew ? { main: BREW, beside: REBUY } : { main: REBUY };
+}
+
 /** A key of an opened card, as `app-card-actions` takes it. */
 export interface BeanKey {
   readonly id: BeanRole;
@@ -128,10 +136,13 @@ export interface BeanKey {
   readonly primary?: true;
 }
 
+/** To the page of the bags, or of the portions of one. */
+const ALL_BAGS: BeanKey = { id: 'PACKS', label: 'DETAIL_ALL' };
+
 /**
  * The keys of an opened card before its "…": buying the bean again, in red the main action
- * of its state, and editing as a symbol. The card of a bag of `portions` only buys it again,
- * as each portion has its own. Deleting never has a place of its own.
+ * of its state, and editing as a symbol. The card of a bag of `portions` only buys it again
+ * and leads to all of them, as each portion has its own. Deleting never has a place of its own.
  */
 export function beanKeys(
   bean: MenuBean,
@@ -145,7 +156,7 @@ export function beanKeys(
     icon: REBUY.icon,
   };
   return portions
-    ? [rebuy]
+    ? [rebuy, ALL_BAGS]
     : [
         rebuy,
         { id: main.role, label: main.translationKey, primary: true },
@@ -170,19 +181,33 @@ export function packKeys(used: boolean): BeanKey[] {
       icon: REBUY.icon,
       ...(used ? { primary: true } : {}),
     },
+    ALL_BAGS,
   ];
 }
 
-/** The sheet of "…" on that card. */
-export function packsMenu(): BeanActionEntry[][] {
+/**
+ * The sheet of "…" on that card, and on the page of the bags (`inDetail`), where a bag in
+ * no group is not separated.
+ */
+export function packsMenu({
+  inDetail = false,
+  grouped = true,
+} = {}): BeanActionEntry[][] {
   return [
-    [REBUY],
     [
-      {
-        ...entry('SEPARATE', 'BEAN_PACK_SEPARATE', 'unlink-outline'),
-        danger: true,
-      },
+      ...(inDetail ? [] : [entry('PACKS', 'DETAIL_ALL', 'list-outline')]),
+      REBUY,
     ],
+    ...(grouped
+      ? [
+          [
+            {
+              ...entry('SEPARATE', 'BEAN_PACK_SEPARATE', 'unlink-outline'),
+              danger: true as const,
+            },
+          ],
+        ]
+      : []),
   ];
 }
 

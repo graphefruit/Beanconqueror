@@ -455,7 +455,7 @@ test('thawed portions of one bag share a card in stock, beside the bag they came
   await expect(
     card.getByRole('button', { name: /^Portion \d, 80 g, Frozen id ZP\d$/ }),
   ).toHaveText([
-    /^\s*Portion 1\s*ZP\d\s*Thawed\s· 80\sg/,
-    /^\s*Portion 2\s*ZP\d\s*Thawed\s· 80\sg/,
+    /Portion 1\s*ZP\d\s*Thawed\s· 80\sg/,
+    /Portion 2\s*ZP\d\s*Thawed\s· 80\sg/,
   ]);
 });

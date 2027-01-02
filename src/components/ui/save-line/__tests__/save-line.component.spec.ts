@@ -99,6 +99,21 @@ describe('SaveLineComponent', () => {
     expect(told).toEqual(['beside', 'save']);
   });
 
+  it('is an outline where its one action is no main one', () => {
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(SaveLineComponent);
+    const look = () => {
+      fixture.detectChanges();
+      const button = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLIonButtonElement>('ion-button');
+      return [button.classList.contains('bq-primary'), button.fill];
+    };
+    expect(look()).toEqual([true, undefined]);
+    fixture.componentRef.setInput('quiet', true);
+    expect(look()).toEqual([false, 'outline']);
+  });
+
   it('is a pill of 48 in 600 as the main action of a detail', () => {
     // The tokens of the app (bq-tokens.scss), which tests do not load.
     const tokens = { '--bq-space-12': '48px', '--bq-radius-pill': '9999px' };

@@ -164,6 +164,8 @@ test('the bean list shows name, age and rest in compact, the roaster in standard
   await expect(card).toContainText(/10\sdays old/);
   await viewButton(page).click();
   await viewChoice(page, 'Compact').click();
+  // The list shows it once it is stored.
+  await expect(viewButton(page)).toHaveAccessibleName('View: Compact');
 
   await page.reload();
   await openBeansTab(page);

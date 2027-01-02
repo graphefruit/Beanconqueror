@@ -451,9 +451,9 @@ describe('bean action rules', () => {
       expect(keys(frozen, false)).toEqual([A.REPEAT, 'BREW', A.EDIT]);
     });
 
-    it('offers only buying again on a bag of portions, each of which has its own key', () => {
+    it('buys a bag of portions again and leads to all of them, each of which has its own key', () => {
       const portions = beanKeys(bean({ frozenDate: FROZEN_AT }), true, true);
-      expect(portions.map((key) => key.id)).toEqual([A.REPEAT]);
+      expect(portions.map((key) => key.id)).toEqual([A.REPEAT, 'PACKS']);
     });
 
     it('has a symbol alone only for what the sheet of "…" offers as well', () => {

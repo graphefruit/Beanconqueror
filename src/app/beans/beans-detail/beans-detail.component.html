@@ -48,26 +48,26 @@
       }
     </app-detail-head>
   <div class="detail">
-    @for (group of groups(); track group.id) {
+    @for (group of values.groups(); track group.id) {
       <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [single]="group.single" [attr.data-group]="group.id">
         @switch (group.id) {
           @case ('note') {
-            <p class="note">{{ note() }}</p>
+            <p class="note">{{ values.note() }}</p>
           }
           @case ('photos') {
             <photo-view [data]="photoBean()" />
           }
           @default {
             @if (group.values.length > 0) {
-              <app-card-values [values]="group.values" [inline]="group.single" (opened)="open($event)" />
+              <app-card-values [values]="group.values" [inline]="group.single" (opened)="values.open($event)" />
             }
-            @if (group.id === 'freshness' && roastAhead()) {
+            @if (group.id === 'freshness' && values.roastAhead()) {
               <p class="quiet">{{ 'BEAN_ROAST_DATE_FUTURE' | translate }}</p>
             }
-            @if (group.id === 'purchase' && sources().length > 0) {
+            @if (group.id === 'purchase' && values.sources().length > 0) {
               <p class="quiet">
                 <!-- prettier-ignore -->
-                @for (source of sources(); track source; let last = $last) {<span class="part">{{ source | translate }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span>{{ last ? '' : ' ' }}}
+                @for (source of values.sources(); track source; let last = $last) {<span class="part">{{ source | translate }}@if (!last) {<span aria-hidden="true">&#160;·</span><span class="visually-hidden">,</span>}</span>{{ last ? '' : ' ' }}}
               </p>
             }
           }
@@ -75,6 +75,13 @@
       </app-detail-group>
     }
     <div class="bq-section-card ways" [class.bq-large]="large()">
+      @if (bags(); as all) {
+        <button type="button" class="way" [attr.aria-label]="all.said" (click)="run('PACKS')">
+          <span class="name">{{ 'BEAN_PACKS_ALL' | translate }}</span>
+          <span class="bq-figure">{{ all.count }}</span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+        </button>
+      }
       @if (brews(); as brews) {
         <button type="button" class="way brews" [attr.aria-label]="brews.said" (click)="run(actions.SHOW_BREWS)">
           <span class="name">

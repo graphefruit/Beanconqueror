@@ -300,7 +300,6 @@ const LARGE_FILES = [
   'src/app/app.component.ts',
   'src/app/beans/bean-form/bean-form.component.ts',
   'src/app/beans/bean-scan/bean-scan.component.ts',
-  'src/app/beans/beans-detail/beans-detail.component.ts',
   'src/app/beans/beans.page.ts',
   'src/app/brew/brew-detail/brew-detail.component.ts',
   'src/app/brew/brew.page.ts',

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet } from './bean-data';
-import { BEAN_TEST_NOW, beanCard, openBeansTab } from './beans';
+import { BEAN_TEST_NOW, beanCard, beanCardHead, openBeansTab } from './beans';
 import { seedDatabase } from './seed';
 
 /**
@@ -11,12 +11,23 @@ import { seedDatabase } from './seed';
 
 export const COFFEE = 'Kiambu AA';
 
-/** Starts with the list, the card of the bags still closed. */
-export async function startWithPacks(page: Page): Promise<void> {
+/** Also one in the archive, and one of which 10 g were left open when it was frozen in portions. */
+const MORE = [BEANS.archived, BEANS.portion, BEANS.portionSource];
+
+/** Starts with the list, the card of the bags still closed; `more` with five bags. */
+export async function startWithPacks(
+  page: Page,
+  { more = false } = {},
+): Promise<void> {
   const data = createBeanDataSet({ now: BEAN_TEST_NOW });
   for (const bean of data.BEANS) {
     if (
-      [BEANS.alpha, BEANS.small, BEANS.overused].includes(bean.name as never)
+      [
+        BEANS.alpha,
+        BEANS.small,
+        BEANS.overused,
+        ...(more ? MORE : []),
+      ].includes(bean.name as never)
     ) {
       Object.assign(bean, { name: COFFEE, packGroupId: 'kiambu' });
     }
@@ -35,4 +46,24 @@ export function bagRow(page: Page, daysAgo: number): Locator {
     .getByRole('button', {
       name: new RegExp(`^Roasted .*${daysAgo} days old`),
     });
+}
+
+/** The page of all bags of the coffee, over the list or beside it. */
+export function bagsPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-bean-packs');
+}
+
+/** Opens the card of the coffee and from it that page, or by the quiet row `way` a part of it. */
+export async function openBagsPage(
+  page: Page,
+  way: string | RegExp = 'All details',
+): Promise<Locator> {
+  await beanCardHead(page, COFFEE).click();
+  await beanCard(page, COFFEE)
+    .getByRole('button', { name: way, exact: typeof way === 'string' })
+    .click();
+  const shown = bagsPage(page);
+  await expect(shown.getByRole('heading', { name: COFFEE })).toBeVisible();
+  return shown;
 }

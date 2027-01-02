@@ -1,0 +1,156 @@
+@use '../../../components/ui/detail/detail-page';
+@use '../beans-detail/bean-page';
+
+@include detail-page.page;
+@include bean-page.bean-page;
+
+// "★ 4,5" and "3 Packungen · 678 g", below each other where both do not fit.
+.counted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 0.75)
+    calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
+.packs {
+  margin: 0;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    margin-inline-end: var(--bq-space-1);
+    font-size: 1.125rem;
+    color: var(--bq-brass);
+    vertical-align: -0.1875em;
+  }
+}
+
+.instead {
+  margin: var(--bq-space-2) 0 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+// The lines of the rows keep to the words; the heading has the one above the first.
+.listed {
+  --bean-rows-edge: 0;
+
+  padding-inline: var(--bq-section-pad);
+}
+
+.listed.next {
+  --bean-rows-edge: 1px;
+}
+
+.listed.opened {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+.count {
+  font-size: var(--bq-type-body);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+// "Geröstet 19. Dez. · 160 g in 2 Portionen" above its portions, which stand in from it.
+.bag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+  min-height: var(--bq-touch-target);
+  margin: 0 var(--bq-section-pad);
+
+  .listed + & {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+}
+
+.bag-name {
+  font-weight: 600;
+}
+
+.amount {
+  font-size: var(--bq-type-caption);
+  color: var(--bq-text-secondary);
+}
+
+.listed.portions {
+  --bean-rows-edge: 1px;
+  --bean-rows-inset: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+}
+
+// A card of its own, whose edge stands for the line above the row.
+.alone {
+  --fold-edge: 0;
+
+  overflow: hidden;
+}
+
+.grinds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 var(--bq-space-3);
+  }
+
+  li + li {
+    margin-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+    padding-block-start: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  &.large li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.with {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.grind {
+  font-weight: 600;
+
+  .bq-figure {
+    font-size: var(--bq-type-card-value);
+  }
+}
+
+.line {
+  grid-column: 1 / -1;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.danger .name {
+  color: var(--bq-text-accent);
+}
+
+// Opened from elsewhere on a screen with the room for it.
+.detail {
+  container-type: inline-size;
+}
+
+@container (width >= 868px) {
+  .values {
+    columns: 2;
+    column-gap: var(--bq-card-gap);
+
+    app-detail-group {
+      break-inside: avoid;
+    }
+  }
+}

@@ -1048,6 +1048,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - A card beside the detail chooses (`app-list-row [current]`, aria-current) instead of opening.
   With `folds` the chosen one opens and closes as well (the beans). Which bean stands there while
   the list changes is a rule of its own, `beanBeside()`; the details from elsewhere stay a dialog.
+  Of a card for several bags or portions their page stands there (`app-bean-packs`), until one of
+  them is chosen from its own sheet.
   Edit and New open in the right column with the same form as the phone modal; changes there are
   asked about (`DiscardGuard.confirmLeave`) before another entry, Back or Android back replaces it.
 - The overviews of the fields (`FieldsListPage`) open what a row chooses in the same column. On a
@@ -1344,6 +1346,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A yes or no stored as text or number ("no", 1), or of an Excel cell      | `storedYesNo()`                                                                         | `src/classes/storedFields.ts`                                 |
 | The texts of a stored list, when it may be null or hold other values     | `storedTexts()`                                                                         | `src/classes/storedFields.ts`                                 |
 | Which bags are the same coffee; a bag frozen in portions counts once     | `packGroups()`, `packGroupKey()`, `bagKey()`                                            | `src/stores/beans/pack-group-rules.ts`                        |
+| The page of a bean: of its group of bags, else of its bag in portions    | `PackGroupStore.keyOf()`, `place()`; `UIBeanHelper.showPacks()`                         | `pack-group.store.ts`, `src/app/beans/bean-packs/`            |
+| How the bags of a coffee were ground; when one was brewed with           | `packGrinds()`, `brewPeriod()`                                                          | `src/stores/beans/pack-brew-rules.ts`                         |
+| The values of a bean in groups, also those several bags share            | `BeanDetailValues`, with `packsAsOne()`                                                 | `src/app/beans/beans-detail/bean-detail-values.ts`            |
 | Entries by a key, in stored order (`Map.groupBy` needs iOS 17.4)         | `groupedBy()`                                                                           | `src/stores/core/grouped-by.ts`                               |
 | A missing value at its place ("–"); a note as a cell                     | `heldEmpty()`, `noteCells()`                                                            | `src/stores/core/value-text.ts`                               |
 | Line below the title in two lines, short forms, parts that yield         | `app-list-row fitSubline`, `sublineFit()`                                               | `src/components/ui/list-row/`                                 |
@@ -1561,6 +1566,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | How connecting a device went; the values that it reports now             | `app-connected-card`, `app-reported-values` with `ReportRow`s                           | `src/app/equipment/`                                          |
 | The rows, keys and sentences of the steps of connecting a device         | `@use` of `connect`                                                                     | `src/app/equipment/_connect.scss`                             |
 | The Bluetooth grinder of a mill, for a screen about its connection       | `GrinderLink`, provided by the screen; `open()`, `close()`, `pick()`, `connect()` …     | `src/services/grinder-link.service.ts`                        |
+| Keep the values of a brew before its start and its grinder in step       | `GrinderSync`, provided by the form; `attach()` with a `GrinderSyncHost`, `view`        | `src/services/grinder-sync/grinder-sync.ts`                   |
 | "Rebuilt?" where the scale of a grinder with brews is to change          | `askRebuilt()`                                                                          | `src/app/mill/mill-form/ask-rebuilt.ts`                       |
 | The speed of a grinder, or its scale, in short                           | `speedSummary()`, `scaleSummary()`                                                      | `src/stores/mills/mill-form-rules.ts`                         |
 

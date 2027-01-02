@@ -223,6 +223,22 @@ describe('pack-card-rules', () => {
       expect(list(seven).rows[0].packs.beans.length).toBe(7);
     });
 
+    it('counts the other bags of the group, also those no list shows', () => {
+      const ice = { frozenGroupId: 'split', frozenDate: FROZEN };
+      const stored = [
+        bag('a'),
+        bag('b'),
+        bag('p1', ice),
+        bag('p2', { ...ice, finished: true }),
+        bag('past', { finished: true }),
+      ];
+      const { bags, archived, past, frozen } = list(stored, stored.slice(0, 2))
+        .rows[0].packs.others;
+
+      expect([bags, archived, past]).toEqual([4, 2, 1]);
+      expect(uuids(frozen as readonly IBean[])).toEqual(['p1']);
+    });
+
     it('leaves the last bag of a group that passes a card of its own', () => {
       const stored = [bag('a'), bag('b')];
 

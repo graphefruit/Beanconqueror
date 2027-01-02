@@ -126,6 +126,17 @@ export interface PackCards<T> {
   readonly beans: readonly T[];
   /** All of the group in this state, also those search and filters leave out. */
   readonly total: PackCount;
+  readonly others?: PackOthers;
+}
+
+/** The bags of a group over all states, as the quiet rows of its card count them. */
+export interface PackOthers {
+  readonly bags: number;
+  /** Its bags with something archived, and those archived whole. */
+  readonly archived: number;
+  readonly past: number;
+  /** Its beans in the freezer. */
+  readonly frozen: readonly DeepReadonly<IBean>[];
 }
 
 /**
@@ -371,15 +382,23 @@ function packsRow<T extends ListBean>(
   const [bean] = ordered;
   const group = groupOf.get(bean.config.uuid);
   const state = segmentOf(bean);
-  const all = groups
-    .get(group)
-    .flat()
-    .filter((one) => segmentOf(one) === state);
+  const bags = groups.get(group);
+  const all = bags.flat().filter((one) => segmentOf(one) === state);
   return {
     key,
     bean,
     portions: [],
-    packs: { group, beans: ordered, total: packCount(all) },
+    packs: {
+      group,
+      beans: ordered,
+      total: packCount(all),
+      others: {
+        bags: bags.length,
+        archived: bags.filter((bag) => bag.some((one) => one.finished)).length,
+        past: bags.filter((bag) => bag.every((one) => one.finished)).length,
+        frozen: bags.flat().filter((one) => segmentOf(one) === 'frozen'),
+      },
+    },
   };
 }
 

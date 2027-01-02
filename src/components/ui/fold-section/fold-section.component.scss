@@ -11,6 +11,8 @@
 :is(h2, h3, h4, h5) {
   margin: 0 calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);
   border-block-start: 1px solid var(--bq-card-line);
+  // None where the edge of a card stands right above it.
+  border-block-start-width: var(--fold-edge, 1px);
   font-size: var(--bq-type-body);
 }
 

@@ -93,7 +93,7 @@ import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
-import { BeanRole } from '../../stores/beans/bean-action-rules';
+import { BeanRole, ShowBean } from '../../stores/beans/bean-action-rules';
 import {
   beanBeside,
   BesideList,
@@ -133,6 +133,7 @@ import {
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { PackPart } from '../../stores/beans/pack-page-rules';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { stateHeadWords } from '../../stores/core/list-states';
@@ -159,6 +160,10 @@ import {
   BEAN_FORM_SCAN_ROLE,
 } from './bean-form/bean-quick-start.component';
 import { BeanMenu } from './bean-menu';
+import {
+  BeanPacksComponent,
+  PackTarget,
+} from './bean-packs/bean-packs.component';
 import {
   BeanScanComponent,
   BeanScanResult,
@@ -191,6 +196,11 @@ const KEEPS_FORM: ReadonlySet<BeanRole> = new Set<BeanRole>([
   BEAN_ACTION.COPY_FROZEN_ID,
   BEAN_ACTION.REPEAT_LAST_OR_BEST_BREW,
 ]);
+
+/** The card stands for several beans. */
+function isShared(row: Row | undefined): boolean {
+  return !!row && (!!row.packs || row.portions.length > 1);
+}
 
 /** The height of a closed card in each view, before it is measured. */
 const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
@@ -235,6 +245,7 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
     AddButtonComponent,
     SplitViewComponent,
     BeansDetailComponent,
+    BeanPacksComponent,
     BeanFormComponent,
     SubordinateHeadingsDirective,
     IonHeader,
@@ -260,7 +271,7 @@ export class BeansPage {
   private readonly router = inject(Router);
   private readonly uiAlert = inject(UIAlert);
   private readonly toast = inject(UIToast);
-  private readonly menu = inject(BeanMenu);
+  public readonly menu = inject(BeanMenu);
   private readonly t = appText();
   private readonly tabletLayout = inject(TabletLayoutService);
   private readonly reducedMotion = inject(ReducedMotion);
@@ -293,6 +304,8 @@ export class BeansPage {
   public readonly open = signal<string | null>(null);
   /** The uuid of a bag just bought, until another card is opened. */
   public readonly bought = signal<string | undefined>(undefined);
+  /** That bag keeps its row where the card does not list all. */
+  public readonly kept = signal<string | undefined>(undefined);
   /** The uuid of the bean whose sheet is open. */
   public readonly menuFor = signal<string | null>(null);
   /** The terms searched last, on this device only. */
@@ -355,7 +368,7 @@ export class BeansPage {
   /** List and bean side by side. */
   public readonly split = this.tabletLayout.split;
   /** The uuid of the bean beside the list. */
-  private readonly chosen = linkedSignal<
+  public readonly chosen = linkedSignal<
     BesideList<BeanEntry>,
     string | undefined
   >({
@@ -371,6 +384,33 @@ export class BeansPage {
           : { uuid: previous.value, list: previous.source },
       ),
   });
+  /**
+   * The bags beside the list, of a card for several of them, until a single bean is chosen;
+   * kept while another one of them is the chosen bean, also where its card is hidden.
+   */
+  private readonly packsOfChosen = linkedSignal<
+    string | undefined,
+    { readonly uuid?: string; readonly key?: string }
+  >({
+    source: this.chosen,
+    computation: (uuid, previous) => {
+      const before = previous?.value;
+      if (before && before.uuid === uuid) {
+        return before;
+      }
+      const own = uuid && this.packGroups.keyOf(uuid);
+      const row = this.rowOf(uuid);
+      return own && (own === before?.key || isShared(row))
+        ? { uuid, key: own }
+        : { uuid };
+    },
+  });
+  public readonly packsBeside = computed((): readonly string[] => {
+    const { key } = this.packsOfChosen();
+    return key && this.packGroups.place(key) ? [key] : [];
+  });
+  /** The part of them asked for from a card. */
+  public readonly packTarget = signal<PackTarget | undefined>(undefined);
   /** The form in the right column, one at most; it stays when the tablet is turned. */
   public readonly forms = signal<readonly PaneForm[]>([]);
   public readonly forming = computed(() => this.forms().length > 0);
@@ -678,11 +718,20 @@ export class BeansPage {
     }
   }
 
-  /** The bean in the right column, in place of a form there. */
-  private show(bean: BeanEntry): void {
+  /**
+   * The bean in the right column, in place of a form there; `alone`, from its own sheet, also
+   * one of several bags, else its card tells.
+   */
+  private show(bean: BeanEntry, alone = false): void {
     const formed = this.forming();
+    const { uuid } = bean.config;
+    const key = alone ? undefined : this.packGroups.keyOf(uuid);
     this.forms.set([]);
-    this.chosen.set(bean.config.uuid);
+    this.packTarget.set(undefined);
+    this.chosen.set(uuid);
+    this.packsOfChosen.set(
+      key && isShared(this.rowOf(uuid)) ? { uuid, key } : { uuid },
+    );
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.DETAIL,
@@ -724,7 +773,7 @@ export class BeansPage {
     }
     focusAfterRender(this.injector, () => {
       const edit = this.host.nativeElement.querySelector<HTMLElement>(
-        'app-detail-bar .edit',
+        ':is(app-detail-bar .edit, app-bean-packs app-bean-pack-rows .open)',
       );
       return edit ?? this.host.nativeElement.querySelector(WAY_TO_ADD);
     });
@@ -773,6 +822,7 @@ export class BeansPage {
   public toggle(row: Row): void {
     const opening = this.open() !== row.key;
     this.bought.set(undefined);
+    this.kept.set(undefined);
     this.open.set(opening ? row.key : null);
     if (opening) {
       const uuid = row.bean.config.uuid;
@@ -803,13 +853,55 @@ export class BeansPage {
       }
       this.forms.set([]);
     }
-    if (this.split() && role === BEAN_ACTION.EDIT) {
+    if (role === 'PACKS') {
+      await this.showPacks(bean);
+    } else if (this.split() && role === BEAN_ACTION.EDIT) {
       await this.openForm({ bean, aiImport: false, before: new Set() });
     } else if (this.split() && role === BEAN_ACTION.DETAIL) {
-      this.show(bean);
+      this.show(bean, true);
     } else {
       await this.carryOut(bean, role);
     }
+  }
+
+  /** All bags of the coffee of `bean`, or all portions of its bag: in the column, else over the list. */
+  public async showPacks(bean: BeanEntry, part?: PackPart): Promise<void> {
+    if (!(await this.mayLeave())) {
+      return;
+    }
+    const { uuid } = bean.config;
+    const key = this.packGroups.keyOf(uuid);
+    if (!key) {
+      return;
+    }
+    if (this.split()) {
+      this.forms.set([]);
+      this.chosen.set(uuid);
+      this.packsOfChosen.set({ uuid, key });
+      this.packTarget.set(part && { part });
+      return;
+    }
+    await this.uiBeanHelper.showPacks(key, this.menu, {
+      part,
+      show: this.showInList,
+      undone: this.undoneInList,
+    });
+  }
+
+  /** The page of the bags shows a bean that is not among them. */
+  public readonly showInList: ShowBean = (uuid, isBought) => {
+    this.chosen.set(uuid);
+    return isBought
+      ? this.showBought(uuid, uuid, undefined)
+      : this.reveal(uuid, undefined);
+  };
+  public readonly undoneInList = (): void => this.focusOn('#bean-list-title');
+
+  /** "All details" of the card of a bag in portions, which may belong to a group. */
+  public partOf(row: Row): PackPart | undefined {
+    return !row.packs && segmentOf(row.bean) === 'frozen'
+      ? 'frozen'
+      : undefined;
   }
 
   private async carryOut(
@@ -1117,6 +1209,7 @@ export class BeansPage {
     }
     this.open.set(row.key);
     this.bought.set(undefined);
+    this.kept.set(uuid);
     afterNextRender(() => void this.focusBought(uuid, row), {
       injector: this.injector,
     });

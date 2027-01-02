@@ -118,8 +118,9 @@ import { HeldKeyDirective } from '../../../directive/held-key.directive';
       </ion-button>
     }
     <ion-button
-      class="bq-primary"
-      color="accent"
+      [class]="quiet() ? 'bq-secondary beside' : 'bq-primary'"
+      [fill]="quiet() ? 'outline' : undefined"
+      [color]="quiet() ? undefined : 'accent'"
       [appHeldKey]="busy()"
       [attr.aria-busy]="busy() || null"
       (click)="press()"
@@ -135,6 +136,8 @@ export class SaveLineComponent {
   public readonly busy = input(false);
   /** The main action of a detail, not the Save of a form. */
   public readonly detail = input(false, { transform: booleanAttribute });
+  /** The one action of a detail is no main one: an outline as the one `beside`. */
+  public readonly quiet = input(false);
   /** The key of its text. */
   public readonly label = input('SAVE');
   /** A sign before its text. */

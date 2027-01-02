@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { doubleTextSize } from './support/axe';
+import { axe, doubleTextSize, settle } from './support/axe';
 import { pressHardwareBack } from './support/back-button';
 import { BEANS } from './support/bean-data';
 import { bagRow, COFFEE, startWithPacks } from './support/bean-packs';
 import {
+  beanCard,
   beanCardHead,
   beanField,
   beanList,
@@ -286,7 +287,7 @@ for (const size of [
   { width: 1180, height: 820 },
   { width: 951, height: 669 },
 ]) {
-  test(`across at ${size.width}, the card of several bags shows its first and opens the way to each`, async ({
+  test(`across at ${size.width}, the card of several bags shows them all and opens the way to each`, async ({
     page,
   }) => {
     test.skip(!isAcross(page), 'Upright, the list is as on a phone');
@@ -296,9 +297,24 @@ for (const size of [
     const bag = pane(page, COFFEE);
 
     await head.click();
-    await expect(bag).toContainText('Bean age10 days');
+    const row = (daysAgo: number) =>
+      bag.getByRole('button', { name: new RegExp(`, ${daysAgo} days old`) });
+    await expect(row(10)).toBeVisible();
     await expect(head).toHaveAttribute('aria-current', 'true');
     await expect(head).toHaveAttribute('aria-expanded', 'false');
+    await settle(page);
+    // Each column has the header and the content of Ionic, which are landmarks of a page.
+    const { violations } = await axe(page)
+      .include('app-bean-packs')
+      .disableRules([
+        'landmark-banner-is-top-level',
+        'landmark-contentinfo-is-top-level',
+        'landmark-main-is-top-level',
+        'landmark-no-duplicate-banner',
+        'landmark-no-duplicate-main',
+      ])
+      .analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes])).toEqual([]);
 
     await head.click();
     await expect(head).toHaveAttribute('aria-expanded', 'true');
@@ -310,6 +326,17 @@ for (const size of [
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(head).toHaveAttribute('aria-current', 'true');
     await expect(head).toHaveAttribute('aria-expanded', 'true');
+
+    await bag.getByRole('button', { name: 'All bags, 3' }).click();
+    await row(5).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await beanField(page, /^Name/).fill(COFFEE);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(row(10)).toBeVisible();
+
+    await bag.getByRole('button', { name: 'Separate bags' }).click();
+    await expect(bag).toContainText('Bean age10 days');
+    await expect(beanCard(page, COFFEE)).toHaveCount(3);
   });
 }
 

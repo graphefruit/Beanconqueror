@@ -1,42 +1,8 @@
 @use '../../../components/ui/detail/detail-page';
+@use 'bean-page';
 
 @include detail-page.page;
-
-// Beside the list, with large text, the keys at the foot end with the cards above them.
-:host(.in-pane) app-save-line {
-  padding-inline: max(var(--bq-gutter), calc(50% - 15rem));
-}
-
-// The rest of the bag below the head over the width of the card.
-.rest {
-  margin-block-start: var(--bq-space-2);
-}
-
-// The picture opens the gallery; where the head has no room for it, its words do.
-.photo,
-.photos {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.photo {
-  display: block;
-  border-radius: var(--bq-radius-tile);
-}
-
-.photos {
-  display: block;
-  min-height: var(--bq-touch-target);
-  font-size: var(--bq-type-group);
-  font-weight: 600;
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+@include bean-page.bean-page;
 
 // A word below the values of a group: a date ahead, where the bean came from.
 .quiet {
@@ -50,67 +16,8 @@
   }
 }
 
-// The ways on from the bean, a card of rows: "Brews of this bean 12 ›".
-.ways {
-  overflow: hidden;
-}
-
-.way {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-3);
-  width: 100%;
-  min-height: 52px;
-  padding: var(--bq-space-2) var(--bq-section-pad);
-  border: 0;
-  background: none;
-  color: var(--bq-text-primary);
-  font: inherit;
-  font-size: var(--bq-type-body);
-  text-align: start;
-  cursor: pointer;
-
-  & + & {
-    border-block-start: 1px solid var(--bq-card-line);
-  }
-
-  ion-icon {
-    flex: none;
-    font-size: calc(var(--bq-space-4) + var(--bq-space-1));
-    color: var(--bq-text-secondary);
-  }
-}
-
-.name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  line-height: var(--bq-leading-caption);
-  overflow-wrap: anywhere;
-
-  small {
-    display: block;
-    font-size: var(--bq-type-caption);
-    font-weight: 400;
-    color: var(--bq-text-secondary);
-  }
-}
-
-.way .bq-figure {
-  font-size: var(--bq-type-lead);
-}
-
 .part {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-
-.photo,
-.photos,
-.way {
-  &:focus-visible {
-    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-    outline-offset: calc(-1 * var(--bq-focus-ring-width));
-  }
 }

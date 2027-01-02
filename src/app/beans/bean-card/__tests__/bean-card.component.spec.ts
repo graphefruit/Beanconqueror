@@ -15,6 +15,7 @@ import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IBeanParameter } from '../../../../interfaces/parameter/iBeanParameter';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
+import { PackOthers } from '../../../../stores/beans/bean-list-rules';
 import {
   BeanUsage,
   BeanUsageStore,
@@ -22,6 +23,7 @@ import {
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { accessibleName } from '../../../../test-utils/accessible-name';
 import { BeanCardComponent, PortionAction } from '../bean-card.component';
 
 const NOW = new Date(2026, 2, 1, 9).getTime();
@@ -511,16 +513,15 @@ describe('BeanCardComponent', () => {
       ];
       expect(
         rows.map((row) =>
-          row.textContent
-            ?.replace(/\u00a0/g, ' ')
+          row
+            .querySelector('.shown')
+            .textContent?.replace(/\u00a0/g, ' ')
             .replace(/\s+/g, ' ')
             .trim(),
         ),
       ).toEqual(['Portion 1P2Gefroren · 25 g', 'Portion 2P1Gefroren · 25 g']);
       expect(
-        rows.map((row) =>
-          row.getAttribute('aria-label')?.replace(/\u00a0/g, ' '),
-        ),
+        rows.map((row) => accessibleName(row).replace(/\u00a0/g, ' ')),
       ).toEqual([
         `Portion 1, 25 g, ${de.BEAN_DATA_FROZEN_ID} P2`,
         `Portion 2, 25 g, ${de.BEAN_DATA_FROZEN_ID} P1`,
@@ -850,7 +851,7 @@ describe('BeanCardComponent', () => {
 
       expect(
         [...element().querySelectorAll('app-bean-pack-rows .open')].map(
-          (row) => row.getAttribute('aria-label')?.split(',')[0],
+          (row) => accessibleName(row).split(',')[0],
         ),
       ).toEqual(['Portion 2', 'Portion 3']);
     });
@@ -1083,14 +1084,15 @@ describe('BeanCardComponent', () => {
       const row = element().querySelector('app-bean-pack-rows li');
       expect(
         [...row.querySelectorAll('button')].map((button) =>
-          button.getAttribute('aria-label').replace(/\u00a0/g, ' '),
+          (button.getAttribute('aria-label') ?? accessibleName(button)).replace(
+            /\u00a0/g,
+            ' ',
+          ),
         ),
       ).toEqual([
         'Geröstet 10. Februar, 19 Tage alt, 178 von 250 Gramm, angebrochen',
         'Brühen, Geröstet 10. Februar',
       ]);
-      // Its own "All details" comes with the page of the bags.
-      expect(element().querySelector('.details')).toBeNull();
       expect(cells('open').some((cell) => cell.startsWith(de.LAST_USE))).toBe(
         false,
       );
@@ -1106,7 +1108,7 @@ describe('BeanCardComponent', () => {
         `[id="${first.getAttribute('aria-describedby')}"]`,
       );
       expect(clean(described)).toBe('4 Brühungen, zuletzt 28. Februar');
-      expect(second.getAttribute('aria-label').replace(/\u00a0/g, ' ')).toBe(
+      expect(accessibleName(second).replace(/\u00a0/g, ' ')).toBe(
         'Geröstet 24. Februar, 5 Tage alt, 250 Gramm, voll',
       );
     });
@@ -1181,6 +1183,110 @@ describe('BeanCardComponent', () => {
       expect(actions()).toEqual(['Zurückholen', 'Zurückholen']);
       element().querySelector<HTMLElement>('app-bean-pack-rows .key').click();
       expect(acted).toEqual([BEAN_ACTION.UNARCHIVE]);
+    });
+
+    describe('leading to their page', () => {
+      const others = (fields: Partial<PackOthers> = {}): PackOthers => ({
+        bags: 2,
+        archived: 0,
+        past: 0,
+        frozen: [],
+        ...fields,
+      });
+      const ice = ['i1', 'i2'].map((uuid) =>
+        bag(uuid, {
+          weight: 80,
+          frozenGroupId: 'split',
+          frozenDate: roasted(3),
+        }),
+      );
+      const seven = Array.from({ length: 7 }, (_, index) =>
+        bag(`bag${index}`, { roastingDate: roasted(30 - index) }),
+      );
+      const ways = () => all('app-bean-pack-ways .words');
+      const showWays = (
+        beans: readonly IBean[],
+        counted: PackOthers,
+        inputs: Record<string, unknown> = {},
+      ) =>
+        show(beans[0], {
+          packs: {
+            group: 'kiambu',
+            beans,
+            total: { packs: beans.length, portions: 0 },
+            others: counted,
+          },
+          expanded: true,
+          ...inputs,
+        });
+      const archive = (shown: boolean) =>
+        settings.update((each) => ({ ...each, show_archived_beans: shown }));
+
+      it('lists five of them at most and leads to all', async () => {
+        archive(true);
+        await showWays(seven, others({ bags: 9, archived: 2, past: 2 }));
+
+        expect(actions().length).toBe(5);
+        expect(ways()).toEqual([
+          'Alle Packungen · 9',
+          '2 frühere Packungen im Archiv',
+        ]);
+
+        archive(false);
+        await fixture.whenStable();
+        expect(ways()).toEqual(['Alle Packungen · 7']);
+      });
+
+      it('keeps the row of the bag just bought among the five', async () => {
+        await showWays(seven, others({ bags: 7 }), { kept: 'bag6' });
+        expect(
+          [...element().querySelectorAll('app-bean-pack-rows .open')].map(
+            ({ id }) => id,
+          ),
+        ).toEqual(
+          ['bag0', 'bag1', 'bag2', 'bag3', 'bag6'].map((id) => `portion-${id}`),
+        );
+      });
+
+      it('leads to the frozen and to the earlier bags, and to all with a key', async () => {
+        archive(true);
+        const asked: unknown[] = [];
+        fixture.componentInstance.allPacks.subscribe((part) =>
+          asked.push(part),
+        );
+        fixture.componentInstance.action.subscribe((role) => asked.push(role));
+        await showWays(
+          [opened, full],
+          others({ bags: 4, archived: 1, past: 1, frozen: ice }),
+        );
+
+        expect(ways()).toEqual([
+          '1 Packung gefroren · 160 g in 2 Portionen',
+          '1 frühere Packung im Archiv',
+        ]);
+        const rows = element().querySelectorAll<HTMLElement>(
+          'app-bean-pack-ways button',
+        );
+        expect(accessibleName(rows[0])).toBe(
+          '1 Packung gefroren, 160 Gramm in 2 Portionen',
+        );
+        rows.forEach((row) => row.click());
+        [...element().querySelectorAll<HTMLElement>('app-card-actions button')]
+          .find((key) => clean(key) === de.DETAIL_ALL)
+          .click();
+        expect(asked).toEqual(['frozen', 'archive', 'PACKS']);
+      });
+
+      it('leaves the rows out in the archive, and the key beside the details', async () => {
+        archive(true);
+        await showWays(
+          [bag('a', { finished: true }), bag('b', { finished: true })],
+          others({ bags: 3, archived: 2, past: 2, frozen: ice }),
+          { current: true },
+        );
+        expect(ways()).toEqual([]);
+        expect(text('app-card-actions')).not.toContain(de.DETAIL_ALL);
+      });
     });
 
     it('keeps one line with the number of bags below it in compact', async () => {

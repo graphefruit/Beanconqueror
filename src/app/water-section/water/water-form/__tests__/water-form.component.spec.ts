@@ -706,16 +706,19 @@ describe('WaterFormComponent', () => {
 
       it('brings the converted values into view, clear of the message about them', async () => {
         const scroll = spyOn(Element.prototype, 'scrollIntoView');
+        // A part that an earlier test left behind may still scroll.
+        const scrolled = () =>
+          scroll.calls
+            .all()
+            .map(({ object }) => object as Element)
+            .filter((part) => element().contains(part));
         await choose('PPM');
         await fixture.whenStable();
 
         const last = field('total_alkalinity').closest('app-cell');
         // The focus is on the unit, which stays in sight in any case.
         const unit = element().querySelector('.bq-pick .bq-pick-value');
-        expect(scroll.calls.all().map(({ object }) => object)).toEqual([
-          last,
-          unit,
-        ]);
+        expect(scrolled()).toEqual([last, unit]);
         expect(
           parseFloat(getComputedStyle(last).scrollMarginBlockEnd),
         ).toBeGreaterThan(90);
@@ -723,7 +726,7 @@ describe('WaterFormComponent', () => {
         // Nothing was converted: nothing moves.
         await choose('PPM');
         await fixture.whenStable();
-        expect(scroll).toHaveBeenCalledTimes(2);
+        expect(scrolled().length).toBe(2);
       });
 
       it('shows the typed text again in the unit it was typed in', async () => {
