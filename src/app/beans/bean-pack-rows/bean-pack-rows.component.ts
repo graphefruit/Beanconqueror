@@ -75,13 +75,13 @@ export interface PackRow {
 
     @media (prefers-reduced-motion: no-preference) {
       .fresh {
-        animation: bag-comes 1.6s var(--motion-ease);
+        animation: bag-comes 1.6s linear;
       }
     }
 
     @keyframes bag-comes {
       from {
-        background: var(--bq-surface-fill);
+        background: color-mix(in srgb, var(--bq-roast-1) 55%, transparent);
       }
     }
 

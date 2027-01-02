@@ -55,7 +55,10 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
-import { revealCard } from '../../components/ui/list-row/reveal-card';
+import {
+  bringIntoView,
+  revealCard,
+} from '../../components/ui/list-row/reveal-card';
 import {
   SplitShown,
   SplitViewComponent,
@@ -1136,19 +1139,35 @@ export class BeansPage {
       return () => void this.unhide(uuid, from, next);
     }
     this.open.set(row.key);
-    this.bought.set(uuid);
-    afterNextRender(
-      () => {
-        this.list()?.scrollToKey(row.key);
-        if (row.packs) {
-          this.focusOn(`[id="portion-${CSS.escape(uuid)}"]`);
-        } else {
-          this.focusCard(row.key);
-        }
-      },
-      { injector: this.injector },
-    );
+    this.bought.set(undefined);
+    afterNextRender(() => void this.focusBought(uuid, row), {
+      injector: this.injector,
+    });
     return undefined;
+  }
+
+  /** The row lights up once it can be seen. */
+  private async focusBought(uuid: string, { key, packs }: Row): Promise<void> {
+    const root = this.host.nativeElement;
+    const inCard = `[id="portion-${CSS.escape(uuid)}"]`;
+    const find = () =>
+      packs
+        ? root.querySelector(inCard)?.closest('li')
+        : root.querySelector(`[data-bean="${CSS.escape(uuid)}"]`);
+    if (!find()) {
+      this.list()?.scrollToKey(key);
+    }
+    await bringIntoView(this.content(), find);
+    // Closed or taken back meanwhile.
+    if (this.destroyRef.destroyed || this.open() !== key || !this.rowOf(uuid)) {
+      return;
+    }
+    this.bought.set(uuid);
+    if (packs) {
+      this.focusOn(inCard);
+    } else {
+      this.focusCard(key);
+    }
   }
 
   /** Shows the beans in stock again, without search and filters, for `uuid`. */

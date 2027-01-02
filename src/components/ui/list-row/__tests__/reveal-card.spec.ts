@@ -1,6 +1,11 @@
 import { IonContent } from '@ionic/angular';
 
-import { revealCard, revealDistance } from '../reveal-card';
+import {
+  bringIntoView,
+  revealCard,
+  revealDistance,
+  rowDistance,
+} from '../reveal-card';
 
 describe('revealDistance', () => {
   const view = { top: 100, bottom: 800 };
@@ -62,5 +67,79 @@ describe('revealCard', () => {
     await revealCard(undefined, card(500, 760), true);
 
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+describe('rowDistance', () => {
+  const view = { top: 100, bottom: 600 };
+
+  it('scrolls a row up or down until it is in view, and not where it is', () => {
+    expect(rowDistance({ top: 300, bottom: 400 }, view)).toBe(0);
+    expect(rowDistance({ top: 560, bottom: 640 }, view)).toBe(40);
+    expect(rowDistance({ top: -800, bottom: -700 }, view)).toBe(-900);
+  });
+
+  it('shows a row higher than the view from its top', () => {
+    expect(rowDistance({ top: 300, bottom: 900 }, view)).toBe(200);
+  });
+});
+
+describe('bringIntoView', () => {
+  let scroller: HTMLElement;
+  let content: IonContent;
+
+  beforeEach(() => {
+    scroller = document.createElement('div');
+    scroller.style.cssText =
+      'position: fixed; top: 0; left: 0; width: 200px; height: 400px; overflow: auto';
+    scroller.innerHTML =
+      '<div style="height: 1000px"></div><p style="height: 50px; margin: 0"></p><div style="height: 1000px"></div>';
+    document.body.append(scroller);
+    content = {
+      getScrollElement: () => Promise.resolve(scroller),
+    } as unknown as IonContent;
+  });
+
+  afterEach(() => scroller.remove());
+
+  const row = () => scroller.querySelector('p');
+
+  it('keeps a row in view that moves while the list still draws', async () => {
+    setTimeout(
+      () => (scroller.querySelector('div').style.height = '1500px'),
+      100,
+    );
+    await bringIntoView(content, row);
+
+    const { top, bottom } = row().getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(bottom).toBeLessThanOrEqual(400 - 88);
+  });
+
+  it('keeps it above a message that comes meanwhile', async () => {
+    const messages = spyOn(document, 'querySelectorAll').and.callThrough();
+    const wrapper = { getBoundingClientRect: () => ({ top: 200, height: 60 }) };
+    setTimeout(
+      () =>
+        messages
+          .withArgs('ion-toast')
+          .and.returnValue([
+            { shadowRoot: { querySelector: () => wrapper } },
+          ] as unknown as NodeListOf<Element>),
+      100,
+    );
+    await bringIntoView(content, row);
+
+    expect(row().getBoundingClientRect().bottom).toBeLessThanOrEqual(192);
+  });
+
+  it('leaves the list to the user who scrolls it', async () => {
+    setTimeout(() => {
+      scroller.dispatchEvent(new Event('wheel'));
+      scroller.scrollTop = 0;
+    }, 100);
+    await bringIntoView(content, row);
+
+    expect(scroller.scrollTop).toBe(0);
   });
 });

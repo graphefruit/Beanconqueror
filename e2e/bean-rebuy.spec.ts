@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { doubleTextSize } from './support/axe';
 import { BEANS } from './support/bean-data';
 import { bagRow, COFFEE, startWithPacks } from './support/bean-packs';
 import {
@@ -6,6 +7,7 @@ import {
   beanCard,
   beanCardHead,
   beanField,
+  beanListView,
   dialogsClosed,
   searchBeans,
   startWithBeans,
@@ -132,4 +134,65 @@ test('bought from the details, they close and the list shows the bag', async ({
       name: /^Roasted .*[, ]0 days old/,
     }),
   ).toBeFocused();
+
+  // Undo takes the row with the focus away.
+  await toastButton(page, 'Bag added', 'Undo').click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Beans' }),
+  ).toBeFocused();
 });
+
+test('not to be joined with all fields, the bag stands alone and Undo takes it back', async ({
+  page,
+}) => {
+  await startWithPacks(page);
+  await beanAction(page, COFFEE, 'Buy again');
+  await beanField(page, /^Weight/).fill('500');
+  await page
+    .getByRole('switch', { name: 'Combine with the other bags' })
+    .click();
+  await page.getByRole('button', { name: /^All fields/ }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await dialogsClosed(page);
+
+  await expect(beanCard(page, COFFEE)).toHaveCount(2);
+  await toastButton(page, 'Bag added', 'Undo').click();
+  await expect(beanCard(page, COFFEE)).toHaveCount(1);
+});
+
+for (const { width, height, large, several } of [
+  { width: 390, height: 844, large: false, several: true },
+  { width: 1180, height: 820, large: false, several: true },
+  { width: 320, height: 640, large: true, several: false },
+  { width: 390, height: 844, large: true, several: false },
+]) {
+  test(`the new row is in view at ${width}${large ? ' with large text' : ''}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await (several ? startWithPacks(page) : startWithBeans(page));
+    if (large) {
+      await doubleTextSize(page);
+    }
+    const name = several ? COFFEE : BEANS.alpha;
+    // Beside the details the first tap chooses the card, the next one opens it.
+    await beanCardHead(page, name).click();
+    await beanAction(page, name, 'Buy again');
+    await page.getByRole('button', { name: 'Today' }).click();
+    await page.getByRole('button', { name: 'Add bag' }).click();
+    await dialogsClosed(page);
+
+    const added = beanCard(page, name).getByRole('button', {
+      name: /^Roasted .*[, ]0 days old/,
+    });
+    await expect(added).toBeFocused();
+    const row = (await added.boundingBox())!;
+    const list = (await beanListView(page).boundingBox())!;
+    const message = (await toast(page, 'Bag added').boundingBox())!;
+    expect(row.y).toBeGreaterThanOrEqual(list.y);
+    // One higher than what is free above the message shows from its top.
+    expect(
+      Math.min(row.y + row.height, row.y + message.y - list.y - 24),
+    ).toBeLessThanOrEqual(message.y);
+  });
+}

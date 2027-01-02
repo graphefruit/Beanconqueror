@@ -39,3 +39,94 @@ export async function revealCard(
     await content.scrollByPoint(0, distance, animate ? 200 : 0);
   }
 }
+
+/** What is brought into view counts as there once it has stood still for this long. */
+const RESTS_MS = 300;
+const GIVES_UP_MS = 2000;
+/** Above a message a row stays this far. */
+const MESSAGE_ROOM_PX = 8;
+
+/** How far a list scrolls until `row` is in `view`, by its top where it is higher than that. */
+export function rowDistance(row: Edges, view: Edges): number {
+  const isHigher = row.bottom - row.top > view.bottom - view.top;
+  if (isHigher || row.top < view.top) {
+    return row.top - view.top;
+  }
+  return Math.max(0, row.bottom - view.bottom);
+}
+
+/** The top of the message at the foot, below everything while there is none. */
+function messageTop(): number {
+  const tops = [...document.querySelectorAll('ion-toast')]
+    .map((toast) =>
+      toast.shadowRoot
+        ?.querySelector('.toast-wrapper')
+        ?.getBoundingClientRect(),
+    )
+    .filter((box) => !!box && box.height > 0)
+    .map((box) => box.top);
+  return Math.min(Infinity, ...tops);
+}
+
+/**
+ * Brings what `find` finds into view and keeps it there, clear of the "+" and of a message
+ * that comes meanwhile, while the list still draws and measures its rows. Resolves once it
+ * stands still; a touch of the user ends it.
+ */
+export async function bringIntoView(
+  content: IonContent | undefined,
+  find: () => Element | null | undefined,
+): Promise<void> {
+  const scroller = await content?.getScrollElement();
+  if (!scroller) {
+    return;
+  }
+  const taken = new AbortController();
+  for (const type of ['touchstart', 'wheel', 'pointerdown']) {
+    scroller.addEventListener(type, () => taken.abort(), {
+      passive: true,
+      signal: taken.signal,
+    });
+  }
+  /** Whether it had to move, or is not drawn yet. */
+  const move = () => {
+    const row = find();
+    if (!row) {
+      return true;
+    }
+    const view = scroller.getBoundingClientRect();
+    const distance = rowDistance(row.getBoundingClientRect(), {
+      top: view.top + TOP_ROOM_PX,
+      bottom: Math.min(
+        view.bottom - ADD_ROOM_PX,
+        messageTop() - MESSAGE_ROOM_PX,
+      ),
+    });
+    const before = scroller.scrollTop;
+    if (Math.abs(distance) >= 1) {
+      scroller.scrollTop += distance;
+    }
+    return Math.abs(scroller.scrollTop - before) >= 1;
+  };
+  await new Promise<void>((resolve) => {
+    const start = performance.now();
+    let restsSince = start;
+    const follow = () => {
+      const now = performance.now();
+      if (!taken.signal.aborted && move()) {
+        restsSince = now;
+      }
+      if (
+        taken.signal.aborted ||
+        now - restsSince >= RESTS_MS ||
+        now - start >= GIVES_UP_MS
+      ) {
+        resolve();
+      } else {
+        requestAnimationFrame(follow);
+      }
+    };
+    follow();
+  });
+  taken.abort();
+}

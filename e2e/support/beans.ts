@@ -207,6 +207,12 @@ export function beanList(page: Page): Locator {
   return page.locator(`beans ${VIRTUAL_LIST}`).filter({ visible: true });
 }
 
+/** What of the list is on the screen, below the bar and beside the details. */
+export function beanListView(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('beans ion-content').filter({ visible: true }).first();
+}
+
 /** The cards of the bean list on screen; the list renders the cards near the screen only. */
 export function beanCards(page: Page): Locator {
   return page.locator('app-bean-card').filter({ visible: true });

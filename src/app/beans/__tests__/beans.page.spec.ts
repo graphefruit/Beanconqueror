@@ -1784,9 +1784,18 @@ describe('BeansPage', () => {
         }),
       );
 
+      /** The row is lit once it stands still in view. */
+      const shown = async () => {
+        for (let i = 0; i < 60 && page().bought() === undefined; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await fixture.whenStable();
+      };
+
       it('opens the shared card and focuses the row of the new bag', async () => {
         await page().act(bags[0], BEAN_ACTION.REPEAT);
         await fixture.whenStable();
+        await shown();
 
         expect(page().open()).toBe(KEY);
         expect(page().bought()).toBe('K4');
@@ -1805,6 +1814,7 @@ describe('BeansPage', () => {
         });
         await page().act(bags[0], BEAN_ACTION.REPEAT);
         await fixture.whenStable();
+        await shown();
 
         expect(page().open()).toBe('K4');
         expect(focused.calls.allArgs()).toEqual([
