@@ -1270,9 +1270,8 @@ describe('PreparationFormComponent', () => {
       document.body.append(element());
       await fixture.whenStable();
 
-      const level = (selector: string) =>
-        element().querySelector(selector)?.getAttribute('aria-level');
-      expect(level('h1')).toBe('2');
+      expect(element().querySelector('h1')).toBeNull();
+      expect(element().querySelector('app-header h2')).not.toBeNull();
       for (const heading of element().querySelectorAll('.bq-form-sheet h2')) {
         expect(heading.getAttribute('aria-level')).toBe('3');
       }

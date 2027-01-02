@@ -296,6 +296,17 @@ plainTest('no budget is below the one for fewer brews', () => {
   }
 });
 
+/** A tap on the message, from which is measured, and its end, which a user waits for or swipes. */
+async function endMessage(page: Page): Promise<void> {
+  /* eslint-disable playwright/no-raw-locators -- the element itself is ended, as large as the screen */
+  const message = page.locator('ion-toast');
+  await message.locator('.toast-message').click();
+  /* eslint-enable playwright/no-raw-locators */
+  await message.evaluate((toast) =>
+    (toast as HTMLElement & { dismiss(): Promise<boolean> }).dismiss(),
+  );
+}
+
 for (const tier of TIERS) {
   test.describe(`${tier} brews`, () => {
     const budget: Budget | undefined = BUDGETS[tier];
@@ -729,10 +740,10 @@ for (const tier of TIERS) {
         .getByRole('button', { name: `Delete grinder and ${brews} brews` })
         .click();
       await expect(card).toHaveCount(0);
-      // Undo is offered first; closing the message deletes at once. From then until the spinner
+      // Undo is offered first; once the message has gone the deletion begins. From then until the spinner
       // over the deletion is gone.
       await watchSpinner(page);
-      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await endMessage(page);
       const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'grinder delete', {
@@ -776,10 +787,10 @@ for (const tier of TIERS) {
       await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete anyway' }).click();
       await expect(card).toHaveCount(0);
-      // Undo is offered first; closing the message deletes at once. From then until the spinner
+      // Undo is offered first; once the message has gone the deletion begins. From then until the spinner
       // over the deletion is gone.
       await watchSpinner(page);
-      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await endMessage(page);
       const deleted = await spinnerGoneAfterInput(page);
       await measureMachineLoad(testInfo, 'after');
       report(testInfo, tier, 'water delete', {

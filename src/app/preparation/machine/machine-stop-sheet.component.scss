@@ -50,7 +50,8 @@ app-lag-card {
 // Set with wet fingers beside the machine.
 .tall {
   --bq-stepper-height: calc(var(--bq-space-1) * 14);
-  --bq-stepper-figure: 1.75rem;
+  // At large text it leaves its unit room below it in the pill.
+  --bq-stepper-figure: min(1.75rem, max(var(--bq-type-body), 34px));
   --bq-stepper-key: calc(var(--bq-space-1) * 16);
   --bq-stepper-off-key: var(--bq-space-12);
 }
@@ -72,8 +73,23 @@ app-lag-card {
   }
 }
 
+// The warning and what stands there without it, in one place.
+.meaning {
+  display: grid;
+
+  > span {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+}
+
+.room {
+  visibility: hidden;
+}
+
 // The sign in a column of its own, as in the rows of the page.
-.warn {
+.warn,
+.room {
   display: flex;
   gap: calc(var(--bq-space-1) * 1.5);
   color: var(--bq-warn);

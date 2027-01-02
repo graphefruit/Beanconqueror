@@ -39,7 +39,6 @@ export type MachineAnswer = 'ok' | 'timeout' | 'failed' | 'blocked';
 
 /** Pressure and temperature a machine reported. */
 export interface MachineValues {
-  readonly pressure: number;
   readonly temperature: number;
 }
 
@@ -162,7 +161,7 @@ export class MachineLink {
     return switched;
   }
 
-  /** Pressure and temperature as the machine reports them now; none without an answer. */
+  /** What the machine reports before a shot; none without an answer. */
   public async readValues(
     preparation: DeepReadonly<IPreparation>,
     connection?: DeepReadonly<IConnectedPreparationDevice>,
@@ -174,26 +173,16 @@ export class MachineLink {
         await new Promise<void>((resolve) => {
           void device.fetchRuntimeData(() => resolve());
         });
-        values = {
-          pressure: device.getPressure(),
-          temperature: device.getTemperature(),
-        };
+        values = { temperature: device.getTemperature() };
       } else if (device instanceof XeniaDevice) {
         await new Promise<void>((resolve) => {
           void device.fetchPressureAndTemperature(() => resolve());
         });
-        values = {
-          pressure: device.getPressure(),
-          temperature: device.getTemperature(),
-        };
+        values = { temperature: device.getTemperature() };
       }
     });
     // A machine that answered without its values sent nothing to show.
-    return values &&
-      Number.isFinite(values.pressure) &&
-      Number.isFinite(values.temperature)
-      ? values
-      : undefined;
+    return values && Number.isFinite(values.temperature) ? values : undefined;
   }
 
   /** See {@link readMove2}, the one machine that is reached over Bluetooth. */

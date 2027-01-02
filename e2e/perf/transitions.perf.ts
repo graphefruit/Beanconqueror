@@ -116,7 +116,11 @@ test('opening the grinder detail', async ({ page }, testInfo) => {
       millCard(page, name)
         .getByRole('button', { name: 'All details', exact: true })
         .click(),
-    { selector: 'app-mill-detail-page ion-item[data-field="timer"]' },
+    // The last of its rows, below the grind sizes of the beans and so below the screen.
+    {
+      selector: 'app-mill-detail-page ion-item[data-field="timer"]',
+      anywhere: true,
+    },
   );
   await measureMachineLoad(testInfo, 'after');
   report(testInfo, TIER, 'grinder detail', {

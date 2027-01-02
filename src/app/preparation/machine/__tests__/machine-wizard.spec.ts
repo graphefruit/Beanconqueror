@@ -19,6 +19,7 @@ import { LocalNetworkAccess } from '../../../../services/local-network-access.se
 import {
   FoundMachine,
   MachineLink,
+  MachineValues,
 } from '../../../../services/machine-link.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
@@ -452,7 +453,7 @@ describe('MachineWizardComponent', () => {
       of<FoundMachine>({ id: 'AA', name: 'MOVE2' }),
     );
     link.connectToRead.and.returnValue(
-      of({ state: 'connected', values: { pressure: 0, temperature: 93 } }),
+      of({ state: 'connected', temperature: 93 }),
     );
     const { fixture, element } = open(method('PORTAFILTER'));
     machineRow(element, PreparationDeviceType.MOVE2).click();
@@ -722,7 +723,7 @@ describe('MachineWizardComponent', () => {
 
   it('takes the second of two machines found with its address and its name', async () => {
     sanremoAt(false, { '192.168.1.40': 'Küche', '192.168.1.61': 'Büro' });
-    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    link.readValues.and.resolveTo({ temperature: 93 });
     const known = method('SANREMO_YOU');
     known.connectedPreparationDevice.url = 'http://192.168.1.40';
     const { fixture, element } = open(known);
@@ -785,7 +786,7 @@ describe('MachineWizardComponent', () => {
       };
       return Response.json(answers[url.pathname] ?? {});
     });
-    link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+    link.readValues.and.resolveTo({ temperature: 93 });
     TestBed.inject(TranslateService).setTranslation('en', {
       SANREMO_MACHINE_CONNECTED_TO: 'Connected to {{name}}',
     });
@@ -929,32 +930,54 @@ describe('MachineWizardComponent', () => {
     expect(element.querySelector('app-machine-done')).toBeNull();
   });
 
+  /** A Xenia taken by its address, in the last step. */
+  async function atTheEnd(values: MachineValues | null = { temperature: 92 }) {
+    link.reachable.and.resolveTo('ok');
+    link.readValues.and.resolveTo(values ?? undefined);
+    TestBed.overrideProvider(DISCOVER_SERVICES, {
+      useValue: () => Promise.resolve(),
+    });
+    spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
+    const opened = open(method('XENIA'));
+    await until(opened.fixture, () =>
+      opened.element.textContent.includes('SANREMO_MACHINE_NOTHING_TITLE'),
+    );
+    const input = opened.element.querySelector('input');
+    input.value = 'xenia.local';
+    input.dispatchEvent(new Event('input'));
+    buttonNamed(opened.element, 'PREPARATION_MACHINE_CHECK').click();
+    await settle(opened.fixture);
+    return opened;
+  }
+
+  describe('what a machine on the Wi-Fi reports', () => {
+    const reported = (element: HTMLElement) =>
+      [...element.querySelectorAll('app-reported-values .entry > *')].map(
+        (part) => part.textContent.replace(/\s+/g, ' ').trim(),
+      );
+
+    it('is the temperature it answers with, without its pressure', async () => {
+      const { element } = await atTheEnd();
+      expect(reported(element)).toEqual([
+        'MACHINE_CONNECT.TEMPERATURE',
+        '92 °C',
+      ]);
+      expect(element.textContent).toContain('MACHINE_CONNECT.ONLY_READ');
+    });
+
+    it('is not there where it answers without them', async () => {
+      const { element } = await atTheEnd(null);
+      expect(element.textContent).toContain('PREPARATION_MACHINE_CONNECTED');
+      expect(element.querySelector('app-reported-values')).toBeNull();
+    });
+  });
+
   describe('the switch for the scale', () => {
     const LABEL = 'SMART_SCALE_STAY_CONNECTED_ON_APP_MINIMIZE';
     const scaleSwitch = (element: HTMLElement) =>
       [...element.querySelectorAll('ion-toggle')].find((toggle) =>
         toggle.textContent.includes(LABEL),
       );
-
-    /** A Xenia taken by its address, in the last step. */
-    async function atTheEnd() {
-      link.reachable.and.resolveTo('ok');
-      link.readValues.and.resolveTo({ pressure: 0, temperature: 92 });
-      TestBed.overrideProvider(DISCOVER_SERVICES, {
-        useValue: () => Promise.resolve(),
-      });
-      spyOn(window, 'fetch').and.rejectWith(new Error('silent'));
-      const opened = open(method('XENIA'));
-      await until(opened.fixture, () =>
-        opened.element.textContent.includes('SANREMO_MACHINE_NOTHING_TITLE'),
-      );
-      const input = opened.element.querySelector('input');
-      input.value = 'xenia.local';
-      input.dispatchEvent(new Event('input'));
-      buttonNamed(opened.element, 'PREPARATION_MACHINE_CHECK').click();
-      await settle(opened.fixture);
-      return opened;
-    }
 
     async function done(opened: Awaited<ReturnType<typeof atTheEnd>>) {
       buttonNamed(opened.element, 'PREPARATION_MACHINE_DONE').click();

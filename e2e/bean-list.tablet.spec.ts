@@ -63,8 +63,8 @@ test.describe('across', () => {
 
     // Below the title of the list: the bar, the name and the groups a level each.
     await expect(
-      bean.getByRole('heading', { name: 'Bean', exact: true }),
-    ).toHaveAttribute('aria-level', '2');
+      bean.getByRole('heading', { level: 2, name: 'Bean', exact: true }),
+    ).toBeVisible();
     await expect(
       bean.getByRole('heading', { level: 3, name: BEANS.blend }),
     ).toBeVisible();
@@ -113,8 +113,8 @@ test.describe('across', () => {
       .click();
     const form = pane(page, 'Edit bean');
     await expect(
-      form.getByRole('heading', { name: 'Edit bean' }),
-    ).toHaveAttribute('aria-level', '2');
+      form.getByRole('heading', { level: 2, name: 'Edit bean' }),
+    ).toBeVisible();
     // Playwright takes the level of an h2 from its tag, a browser from aria-level.
     for (const name of ['Roast', 'Origin', 'Tasting']) {
       await expect(

@@ -14,6 +14,7 @@ import {
   machineChoices,
   machineOfType,
   machinePageSections,
+  machineReport,
   machineSettingsOf,
   machineStand,
   powerOutdated,
@@ -57,6 +58,16 @@ function shot(
     stopped_by_weight: true,
   };
 }
+
+describe('machineReport', () => {
+  it('expects values only of a machine that answers with them on the Wi-Fi', () => {
+    expect(machineReport(PreparationDeviceType.MOVE2)).toBe('link');
+    expect(machineReport(PreparationDeviceType.SANREMO_YOU)).toBe('values');
+    expect(machineReport(PreparationDeviceType.XENIA)).toBe('values');
+    expect(machineReport(PreparationDeviceType.METICULOUS)).toBe('profiles');
+    expect(machineReport(PreparationDeviceType.GAGGIUINO)).toBe('shot');
+  });
+});
 
 describe('machineChoices', () => {
   it('offers the machines in the order of the wizard', () => {

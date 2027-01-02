@@ -10,13 +10,24 @@
 .search-row {
   @include head-band.band;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--bq-space-1);
+  gap: 0 var(--bq-space-1);
   padding: 0 var(--bq-gutter) calc(var(--bq-space-2) + var(--bq-space-1) / 2);
 
   &[hidden] {
     display: none;
   }
+}
+
+.lead {
+  flex: 1 0 100%;
+  margin: 0;
+  padding-block-end: var(--bq-space-2);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  color: var(--bq-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 // In line with the edge of the cards, as its target reaches 10 beyond the symbol.

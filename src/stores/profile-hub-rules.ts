@@ -6,7 +6,7 @@ import { ISettings } from '../interfaces/settings/iSettings';
 import { pluralKey } from './core/plural-key';
 import { DeepReadonly } from './core/read-only';
 import { isCloudAiProvider } from './settings/ai-provider-rules';
-import { DevicesOverview } from './settings/device-rules';
+import { DeviceConnection, DevicesOverview } from './settings/device-rules';
 import { calendarDaysSince } from './settings/import-sheet-rules';
 import { SettingsGroup } from './settings/settings-registry';
 import { SettingsPatch } from './settings/settings-rules';
@@ -169,7 +169,7 @@ const CALCULATIONS: HubEntry = {
 
 const GRAPHS: HubEntry = {
   link: '/home/profile/graph',
-  icon: 'beanconqueror-graph',
+  icon: 'beanconqueror-nodo-chart-line-multiple',
   title: 'NAV_GRAPH_SECTION',
   description: 'PROFILE_GRAPHS_DESCRIPTION',
 };
@@ -193,11 +193,17 @@ export function sectionSwitch(field: SectionField, on: boolean): SettingsPatch {
     : { [field]: on };
 }
 
+function scaleOf({ bluetooth }: DevicesOverview) {
+  return bluetooth.find((row) => row.kind === BluetoothTypes.SCALE);
+}
+
+export function scaleConnection(overview: DevicesOverview): DeviceConnection {
+  return scaleOf(overview)?.connection ?? 'none';
+}
+
 /** Devices: the scale. Machines are connected on their methods. */
 export function devicesState(overview: DevicesOverview): StateLine {
-  const scale = overview.bluetooth.find(
-    (row) => row.kind === BluetoothTypes.SCALE,
-  );
+  const scale = scaleOf(overview);
   const scalePart: StatePart =
     scale === undefined || scale.connection === 'none'
       ? { key: 'PROFILE_HUB.NO_SCALE' }

@@ -165,7 +165,7 @@ export class MachineColumnComponent implements MachinePlace {
 
   private title(): HTMLElement | null {
     return this.host.nativeElement.querySelector(
-      '.page:not([hidden]) app-header h1',
+      '.page:not([hidden]) app-header :is(h1, h2)',
     );
   }
 }

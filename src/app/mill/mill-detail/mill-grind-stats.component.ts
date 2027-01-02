@@ -250,7 +250,7 @@ const UNNAMED = 'unnamed';
               }
             </span>
             @if (line.best) {
-              <app-star-text class="part" [text]="line.best" />
+              <app-star-text [text]="line.best" />
             }
           </span>
           <ion-icon name="chevron-forward-outline" aria-hidden="true" />

@@ -74,12 +74,21 @@ ion-icon {
   }
 }
 
+// A space of its own width, which goes where the word takes the next line.
+.gap {
+  font-size: 0;
+  word-spacing: var(--bq-space-3);
+
+  &.quiet {
+    word-spacing: var(--bq-space-2);
+  }
+}
+
 // A dot before the word, as at a device that is on.
 .note {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--bq-space-1) * 1.5);
-  margin-inline-start: var(--bq-space-1);
   font-size: var(--bq-type-label);
   font-weight: 500;
 
