@@ -32,16 +32,20 @@ export interface PackRow {
   readonly descriptionSaid?: string;
   /** The name of the row as it is said. */
   readonly said: string;
-  /** The key at its end and its whole name. */
-  readonly action: string;
-  readonly actionSaid: string;
+  /** How a bag was ground, a line of its own on the page of the bags. */
+  readonly grind?: string;
+  /** Its bar in the colour of ice. */
+  readonly frozen?: boolean;
+  /** The key at its end and its whole name; none on the page of the bags. */
+  readonly action?: string;
+  readonly actionSaid?: string;
   /** That key is the red one of the card. */
   readonly primary?: boolean;
 }
 
 /**
  * The portions of a bag or several bags, a row each with a line between: the row opens the
- * sheet of its bean, the key after it is its main action. With large text the key takes the line
+ * sheet of its bean, the key after it, if any, is its main action. With large text the key takes the line
  * below.
  */
 @Component({
@@ -68,6 +72,11 @@ export interface PackRow {
       border-block-start: 1px solid var(--bq-card-line);
     }
 
+    /* The portions of a bag among others: their lines go on, their words stand in. */
+    .open {
+      padding-inline-start: var(--bean-rows-inset, 0);
+    }
+
     /* Right below a line of the card that needs no second one. */
     li:first-child {
       border-block-start-width: var(--bean-rows-edge, 1px);
@@ -89,7 +98,8 @@ export interface PackRow {
       flex: 1;
       min-width: 0;
       min-height: var(--bq-touch-target);
-      padding: 0;
+      padding-block: 0;
+      padding-inline-end: 0;
       border: 0;
       background: transparent;
       color: var(--bq-text-primary);
@@ -100,7 +110,8 @@ export interface PackRow {
 
     .open:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+      /* Around the words, which reach to its edges. */
+      outline-offset: calc(var(--bq-space-1) / 2);
     }
 
     .first {
@@ -131,6 +142,7 @@ export interface PackRow {
       overflow-wrap: anywhere;
     }
 
+    .shown,
     app-bean-card-line,
     .description {
       display: block;
@@ -161,51 +173,68 @@ export interface PackRow {
   template: `
     <ul [id]="listId()" [attr.aria-label]="label()">
       @for (row of rows(); track row.uuid) {
-        <li [class.fresh]="row.uuid === fresh()">
+        <li [class.fresh]="allFresh() || row.uuid === fresh()">
           <button
             type="button"
             class="open"
             aria-haspopup="dialog"
-            [id]="'portion-' + row.uuid"
-            [attr.aria-label]="row.said"
+            [id]="idPrefix() + row.uuid"
             [attr.aria-describedby]="
-              row.description ? 'portion-' + row.uuid + '-more' : null
+              row.description || row.grind
+                ? idPrefix() + row.uuid + '-more'
+                : null
             "
             (click)="opened.emit(row.uuid)"
           >
-            <span class="first">
-              <!-- prettier-ignore -->
-              <span class="name">{{ row.name }}<ion-icon name="chevron-forward-outline" aria-hidden="true" /></span>
-              <span class="end">{{ row.end }}</span>
-            </span>
-            <app-bean-card-line [parts]="row.line" />
-            @if (row.share !== undefined) {
-              <app-rest-bar [value]="row.share" />
-            }
-            @if (row.description) {
-              <span
-                class="description"
-                [id]="
-                  row.descriptionSaid ? null : 'portion-' + row.uuid + '-more'
-                "
-                >{{ row.description }}</span
-              >
-              @if (row.descriptionSaid) {
-                <span hidden [id]="'portion-' + row.uuid + '-more'">{{
-                  row.descriptionSaid
-                }}</span>
+            <!-- In its content: the name of a button has to hold the words that it shows. -->
+            <span class="visually-hidden">{{ row.said }}</span>
+            <span class="shown" aria-hidden="true"
+              ><span class="first">
+                <!-- prettier-ignore -->
+                <span class="name">{{ row.name }}<ion-icon name="chevron-forward-outline" aria-hidden="true" /></span>
+                <span class="end">{{ row.end }}</span>
+              </span>
+              <app-bean-card-line [parts]="row.line" />
+              @if (row.share !== undefined) {
+                <app-rest-bar
+                  [value]="row.share"
+                  [tone]="row.frozen ? 'frozen' : 'plain'"
+                />
               }
-            }
+              @if (row.description || row.grind) {
+                @if (row.description) {
+                  <span
+                    class="description"
+                    [id]="
+                      row.descriptionSaid
+                        ? null
+                        : idPrefix() + row.uuid + '-more'
+                    "
+                    >{{ row.description }}</span
+                  >
+                }
+                @if (row.grind) {
+                  <span class="description">{{ row.grind }}</span>
+                }
+                @if (row.descriptionSaid) {
+                  <span hidden [id]="idPrefix() + row.uuid + '-more'">{{
+                    row.descriptionSaid
+                  }}</span>
+                }
+              }
+            </span>
           </button>
-          <button
-            type="button"
-            class="key bq-outline-pill bq-outline-pill-key"
-            [class.bq-outline-pill-main]="row.primary"
-            [attr.aria-label]="row.actionSaid"
-            (click)="acted.emit(row.uuid)"
-          >
-            {{ row.action }}
-          </button>
+          @if (row.action) {
+            <button
+              type="button"
+              class="key bq-outline-pill bq-outline-pill-key"
+              [class.bq-outline-pill-main]="row.primary"
+              [attr.aria-label]="row.actionSaid"
+              (click)="acted.emit(row.uuid)"
+            >
+              {{ row.action }}
+            </button>
+          }
         </li>
       }
     </ul>
@@ -219,6 +248,10 @@ export class BeanPackRowsComponent {
   public readonly listId = input.required<string>();
   /** The uuid of a bag just added, whose row lights up for a moment. */
   public readonly fresh = input<string>();
+  /** All of them light up, as the user was just led to them. */
+  public readonly allFresh = input(false);
+  /** Before the uuid in the id of a row: the card of a bean can stand beside its page. */
+  public readonly idPrefix = input('portion-');
   /** A row was tapped, or the key after it: the uuid of its bean. */
   public readonly opened = output<string>();
   public readonly acted = output<string>();

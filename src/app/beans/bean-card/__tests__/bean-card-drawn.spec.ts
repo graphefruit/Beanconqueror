@@ -18,6 +18,7 @@ import {
 import { CardLevel } from '../../../../stores/core/card-level-rules';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { accessibleName } from '../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { BeanCardComponent } from '../bean-card.component';
 
@@ -692,6 +693,15 @@ describe('BeanCardComponent as it is drawn', () => {
 
   describe('the portions of a bag', () => {
     const rows = () => part.all('app-bean-pack-rows li');
+    /** What each row shows, with its key. */
+    const shown = () =>
+      rows().map((row) =>
+        plain(
+          [...row.querySelectorAll('.shown, .key')]
+            .map((each) => each.textContent)
+            .join(' '),
+        ),
+      );
 
     it('have a blue piece each and their sum, and a second edge below the card', async () => {
       const portions = bag(3, () => ({}));
@@ -715,13 +725,13 @@ describe('BeanCardComponent as it is drawn', () => {
       const portions = bag(3, () => ({}));
       await show(portions[0], { portions, expanded: true });
 
-      expect(rows().map((row) => plain(row.textContent))).toEqual([
+      expect(shown()).toEqual([
         'Portion 1K1Gefroren · 60 g Auftauen',
         'Portion 2K2Gefroren · 60 g Auftauen',
         'Portion 3K3Gefroren · 60 g Auftauen',
       ]);
       const [open, thaw] = rows()[1].querySelectorAll('button');
-      expect(plain(open.getAttribute('aria-label'))).toBe(
+      expect(plain(accessibleName(open))).toBe(
         `Portion 2, 60 g, ${de.BEAN_DATA_FROZEN_ID} K2`,
       );
       expect(thaw.getAttribute('aria-label')).toBe('Auftauen, Portion 2, K2');
@@ -729,6 +739,7 @@ describe('BeanCardComponent as it is drawn', () => {
       expect(part.host.told).toEqual(['UNFREEZE p2']);
       expect(keys()).toEqual([
         'Nachkaufen',
+        'Alle Details',
         'Weitere Aktionen für Daterra Sweet Collection',
       ]);
 
@@ -751,7 +762,7 @@ describe('BeanCardComponent as it is drawn', () => {
       }));
       await show(other[0], { portions: other, expanded: true });
       expect(part.all('.freezer').length).toBe(0);
-      expect(rows().map((row) => plain(row.textContent))).toEqual([
+      expect(shown()).toEqual([
         jasmine.stringContaining('Behälter für das Einfrieren: Rohr'),
         jasmine.stringContaining('Behälter für das Einfrieren: Kaffeedose'),
       ]);
@@ -817,9 +828,9 @@ describe('BeanCardComponent as it is drawn', () => {
         'Gefroren · Gewicht nicht erfasst',
         'Gefroren · 60 g',
       ]);
-      expect(
-        rows()[1].querySelector('.open').getAttribute('aria-label'),
-      ).toContain('Gewicht nicht erfasst');
+      expect(accessibleName(rows()[1].querySelector('.open'))).toContain(
+        'Gewicht nicht erfasst',
+      );
     });
 
     it('show five of seven, then all, with the focus on the first that came', async () => {
@@ -838,9 +849,7 @@ describe('BeanCardComponent as it is drawn', () => {
       await part.drawn();
       await new Promise((done) => requestAnimationFrame(done));
       expect(rows().length).toBe(7);
-      expect(document.activeElement.getAttribute('aria-label')).toMatch(
-        /^Portion 6, /,
-      );
+      expect(accessibleName(document.activeElement)).toMatch(/^Portion 6, /);
     });
   });
 

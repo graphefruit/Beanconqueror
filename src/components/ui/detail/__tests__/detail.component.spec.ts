@@ -16,7 +16,7 @@ import { DetailHeadComponent } from '../detail-head.component';
       title="Brew"
       [inPane]="inPane()"
       name="Kiambu AA"
-      editLabel="BREW_DETAIL_EDIT"
+      [editLabel]="editLabel()"
       (edit)="edits = edits + 1"
     />
     <div [style.width.px]="width()">
@@ -39,6 +39,7 @@ import { DetailHeadComponent } from '../detail-head.component';
   `,
 })
 class HostComponent {
+  public readonly editLabel = signal<string>('BREW_DETAIL_EDIT');
   public readonly inPane = signal(false);
   public readonly width = signal(360);
   public readonly name = signal('Kiambu AA');
@@ -114,6 +115,12 @@ describe('detail building blocks', () => {
     // Its name with the object is checked in the details that use it.
     edit.click();
     expect(fixture.componentInstance.edits).toBe(1);
+
+    // A page of several entries edits none of them.
+    fixture.componentInstance.editLabel.set(undefined);
+    await fixture.whenStable();
+    expect(bar.querySelector('.edit')).toBeNull();
+    expect(bar.querySelector('.more')).not.toBeNull();
   });
 
   it('leaves the heading of the page to the list where it stands beside one', async () => {

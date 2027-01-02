@@ -165,7 +165,7 @@ import { BeanRestLine } from './bean-card-texts';
     </span>
     @if (rest()?.parts; as parts) {
       @if (!small()) {
-        <app-rest-bar [parts]="parts" [tone]="tone()" />
+        <app-rest-bar [parts]="parts" [tone]="tone()" [large]="large()" />
       }
     } @else if (rest()?.share !== undefined) {
       <app-rest-bar [value]="rest().share" [tone]="tone()" [large]="large()" />

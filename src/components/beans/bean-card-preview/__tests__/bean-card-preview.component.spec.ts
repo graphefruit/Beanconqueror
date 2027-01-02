@@ -154,19 +154,15 @@ describe('BeanCardPreviewComponent', () => {
     expect(words(card())).toContain(de.BEAN_DATA_COST);
   });
 
-  it('opens the card without its actions, only to look at', async () => {
+  it('is only to look at: nothing of the card takes a tap, the focus or the voice', async () => {
     entries.set([KIAMBU]);
     await render();
 
-    card()?.querySelector<HTMLElement>('app-list-row [aria-expanded]')?.click();
-    await fixture.whenStable();
-
-    expect(
-      card()
-        ?.querySelector('app-list-row [aria-expanded]')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('true');
+    expect(card()?.hasAttribute('inert')).toBeTrue();
     expect(card()?.querySelector('app-card-actions')).toBeNull();
+    expect(element.querySelector('[role=radiogroup]')?.closest('[inert]')).toBe(
+      null,
+    );
   });
 
   it('shows example values without a bean and says so', async () => {

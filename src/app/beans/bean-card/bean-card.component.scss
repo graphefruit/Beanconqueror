@@ -163,6 +163,11 @@ app-bean-value-groups {
   margin-block-start: var(--bq-space-1);
 }
 
+// The quiet rows go on right below the bags.
+app-bean-pack-ways {
+  margin-block-start: calc(-1 * var(--bq-stack));
+}
+
 // Right below the line of the card: they begin there, without a second one.
 app-bean-pack-rows.bag:first-child {
   --bean-rows-edge: 0;

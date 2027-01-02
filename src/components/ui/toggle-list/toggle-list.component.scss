@@ -119,4 +119,11 @@ ion-toggle:last-child {
     padding-inline-end: var(--bq-section-pad);
     padding-block-end: 0;
   }
+
+  // Wraps within the edges of the name instead of reaching past them.
+  .state {
+    flex-shrink: 1;
+    padding-inline-start: var(--bq-section-pad);
+    text-align: end;
+  }
 }

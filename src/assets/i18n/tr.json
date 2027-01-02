@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "JSON'u indirin",
     "NAV_BEAN_PARAMS": "Çekirdek parametresi",
     "BEAN_DATA_ROAST_NAME_TYPE": "Kavurma türü",
-    "ENABLE_BEAN_SORT_INFORMATION": "Tür bilgilerini etkinleştir",
     "BEAN_SORT_MIX": "Çekirdek karışımı",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "Çekirdek bilgilerini düzenlerken gösterilecek parametreleri işaretleyin.",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Çekirdek listenizde hangi parametrenin görüntüleneceğini belirleyin",

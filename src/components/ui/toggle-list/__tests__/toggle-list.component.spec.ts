@@ -222,6 +222,39 @@ describe('ToggleListComponent', () => {
     root.removeProperty('--bq-space-6');
   });
 
+  it('wraps a long state at large text within the edges of the name', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-section-pad', '12px');
+    element().style.width = '200px';
+    const host = fixture.componentInstance;
+    host.sortable.set(false);
+    host.rows.update((rows) =>
+      rows.map((row) =>
+        row.key === 'c'
+          ? { ...row, state: 'right next to the long name' }
+          : row,
+      ),
+    );
+    applyAndroidTextZoom(document, 200);
+    await fixture.whenStable();
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+
+    const words = (selector: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(items()[2].querySelector(selector));
+      return range.getBoundingClientRect();
+    };
+    expect(words('.state').left).toBeGreaterThanOrEqual(
+      words('.name').left - 0.5,
+    );
+    expect(words('.state').right).toBeLessThanOrEqual(
+      items()[2].getBoundingClientRect().right - 11.5,
+    );
+    root.removeProperty('--bq-section-pad');
+  });
+
   it('reports a switch, a tap on a row and a drop', () => {
     const [a, b] = items();
     b.querySelector('ion-toggle')?.dispatchEvent(

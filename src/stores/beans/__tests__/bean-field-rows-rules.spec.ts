@@ -14,8 +14,6 @@ import {
   beanCardSource,
   beanFieldInForm,
   beanFieldPatch,
-  beanFieldRows,
-  beanFieldsMatching,
   beanFormFields,
 } from '../bean-field-rows-rules';
 
@@ -28,80 +26,13 @@ function set(on: readonly (keyof IBeanParameter)[]): IBeanParameter {
 }
 
 describe('bean field rows', () => {
-  it('offers no form switch for the own aromas, a value of the card only', () => {
-    const keys = [
-      ...beanFieldRows(new BeanManageParameter()).on,
-      ...beanFieldRows(new BeanManageParameter()).off,
-    ].map((row) => row.key);
-    expect(keys).not.toContain('cupped_flavor');
-    expect(BEAN_CARD_KEYS).toContain('cupped_flavor');
-  });
-
   describe('of the form', () => {
-    it('keep what a bean needs in its form, said as always', () => {
-      const rows = beanFieldRows(set([]));
-      expect(rows.on.map((row) => row.key)).toEqual([
-        'name',
-        'roaster',
-        'roastingDate',
-        'weight',
-      ]);
-      expect(rows.on.every((row) => row.always && row.on)).toBeTrue();
-      expect(rows.count).toBe(4);
-    });
-
     it('show what a bean needs in its form also where an older version stored it off', () => {
       const fields = beanFormFields(set(['cost']));
       expect(fields.roaster).toBeTrue();
       expect(fields.name && fields.roastingDate && fields.weight).toBeTrue();
       expect(fields.cost).toBeTrue();
       expect(fields.url).toBeFalse();
-    });
-
-    it('find the fields with a word starting with the search, ignoring case and accents', () => {
-      const rows = beanFieldRows(set([])).off;
-      const names: Readonly<Record<string, string>> = {
-        BEAN_DATA_COST: 'Preis',
-        BEAN_DATA_DECAFFEINATED: 'Entkoffeiniert',
-        BEAN_DATA_AROMATICS: 'Röstaromen',
-      };
-      const found = (query: string) =>
-        beanFieldsMatching(rows, query, (label) => names[label] ?? label).map(
-          (row) => row.key,
-        );
-      expect(found('pre')).toEqual(['cost']);
-      expect(found('roest')).toEqual(['aromatics']);
-      // Only the start of a word, not its middle.
-      expect(found('koff')).toEqual([]);
-      expect(found('  ').length).toBe(rows.length);
-    });
-
-    it('list the fields off in the order of the form, each with its hint', () => {
-      const rows = beanFieldRows(set([]));
-      expect(rows.off[0]).toEqual({
-        key: 'buyDate',
-        label: 'BEAN_DATA_BUY_DATE',
-        hint: 'BEAN_DATA_BUY_DATE_TOOLTIP',
-        on: false,
-        always: false,
-      });
-      expect(rows.off.map((row) => row.key)).toContain('co2e_kg');
-      expect(rows.off.at(-1)?.key).toBe('bean_information');
-    });
-
-    it('offer the fields of the variety only while it is in the form', () => {
-      const without = beanFieldRows(set([]));
-      expect(without.off.map((row) => row.key)).not.toContain('country');
-      const withVariety = beanFieldRows(set(['bean_information', 'country']));
-      expect(withVariety.on.map((row) => row.key)).toContain('country');
-      expect(withVariety.off.map((row) => row.key)).toContain('region');
-      expect(withVariety.count).toBe(6);
-    });
-
-    it('count the fields of the form as its rows show them', () => {
-      expect(beanFieldRows(set(['cost'])).count).toBe(5);
-      // The fields of the variety count only with it.
-      expect(beanFieldRows(set(['country'])).count).toBe(4);
     });
   });
 

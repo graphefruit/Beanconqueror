@@ -56,7 +56,10 @@ describe('the origin in the details of a bean and of a green bean', () => {
           useValue: { index: computed(() => roastIndex([])) },
         },
         { provide: AppClock, useValue: { today: signal(0) } },
-        { provide: BeanStore, useValue: { byUuid: signal(new Map()) } },
+        {
+          provide: BeanStore,
+          useValue: { entries: signal([]), byUuid: signal(new Map()) },
+        },
         { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         {
           provide: SettingsStore,

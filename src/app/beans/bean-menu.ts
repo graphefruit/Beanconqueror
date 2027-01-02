@@ -219,8 +219,11 @@ export class BeanMenu {
     })) as BeanRole | undefined;
   }
 
-  /** Shows the sheet of the card of several bags, the `bean` the first of them. */
-  public async pickPacks(bean: BeanEntry): Promise<BeanRole | undefined> {
+  /** Shows the sheet of the card or the page of several bags, the `bean` the first of them. */
+  public async pickPacks(
+    bean: BeanEntry,
+    context: Parameters<typeof packsMenu>[0] = {},
+  ): Promise<BeanRole | undefined> {
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.POPOVER_ACTIONS,
@@ -228,7 +231,7 @@ export class BeanMenu {
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
       title: this.stored(bean).name,
-      groups: signal(sheetGroupsOf(packsMenu(), String)),
+      groups: signal(sheetGroupsOf(packsMenu(context), String)),
       tablet: this.tabletLayout.tablet(),
     })) as BeanRole | undefined;
   }
@@ -265,6 +268,12 @@ export class BeanMenu {
     BREW: (bean) => this.uiBrewHelper.addBrewWithPresetBean(bean),
     [BEAN_ACTION.DETAIL]: (bean, _gone, show, undone) =>
       this.uiBeanHelper.detailBean(bean, show, undone),
+    PACKS: (bean, _gone, show, undone) => {
+      const key = this.packGroups.keyOf(bean.config.uuid);
+      return key
+        ? this.uiBeanHelper.showPacks(key, this, { show, undone })
+        : Promise.resolve();
+    },
     [BEAN_ACTION.REPEAT]: async (bean, _gone, show, undone) => {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,

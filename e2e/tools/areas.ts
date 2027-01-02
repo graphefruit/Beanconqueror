@@ -60,6 +60,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/bean-freezing-off.spec.ts': ['@bean', '@date'],
   'e2e/bean-list.spec.ts': ['@bean', '@date'],
   'e2e/bean-list.tablet.spec.ts': ['@bean', '@layout'],
+  'e2e/bean-packs-page.spec.ts': ['@a11y', '@bean', '@date', '@overlay'],
   'e2e/bean-packs.spec.ts': ['@bean', '@date'],
   'e2e/bean-photo.spec.ts': ['@bean', '@overlay'],
   'e2e/bean-rebuy.spec.ts': ['@bean', '@date', '@overlay'],

@@ -9,9 +9,14 @@ import {
 
 import { ModalController } from '@ionic/angular';
 
+import { TranslatePipe } from '@ngx-translate/core';
+
 import { SettingsEditor } from '../../../app/settings/settings-editor';
 import { CardLevelName } from '../../../interfaces/parameter/iCardLevel';
-import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import {
+  focusWhenShown,
+  keepInPlace,
+} from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import {
@@ -20,16 +25,26 @@ import {
   beanCardLabel,
   beanCardPatch,
   beanCardSource,
+  beanFieldPatch,
 } from '../../../stores/beans/bean-field-rows-rules';
 import {
+  CardLevelActions,
   cardLevelActions,
   CardLevelMake,
 } from '../../../stores/core/card-level-actions';
-import { cardLevelSections } from '../../../stores/core/card-level-rules';
+import {
+  CardGroup,
+  cardLevelSections,
+} from '../../../stores/core/card-level-rules';
 import { jsonCopy } from '../../../stores/core/read-only';
+import {
+  CardExtra,
+  CardExtrasComponent,
+} from '../../ui/card-extras/card-extras.component';
 import { CardLevelListComponent } from '../../ui/card-level-list/card-level-list.component';
 import { CardLevelSheetComponent } from '../../ui/card-level-sheet/card-level-sheet.component';
 import { openSheet } from '../../ui/sheet/open-sheet';
+import { BeanCardPreviewComponent } from '../bean-card-preview/bean-card-preview.component';
 
 /** Where a value with a fixed place stands on the card, said below its name. */
 const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
@@ -40,32 +55,144 @@ const PLACES: Readonly<Partial<Record<BeanCardKey, string>>> = {
   roastingDate: 'BEAN_CARD_LEVELS_FIXED',
 };
 
+/** What changes the views of the bean card on the page of its fields. */
+export interface BeanCardViews extends CardLevelActions<BeanCardKey> {
+  /** The sheet of a value: a sheet on a phone, a centred dialog on a tablet. */
+  open(key: BeanCardKey): Promise<void>;
+}
+
 /**
- * The values of the bean card in its views: the list of the views, the
- * sheet of a value and "All one level down" with "Undo". Only the name is
- * fixed on the card; roaster, country, rest, rating and age keep their
- * place but can change their view. Each change is stored in the settings
- * at once; nothing is written while the page only shows them.
+ * The change `make` gives is worked out again from the settings as they
+ * are when they are stored, so it builds on every change before it. The
+ * stored settings are copied first: they change in place once the patch
+ * is written, and "Undo" keeps the views of before. Resolves whether
+ * something was stored.
+ */
+async function store(
+  editor: SettingsEditor,
+  make: CardLevelMake<BeanCardKey>,
+): Promise<boolean> {
+  if (!make(beanCardSource(editor.settings()))) {
+    return false;
+  }
+  // A change that comes to nothing on the stored settings counts as not stored.
+  let empty = false;
+  const stored = await editor.change((settings) => {
+    const copy = jsonCopy({
+      bean_visible_list_view_parameters:
+        settings.bean_visible_list_view_parameters,
+      bean_manage_parameters: settings.bean_manage_parameters,
+      bean_card_view: settings.bean_card_view,
+    });
+    const change = make(beanCardSource(copy));
+    empty = !change;
+    return change
+      ? beanCardPatch(change, { ...copy.bean_visible_list_view_parameters })
+      : {};
+  });
+  return stored && !empty;
+}
+
+/**
+ * The values of the bean card in its views, and what the list of the views and the sheet of a
+ * value do with them. Each change is stored in the settings at once. In an injection context.
+ */
+export function beanCardViews(
+  focusHead: (group: CardGroup) => void = () => undefined,
+): BeanCardViews {
+  const editor = inject(SettingsEditor);
+  const modalController = inject(ModalController);
+  const { tablet } = inject(TabletLayoutService);
+  const t = appText();
+  const language = appLanguage();
+  // Each a part of the settings, so a change elsewhere in them leaves the
+  // views as they are.
+  const onCard = computed(
+    () => editor.settings().bean_visible_list_view_parameters,
+  );
+  const inForm = computed(() => editor.settings().bean_manage_parameters);
+  const views = computed(() => editor.settings().bean_card_view);
+  const source = computed(() =>
+    beanCardSource({
+      bean_visible_list_view_parameters: onCard(),
+      bean_manage_parameters: inForm(),
+      bean_card_view: views(),
+    }),
+  );
+  const sections = computed(() => cardLevelSections(source()));
+  const names = computed(() => {
+    language();
+    return new Map<BeanCardKey, CardLevelName>(
+      BEAN_CARD_KEYS.map((key) => {
+        const place = PLACES[key];
+        return [
+          key,
+          {
+            name: t(beanCardLabel(key)),
+            ...(place ? { hint: t(place) } : {}),
+          },
+        ];
+      }),
+    );
+  });
+  const actions = cardLevelActions<BeanCardKey>({
+    source,
+    sections,
+    names,
+    write: (make) => store(editor, make),
+    focusHead,
+  });
+  return {
+    ...actions,
+    open: async (key) => {
+      await openSheet(modalController, {
+        component: CardLevelSheetComponent,
+        props: { host: actions, key },
+        tablet: tablet(),
+        label: names().get(key)?.name,
+      });
+    },
+  };
+}
+
+/** What the card shows besides its values, stored with the switches of these. */
+type BeanCardExtra = 'attachments' | 'note';
+
+/**
+ * What the bean card shows (tab "Card"): the card in a chosen view, then its values in the
+ * views, with the sheet of a value and "All one level down" with "Undo", and the photo and the
+ * notes, which have a place of their own. Only the name is fixed on the card; roaster, country,
+ * rest, rating and age keep their place but can change their view. Nothing is written while the
+ * page only shows them.
  */
 @Component({
   selector: 'app-bean-card-levels',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CardLevelListComponent],
+  imports: [
+    TranslatePipe,
+    BeanCardPreviewComponent,
+    CardExtrasComponent,
+    CardLevelListComponent,
+  ],
   template: `
+    <app-bean-card-preview />
     <app-card-level-list
       idPrefix="bean-card-level-"
-      [sections]="sections()"
-      [names]="names()"
+      [sections]="views.sections()"
+      [names]="views.names()"
       (opened)="open($event)"
-      (movedAll)="actions.moveAll($event)"
-      (moved)="actions.drag($event)"
+      (movedAll)="views.moveAll($event)"
+      (moved)="views.drag($event)"
+    />
+    <app-card-extras
+      [heading]="'FIELDS_CARD_FIXED' | translate"
+      [rows]="extras()"
+      (switched)="switchExtra($event.key, $event.on)"
     />
   `,
 })
 export class BeanCardLevelsComponent {
   private readonly editor = inject(SettingsEditor);
-  private readonly modalController = inject(ModalController);
-  private readonly tablet = inject(TabletLayoutService).tablet;
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly t = appText();
@@ -74,90 +201,52 @@ export class BeanCardLevelsComponent {
     CardLevelListComponent<BeanCardKey>
   >(CardLevelListComponent);
 
-  // Each a part of the settings, so a change elsewhere in them leaves the
-  // views as they are.
-  private readonly onCard = computed(
-    () => this.editor.settings().bean_visible_list_view_parameters,
-  );
-  private readonly inForm = computed(
-    () => this.editor.settings().bean_manage_parameters,
-  );
-  private readonly views = computed(
-    () => this.editor.settings().bean_card_view,
-  );
-  private readonly source = computed(() =>
-    beanCardSource({
-      bean_visible_list_view_parameters: this.onCard(),
-      bean_manage_parameters: this.inForm(),
-      bean_card_view: this.views(),
-    }),
-  );
-  private readonly sections = computed(() => cardLevelSections(this.source()));
-  private readonly names = computed(() => {
-    this.language();
-    return new Map<BeanCardKey, CardLevelName>(
-      BEAN_CARD_KEYS.map((key) => {
-        const place = PLACES[key];
-        return [
-          key,
-          {
-            name: this.t(beanCardLabel(key)),
-            ...(place ? { hint: this.t(place) } : {}),
-          },
-        ];
-      }),
-    );
-  });
-
   /** What the list and the sheet do; the sheet takes them as its host. */
-  public readonly actions = cardLevelActions<BeanCardKey>({
-    source: this.source,
-    sections: this.sections,
-    names: this.names,
-    write: (make) => this.write(make),
-    focusHead: (group) => this.list().focusHead(group),
-  });
+  public readonly views = beanCardViews((group) =>
+    this.list().focusHead(group),
+  );
 
-  /** The sheet of a value: a sheet on a phone, a centred dialog on a tablet. */
+  /** Each on as the card reads it, and shown also where the form has no such field. */
+  protected readonly extras = computed(
+    (): readonly CardExtra<BeanCardExtra>[] => {
+      this.language();
+      const { attachments, note } =
+        this.editor.settings().bean_visible_list_view_parameters;
+      return [
+        {
+          key: 'attachments',
+          name: this.t('FIELDS_CARD_PHOTO'),
+          on: attachments !== false,
+          offForm: false,
+        },
+        {
+          key: 'note',
+          name: this.t('NOTES'),
+          on: note === true,
+          offForm: false,
+        },
+      ];
+    },
+  );
+
   protected async open(key: BeanCardKey): Promise<void> {
-    await openSheet(this.modalController, {
-      component: CardLevelSheetComponent,
-      props: { host: this.actions, key },
-      tablet: this.tablet(),
-      label: this.names().get(key)?.name,
-    });
+    await this.views.open(key);
     // Back on the row of the value, wherever it went, once it is shown.
     focusWhenShown(
       this.host.querySelector<HTMLElement>(`#bean-card-level-${key} .open`),
     );
   }
 
-  /**
-   * The change `make` gives is worked out again from the settings as they
-   * are when they are stored, so it builds on every change before it. The
-   * stored settings are copied first: they change in place once the patch
-   * is written, and "Undo" keeps the views of before. Resolves whether
-   * something was stored.
-   */
-  private async write(make: CardLevelMake<BeanCardKey>): Promise<boolean> {
-    if (!make(this.source())) {
-      return false;
-    }
-    // A change that comes to nothing on the stored settings counts as not stored.
-    let empty = false;
-    const stored = await this.editor.change((settings) => {
-      const copy = jsonCopy({
-        bean_visible_list_view_parameters:
-          settings.bean_visible_list_view_parameters,
-        bean_manage_parameters: settings.bean_manage_parameters,
-        bean_card_view: settings.bean_card_view,
-      });
-      const change = make(beanCardSource(copy));
-      empty = !change;
-      return change
-        ? beanCardPatch(change, { ...copy.bean_visible_list_view_parameters })
-        : {};
-    });
-    return stored && !empty;
+  /** The card above, which shows both, gets longer or shorter. */
+  protected async switchExtra(key: BeanCardExtra, on: boolean): Promise<void> {
+    keepInPlace(this.host.querySelector(`[data-extra=${key}]`));
+    await this.editor.change(
+      beanFieldPatch(
+        'bean_visible_list_view_parameters',
+        key,
+        on,
+        this.editor.settings().bean_visible_list_view_parameters,
+      ),
+    );
   }
 }

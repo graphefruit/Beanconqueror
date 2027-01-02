@@ -23,8 +23,8 @@ import { appLanguage, appText } from '../../services/i18n/app-language';
 import {
   BEAN_FIELD_PAGES,
   beanCardSource,
-  beanFieldRows,
 } from '../../stores/beans/bean-field-rows-rules';
+import { beanFieldCount } from '../../stores/beans/bean-field-section-rules';
 import { brewFieldSummary } from '../../stores/brews/brew-field-summary-rules';
 import { BrewUsageStore } from '../../stores/brews/brew-usage.store';
 import { standardFill } from '../../stores/core/card-level-rules';
@@ -175,7 +175,7 @@ export class FieldsOverviewComponent {
         title: bean_manage_parameters.title,
         line: this.counted(
           'FIELDS_BEANS_FORM_COUNT',
-          beanFieldRows(settings.bean_manage_parameters).count,
+          beanFieldCount(settings.bean_manage_parameters),
         ),
       },
       {

@@ -1,4 +1,5 @@
 @use '../../../theme/head-band';
+@use '../../../theme/hyphens';
 
 // Right below the bar; 12 to the red line that ends it.
 :host {
@@ -76,6 +77,7 @@ p {
 }
 
 .part {
+  @include hyphens.long-words;
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;

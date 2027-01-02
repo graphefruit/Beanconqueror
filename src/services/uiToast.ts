@@ -16,7 +16,7 @@ import { appTextScale, isLargeText } from '../classes/angular/text-scale';
 import { largeText } from '../components/ui/cell-grid/cell-grid-layout';
 import type { MessageHost } from '../interfaces/overlay/message-host';
 import { Announcer } from './a11y/announcer.service';
-import { focusWhenShown } from './a11y/focus-when-shown';
+import { focusWhenShown, isKeptInPlace } from './a11y/focus-when-shown';
 import type { AnnouncementPoliteness } from './a11y/live-region';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 import { keepAtFoot } from './toast-place';
@@ -711,7 +711,9 @@ export class UIToast {
     const presented = toast.present();
     this.announcer.announce(message, politeness);
     if (isLargeText(appTextScale()())) {
-      void presented.then(() => keepFocusClear(toast));
+      // Asked now: once the toast has slid in, the change has long settled.
+      const stays = isKeptInPlace(document.activeElement);
+      void presented.then(() => keepFocusClear(toast, stays));
     }
     return presented;
   }
@@ -721,10 +723,11 @@ export class UIToast {
  * With large text a toast grows tall: what does not fit into its height
  * scrolls within it (the message alone, when stacked), reached by Tab, and
  * the page moves the focused element up from under it, now and whenever the
- * focus moves while it is shown.
+ * focus moves while it is shown. Only what was just tapped `stays` under the
+ * finger.
  */
-function keepFocusClear(toast: HTMLIonToastElement): void {
-  const clear = () => {
+function keepFocusClear(toast: HTMLIonToastElement, stays: boolean): void {
+  const clear = (moves: boolean) => {
     const inside = [
       ...(toast.shadowRoot?.querySelectorAll<HTMLElement>(
         '.toast-content, .toast-container',
@@ -737,7 +740,12 @@ function keepFocusClear(toast: HTMLIonToastElement): void {
     const box = toast.shadowRoot
       ?.querySelector('.toast-wrapper')
       ?.getBoundingClientRect();
-    if (!(focused instanceof HTMLElement) || toast.contains(focused) || !box) {
+    if (
+      !moves ||
+      !(focused instanceof HTMLElement) ||
+      toast.contains(focused) ||
+      !box
+    ) {
       return;
     }
     const by = coveredBy(focused.getBoundingClientRect(), box);
@@ -745,9 +753,10 @@ function keepFocusClear(toast: HTMLIonToastElement): void {
       void focused.closest('ion-content')?.scrollByPoint(0, by, 0);
     }
   };
-  clear();
-  document.addEventListener('focusin', clear);
+  clear(!stays);
+  const focusMoved = () => clear(true);
+  document.addEventListener('focusin', focusMoved);
   void toast
     .onDidDismiss()
-    .then(() => document.removeEventListener('focusin', clear));
+    .then(() => document.removeEventListener('focusin', focusMoved));
 }

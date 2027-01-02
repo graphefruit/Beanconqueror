@@ -38,6 +38,7 @@ let nextId = 0;
   imports: [IonIcon, NgTemplateOutlet],
   host: {
     '[class.bq-large]': 'large()',
+    '[class.frozen]': "tone() === 'frozen'",
     '[class.rows]': 'rows()',
     '[class.lined]': 'rows() && lined()',
     '[class.single]': 'single() && !wraps()',
@@ -65,6 +66,10 @@ let nextId = 0;
 
     .bq-section-head {
       flex: 1 1 auto;
+    }
+
+    :host(.frozen) .bq-section-head > ion-icon {
+      color: var(--bq-ice);
     }
 
     :host(.rows) {
@@ -159,6 +164,8 @@ export class DetailGroupComponent {
   public readonly said = input('');
   /** The sign before the heading, an icon name; none without. */
   public readonly icon = input('');
+  /** Blue stands for frozen beans and for nothing else. */
+  public readonly tone = input<'plain' | 'frozen'>('plain');
   public readonly rows = input(false, { transform: booleanAttribute });
   /** A line sets its rows apart from the heading. */
   public readonly lined = input(true);

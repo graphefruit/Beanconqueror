@@ -43,6 +43,8 @@ export async function revealCard(
 /** What is brought into view counts as there once it has stood still for this long. */
 const RESTS_MS = 300;
 const GIVES_UP_MS = 2000;
+/** A page held up draws nothing meanwhile: between two drawings no more time than this counts. */
+const LONGEST_FRAME_MS = 50;
 /** Above a message a row stays this far. */
 const MESSAGE_ROOM_PX = 8;
 
@@ -53,6 +55,20 @@ export function rowDistance(row: Edges, view: Edges): number {
     return row.top - view.top;
   }
   return Math.max(0, row.bottom - view.bottom);
+}
+
+/**
+ * Resolves once the page was drawn again. The observer tells it after the rows were measured;
+ * after a hold-up several frames can be called at once, with nothing drawn between them.
+ */
+function drawn(): Promise<void> {
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.documentElement);
+  });
 }
 
 /** The top of the message at the foot, below everything while there is none. */
@@ -111,25 +127,16 @@ export async function bringIntoView(
     }
     return Math.abs(scroller.scrollTop - before) >= 1;
   };
-  await new Promise<void>((resolve) => {
-    const start = performance.now();
-    let restsSince = start;
-    const follow = () => {
-      const now = performance.now();
-      if (!taken.signal.aborted && move()) {
-        restsSince = now;
-      }
-      if (
-        taken.signal.aborted ||
-        now - restsSince >= RESTS_MS ||
-        now - start >= GIVES_UP_MS
-      ) {
-        resolve();
-      } else {
-        requestAnimationFrame(follow);
-      }
-    };
-    follow();
-  });
+  let rested = 0;
+  let passed = 0;
+  let last = performance.now();
+  while (!taken.signal.aborted && rested < RESTS_MS && passed < GIVES_UP_MS) {
+    const now = performance.now();
+    const frame = Math.min(now - last, LONGEST_FRAME_MS);
+    last = now;
+    passed += frame;
+    rested = move() ? 0 : rested + frame;
+    await drawn();
+  }
   taken.abort();
 }

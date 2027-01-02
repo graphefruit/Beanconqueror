@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "Pobierz plik JSON",
     "NAV_BEAN_PARAMS": "Parametry ziaren",
     "BEAN_DATA_ROAST_NAME_TYPE": "Rodzaj wypalenia",
-    "ENABLE_BEAN_SORT_INFORMATION": "Włącz informacje o odmianach",
     "BEAN_SORT_MIX": "Mieszanka ziaren",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "Zaznacz parametry, które mają być wyświetlane podczas edycji informacji o ziarnach.",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Zdecyduj, jakie parametry mają być wyświetlane w widokach list dla ziaren",

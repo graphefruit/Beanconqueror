@@ -23,6 +23,8 @@ import { of, throwError } from 'rxjs';
 import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow';
 import { BeanFormComponent } from '../../app/beans/bean-form/bean-form.component';
 import { BeanInternalShareCodeGeneratorComponent } from '../../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
+import type { BeanMenu } from '../../app/beans/bean-menu';
+import { BeanPacksComponent } from '../../app/beans/bean-packs/bean-packs.component';
 import { BeanPopoverListComponent } from '../../app/beans/bean-popover-list/bean-popover-list.component';
 import { BeansDetailComponent } from '../../app/beans/beans-detail/beans-detail.component';
 import { CuppingPageComponent } from '../../app/cupping/cupping-page/cupping-page.component';
@@ -342,6 +344,9 @@ describe('UIBeanHelper', () => {
 
   describe('opening a dialog', () => {
     const bean = Object.assign(new Bean(), { name: 'Alpha' });
+    const menu = {} as BeanMenu;
+    const show = () => undefined;
+    const undone = () => undefined;
     const cases: [string, () => Promise<void>, Opened][] = [
       [
         'adding a bean',
@@ -420,6 +425,35 @@ describe('UIBeanHelper', () => {
           // A window over the list on a tablet.
           cssClass: 'bq-detail-modal',
           componentProps: { bean },
+        },
+      ],
+      [
+        'the details over the page of its bags, which they close to',
+        () => helper.detailBean(bean, undefined, undefined, true),
+        {
+          component: BeansDetailComponent,
+          id: 'bean-detail-1',
+          cssClass: 'bq-detail-modal',
+          componentProps: { bean, fromPacks: true, modalId: 'bean-detail-1' },
+        },
+      ],
+      [
+        'the page of its bags',
+        () =>
+          helper.showPacks('kiambu', menu, { part: 'archive', show, undone }),
+        {
+          component: BeanPacksComponent,
+          id: 'bean-packs-1',
+          cssClass: 'bq-detail-modal',
+          componentProps: {
+            packs: 'kiambu',
+            modalId: 'bean-packs-1',
+            menu,
+            details: jasmine.any(Function),
+            target: { part: 'archive' },
+            showInList: show,
+            undoneInList: undone,
+          },
         },
       ],
       [

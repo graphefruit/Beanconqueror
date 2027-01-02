@@ -110,11 +110,11 @@ for (const dark of [false, true]) {
   test(`the chosen segment is a filled pill on the track (${theme})`, async ({
     page,
   }) => {
-    // The lists and the statistics have no segments any more;
-    // the values of the bean card still switch between list and preview.
-    await showScreen(page, '/home/profile/fields/beans/card');
+    // The lists and the fields have no segments of Ionic any more;
+    // the cards of the statistics still switch between list and preview.
+    await showScreen(page, '/home/profile/statistic/beans/customize');
     await setDark(page, dark);
-    const chosen = page.getByRole('tab', { name: 'Fields', exact: true });
+    const chosen = page.getByRole('tab', { name: 'Cards', exact: true });
     const other = page.getByRole('tab', { name: 'Preview', exact: true });
     await expect(chosen).toHaveAttribute('aria-selected', 'true');
 

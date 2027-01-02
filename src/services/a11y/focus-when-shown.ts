@@ -57,24 +57,58 @@ export function revealAfterRender(
 /** As long as Ionic may take to draw what a change has brought. */
 const SETTLES_MS = 300;
 
+/** What was tapped last, while it is kept in its place; only that one is. */
+let kept: { readonly element: Element } | undefined;
+
+/** Whether `element` is, or is in, what `keepInPlace` keeps in its place right now. */
+export function isKeptInPlace(element: Element | null): boolean {
+  return kept?.element.contains(element) === true;
+}
+
 /**
  * Keeps `element` where it is on the screen while a change that is about to be made brings or
  * takes something above it: what somebody has tapped does not move away under the finger. The
- * page scrolls by what the height above changes.
+ * page scrolls by what the height above changes. Whoever scrolls meanwhile is not pulled back:
+ * the element then keeps the place it was scrolled to.
  */
 export function keepInPlace(element: Element | null | undefined): void {
   const content = element?.closest('ion-content');
   if (!element || !content) {
     return;
   }
-  const top = element.getBoundingClientRect().top;
+  let top = element.getBoundingClientRect().top;
+  const turn = { element };
+  kept = turn;
   const until = performance.now() + SETTLES_MS;
   void content.getScrollElement().then((scroller) => {
+    // The browser would hold on to an element of its own choice, which looks like somebody
+    // scrolling.
+    scroller.style.overflowAnchor = 'none';
+    let scrolled = scroller.scrollTop;
+    /** Where the element is in the page, which scrolling does not change. */
+    let place = top + scrolled;
+    const holding = () => element.isConnected && turn === kept;
     const hold = () => {
-      const moved = element.getBoundingClientRect().top - top;
-      if (element.isConnected && Math.abs(moved) >= 0.5) {
-        scroller.scrollTop += moved;
+      if (!holding()) {
+        return;
       }
+      const now = element.getBoundingClientRect().top;
+      // A page that gets shorter scrolls back by itself: that was nobody's wish.
+      const expected = Math.min(
+        scrolled,
+        scroller.scrollHeight - scroller.clientHeight,
+      );
+      const placeNow = now + scroller.scrollTop;
+      if (
+        Math.abs(placeNow - place) < 0.5 &&
+        Math.abs(scroller.scrollTop - expected) >= 1
+      ) {
+        top = now;
+      } else if (Math.abs(now - top) >= 0.5) {
+        scroller.scrollTop += now - top;
+      }
+      place = placeNow;
+      scrolled = scroller.scrollTop;
     };
     // Told of a new height before the page is painted with it.
     const resized = new ResizeObserver(hold);
@@ -87,10 +121,14 @@ export function keepInPlace(element: Element | null | undefined): void {
     }
     const follow = () => {
       hold();
-      if (element.isConnected && performance.now() < until) {
+      if (holding() && performance.now() < until) {
         requestAnimationFrame(follow);
       } else {
         resized.disconnect();
+        if (turn === kept) {
+          kept = undefined;
+          scroller.style.overflowAnchor = '';
+        }
       }
     };
     requestAnimationFrame(follow);

@@ -5,8 +5,7 @@ import { routes as homeRoutes } from '../../home/home.routes';
 import { BEAN_CARD_VIEWS_LINK, CARD_VIEWS_LINK } from '../card-views-link';
 import { CardViewsPage } from '../card-views.page';
 import { routes as cardViewRoutes } from '../card-views.routes';
-import { FieldsBeanCardPage } from '../fields-bean-card.page';
-import { FieldsBeansPage } from '../fields-beans.page';
+import { FieldsBeanPage } from '../fields-bean.page';
 import { FieldsTemplatePage } from '../fields-template.page';
 import { FieldsPage } from '../fields.page';
 import { routes } from '../fields.routes';
@@ -21,11 +20,13 @@ describe('the routes of the fields', () => {
   }
   const at = (path: string) => routes.find((route) => route.path === path);
 
-  it('lead to the overview, the template and the two pages of a bean', async () => {
+  it('lead to the overview, the template and the page of a bean at each of its tabs', async () => {
     expect(await page(at(''))).toBe(FieldsPage);
     expect(await page(at('template'))).toBe(FieldsTemplatePage);
-    expect(await page(at('beans/form'))).toBe(FieldsBeansPage);
-    expect(await page(at('beans/card'))).toBe(FieldsBeanCardPage);
+    for (const tab of ['form', 'card']) {
+      expect(await page(at(`beans/${tab}`))).toBe(FieldsBeanPage);
+      expect(at(`beans/${tab}`)?.data).toEqual({ tab });
+    }
   });
 
   it('open in the stack of the profile', async () => {
@@ -75,7 +76,7 @@ describe('the routes of the fields', () => {
     const route = homeRoutes.find(
       (one) => `/home/${one.path}` === BEAN_CARD_VIEWS_LINK,
     );
-    expect(await page(route)).toBe(FieldsBeanCardPage);
-    expect(route?.data).toEqual({ back: '/home/beans' });
+    expect(await page(route)).toBe(FieldsBeanPage);
+    expect(route?.data).toEqual({ tab: 'card', back: '/home/beans' });
   });
 });

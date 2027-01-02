@@ -1,0 +1,48 @@
+<app-sheet-head [title]="field().label | translate" (closed)="close()" />
+<ion-content>
+  <app-sheet-edge />
+  <div class="body">
+    <div><ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: field().on }" /></div>
+    @if (field().on && !field().fixed) {
+      <!-- The room for what it says while it is off, or the sheet would grow and take the switch along. -->
+      <div class="room"><ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: false }" /></div>
+    }
+  </div>
+</ion-content>
+
+<!-- &ngsp; keeps the words of a row apart for screen readers. -->
+<ng-template #content let-on>
+  @if (hint(); as hint) {
+    <p class="hint">{{ hint | translate }}</p>
+  }
+  <div class="rows">
+    @if (field().fixed; as fixed) {
+      <!-- Said in words, not as a switch that cannot move. -->
+      <div class="row"><span class="name">{{ 'PREPARATION_FIELD_IN_FORM' | translate }}</span>&ngsp;<span class="value">{{ fixed | translate }}</span></div>
+    } @else {
+      <app-switch-row
+        data-row="form"
+        [name]="'PREPARATION_FIELD_IN_FORM' | translate"
+        [hint]="on ? '' : ('FIELDS_BEAN_OFF' | translate)"
+        [on]="on"
+        (switched)="list().switchInForm(key(), $event)"
+      />
+    }
+    @if (level(); as level) {
+      <button type="button" class="row" data-row="card" aria-haspopup="dialog" (click)="openCard()">
+        <span class="name">{{ 'FIELDS_SHEET_ON_CARD' | translate }}</span>&ngsp;<span class="value">{{ levelNames[level] | translate }}</span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+      </button>
+    }
+  </div>
+  @if (effects().length > 0) {
+    <div class="effects">
+      <h2>{{ (on ? 'FIELDS_EFFECTS_ON' : 'FIELDS_EFFECTS_OFF') | translate }}</h2>
+      <ul>
+        @for (effect of effects(); track effect) {
+          <li><ion-icon name="checkmark-outline" aria-hidden="true" />{{ effect | translate }}</li>
+        }
+      </ul>
+    </div>
+  }
+</ng-template>

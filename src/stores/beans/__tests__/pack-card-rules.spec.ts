@@ -4,6 +4,7 @@ import { beanCardValue } from '../bean-card-rules';
 import { beanListRows, BeanListView } from '../bean-list-rules';
 import { BeanUsage, NO_USAGE } from '../bean-usage.store';
 import {
+  bagCostsDiffer,
   orderedPacks,
   packCount,
   packsAsOne,
@@ -177,6 +178,17 @@ describe('pack-card-rules', () => {
     });
   });
 
+  it('compares what was paid for whole bags, to the cent', () => {
+    const third = (cost: unknown) => ({ weight: 50, cost, frozenGroupId: 'i' });
+    const whole = bag('a', { weight: 150, cost: '16,90' });
+    const split = [5.63, 5.63, 5.64].map((cost, index) =>
+      bag(`i${index}`, third(cost)),
+    );
+    expect(bagCostsDiffer([whole, ...split])).toBeFalse();
+    expect(bagCostsDiffer([whole, ...split.slice(1)])).toBeTrue();
+    expect(bagCostsDiffer([whole, bag('unpaid', third(0))])).toBeFalse();
+  });
+
   describe('on the list', () => {
     const list = (
       stored: readonly IBean[],
@@ -221,6 +233,22 @@ describe('pack-card-rules', () => {
       expect(row.packs.beans.length).toBe(2);
       expect(row.packs.total).toEqual({ packs: 7, portions: 0 });
       expect(list(seven).rows[0].packs.beans.length).toBe(7);
+    });
+
+    it('counts the other bags of the group, also those no list shows', () => {
+      const ice = { frozenGroupId: 'split', frozenDate: FROZEN };
+      const stored = [
+        bag('a'),
+        bag('b'),
+        bag('p1', ice),
+        bag('p2', { ...ice, finished: true }),
+        bag('past', { finished: true }),
+      ];
+      const { bags, archived, past, frozen } = list(stored, stored.slice(0, 2))
+        .rows[0].packs.others;
+
+      expect([bags, archived, past]).toEqual([4, 2, 1]);
+      expect(uuids(frozen as readonly IBean[])).toEqual(['p1']);
     });
 
     it('leaves the last bag of a group that passes a card of its own', () => {

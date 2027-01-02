@@ -580,6 +580,35 @@ test('fields: the overview beside what a row opens, which stays with its tab whe
   await expect(page).toHaveURL(/\/home\/profile$/);
 });
 
+test('fields: the form and the card of a bean stand beside the overview, whose row follows the tab', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await startWithPreparations(page);
+  await openFields(page);
+  const pane = page.getByRole('region', { name: 'Bean', exact: true });
+  const row = (name: RegExp) => page.getByRole('button', { name });
+
+  await row(/^In the form /).click();
+  await expect(pane).toBeVisible();
+  await expect(row(/^In the form /)).toHaveAccessibleName(
+    /Shown beside the list\.$/,
+  );
+  await pane.getByRole('switch', { name: 'Cost in the form' }).click();
+  await expect(row(/^In the form 23 fields/)).toBeVisible();
+
+  await showFieldsTab(page, 'Card');
+  await expect(row(/^On the card /)).toHaveAccessibleName(
+    /Shown beside the list\.$/,
+  );
+  await expect(row(/^In the form /)).not.toHaveAccessibleName(
+    /Shown beside the list\.$/,
+  );
+  await expect(
+    pane.getByRole('switch', { name: 'Notes', exact: true }),
+  ).toHaveCount(1);
+});
+
 test('fields: what the views store for a method is shown beside the overview and stays with the next switch there', async ({
   page,
 }) => {

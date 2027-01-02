@@ -123,8 +123,8 @@ export const routes: Routes = [
   // The views of the bean card, opened from the list of the beans.
   {
     path: 'beans/card',
-    loadComponent: () => import('../fields/fields-bean-card.page'),
-    data: { back: '/home/beans' },
+    loadComponent: () => import('../fields/fields-bean.page'),
+    data: { tab: 'card', back: '/home/beans' },
   },
   {
     path: 'profile',

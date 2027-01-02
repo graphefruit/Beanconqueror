@@ -43,6 +43,7 @@ import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
+import { BeanRole, ShowBean } from '../../../stores/beans/bean-action-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
 import { AppClock } from '../../../stores/core/app-clock';
@@ -57,6 +58,10 @@ import { hardwareBack } from '../../../test-utils/hardware-back';
 import { AiImportFlow } from '../ai-import/ai-import-flow';
 import { BeanFormComponent } from '../bean-form/bean-form.component';
 import { BeanMenu } from '../bean-menu';
+import {
+  BeanPacksComponent,
+  PackTarget,
+} from '../bean-packs/bean-packs.component';
 import {
   BeanScanComponent,
   BeanScanResult,
@@ -129,6 +134,28 @@ class DetailDouble {
   public readonly moreAsked = output<void>();
 }
 
+@Component({
+  selector: 'app-bean-packs',
+  template: `<h3 [id]="titleId()">Bags {{ packs() }}</h3>
+    <app-bean-pack-rows><button class="open">Row</button></app-bean-pack-rows>`,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+})
+class PacksDouble {
+  public readonly packs = input.required<string>();
+  public readonly menu = input.required<BeanMenu>();
+  public readonly target = input<PackTarget>();
+  public readonly inPane = input<unknown>(false);
+  public readonly titleId = input<string>();
+  public readonly showInList = input<ShowBean>();
+  public readonly undoneInList = input<() => void>();
+  public readonly acted = output<{
+    bean: DeepReadonly<IBean>;
+    role: BeanRole;
+  }>();
+  public readonly leads = output<string>();
+  public readonly reached = output<void>();
+}
+
 describe('BeansPage', () => {
   const split = signal(false);
   const entries = signal<readonly DeepReadonly<IBean>[]>([]);
@@ -185,7 +212,9 @@ describe('BeansPage', () => {
       'addBean',
       'openBeanForm',
       'getUsedWeightPerBean',
+      'showPacks',
     ]);
+    helper.showPacks.and.resolveTo();
     helper.addBean.and.resolveTo();
     helper.openBeanForm.and.resolveTo(undefined);
     announce = jasmine.createSpy('announce');
@@ -246,8 +275,10 @@ describe('BeansPage', () => {
       ],
     });
     TestBed.overrideComponent(BeansPage, {
-      remove: { imports: [BeansDetailComponent, BeanFormComponent] },
-      add: { imports: [DetailDouble, FormDouble] },
+      remove: {
+        imports: [BeansDetailComponent, BeanFormComponent, BeanPacksComponent],
+      },
+      add: { imports: [DetailDouble, FormDouble, PacksDouble] },
     });
     fixture = TestBed.createComponent(BeansPage);
   });
@@ -1427,6 +1458,9 @@ describe('BeansPage', () => {
     const form = (): FormDouble | undefined =>
       fixture.debugElement.query(By.directive(FormDouble))
         ?.componentInstance as FormDouble | undefined;
+    const packs = () =>
+      fixture.debugElement.query(By.directive(PacksDouble))
+        .componentInstance as PacksDouble;
     const row = (uuid: string) =>
       page()
         .rows()
@@ -1467,8 +1501,8 @@ describe('BeansPage', () => {
         await fixture.whenStable();
       });
 
-      it('shows the first of them, opens their card with a second tap, and each of them from its sheet', async () => {
-        expect(detailName()).toBe('Kiambu K1');
+      it('shows all of them, opens their card with a second tap, and each of them alone from its sheet', async () => {
+        expect(detailName()).toBe('Bags kiambu');
         expect(page().currentKey()).toBe(KEY);
         expect(page().open()).toBeNull();
 
@@ -1482,12 +1516,41 @@ describe('BeansPage', () => {
         expect(page().currentKey()).toBe(KEY);
         expect(page().open()).toBe(KEY);
 
+        await page().act(bags[1], 'PACKS');
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+
+        menu.pick.and.resolveTo(BEAN_ACTION.DETAIL);
+        await page().more(bags[1], false, true);
+        await fixture.whenStable();
         await page().more(bags[1], false, true);
         expect(menu.pick.calls.mostRecent().args[1]).toEqual({
           portion: false,
           pack: true,
           inDetail: true,
         });
+      });
+
+      it('offers details and editing in the sheet of the first bag, as their page has none', async () => {
+        await page().more(bags[0], false, true);
+        expect(menu.pick.calls.mostRecent().args[1]).toEqual({
+          portion: false,
+          pack: true,
+        });
+      });
+
+      it('leads to a part of them once, not again after a form', async () => {
+        await page().showPacks(bags[0], 'archive');
+        await fixture.whenStable();
+        expect(packs().target()).toEqual({ part: 'archive' });
+
+        packs().reached.emit();
+        await page().act(bags[1], BEAN_ACTION.EDIT);
+        await fixture.whenStable();
+        form().closed.emit(false);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+        expect(packs().target()).toBeUndefined();
       });
 
       it('leaves the focus in the column when one of them is archived there', async () => {
@@ -1503,8 +1566,66 @@ describe('BeansPage', () => {
         await page().act(bags[0], BEAN_ACTION.BEANS_CONSUMED);
         await fixture.whenStable();
 
-        expect(detailName()).toBe('Kiambu K2');
+        expect(detailName()).toBe('Bags kiambu');
         expect(document.activeElement).toBe(inside);
+      });
+
+      it('keeps them while search hides their card, and follows with the bean once they are separated', async () => {
+        page().search('Beta');
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+
+        page().search('');
+        for (const uuid of ['K1', 'K2', 'K3']) {
+          change(uuid, { packGroupId: '' });
+        }
+        await fixture.whenStable();
+        expect(detailName()).toBe('Kiambu K1');
+      });
+
+      it('goes to the part of them a row of the card names', async () => {
+        await page().showPacks(bags[0], 'archive');
+        await fixture.whenStable();
+        expect(packs().target()).toEqual({ part: 'archive' });
+        expect(helper.showPacks.calls.count()).toBe(0);
+      });
+
+      it('edits one in the column and comes back to all of them, with the focus on the first', async () => {
+        packs().acted.emit({ bean: bags[1], role: BEAN_ACTION.EDIT });
+        await shows(() => form() !== undefined);
+        expect(form().bean().config.uuid).toBe('K2');
+
+        form().closed.emit(true);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+        await shows(() => document.activeElement?.className === 'open');
+      });
+
+      it('marks the card of the bags, not of the one taken off it', async () => {
+        change('K1', { packGroupId: '' });
+        packs().leads.emit('K2');
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+        expect(page().currentKey()).toBe(KEY);
+      });
+
+      it('shows a bag of the coffee that has a card of its own by itself', async () => {
+        change('K1', { finished: true });
+        change('K2', { finished: true });
+        await page().tap(row('K3'));
+        await page().tap(row('Beta'));
+        await page().tap(row('K3'));
+        await fixture.whenStable();
+        expect(detailName()).toBe('Kiambu K3');
+      });
+
+      it('shows the portions of a bag together', async () => {
+        page().showArchive();
+        page().search('Bag P');
+        await fixture.whenStable();
+        await page().tap(page().rows().rows[0]);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags bag');
       });
     });
 
@@ -1976,6 +2097,38 @@ describe('BeansPage', () => {
         'SEPARATE',
       ]);
       expect(page().menuFor()).toBeNull();
+    });
+
+    it('opens the page of all over the list, and what it shows there', async () => {
+      await page().showPacks(bags[0], 'frozen');
+      const [key, , options] = helper.showPacks.calls.mostRecent().args;
+      expect([key, options.part]).toEqual(['kiambu', 'frozen']);
+
+      change('K2', { packGroupId: '' });
+      options.show('K2');
+      await fixture.whenStable();
+      options.undone();
+      expect(focused.calls.allArgs()).toEqual([
+        ['[data-bean="K2"] button.head'],
+        ['#bean-list-title'],
+      ]);
+
+      await page().showPacks(BEANS[0]);
+      expect(helper.showPacks.calls.count()).toBe(1);
+    });
+
+    it('leads from the card of a frozen bag to the top of its page, in a group to the frozen ones', async () => {
+      page().search('Bag P');
+      const [row] = page().rows().rows;
+      expect(page().partOf(row)).toBeUndefined();
+      const inGroup = { ...bags[1], frozenDate: '2026-01-01T00:00:00.000Z' };
+      expect(
+        page().partOf({ ...row, bean: { ...inGroup, unfrozenDate: '' } }),
+      ).toBe('frozen');
+      page().search('');
+      expect(page().partOf(page().rows().rows[2])).toBeUndefined();
+      await page().act(row.bean, 'PACKS');
+      expect(helper.showPacks.calls.mostRecent().args[0]).toBe('bag');
     });
 
     it('keeps the card open and focuses it once one of its bags was archived', async () => {

@@ -1,0 +1,29 @@
+<h2 class="bq-section-title"><span>{{ 'PREPARATION_FORM_CAPTURE_QUESTION' | translate }}</span>&ngsp;<span class="count">{{ count() }}</span></h2>
+<ion-searchbar
+  class="bq-search"
+  namePlaceholder
+  [searchName]="'FIELDS_SEARCH' | translate"
+  [value]="query()"
+  (ionInput)="search($event.detail.value ?? '')"
+/>
+<div #sections [style.min-height.px]="height()">
+  @for (section of shown(); track section.place) {
+    <h2 class="bq-section-title section" [id]="section.headId" [attr.aria-label]="section.say">
+      @if (section.icon; as icon) {
+        <ion-icon aria-hidden="true" [name]="icon" />
+      }
+      <span>{{ section.title }}</span>&ngsp;<span class="count">{{ section.count }}</span>
+    </h2>
+    <app-toggle-list
+      [headId]="section.headId"
+      [idPrefix]="idPrefix"
+      switchLabel="PREPARATION_FIELDS_IN_FORM"
+      [sortable]="false"
+      [rows]="section.rows"
+      (switched)="switchRow($event.key, $event.on)"
+      (opened)="open($event)"
+    />
+  } @empty {
+    <p class="none">{{ noHits() }}</p>
+  }
+</div>

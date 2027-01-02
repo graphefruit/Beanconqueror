@@ -1,23 +1,26 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BEANS, ROASTER_NORTH } from './support/bean-data';
+import { BEANS, createBeanDataSet, ROASTER_NORTH } from './support/bean-data';
 import {
+  BEAN_TEST_NOW,
   beanCard,
   beanCardHead,
   openBeansTab,
   startWithBeans,
 } from './support/beans';
-import { cardLevelGrip } from './support/card-levels';
+import { showFieldsTab } from './support/brew-form';
+import { beanCardPreview, cardLevelGrip } from './support/card-levels';
 import { FIRST_BREW_DATA } from './support/first-brew-data';
 import { homeStartButton, SKIPPED_FIRST_RUN_DATA } from './support/first-run';
+import { top } from './support/layout';
 import { openFromProfile } from './support/profile';
 import { seedDatabase } from './support/seed';
 import { readStoredValue } from './support/stored-values';
 import { toast, toastButton } from './support/toast';
 
 /**
- * Profile › Fields › Beans › On the card: each value of the bean card stands
+ * Profile › Fields › Bean › Card: each value of the bean card stands
  * in a view (compact, standard, detailed or not on the card). Only the name
  * is fixed; roaster, country, rest, rating and age keep their place on the
  * card, but their view can be chosen. Showing the page stores nothing.
@@ -52,7 +55,10 @@ async function openBeanCard(page: Page): Promise<void> {
   await openFromProfile(page, 'Fields');
   await page.getByRole('button', { name: /^On the card/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'Bean card', level: 1 }),
+    page.getByRole('radio', { name: 'Card', exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole('heading', { name: 'What does the card show?' }),
   ).toBeVisible();
 }
 
@@ -224,47 +230,73 @@ test('a stored card of more than six values in standard stays as it is and says 
     view(page, 'Standard').getByRole('heading'),
   ).toHaveAccessibleName('Standard, 7 values, room for 6');
   // Showing the views and the preview stores nothing, also afterwards.
-  const preview = page.getByRole('tab', { name: 'Preview', exact: true });
-  await preview.focus();
-  await page.keyboard.press('Enter');
-  await expect(preview).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('tab', { name: 'Fields', exact: true }).focus();
-  await page.keyboard.press('Enter');
+  await showFieldsTab(page, 'Form');
+  await showFieldsTab(page, 'Card');
   await expect(view(page, 'Standard').getByRole('heading')).toBeVisible();
   expect(JSON.stringify(await cardSwitches(page))).toBe(before);
 });
 
-test('the preview shows a bean of the list in the chosen view', async ({
+test('the preview shows a bean of the list in the chosen view, only to look at', async ({
   page,
 }) => {
   await startWithBeans(page);
   await openBeanCard(page);
 
-  // The host of a tab takes the tap, so the tab is chosen by keyboard.
-  const preview = page.getByRole('tab', { name: 'Preview', exact: true });
-  await preview.focus();
-  await page.keyboard.press('Enter');
-  await expect(preview).toHaveAttribute('aria-selected', 'true');
-  await expect(
-    page.getByRole('heading', { name: 'What does the card show?' }),
-  ).toBeVisible();
   const levels = page.getByRole('radiogroup', { name: 'Level of the preview' });
   await expect(levels.getByRole('radio', { name: 'Standard' })).toBeChecked();
   await expect(page.getByText(/the preview shows example values/)).toHaveCount(
     0,
   );
-  // The bean brewed last, in standard with its roaster.
-  const card = page
-    .getByRole('button', { name: new RegExp(`^${BEANS.alpha} ?,`) })
-    .filter({ visible: true });
-  await expect(card).toHaveAccessibleName(new RegExp(`, ${ROASTER_NORTH}, `));
+  // The bean brewed last, in standard with its roaster; the values are read in the views below.
+  const card = beanCardPreview(page);
+  await expect(card).toContainText(BEANS.alpha);
+  await expect(card).toContainText(ROASTER_NORTH);
+  await expect(card).toHaveJSProperty('inert', true);
   await levels.getByRole('radio', { name: 'Compact' }).click();
   await expect(levels.getByRole('radio', { name: 'Compact' })).toBeChecked();
   // Compact: the name, the age and the rest of the bag, no other value.
-  await expect(card).toHaveAccessibleName(
-    // Chrome puts a space after the last word of the name.
-    new RegExp(
-      `^${BEANS.alpha} ?, Remaining 213\\.5 of 250 grams, 10 days old, Favourite$`,
-    ),
-  );
+  await expect(card).toContainText('10 days old');
+  await expect(card).not.toContainText(ROASTER_NORTH);
+});
+
+test('photo and notes that are stored off stay off until they are switched, each in its place', async ({
+  page,
+}) => {
+  const [delivered] = createBeanDataSet({ now: BEAN_TEST_NOW }).SETTINGS;
+  await startWithBeans(page, {
+    settings: {
+      bean_visible_list_view_parameters: {
+        ...delivered.bean_visible_list_view_parameters,
+        note: false,
+        attachments: false,
+      },
+    },
+  });
+  const before = JSON.stringify(await cardSwitches(page));
+  await openBeanCard(page);
+  await page
+    .getByRole('radiogroup', { name: 'Level of the preview' })
+    .getByRole('radio', { name: 'Detailed' })
+    .click();
+
+  const extras = page.getByRole('group', { name: 'Always on the card' });
+  const note = extras.getByRole('switch', { name: 'Notes' });
+  const photo = extras.getByRole('switch', { name: 'Photo' });
+  await expect(note).not.toBeChecked();
+  await expect(photo).not.toBeChecked();
+  expect(JSON.stringify(await cardSwitches(page))).toBe(before);
+  const count = view(page, 'Standard').getByRole('heading');
+  const counted = await count.getAttribute('aria-label');
+
+  // The card above may grow: the switch stays under the finger.
+  await note.scrollIntoViewIfNeeded();
+  const at = await top(note);
+  await note.click();
+  await expect(note).toBeChecked();
+  await expect.poll(async () => (await cardSwitches(page))?.note).toBe(true);
+  await expect
+    .poll(async () => Math.abs((await top(note)) - at))
+    .toBeLessThanOrEqual(1);
+  expect((await cardSwitches(page))?.attachments).toBe(false);
+  await expect(count).toHaveAttribute('aria-label', counted!);
 });

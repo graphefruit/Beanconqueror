@@ -6,7 +6,9 @@
     --background: var(--bq-surface-page);
   }
 
-  .detail {
+  // The block of the page: a part in the foot has a class of this name as well.
+
+  div.detail {
     padding: calc(var(--bq-space-1) / 2) var(--bq-gutter) var(--bq-space-4);
   }
 

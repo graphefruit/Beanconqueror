@@ -1,7 +1,9 @@
 import { computed, inject, Service } from '@angular/core';
 
+import { groupedBy } from '../core/grouped-by';
 import { BeanStore } from './bean.store';
-import { packGroups } from './pack-group-rules';
+import { bagKey, groupOfBag, packGroups } from './pack-group-rules';
+import type { PackPlace } from './pack-page-rules';
 
 /**
  * The bags bought of the same coffee, grouped once per change of the beans,
@@ -23,4 +25,36 @@ export class PackGroupStore {
         ),
       ),
   );
+
+  /** The bags in portions, each with all its beans. */
+  private readonly bags = computed(
+    () =>
+      new Map(
+        [...groupedBy(this.beans.entries(), bagKey)].filter(
+          ([, beans]) => beans.length > 1,
+        ),
+      ),
+  );
+
+  /** The key of the page a bean is shown on with others: of its group, else of its bag; undefined for one alone. */
+  public keyOf(uuid: string): string | undefined {
+    const group = this.groupOf().get(uuid);
+    if (group) {
+      return group;
+    }
+    const bean = this.beans.byUuid().get(uuid);
+    const key = bean && bagKey(bean);
+    return this.bags().has(key) ? key : undefined;
+  }
+
+  /**
+   * What the page `key` shows; undefined once fewer than two are left. A bag that was put
+   * into a group since shows its group.
+   */
+  public place(key: string): PackPlace | undefined {
+    const bag = this.bags().get(key);
+    const group = this.groups().has(key) ? key : groupOfBag(bag ?? []);
+    const bags = this.groups().get(group);
+    return bags ? { group, beans: bags.flat() } : bag && { beans: bag };
+  }
 }

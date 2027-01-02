@@ -123,7 +123,13 @@ describe('BeansDetailComponent', () => {
         { provide: UIImage, useValue: { viewPhotos: () => Promise.resolve() } },
         { provide: RoastIndexStore, useValue: { index: roastsIndex } },
         { provide: AppClock, useValue: { today: signal(NOW) } },
-        { provide: BeanStore, useValue: { byUuid: stored } },
+        {
+          provide: BeanStore,
+          useValue: {
+            entries: computed(() => [...stored().values()]),
+            byUuid: stored,
+          },
+        },
         { provide: SettingsStore, useValue: { settings: storedSettings } },
         { provide: BeanUsageStore, useValue: { usage } },
       ],
@@ -992,9 +998,72 @@ describe('BeansDetailComponent', () => {
     expect(undoneInList).toHaveBeenCalledTimes(1);
   });
 
+  describe('of a coffee bought several times', () => {
+    const bag = (uuid: string, fields: Partial<IBean> = {}) => ({
+      ...kiambu(),
+      packGroupId: 'kiambu',
+      ...fields,
+      config: { ...kiambu().config, uuid },
+    });
+    const way = (fixture: ComponentFixture<BeansDetailComponent>) =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.way',
+        ),
+      ].find((each) => readable(each).startsWith('All bags'));
+    const first = bag('first');
+
+    beforeEach(() =>
+      stored.set(
+        new Map(
+          [first, bag('second'), bag('past', { finished: true })].map(
+            (bean) => [bean.config.uuid, bean],
+          ),
+        ),
+      ),
+    );
+
+    it('leads to all its bags, the archived ones counted where they show', async () => {
+      storedSettings.set(
+        Object.assign(new Settings(), settings, { show_archived_beans: true }),
+      );
+      const fixture = await open(first);
+      expect(readable(way(fixture))).toBe('All bags3');
+      expect(way(fixture).getAttribute('aria-label')).toBe('All bags, 3');
+
+      way(fixture).click();
+      await fixture.whenStable();
+      expect(menu.run.calls.mostRecent().args[1]).toBe('PACKS');
+
+      storedSettings.set(
+        Object.assign(new Settings(), settings, { show_archived_beans: false }),
+      );
+      await fixture.whenStable();
+      expect(readable(way(fixture))).toBe('All bags2');
+    });
+
+    it('only closes where it lies over them, so that no windows pile up', async () => {
+      const fixture = await open(first);
+      fixture.componentRef.setInput('fromPacks', true);
+      fixture.componentRef.setInput('modalId', 'bean-detail-2');
+      way(fixture).click();
+      await fixture.whenStable();
+
+      expect(menu.run.calls.count()).toBe(0);
+      const modal = TestBed.inject(
+        ModalController,
+      ) as jasmine.SpyObj<ModalController>;
+      expect(modal.dismiss.calls.mostRecent().args[2]).toBe('bean-detail-2');
+    });
+  });
+
   it('opens nothing for a bean without a website', async () => {
     const fixture = await open({ ...kiambu(), url: '' });
-    fixture.componentInstance.openURL();
+    (
+      fixture.componentInstance as unknown as {
+        values: { open(key: string): void };
+      }
+    ).values.open('url');
     const helper = TestBed.inject(UIHelper) as jasmine.SpyObj<UIHelper>;
     expect(helper.openExternalWebpage.calls.count()).toBe(0);
     expect(

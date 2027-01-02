@@ -22,6 +22,8 @@ import {
   BEAN_CARD_KEYS,
   BeanCardKey,
 } from '../../../../stores/beans/bean-field-rows-rules';
+import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
+import { BeanStore, ingestBean } from '../../../../stores/beans/bean.store';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { withPatch } from '../../../../stores/settings/settings-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -38,6 +40,16 @@ const SIX: readonly BeanCardKey[] = [
   'roastingDate',
   'roast',
 ];
+
+const PHOTO = 'beans/kiambu.jpg';
+const NOTED = ingestBean(
+  JSON.stringify({
+    name: 'Kiambu AA',
+    note: 'Süß und klar',
+    attachments: [PHOTO],
+    config: { uuid: 'kiambu', unix_timestamp: 100 },
+  }),
+);
 
 /** Writes `patch` into `target` in place, as the store writes its draft. */
 function mergeInPlace(target: object, patch: object): void {
@@ -123,6 +135,8 @@ describe('BeanCardLevelsComponent', () => {
         { provide: ModalController, useValue: { create } },
         { provide: SettingsStore, useValue: { settings } },
         { provide: SettingsCommands, useValue: { change } },
+        { provide: BeanStore, useValue: { entries: signal([NOTED]) } },
+        { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
         {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
@@ -155,7 +169,10 @@ describe('BeanCardLevelsComponent', () => {
   }> {
     const fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
+    // The list of the views; the card above it has a spec of its own.
+    const element = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>('app-card-level-list');
     const levels = fixture.debugElement.children[0]
       .componentInstance as BeanCardLevelsComponent;
     return { fixture, levels, element };
@@ -249,7 +266,10 @@ describe('BeanCardLevelsComponent', () => {
     expect(create).toHaveBeenCalledOnceWith(
       jasmine.objectContaining({
         component: CardLevelSheetComponent,
-        componentProps: { host: levels.actions, key: 'country' },
+        componentProps: {
+          host: jasmine.objectContaining({ sections: levels.views.sections }),
+          key: 'country',
+        },
         htmlAttributes: jasmine.objectContaining({
           'aria-label': de.BEAN_DATA_COUNTRY,
         }),
@@ -268,7 +288,7 @@ describe('BeanCardLevelsComponent', () => {
     settings.set(next);
     const { levels, element, fixture } = await render();
 
-    await levels.actions.choose('country', 'detailed');
+    await levels.views.choose('country', 'detailed');
     await fixture.whenStable();
 
     expect(written).toEqual([
@@ -293,24 +313,24 @@ describe('BeanCardLevelsComponent', () => {
     );
     const { levels } = await render();
 
-    expect(levels.actions.allowed('country', 'standard')).toBeTrue();
-    await levels.actions.choose('country', 'standard');
+    expect(levels.views.allowed('country', 'standard')).toBeTrue();
+    await levels.views.choose('country', 'standard');
     // Standard holds six of its own now.
     // Compact as delivered is full: the rest and the age.
-    expect(levels.actions.allowed('roast', 'compact')).toBeFalse();
-    expect(levels.actions.allowed('rating', 'compact')).toBeFalse();
-    expect(levels.actions.allowed('region', 'standard')).toBeFalse();
+    expect(levels.views.allowed('roast', 'compact')).toBeFalse();
+    expect(levels.views.allowed('rating', 'compact')).toBeFalse();
+    expect(levels.views.allowed('region', 'standard')).toBeFalse();
   });
 
   it('moves only the values without a fixed place', async () => {
     settings.set(onCard([...SIX, 'cost']));
     const { levels } = await render();
 
-    await levels.actions.move('rating', 1);
-    await levels.actions.move('roast', -1);
+    await levels.views.move('rating', 1);
+    await levels.views.move('roast', -1);
     expect(change).not.toHaveBeenCalled();
 
-    await levels.actions.move('cost', -1);
+    await levels.views.move('cost', -1);
     expect(written).toEqual([
       { bean_card_view: { order: jasmine.any(Array) } },
     ]);
@@ -418,12 +438,12 @@ describe('BeanCardLevelsComponent', () => {
     const { levels, fixture, element } = await render();
     const later = change.calls.count();
     change.and.resolveTo(false);
-    await levels.actions.choose('country', 'detailed');
+    await levels.views.choose('country', 'detailed');
     expect(announce).not.toHaveBeenCalled();
     expect(settings().bean_visible_list_view_parameters.country).toBeTrue();
 
     change.and.callFake(fake);
-    await levels.actions.choose('roast', 'detailed');
+    await levels.views.choose('roast', 'detailed');
     await fixture.whenStable();
 
     expect(change.calls.count()).toBe(later + 2);
@@ -508,7 +528,7 @@ describe('BeanCardLevelsComponent', () => {
     await fixture.whenStable();
     expect(settings().bean_visible_list_view_parameters.roaster).toBeFalse();
     // A change in between stays.
-    await levels.actions.choose('cost', 'standard');
+    await levels.views.choose('cost', 'standard');
     undo(true);
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve));
@@ -517,5 +537,107 @@ describe('BeanCardLevelsComponent', () => {
     expect(onCardNow.roaster).toBeTrue();
     expect(onCardNow.rating).toBeTrue();
     expect(onCardNow.cost).toBeTrue();
+  });
+
+  describe('the photo and the notes, always in their place on the card', () => {
+    const page = (fixture: ComponentFixture<unknown>) =>
+      fixture.nativeElement as HTMLElement;
+    const extra = (fixture: ComponentFixture<unknown>, key: string) =>
+      page(fixture).querySelector<HTMLIonToggleElement>(
+        `[data-extra=${key}] ion-toggle`,
+      );
+    const press = async (
+      fixture: ComponentFixture<unknown>,
+      key: string,
+      checked: boolean,
+    ) => {
+      extra(fixture, key)?.dispatchEvent(
+        new CustomEvent('ionChange', { detail: { checked } }),
+      );
+      await fixture.whenStable();
+    };
+    const standard = (fixture: ComponentFixture<unknown>) =>
+      heads(page(fixture).querySelector('app-card-level-list'))[1];
+    /** As stored by an app that had the switches, with both off. */
+    function bothOff(): void {
+      const next = onCard(SIX);
+      next.bean_visible_list_view_parameters.note = false;
+      next.bean_visible_list_view_parameters.attachments = false;
+      settings.set(next);
+    }
+
+    it('are on as delivered, below the views, without a level or a handle', async () => {
+      const { fixture } = await render();
+      const group = page(fixture).querySelector('app-card-extras');
+
+      expect(words(group?.querySelector('h2'))).toBe(de.FIELDS_CARD_FIXED);
+      expect(
+        [...(group?.querySelectorAll('ion-toggle') ?? [])].map(words),
+      ).toEqual([de.FIELDS_CARD_PHOTO, de.NOTES]);
+      expect(extra(fixture, 'attachments')?.checked).toBeTrue();
+      expect(extra(fixture, 'note')?.checked).toBeTrue();
+      expect(group?.querySelector('ion-reorder')).toBeNull();
+      expect(change).not.toHaveBeenCalled();
+    });
+
+    it('stay off where they are stored off, and nothing is written', async () => {
+      bothOff();
+      const { fixture } = await render();
+
+      expect(extra(fixture, 'attachments')?.checked).toBeFalse();
+      expect(extra(fixture, 'note')?.checked).toBeFalse();
+      expect(change).not.toHaveBeenCalled();
+    });
+
+    it('bring the notes back to the card, without a place of a view', async () => {
+      bothOff();
+      const { fixture } = await render();
+      [...page(fixture).querySelectorAll<HTMLElement>('[role=radio]')]
+        .find((level) => words(level) === de.CARD_LEVEL_DETAILED)
+        ?.click();
+      await fixture.whenStable();
+      const card = () => words(page(fixture).querySelector('app-bean-card'));
+      const before = standard(fixture);
+      expect(card()).not.toContain('Süß und klar');
+
+      await press(fixture, 'note', true);
+
+      expect(written).toEqual([
+        { bean_visible_list_view_parameters: { note: true } },
+      ]);
+      expect(card()).toContain('Süß und klar');
+      expect(standard(fixture)).toBe(before);
+      // The photo stays as it was stored.
+      expect(
+        settings().bean_visible_list_view_parameters.attachments,
+      ).toBeFalse();
+    });
+
+    it('bring the photo back to the card in the place of its sign', async () => {
+      bothOff();
+      const { fixture } = await render();
+      const thumb = () =>
+        page(fixture).querySelector('app-bean-card app-thumb');
+      const before = standard(fixture);
+      expect(thumb()).not.toBeNull();
+      expect(thumb()?.querySelector('async-image')).toBeNull();
+
+      await press(fixture, 'attachments', true);
+
+      expect(written).toEqual([
+        { bean_visible_list_view_parameters: { attachments: true } },
+      ]);
+      expect(thumb()?.querySelector('async-image')).not.toBeNull();
+      expect(standard(fixture)).toBe(before);
+    });
+
+    it('show what is stored again when storing failed', async () => {
+      change.and.resolveTo(false);
+      const { fixture } = await render();
+
+      await press(fixture, 'note', false);
+
+      expect(extra(fixture, 'note')?.checked).toBeTrue();
+    });
   });
 });

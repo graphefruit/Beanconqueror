@@ -104,6 +104,14 @@ describe('bringIntoView', () => {
 
   const row = () => scroller.querySelector('p');
   const goTo = () => undefined;
+  /** What is above the row gets higher, and the row moves down. */
+  const growsIn = (ms: number) =>
+    new Promise<void>((resolve) =>
+      setTimeout(() => {
+        scroller.querySelector('div').style.height = '1500px';
+        resolve();
+      }, ms),
+    );
 
   it('asks the list for a row again until it is drawn', async () => {
     const place = scroller.querySelector('p');
@@ -149,6 +157,35 @@ describe('bringIntoView', () => {
     await bringIntoView(content, row, goTo);
 
     expect(row().getBoundingClientRect().bottom).toBeLessThanOrEqual(192);
+  });
+
+  it('takes no hold-up of the page for a list that stands still', async () => {
+    let heldUp = 0;
+    const now = performance.now.bind(performance);
+    spyOn(performance, 'now').and.callFake(() => now() + heldUp);
+    setTimeout(() => (heldUp = 1000), 50);
+    const grown = growsIn(150);
+    await bringIntoView(content, row, goTo);
+    await grown;
+
+    expect(row().getBoundingClientRect().bottom).toBeLessThanOrEqual(400 - 88);
+  });
+
+  it('counts only frames in which the page was drawn', async () => {
+    let passed = 0;
+    const now = performance.now.bind(performance);
+    spyOn(performance, 'now').and.callFake(() => now() + passed);
+    // All the frames missed are called in one go.
+    spyOn(window, 'requestAnimationFrame').and.callFake((call) => {
+      passed += 16;
+      queueMicrotask(() => call(passed));
+      return 0;
+    });
+    const grown = growsIn(50);
+    await bringIntoView(content, row, goTo);
+    await grown;
+
+    expect(row().getBoundingClientRect().bottom).toBeLessThanOrEqual(400 - 88);
   });
 
   it('leaves the list to the user who scrolls it', async () => {

@@ -1,14 +1,4 @@
-// At large text these headings grow as far as the name in the head, so that none is smaller
-// than the names of the fields below it.
-:host {
-  --bq-type-state-head: min(1.125rem, var(--bq-type-detail-name));
-  display: block;
-}
-
-app-thumb {
-  width: 56px;
-  height: 56px;
-}
+@use '../../../theme/fields-page';
 
 .takes {
   padding-block: var(--bq-space-2) calc(var(--bq-space-1) * 2.5);
@@ -21,17 +11,6 @@ app-thumb {
 @media (max-width: 374px) {
   app-segment {
     --bq-segment-columns: auto;
-  }
-}
-
-// 14 from the head to what comes first.
-.tab {
-  padding-block: calc(var(--bq-space-1) * 3.5) var(--bq-space-6);
-
-  // A heading brings its own room, more than that.
-  &.first {
-    padding-block-start: 0;
-    margin-block-start: calc(var(--bq-space-1) * 3.5 - var(--bq-group-before));
   }
 }
 
