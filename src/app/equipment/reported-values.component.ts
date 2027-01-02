@@ -56,12 +56,6 @@ export interface ReportRow {
                 [ngTemplateOutlet]="reported"
                 [ngTemplateOutletContext]="{ $implicit: row }"
             /></span>
-            <ion-icon
-              class="arrow"
-              name="chevron-forward-outline"
-              [flipRtl]="true"
-              aria-hidden="true"
-            />
           </button>
         } @else {
           <div class="entry">
@@ -99,6 +93,14 @@ export interface ReportRow {
           [attr.aria-hidden]="row.said ? 'true' : null"
         />
       </span>
+      @if (row.target) {
+        <ion-icon
+          class="arrow"
+          name="chevron-forward-outline"
+          [flipRtl]="true"
+          aria-hidden="true"
+        />
+      }
       @if (row.hint) {
         &ngsp;<span class="hint">{{ row.hint | translate }}</span>
       } @else if (row.hint === '') {

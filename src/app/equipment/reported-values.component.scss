@@ -25,20 +25,12 @@ app-detail-group {
   padding-block-end: var(--report-hint-end, var(--bq-space-3));
 }
 
-// A row that leads on: the same row, and the arrow beside it.
+// A row that leads on: the same row, and the arrow beside its value.
 .leads {
   @include row-key.look;
-  display: flex;
-  align-items: center;
+  display: block;
   width: 100%;
   padding: 0;
-  padding-inline-end: var(--bq-section-pad);
-
-  > .entry {
-    flex: 1;
-    min-width: 0;
-    padding-inline-end: var(--bq-space-3);
-  }
 }
 
 .entry + .leads,
@@ -60,4 +52,9 @@ app-detail-group {
 
 :host(.large-text) .value {
   flex-basis: 100%;
+}
+
+// The arrow keeps its place beside the value, which has the line to itself.
+:host(.large-text) .leads .value {
+  flex: 1 1 calc(100% - var(--bq-space-4) * 3);
 }
