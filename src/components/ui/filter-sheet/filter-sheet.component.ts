@@ -46,6 +46,7 @@ import { openChosen } from '../choice-sheet/choice-sheet.component';
 import { SegmentComponent } from '../segment/segment.component';
 import { SheetEdgeComponent } from '../sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../sheet-head/sheet-head.component';
+import { keepInSight } from '../sheet/keep-in-sight';
 import { sheetFrame } from '../sheet/open-sheet';
 
 /** A value of a section; `label` is shown as given, `count` after it. */
@@ -124,8 +125,6 @@ export interface FilterSheetModel {
     readonly step: number;
     /** The range in words, e.g. "2–5". */
     readonly text: (range: FilterRange) => string;
-    /** The value on the pin of a knob. */
-    readonly pin: (value: number) => string;
   };
   /**
    * The states shown together, e.g. those in stock and the frozen ones: at
@@ -245,6 +244,10 @@ export class FilterSheetComponent {
   private readonly apply = viewChild.required('apply', {
     read: ElementRef<HTMLElement>,
   });
+  private readonly foot = viewChild.required<
+    IonFooter,
+    ElementRef<HTMLElement>
+  >(IonFooter, { read: ElementRef });
   private readonly pageRows = viewChildren('pageRow', {
     read: ElementRef<HTMLElement>,
   });
@@ -268,8 +271,10 @@ export class FilterSheetComponent {
   protected readonly range = linkedSignal(
     () => this.state().range ?? this.fullRange(),
   );
+  /** Where the knobs are, also while one is dragged. */
+  protected readonly dragged = linkedSignal<unknown>(() => this.range());
   protected readonly rangeText = computed(() => {
-    const range = this.range();
+    const range = this.dragged() as FilterRange | undefined;
     return range ? this.model().range?.text(range) : '';
   });
 
@@ -431,12 +436,19 @@ export class FilterSheetComponent {
    * page, or the row whose page was left.
    */
   private readonly focusNext = signal<string | null>(null);
+  /** What was tapped or moved last. */
+  protected touched: EventTarget | null = null;
 
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline });
     leadUpInSheet(
       () => this.page() !== null,
       () => this.back(),
+    );
+    // It takes a line more for the key that sets back.
+    keepInSight(
+      () => this.touched,
+      () => this.foot().nativeElement,
     );
     afterRenderEffect(() => {
       const next = this.focusNext();

@@ -11,6 +11,7 @@ import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { EquipmentDetailPage } from '../../equipment/equipment-detail-page';
 import { VesselFormComponent } from '../vessel-form/vessel-form.component';
 import { VesselMenu, VESSELS_ROUTE } from '../vessel-menu';
+import { VesselWording } from '../vessel-wording';
 import { VesselDetailComponent } from './vessel-detail.component';
 
 /**
@@ -34,7 +35,7 @@ import { VesselDetailComponent } from './vessel-detail.component';
       @if (vessel(); as shown) {
         <app-detail-bar
           [title]="'BREW_DATA_VESSEL' | translate"
-          [name]="shown.name"
+          [name]="words.title(shown)"
           [menuOpen]="menuOpen()"
           editLabel="VESSEL.FORM_EDIT"
           (back)="leave()"
@@ -55,6 +56,7 @@ export class VesselDetailPage extends EquipmentDetailPage<
 > {
   private readonly modalController = inject(ModalController);
   private readonly menu = inject(VesselMenu);
+  protected readonly words = inject(VesselWording);
 
   protected readonly entries = inject(VesselStore).entries;
   protected readonly listRoute = VESSELS_ROUTE;

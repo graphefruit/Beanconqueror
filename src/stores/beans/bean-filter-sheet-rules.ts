@@ -1,8 +1,9 @@
-import { omit } from 'lodash';
+import { isNil, omit, omitBy } from 'lodash';
 
 import type { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
+import type { IBean } from '../../interfaces/bean/iBean';
 import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import type { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { filterSaid } from '../core/filter-said';
@@ -17,7 +18,12 @@ import {
   type BeanSegment,
   type BeanSheetCounts,
 } from './bean-list-rules';
-import { filterRoasters, type BeanSortChoice } from './bean-sheet-rules';
+import { roastingTypeOf } from './bean-rules';
+import {
+  filterRoasters,
+  isSameRange,
+  type BeanSortChoice,
+} from './bean-sheet-rules';
 
 /**
  * What the sheet "Sort and filter" makes of the filter and the sort that are stored for a list of
@@ -53,6 +59,7 @@ const ROASTING_TYPES = [
   'FILTER',
   'ESPRESSO',
   'OMNI',
+  'UNKNOWN',
 ] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
 
 const TYPE = 'type:';
@@ -75,13 +82,17 @@ const isReversed = (sort: IBeanPageSort): boolean =>
 /**
  * A stored filter, whatever app has stored it: what it lacks leaves nothing out. Nor does an empty
  * list of roasters. The sheet of before kept one where the last of them was unticked, and no bean
- * would pass it.
+ * would pass it. A rating up to `topRating`, the best one of all beans, is none either.
  */
 export function storedBeanFilter(
   stored: DeepReadonly<Partial<IBeanPageFilter>> | undefined,
   none: IBeanPageFilter,
+  topRating = none.rating.upper,
 ): IBeanPageFilter {
-  const filter = { ...none, ...stored } as IBeanPageFilter;
+  const filter = { ...none, ...omitBy(stored, isNil) };
+  if (isWhole(filter.rating, { ...none.rating, upper: topRating })) {
+    filter.rating = none.rating;
+  }
   return filter.bean_roaster?.length
     ? filter
     : (omit(filter, 'bean_roaster') as IBeanPageFilter);
@@ -136,15 +147,29 @@ export function chosenBeanListing(
   };
 }
 
-/** The values to pick: roasting types, and the roasters of `beans`. */
+/**
+ * The values to pick: roasting types, and the roasters of `beans`. An unknown type is offered
+ * only where a bean has none, or while the list is narrowed to it.
+ */
 export function beanFilterGroups(
-  beans: Parameters<typeof filterRoasters>[0],
+  beans: readonly Pick<
+    DeepReadonly<IBean>,
+    'name' | 'roaster' | 'bean_roasting_type'
+  >[],
+  { bean_roasting_type: chosen }: Pick<IBeanPageFilter, 'bean_roasting_type'>,
   t: BeanFilterWords['t'],
 ): { title: string; options: { value: string; label: string }[] }[] {
+  const isUnknown = (type: IBean['bean_roasting_type']) =>
+    String(type) === 'UNKNOWN';
+  const withUnknown =
+    chosen.some(isUnknown) ||
+    beans.some((bean) => isUnknown(roastingTypeOf(bean)));
   return [
     {
       title: t('BEAN_DATA_ROASTING_TYPE'),
-      options: ROASTING_TYPES.map((type) => ({
+      options: ROASTING_TYPES.filter(
+        (type) => type !== 'UNKNOWN' || withUnknown,
+      ).map((type) => ({
         value: TYPE + type,
         label: t(`BEAN_ROASTING_TYPE_${type}`),
       })),
@@ -235,7 +260,7 @@ export interface RoastRange extends ValueRange {
   readonly to: string;
 }
 
-/** What only the sheet of the chooser asks for, not that of the list. */
+/** What the sheet asks for from one value to another. */
 export interface BeanFilterRanges {
   readonly rating: ValueRange;
   readonly roast: RoastRange;
@@ -257,7 +282,7 @@ export function beanFilterRanges(
   return {
     rating: {
       lower: Math.max(rating.lower, none.rating.lower),
-      upper: isWhole(rating, none.rating)
+      upper: isSameRange(rating, none.rating)
         ? topRating
         : Math.min(rating.upper, topRating),
     },
@@ -270,6 +295,10 @@ export function beanFilterRanges(
   };
 }
 
+/**
+ * To be stored. From 0 to the top of the scale is stored with -1 below where a bean is rated above
+ * it, or it would be the same as nothing chosen, which lets that bean pass.
+ */
 export function chosenBeanRanges(
   { rating, roast: { lower, upper, from, to } }: BeanFilterRanges,
   none: IBeanPageFilter,
@@ -282,7 +311,10 @@ export function chosenBeanRanges(
   return {
     rating: isWhole(rating, top)
       ? none.rating
-      : { lower: rating.lower, upper: rating.upper },
+      : {
+          lower: isSameRange(rating, none.rating) ? -1 : rating.lower,
+          upper: rating.upper,
+        },
     roast_range: { lower, upper },
     roastingDateStart: from,
     roastingDateEnd: to,

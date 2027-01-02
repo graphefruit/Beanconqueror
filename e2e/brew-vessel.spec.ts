@@ -95,14 +95,14 @@ test('the vessel is chosen in its field, the vessels of the method first, and a 
   // "New vessel …" makes one in the form of the profile and chooses it.
   await vesselField(page).click();
   await page.getByRole('button', { name: 'New vessel …' }).click();
-  const form = page.getByRole('dialog', { name: 'New vessel' });
+  const form = page.getByRole('dialog', { name: 'Add vessel' });
   await expect(form).toBeVisible();
   await page
     .getByRole('textbox', { name: 'Name', exact: true, disabled: false })
     .fill('Glass');
   await page
     .getByRole('textbox', {
-      name: 'Empty weight (g)',
+      name: 'Empty weight grams',
       exact: true,
       disabled: false,
     })

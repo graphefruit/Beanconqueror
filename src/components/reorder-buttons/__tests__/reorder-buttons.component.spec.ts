@@ -97,6 +97,12 @@ describe('ReorderButtonsComponent', () => {
     expect((buttons(2)[1] as HTMLIonButtonElement).disabled).toBe(true);
   });
 
+  it('shows arrows, as a chevron opens and closes', () => {
+    expect(
+      buttons(1).map((button) => button.querySelector('ion-icon')?.name),
+    ).toEqual(['arrow-up-outline', 'arrow-down-outline']);
+  });
+
   it('moves the entry, says where it is now and keeps the focus on it', async () => {
     buttons(0)[1].click();
     fixture.detectChanges();

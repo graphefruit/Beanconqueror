@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { dialogsClosed } from './support/beans';
 import { answerDiscardQuestion } from './support/discard';
 import { toast, toastButton } from './support/toast';
@@ -24,7 +25,7 @@ import {
 
 async function openAddWater(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Add water', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
 }
 
 test('the profiles come first, each with its picture and values', async ({
@@ -35,7 +36,7 @@ test('the profiles come first, each with its picture and values', async ({
 
   await expect(
     page.getByRole('button', {
-      name: 'Custom water, Values from your supplier or the label',
+      name: /^Custom water ?, Values from your supplier or the label$/,
     }),
   ).toBeVisible();
   // Each group with its number; within it the profiles without the maker.
@@ -53,7 +54,7 @@ test('the profiles come first, each with its picture and values', async ({
   ).toBeVisible();
   await expect(
     page.getByRole('button', {
-      name: /^Third Wave Water - Cold Brew Profile,/,
+      name: /^Cold Brew,/,
     }),
   ).toContainText('Cold Brew');
   const glacial = page.getByRole('button', {
@@ -66,17 +67,26 @@ test('the profiles come first, each with its picture and values', async ({
     'assets/img/water-presets/empirical-water-glacial.png',
   );
   // Dissolved solids by their name, not "TDS".
-  await expect(glacial).toContainText(
-    'Total dissolved solids\u00a070.2\u00a0ppm',
-  );
+  await expect(glacial).toContainText('Total dissolved solids 70.2\u00a0ppm');
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 
   // From 9 profiles on they are found by a word of their name.
-  await page.getByRole('searchbox', { name: 'Search profiles' }).fill('glac');
+  await page.getByRole('searchbox', { name: 'Search 9 profiles' }).fill('glac');
+  await expect(glacial).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cold Brew,/ })).toHaveCount(
+    0,
+  );
+  await expectNoAxeViolations(page);
+
+  await page.getByRole('searchbox', { name: 'Search 9 profiles' }).fill('xyz');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'No profile matches “xyz”.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Reset search' }).click();
   await expect(glacial).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /^Third Wave Water/ }),
-  ).toHaveCount(0);
+    page.getByRole('searchbox', { name: 'Search 9 profiles' }),
+  ).toBeFocused();
 });
 
 test('a profile fills in the form and is stored with its minerals', async ({
@@ -86,16 +96,19 @@ test('a profile fills in the form and is stored with its minerals', async ({
   await startWithWaters(page, data);
   await openAddWater(page);
 
-  await page
-    .getByRole('button', { name: /^Third Wave Water - Classic Light Roast/ })
-    .click();
+  await page.getByRole('button', { name: /^Classic Light Roast,/ }).click();
   await expect(waterField(page, 'Name')).toHaveValue(
     'Third Wave Water - Classic Light Roast Profile',
   );
-  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+  await expect(waterField(page, 'Calcium milligrams per litre')).toHaveValue(
     '45',
   );
-  // The photo row of every form (Brain 2.x).
+  await expect(page.getByText('Values from the template')).toBeVisible();
+  await expect(
+    page.getByText('Bottles mostly state mg/l, which is the same as ppm.'),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  // The key of every form to add a photo.
   await expect(page.getByRole('button', { name: 'Add Photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
 
@@ -134,7 +147,7 @@ test('a custom water starts with the units of the language, one row sets the uni
 }) => {
   await startWithWaters(page);
   await openAddWater(page);
-  await page.getByRole('button', { name: /^Custom water,/ }).click();
+  await page.getByRole('button', { name: /^Custom water ?,/ }).click();
 
   // English: hardness in ppm as CaCO3, minerals in mg/l.
   await expect(
@@ -147,15 +160,15 @@ test('a custom water starts with the units of the language, one row sets the uni
       level: 2,
       name: 'Minerals in milligrams per litre',
     }),
-  ).toHaveText('Minerals\u00a0· mg/L');
+  ).toContainText('Minerals\u00a0· mg/L');
   await expect(
     page.getByRole('button', { name: /^Unit of the minerals/ }),
   ).toHaveCount(0);
   await waterField(page, 'Name').fill('Volvic');
-  await waterField(page, 'Calcium, milligrams per litre').fill('11,5');
+  await waterField(page, 'Calcium milligrams per litre').fill('11,5');
   await waterField(
     page,
-    'General hardness, parts per million as calcium carbonate',
+    'General hardness parts per million as calcium carbonate',
   ).fill('150');
   await page
     .getByRole('button', {
@@ -166,7 +179,7 @@ test('a custom water starts with the units of the language, one row sets the uni
   // The hardness is converted, and Undo takes only its number back.
   const hardness = waterField(
     page,
-    'General hardness, degrees of German hardness',
+    'General hardness degrees of German hardness',
   );
   await expect(hardness).toHaveValue('8.4');
   await expect(
@@ -199,9 +212,9 @@ test('a water without a name is not added, and closing with input asks first', a
   const data = createWaterDataSet();
   await startWithWaters(page, data);
   await openAddWater(page);
-  await page.getByRole('button', { name: /^Custom water,/ }).click();
+  await page.getByRole('button', { name: /^Custom water ?,/ }).click();
 
-  await waterField(page, 'Total dissolved solids, parts per million').fill(
+  await waterField(page, 'Total dissolved solids parts per million').fill(
     '120',
   );
   await page.getByRole('button', { name: 'Save' }).click();
@@ -212,7 +225,7 @@ test('a water without a name is not added, and closing with input asks first', a
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await answerDiscardQuestion(page, 'Keep editing');
-  await expect(page.getByRole('dialog', { name: 'New water' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add water' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await answerDiscardQuestion(page, 'Discard');
   await dialogsClosed(page);
@@ -245,12 +258,12 @@ for (const textSize of ['100%', '200%']) {
       }) => {
         await startWithWaters(page);
         await openAddWater(page);
-        await page.getByRole('button', { name: /^Custom water,/ }).click();
-        const inPpm = ', parts per million as calcium carbonate';
-        await waterField(page, `General hardness${inPpm}`).fill('150');
-        await waterField(page, `Total alkalinity${inPpm}`).fill('90');
+        await page.getByRole('button', { name: /^Custom water ?,/ }).click();
+        const inPpm = 'parts per million as calcium carbonate';
+        await waterField(page, `General hardness ${inPpm}`).fill('150');
+        await waterField(page, `Total alkalinity ${inPpm}`).fill('90');
         const before = page.getByRole('button', {
-          name: `Unit of the hardness${inPpm}`,
+          name: `Unit of the hardness, ${inPpm}`,
         });
         // The focused field is brought into view up to a second later.
         await page.clock.runFor(1500);
@@ -261,8 +274,8 @@ for (const textSize of ['100%', '200%']) {
 
         const message = toast(page, 'Hardness converted');
         await expect(message).toBeVisible();
-        const hardness = waterField(page, `General hardness, ${spoken}`);
-        const alkalinity = waterField(page, `Total alkalinity, ${spoken}`);
+        const hardness = waterField(page, `General hardness ${spoken}`);
+        const alkalinity = waterField(page, `Total alkalinity ${spoken}`);
         await expect(hardness).toHaveValue(converted[0]);
         await expect(alkalinity).toHaveValue(converted[1]);
         const focused = page.getByRole('button', {
@@ -288,7 +301,7 @@ for (const textSize of ['100%', '200%']) {
         const past = await range.evaluate(
           (part) =>
             part.getBoundingClientRect().right -
-            part.closest('.bq-card')!.getBoundingClientRect().right,
+            part.closest('.bq-form-section')!.getBoundingClientRect().right,
         );
         expect(past).toBeLessThanOrEqual(0);
       });

@@ -7,13 +7,17 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../../assets/i18n/en.json';
 import { Water } from '../../../../../classes/water/water';
+import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
 import { IWater } from '../../../../../interfaces/water/iWater';
+import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import {
   DeepReadonly,
   freezeInDev,
 } from '../../../../../stores/core/read-only';
 import { WaterStore } from '../../../../../stores/waters/water.store';
 import { WaterModalSelectComponent } from '../water-modal-select.component';
+
+const PACK = WATER_TYPES.PURE_COFFEE_WATER;
 
 function water(name: string, finished = false): DeepReadonly<IWater> {
   const entry = new Water();
@@ -37,6 +41,10 @@ describe('WaterModalSelectComponent', () => {
         provideTranslateService(),
         provideZonelessChangeDetection(),
         { provide: ModalController, useValue: { dismiss } },
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
         { provide: WaterStore, useValue: { entries } },
       ],
     });
@@ -77,6 +85,26 @@ describe('WaterModalSelectComponent', () => {
     entries.set([water('Tap'), water('Spring')]);
     await fixture.whenStable();
     expect(labels(element)).toEqual(['Spring', 'Tap']);
+  });
+
+  it('shows each water with its photo, else the pack of its profile, else a drop', async () => {
+    entries.set([
+      { ...water('A'), attachments: ['a.jpg'], type: PACK },
+      { ...water('B'), type: PACK },
+      water('C'),
+    ]);
+    const element = (await render({})).nativeElement as HTMLElement;
+    const shown = [...element.querySelectorAll('app-thumb')].map((thumb) =>
+      thumb.querySelector('async-image')
+        ? 'photo'
+        : (thumb.querySelector('img')?.getAttribute('src') ??
+          thumb.querySelector('ion-icon')?.getAttribute('name')),
+    );
+    expect(shown).toEqual([
+      'photo',
+      'assets/img/water-presets/pure-coffee-water.png',
+      'beanconqueror-nodo-droplet',
+    ]);
   });
 
   it('offers the archive only when asked for and when there are archived waters', async () => {
