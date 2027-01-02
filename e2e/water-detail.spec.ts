@@ -50,7 +50,7 @@ test('shows the values of the water and the SCA hint, the minerals as values; Ed
   ).toContainText('40 milligrams per litre');
   // One brew with 250 g of water.
   await expect(
-    page.getByRole('button', { name: /^Brews ?, last used .+, 1$/ }),
+    page.getByRole('button', { name: /^Brews ?, 1, last used .+$/ }),
   ).toBeVisible();
   await expect(page.getByText(/0\.3\u00a0l used$/)).toBeVisible();
   await expectNoAxeViolations(page);
@@ -70,7 +70,7 @@ test('"Brews" lists the brews with the water, and the sheet has no details', asy
   await waterBarAction(page, WATERS.bottled, 'All details');
 
   await page
-    .getByRole('button', { name: /^Brews ?, last used .+, 3$/ })
+    .getByRole('button', { name: /^Brews ?, 3, last used .+$/ })
     .click();
   await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
   await page.keyboard.press('Escape');

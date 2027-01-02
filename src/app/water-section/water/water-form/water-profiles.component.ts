@@ -31,6 +31,8 @@ import {
 import { nameMatches } from '../../../../stores/core/name-match';
 import {
   WATER_FIELD_LABELS,
+  waterAmount,
+  WaterField,
   waterPartText,
   waterSubline,
 } from '../../../../stores/waters/water-card-rules';
@@ -48,7 +50,7 @@ interface PresetRow {
   /** Within its group, without the maker. */
   readonly name: string;
   readonly lines: readonly string[];
-  /** Name and values in words, without "·" (Plan 2.19). */
+  /** Name and values in words: a screen reader would read the "·" between them. */
   readonly said: string;
   readonly icon: string;
   readonly image?: string;
@@ -113,11 +115,12 @@ export class WaterProfilesComponent {
             .join(' · '),
           `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amount(tds)}`,
         ],
-        said: [
-          name,
-          ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
-          `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
-        ].join(', '),
+        said: this.words.t('WATER_FORM_PROFILE_SCREEN_READER', {
+          profileName: name,
+          generalHardness: this.said(fields, 'general_hardness'),
+          totalAlkalinity: this.said(fields, 'total_alkalinity'),
+          dissolvedSolids: this.words.amountSaid(tds),
+        }),
         ...waterPicture(preset.type),
       };
     }),
@@ -151,6 +154,12 @@ export class WaterProfilesComponent {
       })
       .filter((group) => group.rows.length > 0);
   });
+
+  /** Every profile has a hardness and an alkalinity. */
+  private said(water: Water, field: WaterField): string {
+    const amount = waterAmount(water, field);
+    return amount ? this.words.amountSaid(amount) : '';
+  }
 
   public constructor() {
     addIcons({ chevronForwardOutline, closeOutline });

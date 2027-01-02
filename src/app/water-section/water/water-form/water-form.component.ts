@@ -101,7 +101,7 @@ import {
   injectEquipmentForm,
   openFormModal,
 } from '../../../equipment/equipment-form';
-import { focusControl, whenShown } from '../../../settings/group/focus-setting';
+import { whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
 import { AmountRow, GROUPS, UnitGroup } from './water-form-groups';
@@ -384,9 +384,9 @@ export class WaterFormComponent implements OnInit {
             ? mixed
             : this.words.t(`WATER_SECTION.WATER.WATER_UNIT.${unit}`),
         unitSaid: group.unitTitle
-          ? `${this.words.t(group.unitTitle)}, ${
-              unit === undefined ? mixed : this.unitHeard(unit)
-            }`
+          ? this.words.t('WATER_FORM_UNIT_HARDNESS_CHOICE_SCREEN_READER', {
+              unitName: unit === undefined ? mixed : this.unitHeard(unit),
+            })
           : '',
         rows: group.rows.map((field) => this.amountRow(field)),
       };
@@ -463,7 +463,13 @@ export class WaterFormComponent implements OnInit {
       ['UNKNOWN', ...WATER_UNIT_KEYS].map((unit) => ({
         value: unit,
         label: this.words.t(`WATER_SECTION.WATER.WATER_UNIT.${unit}`),
-        hint: unit === 'UNKNOWN' ? undefined : this.unitHeard(unit),
+        // It explains the unit, where what is said elsewhere repeats its name.
+        hint:
+          unit === 'UNKNOWN'
+            ? undefined
+            : unit === 'PPM'
+              ? this.words.t('WATER_UNIT_PPM_HINT')
+              : this.unitHeard(unit),
       })),
       sharedUnit(this.draft(), group.fields),
     );
@@ -551,18 +557,13 @@ export class WaterFormComponent implements OnInit {
       general_hardness: written,
       general_hardness_type: calc.unit,
     }));
-    // The button is gone; the field it wrote keeps the focus.
-    afterNextRender(
-      () => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>(
-          `#${this.uid}-general_hardness`,
-        );
-        if (field) {
-          void focusControl(field);
-        }
-      },
-      { injector: this.injector },
+    // The button is gone and the field it wrote takes the focus. The page moves only as far
+    // as that is out of sight.
+    const field = this.host.nativeElement.querySelector<HTMLElement>(
+      `#${this.uid}-general_hardness`,
     );
+    field?.querySelector('input')?.focus({ preventScroll: true });
+    revealAfterRender(this.injector, () => field);
     const undone = await this.uiToast.showUndoToast(
       'WATER_FORM_HARDNESS_TAKEN',
       {

@@ -10,8 +10,10 @@
     padding: calc(var(--bq-space-1) / 2) var(--bq-gutter) var(--bq-space-4);
   }
 
-  // A note keeps its line breaks; a long line still wraps.
+  // A note keeps its line breaks; a long line still wraps, with no hyphen that a web address
+  // in it does not have.
   .note {
+    hyphens: manual;
     margin: 0;
     font-size: var(--bq-type-body);
     line-height: var(--bq-leading-body);

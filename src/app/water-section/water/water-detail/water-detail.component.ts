@@ -40,7 +40,6 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { kilograms } from '../../../../stores/brews/brew-usage-rules';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import { countKey } from '../../../../stores/core/count-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
   WATER_FIELD_LABELS,
@@ -50,7 +49,6 @@ import {
 } from '../../../../stores/waters/water-card-rules';
 import { waterPicture } from '../../../../stores/waters/water-rules';
 import { toLegacyWater } from '../../../../stores/waters/water.store';
-import { SaidText } from '../../../equipment/equipment-wording';
 import { WaterMenu } from '../water-menu';
 import { WaterWording } from '../water-wording';
 
@@ -166,18 +164,12 @@ import { WaterWording } from '../water-wording';
                   aria-hidden="true"
                 />
                 <ion-label>
-                  <span class="entry">
+                  <span class="visually-hidden">{{ use.said }}</span>
+                  <span class="entry" aria-hidden="true">
                     <span class="words">
-                      <span class="name">{{
-                        'NAV_BREWS' | translate
-                      }}</span><span class="visually-hidden">, </span>
+                      <span class="name">{{ 'NAV_BREWS' | translate }}</span>
                       @if (use.shown) {
-                        <span class="hint"
-                          ><span aria-hidden="true">{{ use.shown }}</span
-                          ><span class="visually-hidden"
-                            >{{ use.said }},
-                          </span></span
-                        >
+                        <span class="hint">{{ use.shown }}</span>
                       }
                     </span>
                     <span class="bq-figure">{{ use.count }}</span>
@@ -320,48 +312,40 @@ export class WaterDetailComponent {
       .join(', '),
   );
 
-  /** "last today · 38.4 l used" and how many, where it has brews. */
+  /** "last today · 38.4 l used" and how many, where it has brews, and all of it in words. */
   protected readonly brews = computed(() => {
     const use = this.usage.byWater().get(this.water().config.uuid);
     if (!use || use.brews === 0) {
       return undefined;
     }
     const last = this.words.lastUsed(use.lastBrew);
-    const used = this.used(use.quantity);
-    const line = (kind: 'shown' | 'said', joint: string) =>
-      [
-        last && this.words.t('MILL_CARD_SAY_LAST', { date: last[kind] }),
-        used?.[kind],
+    // A gram counts as a millilitre, as everywhere in the app; below 50 there is no 0.1 l.
+    const used = kilograms(use.quantity);
+    const litres = used > 0 ? this.words.number(used) : undefined;
+    const count = this.words.number(use.brews);
+    const sentence = last
+      ? litres
+        ? 'WATER_DETAIL_BREWS_LAST_LITRES_SCREEN_READER'
+        : 'WATER_DETAIL_BREWS_LAST_SCREEN_READER'
+      : litres
+        ? 'WATER_DETAIL_BREWS_LITRES_SCREEN_READER'
+        : 'EQUIPMENT_DETAIL_BREWS_SCREEN_READER';
+    return {
+      count,
+      shown: [
+        last && this.words.t('MILL_CARD_SAY_LAST', { date: last.shown }),
+        litres &&
+          this.words.t('WATER_DETAIL_USED', { amount: `${litres}\u00a0l` }),
       ]
         .filter((part) => !!part)
-        .join(joint);
-    return {
-      count: this.words.number(use.brews),
-      shown: line('shown', '\u00a0· '),
-      said: line('said', ', '),
+        .join('\u00a0· '),
+      said: this.words.t(sentence, {
+        brewCount: count,
+        lastUse: last?.said,
+        litres,
+      }),
     };
   });
-
-  /** "38.4 l used", said "38.4 litres used"; undefined below 50 g, which are no 0.1 l. */
-  private used(grams: number): SaidText | undefined {
-    // A gram counts as a millilitre, as everywhere in the app.
-    const litres = kilograms(grams);
-    if (!(litres > 0)) {
-      return undefined;
-    }
-    const number = this.words.number(litres);
-    const said = countKey(
-      'WATER_DETAIL_USED_SCREEN_READER',
-      litres,
-      this.words.language(),
-    );
-    return {
-      shown: this.words.t('WATER_DETAIL_USED', {
-        amount: `${number}\u00a0l`,
-      }),
-      said: this.words.t(said.key, { litres: number }),
-    };
-  }
 
   protected async showPhotos(): Promise<void> {
     this.uiAnalytics.trackEvent(

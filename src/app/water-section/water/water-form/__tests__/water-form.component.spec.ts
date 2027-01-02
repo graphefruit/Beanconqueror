@@ -195,6 +195,11 @@ describe('WaterFormComponent', () => {
       WATER_UNIT_SAY_DH: 'degrees of German hardness',
       WATER_UNIT_SAY_TDS: 'parts per million',
       WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
+      WATER_FORM_UNIT_HARDNESS_CHOICE_SCREEN_READER:
+        'Unit of the hardness, {{unitName}}',
+      WATER_FORM_PROFILE_SCREEN_READER:
+        '{{profileName}}, general hardness {{generalHardness}}, total alkalinity {{totalAlkalinity}}, total dissolved solids {{dissolvedSolids}}',
+      WATER_UNIT_PPM_HINT: 'Parts per million, as calcium carbonate',
       WATER_MINERALS: 'Minerals',
       WATER_MINERALS_IN: 'Minerals in {{unit}}',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
@@ -284,8 +289,8 @@ describe('WaterFormComponent', () => {
       const cold = element().querySelectorAll('button.preset')[5];
       expect(cold.querySelector('.preset-name')?.textContent).toBe('Cold Brew');
       // Its group names the maker.
-      expect(cold.querySelector('.visually-hidden')?.textContent).toMatch(
-        /^Cold Brew, /,
+      expect(cold.querySelector('.visually-hidden')?.textContent).toBe(
+        'Cold Brew, general hardness 180 milligrams per litre, total alkalinity 180 milligrams per litre, total dissolved solids 220 parts per million',
       );
 
       search('glac');
@@ -619,6 +624,10 @@ describe('WaterFormComponent', () => {
         }
       ).componentProps;
       expect(props.title).toBe('Unit of the hardness');
+      // The name of the unit has "ppm" already.
+      expect(props.options.find(({ value }) => value === 'PPM')?.hint).toBe(
+        'Parts per million, as calcium carbonate',
+      );
       expect(props.options.find((one) => one.value === 'MG_L')?.hint).toBe(
         'milligrams per litre',
       );
@@ -891,6 +900,22 @@ describe('WaterFormComponent', () => {
         'WATER_FORM_HARDNESS_TAKEN',
       );
       expect(form().draft()).toEqual(before);
+    });
+
+    it('gives the focus to the hardness and moves the page only as far as that is out of sight', async () => {
+      // Only what is on the page takes the focus.
+      document.body.append(element());
+      await drawn();
+      const cell = field('general_hardness').closest<HTMLElement>('app-cell');
+      const moved = spyOn(cell, 'scrollIntoView');
+
+      await form().takeCalculated();
+      fixture.detectChanges();
+      await drawn();
+
+      expect(document.activeElement).toBe(cell.querySelector('input'));
+      expect(moved).toHaveBeenCalledOnceWith({ block: 'nearest' });
+      element().remove();
     });
 
     it('keeps the value when Undo is not chosen, and then offers nothing', async () => {

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { expectNoAxeViolations, setDarkTheme, settle } from './support/axe';
+import { setDarkTheme, settle } from './support/axe';
 import { pressHardwareBack } from './support/back-button';
 import { openBeanChooser } from './support/beans';
 import { showFieldsTab } from './support/brew-form';

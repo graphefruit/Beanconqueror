@@ -83,7 +83,13 @@ describe('WaterDetailComponent', () => {
       NAV_BREWS: 'Brews',
       WATER_NO_VALUES_FOR: 'No value: {{names}}',
       WATER_DETAIL_USED: '{{amount}} used',
-      WATER_DETAIL_USED_SCREEN_READER_OTHER: '{{litres}} litres used',
+      EQUIPMENT_DETAIL_BREWS_SCREEN_READER: 'Brews, {{brewCount}}',
+      WATER_DETAIL_BREWS_LAST_SCREEN_READER:
+        'Brews, {{brewCount}}, last used {{lastUse}}',
+      WATER_DETAIL_BREWS_LITRES_SCREEN_READER:
+        'Brews, {{brewCount}}, litres used: {{litres}}',
+      WATER_DETAIL_BREWS_LAST_LITRES_SCREEN_READER:
+        'Brews, {{brewCount}}, last used {{lastUse}}, litres used: {{litres}}',
       WATER_TYPE_PURE_COFFEE_WATER: 'Pure Coffee Water',
       WATER_DETAIL_PHOTO_SAY: 'Photo 1 of {{count}} of the water {{name}}',
       WATER_SECTION: {
@@ -174,15 +180,13 @@ describe('WaterDetailComponent', () => {
     const type = WATER_TYPES.PURE_COFFEE_WATER;
     const drop = 'beanconqueror-nodo-droplet';
 
+    const pack = 'assets/img/water-presets/pure-coffee-water.png';
+
     await show(entry({ type, attachments: ['gone.jpg'] }));
-    // Below the photo, for one whose file is gone.
-    expect(look()).toEqual([true, undefined, drop]);
+    // In place of the photo, whose file is gone.
+    expect(look()).toEqual([true, pack, drop]);
     await show(entry({ type }));
-    expect(look()).toEqual([
-      false,
-      'assets/img/water-presets/pure-coffee-water.png',
-      drop,
-    ]);
+    expect(look()).toEqual([false, pack, drop]);
     await show(entry());
     expect(look()).toEqual([false, undefined, drop]);
   });
@@ -310,13 +314,16 @@ describe('WaterDetailComponent', () => {
     usage.set(new Map([['w1', { brews: 13, lastBrew, quantity: 38_420 }]]));
     fixture.detectChanges();
     expect(brewsRow().querySelector('.name')?.textContent).toBe('Brews');
-    expect(brewsRow().querySelector('.hint [aria-hidden]')?.textContent).toBe(
+    expect(brewsRow().querySelector('.hint')?.textContent).toBe(
       'last used today\u00a0· 38.4\u00a0l used',
     );
     expect(brewsRow().querySelector('.bq-figure')?.textContent).toBe('13');
-    expect(
-      brewsRow().querySelector('.hint .visually-hidden')?.textContent?.trim(),
-    ).toBe('last used today, 38.4 litres used,');
+    // One sentence, and nothing of what is shown beside it.
+    const said = () =>
+      [...brewsRow().querySelectorAll('ion-label > :not([aria-hidden])')].map(
+        (one) => one.textContent,
+      );
+    expect(said()).toEqual(['Brews, 13, last used today, litres used: 38.4']);
 
     brewsRow().click();
     expect(showAssociatedBrews).toHaveBeenCalledOnceWith('w1', 'water');
@@ -324,9 +331,20 @@ describe('WaterDetailComponent', () => {
     // Less than 50 g would read "0 l".
     usage.set(new Map([['w1', { brews: 1, lastBrew, quantity: 49 }]]));
     fixture.detectChanges();
-    expect(brewsRow().querySelector('.hint [aria-hidden]')?.textContent).toBe(
+    expect(brewsRow().querySelector('.hint')?.textContent).toBe(
       'last used today',
     );
+    expect(said()).toEqual(['Brews, 1, last used today']);
+
+    // A brew without its time, as from a damaged import.
+    for (const [quantity, sentence] of [
+      [300, 'Brews, 2, litres used: 0.3'],
+      [0, 'Brews, 2'],
+    ] as const) {
+      usage.set(new Map([['w1', { brews: 2, lastBrew: {}, quantity }]]));
+      fixture.detectChanges();
+      expect(said()).toEqual([sentence]);
+    }
   });
 
   it('shows the first photo, which opens all of them, and the note', async () => {
