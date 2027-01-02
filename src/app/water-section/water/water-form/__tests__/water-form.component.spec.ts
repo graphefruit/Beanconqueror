@@ -930,6 +930,22 @@ describe('WaterFormComponent', () => {
       expect(button()).toBeNull();
     });
 
+    it('leaves the room of its button, so nothing below moves as it goes', async () => {
+      document.body.append(element());
+      await drawn();
+      const top = (part: Element) => part.getBoundingClientRect().top;
+      const note = () =>
+        top(element().querySelector('[id$="-note-title"]')) -
+        top(field('calcium'));
+      const before = note();
+      await form().takeCalculated();
+      fixture.detectChanges();
+
+      expect(button()).toBeNull();
+      expect(note()).toBeCloseTo(before, 0);
+      element().remove();
+    });
+
     it('calculates a hardness in mg/l like ppm and names the unit', () => {
       type({ general_hardness_type: 'MG_L' });
       fixture.detectChanges();

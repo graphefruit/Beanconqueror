@@ -120,7 +120,7 @@ p {
   }
 }
 
-:host(.long) .name {
+:host(:is(.long, .small)) .name {
   font-size: calc(var(--bq-type-detail-name) * 9 / 11);
 }
 
@@ -149,4 +149,8 @@ p {
     max-width: none;
     white-space: nowrap;
   }
+}
+
+:host(.small) .head.measuring .name {
+  font-size: var(--bq-type-detail-name);
 }

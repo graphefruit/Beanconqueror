@@ -17,6 +17,8 @@ import {
   IonReorderGroup,
   ItemReorderEventDetail,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { reorderThreeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -66,6 +68,13 @@ import { VesselWording } from '../vessel-wording';
     IonReorderGroup,
   ],
   styleUrl: '../../equipment/order-rows.scss',
+  // As large as the arrows beside it.
+  styles: `
+    ion-reorder ion-icon {
+      font-size: var(--bq-space-6);
+      color: var(--bq-text-secondary);
+    }
+  `,
   template: `
     <ion-header>
       <app-header
@@ -112,7 +121,7 @@ import { VesselWording } from '../vessel-wording';
                     (moved)="move($event)"
                   />
                   <ion-reorder aria-hidden="true">
-                    <ion-icon name="beanconqueror-grip" />
+                    <ion-icon name="reorder-three-outline" />
                   </ion-reorder>
                 </div>
               </div>
@@ -152,6 +161,10 @@ export class VesselOrderPage {
       line: this.line(vessel),
     })),
   );
+
+  public constructor() {
+    addIcons({ reorderThreeOutline });
+  }
 
   /** "238 g · 312 brews", each part only when known; a line ends after the dot, not in a part. */
   private line(vessel: DeepReadonly<IVessel>): string {

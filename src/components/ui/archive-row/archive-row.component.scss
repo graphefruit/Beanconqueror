@@ -33,9 +33,9 @@
     outline-offset: var(--bq-focus-ring-offset);
   }
 
-  // The symbol grows with the text up to 30.
+  // The symbols keep their size, so large text has the room.
   ion-icon {
-    --size: clamp(20px, 1.25rem, 30px);
+    --size: 20px;
 
     flex: none;
     box-sizing: content-box;
@@ -47,6 +47,10 @@
   .chevron {
     padding-inline: calc((var(--bq-space-6) - var(--size)) / 2);
   }
+}
+
+:host(.large) .row .chevron {
+  padding: 0;
 }
 
 // Breaks between words, the number stays with its word ("1 preparation"

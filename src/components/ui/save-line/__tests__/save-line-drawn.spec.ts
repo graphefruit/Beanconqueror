@@ -17,14 +17,18 @@ import { SaveLineComponent } from '../save-line.component';
   template: `<div class="page" [style.width.px]="width()">
     <app-save-line
       detail
-      label="BEAN_ACTION_BREW"
-      beside="BEAN_ACTION_REBUY"
+      [label]="label()"
+      [icon]="icon()"
+      [beside]="beside()"
       besideIcon="bag-outline"
     />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(390);
+  public readonly label = signal('BEAN_ACTION_BREW');
+  public readonly icon = signal<string | undefined>(undefined);
+  public readonly beside = signal<string | undefined>('BEAN_ACTION_REBUY');
 }
 
 describe('SaveLineComponent with two keys as it is drawn', () => {
@@ -66,5 +70,13 @@ describe('SaveLineComponent with two keys as it is drawn', () => {
     for (const [, height] of await keys(390, 200)) {
       expect(height).toBeGreaterThanOrEqual(56);
     }
+  });
+
+  it('keeps one key with a sign on one line at 320 and 200 %', async () => {
+    part.host.beside.set(undefined);
+    part.host.label.set('PREPARATION_MACHINE_STOP_BARISTA');
+    part.host.icon.set('speedometer-outline');
+    const [[, height]] = await keys(320, 200);
+    expect(height).toBeLessThan(64);
   });
 });

@@ -10,7 +10,6 @@ import {
   expectNoClippedText,
   expectNoHorizontalOverflow,
   expectNoHyphenation,
-  expectOneLine,
   expectRowsInset,
   expectSteppersApart,
   expectTapTargets,
@@ -38,7 +37,6 @@ type Check =
   | 'rows'
   | 'steppers'
   | 'links'
-  | 'oneLine'
   | 'hyphens'
   | 'uncut';
 
@@ -55,8 +53,6 @@ interface Screen {
   links?: boolean;
   /** Adds to the stored data before the start. */
   seed?: (data: FirstBrewData) => void;
-  /** Texts that stay on one line, e.g. device names without spaces. */
-  oneLine?: string;
   /** Texts that are not hyphenated: sentences whose words fit, log lines. */
   unhyphenated?: string;
   /** Labels Ionic would end in "…" when the row is narrow; they wrap instead. */
@@ -275,7 +271,7 @@ const SCREENS: Screen[] = [
     open: fromDevices('drucksensor'),
     rows: true,
     seed: withLongPressureName,
-    oneLine: DEVICE_NAMES,
+    uncut: DEVICE_NAMES,
   },
   {
     // Switched on, a stepper shows ✕ beside its value: four controls in one row.
@@ -313,7 +309,7 @@ const SCREENS: Screen[] = [
     open: fromDevices('bekannte-geraete'),
     rows: true,
     seed: withLongScaleName,
-    oneLine: DEVICE_NAMES,
+    uncut: DEVICE_NAMES,
   },
   {
     name: 'data',
@@ -455,15 +451,10 @@ for (const screen of SCREENS) {
       );
     }
 
-    const { oneLine, unhyphenated, uncut } = screen;
+    const { unhyphenated, uncut } = screen;
     if (uncut) {
-      check('uncut', 'shows its field labels whole', async (page) =>
+      check('uncut', 'shows its names whole', async (page) =>
         expectUncut((await frontPage(page)).locator(uncut)),
-      );
-    }
-    if (oneLine) {
-      check('oneLine', 'keeps names on one line', async (page) =>
-        expectOneLine((await frontPage(page)).locator(oneLine)),
       );
     }
     if (unhyphenated) {

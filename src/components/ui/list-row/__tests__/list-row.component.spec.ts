@@ -722,8 +722,10 @@ describe('ListRowComponent', () => {
 
     it('keeps the title to one line, cut with "…", or to two, never inside a word', async () => {
       const line = title().getBoundingClientRect().height;
-      expect(getComputedStyle(title()).textOverflow).toBe('ellipsis');
-      expect(title().scrollWidth).toBeGreaterThan(title().clientWidth);
+      // The name itself is cut, in the direction of its script.
+      const name = title().querySelector('bdi');
+      expect(getComputedStyle(name).textOverflow).toBe('ellipsis');
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
       card.componentInstance.lines.set(2);
       card.detectChanges();
       await card.whenStable();

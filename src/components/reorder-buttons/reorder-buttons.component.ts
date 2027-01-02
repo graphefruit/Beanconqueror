@@ -75,6 +75,15 @@ export interface ReorderMove {
       display: flex;
     }
 
+    :host(:not(.labelled)) ion-icon {
+      font-size: var(--bq-space-6);
+      color: var(--bq-text-secondary);
+    }
+
+    :host(:not(.labelled)) ion-button {
+      margin-inline: 0;
+    }
+
     :host(.labelled) {
       gap: var(--bq-space-2);
       flex-wrap: wrap;

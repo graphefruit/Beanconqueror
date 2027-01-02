@@ -19,6 +19,8 @@ import {
   ModalController,
   Platform,
 } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { reorderThreeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -39,6 +41,13 @@ import { IPreparationTool } from '../../../interfaces/preparation/iPreparationTo
   selector: 'app-preparation-sort-tools',
   templateUrl: './preparation-sort-tools.component.html',
   styleUrl: '../../equipment/order-rows.scss',
+  // As large as the arrows beside it.
+  styles: `
+    ion-reorder ion-icon {
+      font-size: var(--bq-space-6);
+      color: var(--bq-text-secondary);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
@@ -72,6 +81,7 @@ export class PreparationSortToolsComponent {
   ]);
 
   public constructor() {
+    addIcons({ reorderThreeOutline });
     // Android's back closes the dialog above its own overlay handler, so the
     // order goes back with it as with "Back".
     const back = inject(Platform).backButton.subscribeWithPriority(101, () =>

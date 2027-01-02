@@ -11,6 +11,7 @@ import { homeNavItems } from '../../app/home/home-nav';
 import { NavRailComponent } from '../../components/nav-rail/nav-rail.component';
 import { ChipGroupComponent } from '../../components/ui/chip-group/chip-group.component';
 import { MultiChipGroupComponent } from '../../components/ui/multi-chip-group/multi-chip-group.component';
+import { contrastRatio } from '../../services/graphHelper/line-contrast';
 
 const COMPLETE = {
   beansExist: true,
@@ -23,7 +24,12 @@ const COMPLETE = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChipGroupComponent, MultiChipGroupComponent, NavRailComponent],
   encapsulation: ViewEncapsulation.None,
-  styleUrls: ['../bq-tokens.scss', '../../app/app.scss', '../_bq-blocks.scss'],
+  styleUrls: [
+    '../bq-tokens.scss',
+    '../_selection.scss',
+    '../../app/app.scss',
+    '../_bq-blocks.scss',
+  ],
   template: `<app-nav-rail [items]="items" selected="beans" />
     <app-chip-group label="Kind" [options]="kinds" [value]="1" />
     <app-multi-chip-group [chips]="chips" addLabel="Add" />`,
@@ -45,6 +51,36 @@ const INK = 'rgb(33, 25, 20)';
 const DARK_CARD = 'rgb(42, 33, 26)';
 /** The quiet ink of what is not chosen. */
 const QUIET = 'rgb(74, 56, 44)';
+
+describe('a marked text', () => {
+  /** Its words and its ground, on a page with the classes `root`. */
+  const marked = (root: string[] = [], classes = '') => {
+    const box = document.createElement('p');
+    box.className = classes;
+    document.body.append(box);
+    document.documentElement.classList.add(...root);
+    const { color, backgroundColor } = getComputedStyle(box, '::selection');
+    const marks = [color, backgroundColor];
+    document.documentElement.classList.remove(...root);
+    box.remove();
+    return marks;
+  };
+
+  it('has the colours of what is chosen, also in dark mode and on the dark head', () => {
+    // Brings the styles along.
+    TestBed.configureTestingModule({ providers: [provideTranslateService()] });
+    TestBed.createComponent(HostComponent);
+
+    expect(marked()).toEqual([WHITE, INK]);
+    for (const [words, ground] of [
+      marked(['ion-palette-dark', 'md']),
+      marked([], 'bq-on-head'),
+    ]) {
+      expect(contrastRatio(words, ground)).toBeGreaterThan(7);
+      expect(contrastRatio(ground, DARK_CARD)).toBeGreaterThan(7);
+    }
+  });
+});
 
 describe('all that is chosen is filled', () => {
   let fixture: ComponentFixture<HostComponent>;

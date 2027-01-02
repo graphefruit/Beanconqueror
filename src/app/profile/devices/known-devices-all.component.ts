@@ -38,7 +38,7 @@ import { DEVICE_KIND_ICON, DEVICE_KIND_TITLE } from './devices';
         unheaded
         icon="bluetooth-outline"
         [text]="'DEVICES.KNOWN_EMPTY' | translate"
-        [note]="'DEVICES.KNOWN_NOTE' | translate"
+        [hint]="'DEVICES.KNOWN_NOTE' | translate"
         [action]="'CONNECT_SCALE' | translate"
         (acted)="connectScale()"
       />

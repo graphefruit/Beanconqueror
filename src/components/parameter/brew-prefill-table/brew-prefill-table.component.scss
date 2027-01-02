@@ -64,7 +64,8 @@ tbody th {
 
 td,
 thead th {
-  width: 104px;
+  // As wide as its longest word, also at a larger text size.
+  width: max(104px, 5.3rem);
   padding: 0;
   text-align: center;
 }
@@ -169,10 +170,10 @@ button {
 }
 
 // The columns are as narrow as a box needs; their heads are shortened for the eye only.
-@media (max-width: 374px) {
+@mixin short-heads {
   td,
   thead th {
-    width: 60px;
+    width: max(60px, 2.6rem);
   }
 
   .long {
@@ -192,6 +193,15 @@ button {
     overflow-wrap: anywhere;
     hyphens: auto;
   }
+}
+
+@media (max-width: 374px) {
+  @include short-heads;
+}
+
+// Larger text leaves two whole words no room either, beside names that keep theirs.
+@container (max-width: 18.5rem) {
+  @include short-heads;
 }
 
 ul {

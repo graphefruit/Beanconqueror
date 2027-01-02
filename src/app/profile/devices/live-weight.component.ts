@@ -45,12 +45,25 @@ const START = 'DEVICES.LIVE.START_REACHED';
   imports: [TranslatePipe, IonIcon],
   template: `
     @if (connected()) {
-      <div class="top" [class.long]="shown().length > 6">
+      <div
+        class="top"
+        [class.long]="shown().length > 6"
+        [style.--digits]="shown().length"
+      >
         <p class="weight">{{ shown() }}<small> g</small></p>
         <p class="reached">
           @if (reachedText(); as text) {
-            <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
-            <span>{{ text }}</span>
+            <span class="now">
+              <ion-icon name="checkmark-circle-outline" aria-hidden="true" />
+              <span>{{ text }}</span>
+            </span>
+          }
+          @for (mark of placedMarks(); track mark.key) {
+            <span
+              class="room"
+              aria-hidden="true"
+              [attr.data-text]="mark.key | translate: { weight: mark.shown }"
+            ></span>
           }
         </p>
         <div class="keys">
@@ -102,7 +115,8 @@ const START = 'DEVICES.LIVE.START_REACHED';
     }
 
     /* What was reached stands beside the weight. Where that leaves no room it
-       stands below the buttons, which so keep their place under the finger. */
+       stands below the buttons. Only the width decides, not the weight, and its
+       room is kept from the start, so nothing moves under the finger. */
     .top {
       display: grid;
       grid-template: 'weight reached' 'keys keys' / auto minmax(0, 1fr);
@@ -110,64 +124,85 @@ const START = 'DEVICES.LIVE.START_REACHED';
       column-gap: var(--bq-space-3);
     }
 
-    @container (max-width: 22.5em) {
-      .top.long {
-        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
-
-        .reached {
-          margin-block-start: var(--bq-space-2);
-        }
-      }
-    }
-
-    @container (max-width: 19.3em) {
+    @container (max-width: 20.05em) {
       .top {
         grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+      }
 
-        .reached {
-          margin-block-start: var(--bq-space-2);
-        }
+      .top > .reached {
+        margin-block-start: var(--bq-space-2);
+      }
+
+      .reached > .room {
+        display: block;
       }
     }
 
     /* As large as the weight of a scale, and no larger than its card at large text. */
     .weight {
       grid-area: weight;
+      --size: min(4rem, 72px);
       margin: 0;
       font-family: var(--bq-font-family-digits);
-      font-size: min(4rem, 72px);
+      font-size: var(--size);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
-      line-height: 1;
+      line-height: var(--size);
       white-space: nowrap;
       color: var(--bq-text-primary);
 
       small {
         font-size: min(1.25rem, 30px);
         font-weight: 500;
+        line-height: 1;
         color: var(--bq-text-secondary);
       }
     }
 
+    /* A longer weight is drawn smaller on a phone, as wide as one of three digits. */
+    @container (max-width: 25.1em) {
+      .long .weight {
+        font-size: calc(var(--size) * 5 / var(--digits));
+      }
+    }
+
     .reached {
-      display: flex;
+      --sign: 1.25rem;
+      --sign-gap: calc(var(--bq-space-1) * 1.5);
+      display: grid;
       grid-area: reached;
-      gap: calc(var(--bq-space-1) * 1.5);
-      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
       margin: 0;
       font-size: var(--bq-type-group);
       font-weight: 600;
       line-height: 1.3;
       color: var(--bq-text-primary);
 
-      &:not(:has(*)) {
-        display: none;
+      > * {
+        grid-area: 1 / 1;
+      }
+    }
+
+    .now {
+      display: flex;
+      gap: var(--sign-gap);
+    }
+
+    /* Beside the weight it is never higher than that. */
+    .room {
+      display: none;
+      visibility: hidden;
+      min-height: var(--sign);
+      padding-inline-start: calc(var(--sign) + var(--sign-gap));
+
+      &::after {
+        content: attr(data-text);
       }
     }
 
     ion-icon {
       flex: none;
-      font-size: 1.25rem;
+      font-size: var(--sign);
       color: var(--bq-brass);
     }
 
@@ -277,6 +312,7 @@ export class LiveWeightComponent {
   protected readonly placedMarks = computed(() =>
     this.marks().map((mark) => ({
       key: mark.key,
+      shown: this.format(mark.grams),
       at: Math.min(100, (mark.grams / this.barMax()) * 100),
     })),
   );

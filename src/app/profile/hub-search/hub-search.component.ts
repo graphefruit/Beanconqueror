@@ -23,11 +23,12 @@ import { addIcons } from 'ionicons';
 import { chevronForwardOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { combineLatest, map, switchMap } from 'rxjs';
+import { combineLatest, map, scan, switchMap } from 'rxjs';
 
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
 import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
 import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
+import { pageReturns } from '../../../services/a11y/page-in-front';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { UIHealthKit } from '../../../services/uiHealthKit';
@@ -84,6 +85,10 @@ export class HubSearchComponent {
   public readonly cleared = output<void>();
 
   private readonly lang = appLanguage();
+  /** How often the user came back, e.g. from a setting. */
+  private readonly returns = toSignal(
+    pageReturns().pipe(scan((count) => count + 1, 0)),
+  );
 
   /** The texts of the active language and of English. */
   private readonly dictionaries = toSignal(
@@ -96,13 +101,15 @@ export class HubSearchComponent {
   );
 
   /**
-   * Found again only as the query changes: a switch pressed in a hit can show or hide other
-   * settings, and then another switch would stand below the finger.
+   * Found again only as the query changes and on coming back to the page: a switch pressed in
+   * a hit can show or hide other settings, and then another switch would stand below the
+   * finger.
    */
   private readonly found = computed(() => {
     const dictionaries = this.dictionaries();
     const query = this.query();
     const health = this.health();
+    this.returns();
     return dictionaries === undefined
       ? []
       : untracked(() =>

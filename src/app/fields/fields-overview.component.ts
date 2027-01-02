@@ -77,6 +77,8 @@ export class FieldsOverviewComponent {
   public readonly mode = input.required<'fields' | 'views'>();
   /** The row whose fields stand beside the list. */
   public readonly shown = input<string>();
+  /** What a row opened is still there: beside the list, or in its place. */
+  public readonly holds = input(false);
   /** Changes each time the page is opened. */
   public readonly opening = input(0);
   /** A row was pressed: the template, a page of a bean, or the uuid of a method. */
@@ -88,12 +90,13 @@ export class FieldsOverviewComponent {
 
   /**
    * The groups of the list. One that changes beside it keeps its place, so that the row marked
-   * does not move away, until the page is opened again or the list alone.
+   * does not move away, also where the tablet is turned, until the page is opened again or the
+   * list alone.
    */
   private readonly grouped = linkedSignal<
     {
       opening: number;
-      beside: boolean;
+      holds: boolean;
       preparations: readonly DeepReadonly<IPreparation>[];
       language: string;
     },
@@ -101,15 +104,15 @@ export class FieldsOverviewComponent {
   >({
     source: () => ({
       opening: this.opening(),
-      beside: this.shown() !== undefined,
+      holds: this.holds(),
       preparations: this.preparations(),
       language: this.language(),
     }),
-    computation: ({ opening, beside, preparations, language }, before) =>
+    computation: ({ opening, holds, preparations, language }, before) =>
       fieldsOverview(
         preparations,
         language,
-        beside && before?.source.opening === opening ? before.value : undefined,
+        holds && before?.source.opening === opening ? before.value : undefined,
       ),
   });
 

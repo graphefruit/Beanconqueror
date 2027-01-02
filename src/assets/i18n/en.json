@@ -5815,6 +5815,7 @@
         "ONLY_READ": "The app has only read, nothing was set.",
         "LOST_TITLE": "Connection lost",
         "LOST_TEXT": "{{name}} was there a moment ago. “Done” saves it anyway.",
+        "LOST_HINT": "Is the machine still on and nearby? In a brew it connects again by itself.",
         "SAVED_TITLE": "{{name}} saved, not connected yet",
         "SAVED_TEXT": "{{url}} did not answer. The app tries again in the brew.",
         "SCALE_HINT": "Your scale. Even if you switch apps for a moment while brewing.",

@@ -412,14 +412,15 @@ export async function devicePageLayout(page: Page): Promise<DevicePageLayout> {
       ? fold.getBoundingClientRect().top -
         fold.previousElementSibling!.getBoundingClientRect().bottom
       : NaN;
-    const foldDivider = fold
-      ? parseFloat(
-          getComputedStyle(
-            shadowPart(
-              fold.querySelector('ion-item[slot="header"]')!,
-              '.item-native',
+    const foldHead = fold?.querySelector('ion-item[slot="header"]');
+    const foldDivider = foldHead
+      ? Math.max(
+          // From edge to edge, or only as wide as the words.
+          ...['.item-native', '.item-inner'].map((part) =>
+            parseFloat(
+              getComputedStyle(shadowPart(foldHead, part)).borderBottomWidth,
             ),
-          ).borderBottomWidth,
+          ),
         )
       : NaN;
 

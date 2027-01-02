@@ -359,9 +359,11 @@ export class MachineWizardComponent {
           },
         ];
       case 'link':
-        return this.radio.temperature() === undefined
-          ? []
-          : [this.temperatureRow(this.radio.temperature())];
+        // What it reported keeps its row, without a value, once it is lost.
+        return this.radio.temperature() !== undefined ||
+          (this.radio.state() === 'lost' && this.radio.reports())
+          ? [this.temperatureRow(this.radio.temperature())]
+          : [];
       default:
         return values === null
           ? undefined

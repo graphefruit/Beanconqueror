@@ -164,9 +164,10 @@ test('the archive is a state of the list that Back leaves first', async ({
     .poll(() => preparationNames(page))
     .toEqual([PREPARATIONS.archived]);
   await expect(listStatus(page)).toHaveText('1 of 4 preparations');
-  await expect(
-    page.getByRole('button', { name: /^Sort and filter, .*, 1 filter set$/ }),
-  ).toHaveCount(1);
+  // The archive is a place of its own, no filter that the button counts.
+  const filterKey = page.getByRole('button', { name: /^Sort and filter, / });
+  await expect(filterKey).toHaveCount(1);
+  await expect(filterKey).not.toHaveAccessibleName(/filters? set$/);
   const chemex = preparationCard(page, PREPARATIONS.archived);
   await expect(
     preparationCardHead(page, PREPARATIONS.archived),

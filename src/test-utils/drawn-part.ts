@@ -100,14 +100,16 @@ export class DrawnPart<H extends PageOfPart> {
 
   /** @param textSize that of the phone, in percent */
   public async resize(width: number, textSize = 100): Promise<void> {
-    document.documentElement.style.fontSize = `${textSize}%`;
-    this.host.width.set(width);
-    await this.drawn();
-    // What follows its own size is told of it only with the next frame.
-    for (let frame = 0; frame < 2; frame++) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    await this.drawn();
+    await withoutResizeNotice(async () => {
+      document.documentElement.style.fontSize = `${textSize}%`;
+      this.host.width.set(width);
+      await this.drawn();
+      // What follows its own size is told of it only with the next frame.
+      for (let frame = 0; frame < 2; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      await this.drawn();
+    });
   }
 
   public place(part: Element | string): Place {
@@ -129,4 +131,19 @@ export class DrawnPart<H extends PageOfPart> {
     const page = this.find('.page').getBoundingClientRect();
     return document.elementFromPoint(page.left + from, page.top + top);
   }
+}
+
+/**
+ * A part that measures itself as it is told its size may change it, and the browser reports
+ * that as an error of the page. The app takes it for none either; any other one still counts.
+ */
+async function withoutResizeNotice(draw: () => Promise<void>): Promise<void> {
+  await jasmine.spyOnGlobalErrorsAsync(async (errors) => {
+    await draw();
+    for (const [error] of errors.calls.allArgs() as [string | Error][]) {
+      if (!String(error).includes('ResizeObserver loop')) {
+        fail(error);
+      }
+    }
+  });
 }

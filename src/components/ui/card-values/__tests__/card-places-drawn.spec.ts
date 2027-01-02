@@ -28,6 +28,58 @@ class HostComponent {
   public readonly values = signal<readonly CardValue[]>([]);
 }
 
+@Component({
+  imports: [CardValuesComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+  ],
+  template: `<div class="page" [style.width.px]="width()">
+    <app-card-values stackable [places]="3" [values]="values()" />
+  </div>`,
+})
+class StackableHostComponent {
+  public readonly width = signal(326);
+  public readonly values = signal<readonly CardValue[]>([]);
+}
+
+describe('the places of a last success, as drawn', () => {
+  const part = new DrawnPart<StackableHostComponent>();
+
+  beforeEach(() => part.open(StackableHostComponent));
+  afterEach(() => part.close());
+
+  const place = (key: string, shown: string, isNumber = true): CardValue => ({
+    key,
+    label: key,
+    shown,
+    figure: isNumber ? { number: shown, unit: '' } : undefined,
+  });
+
+  for (const [words, isStacked] of [
+    ['mittelgrob', false],
+    ['mittel, eher grob', false],
+    ['etwas feiner als Filter, kurz vor der Kerbe', true],
+    ['zwischenstufengrob eingestellt, kurz vor der Kerbe', true],
+  ] as const) {
+    it(`${isStacked ? 'gives the width to' : 'keeps beside the others'} "${words}"`, async () => {
+      for (const width of [256, 326]) {
+        part.host.values.set([
+          place('recipe', '30'),
+          place('time', '4:00'),
+          place('grind', words, false),
+        ]);
+        await part.resize(width);
+        await part.drawn();
+        expect(part.find('app-card-values').classList.contains('list'))
+          .withContext(`${width}`)
+          .toBe(isStacked);
+      }
+    });
+  }
+});
+
 /** The places of a grinder or a method in the words and the fonts of the app. */
 describe('the places with their labels before them, as drawn', () => {
   const part = new DrawnPart<HostComponent>();

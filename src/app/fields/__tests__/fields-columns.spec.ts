@@ -225,8 +225,13 @@ describe('the overview of the fields on a tablet', () => {
     expect(page.name()).toBe('V60');
     expect(page.tab()).toBe(de.FIELDS_TAB_PREFILL);
 
+    const reveals = spyOn(Element.prototype, 'scrollIntoView');
     await page.turn(true);
     expect(page.listShown()).toBeTrue();
+    // Its row may have been left outside of the list.
+    expect(reveals.calls.mostRecent().object).toBe(
+      page.element.querySelector('app-fields-overview [data-fields="v"]'),
+    );
     expect(page.name()).toBe('V60');
     expect(page.tab()).toBe(de.FIELDS_TAB_PREFILL);
     expect(page.current()[0]).toMatch(/^V60 /);
@@ -356,6 +361,10 @@ describe('the overview of the fields on a tablet', () => {
       ),
     );
     await page.fixture.whenStable();
+    expect(order()).toEqual(before);
+    // Upright only what it shows is there; turned back, the row is where it was.
+    await page.turn(false);
+    await page.turn(true);
     expect(order()).toEqual(before);
     await page.choose('V60');
     expect(order()).toEqual(before);
