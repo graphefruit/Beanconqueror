@@ -52,7 +52,7 @@ describe('RoastSwatchesComponent', () => {
         .querySelector('.head')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim(),
-    ).toBe('Roast degree · –empty');
+    ).toBe('Roast degree –empty');
     expect(accessibleName(name)).toBe('Roast degree');
     expect(fields().map((field) => field.getAttribute('aria-label'))).toEqual([
       '1 of 5',
