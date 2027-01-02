@@ -173,10 +173,10 @@ describe('KnownDevicesComponent', () => {
         row.shadowRoot.querySelector('button').getAttribute('aria-label'),
       ),
     ).toEqual(['Kitchen, T2, in use', 'MEATER 1, T1']);
-    // A long name keeps to one line and ends in "…"; the title holds it whole.
+    // A long name goes on in the next line and is never cut.
     const name = items[0].querySelector('.known-name');
-    expect(name.classList).toContain('bq-oneline');
-    expect(name.getAttribute('title')).toBe('Kitchen');
+    expect(getComputedStyle(name).whiteSpace).toBe('normal');
+    expect(name.classList).not.toContain('bq-oneline');
   });
 
   it('goes one heading level down where the page is shown below another title', async () => {
