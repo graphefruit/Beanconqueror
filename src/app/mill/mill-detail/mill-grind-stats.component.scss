@@ -31,6 +31,11 @@ app-fold-section.burrs:first-child {
   color: var(--bq-text-secondary);
 }
 
+// A row before the beans rather than words of the heading.
+.old {
+  padding-block-start: var(--bq-space-3);
+}
+
 // Bean and last setting, then the numbers; the best brew goes below them where it is narrow.
 .line,
 .best {
@@ -73,6 +78,10 @@ app-fold-section.burrs:first-child {
 .alone > .line:first-child,
 .best:first-child {
   border-block-start: 0;
+}
+
+.old + .alone > .line:first-child {
+  border-block-start: 1px solid var(--bq-card-line);
 }
 
 .bean {

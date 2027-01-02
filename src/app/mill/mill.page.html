@@ -1,4 +1,4 @@
-<app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'mill-form-title' : 'mill-pane-title'">
+<app-split-view [show]="layout()" [labelledBy]="columnTitle()">
   <div bqList class="column">
     <ion-header>
       <app-header>
@@ -74,6 +74,15 @@
     @if (layout() !== 'list') {
       @if (paneForming()) {
         <app-mill-form class="ion-page" [mill]="editing()" [focus]="editFocus()" (closed)="formClosed($event)" />
+      } @else if (atGrinder(); as shown) {
+        <!-- Anew for each mill, or the next one would get the grinder found for the one before. -->
+        @for (uuid of [shown.uuid]; track uuid) {
+          @if (shown.isWizard) {
+            <app-grinder-wizard class="ion-page" inPane [uuid]="uuid" [isNew]="shown.isNew" (closed)="grinderClosed()" />
+          } @else {
+            <app-grinder-page class="ion-page" inPane [uuid]="uuid" (edit)="editFromGrinder($event)" (closed)="grinderClosed()" />
+          }
+        }
       } @else if (selected(); as mill) {
         <div class="ion-page">
           <ion-header>
@@ -94,6 +103,7 @@
               titleId="mill-pane-title"
               [mill]="mill"
               (edit)="edit(mill, $event)"
+              (grinder)="toGrinder(mill, $event)"
               (changeBurrs)="menu.changeBurrs(mill)"
             />
           </ion-content>

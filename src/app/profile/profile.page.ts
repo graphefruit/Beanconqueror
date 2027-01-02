@@ -76,6 +76,7 @@ import {
   HubEntry,
   infoState,
   insightEntries,
+  isSettingsGroup,
   privacyState,
   scaleConnection,
   StateLine,
@@ -503,6 +504,10 @@ export class ProfilePage {
     // A hit stays listed after the switch that shows its setting was turned off.
     const entry = shownEntry(settingEntry(found), this.settings());
     if (entry === undefined) {
+      return;
+    }
+    if (entry.kind === 'link' || !isSettingsGroup(entry.group)) {
+      await this.router.navigate([settingPath(entry)]);
       return;
     }
     const { id } = entry;

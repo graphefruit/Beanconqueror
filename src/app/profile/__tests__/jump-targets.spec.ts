@@ -315,7 +315,12 @@ describe('jump targets of the settings search', () => {
     ).toEqual([]);
   });
 
-  for (const [path, entries] of byPath) {
+  // A link leads to a page, which has no control of it.
+  const controls = [...byPath].map(
+    ([path, entries]) =>
+      [path, entries.filter(({ kind }) => kind !== 'link')] as const,
+  );
+  for (const [path, entries] of controls) {
     const checked = new Set<string>();
     SCENARIOS.forEach((scenario, index) => {
       const due = entries.filter(

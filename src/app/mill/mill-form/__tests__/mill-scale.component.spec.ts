@@ -103,6 +103,18 @@ describe('MillScaleComponent', () => {
     expect(element().querySelector('ion-toggle')).not.toBeNull();
   });
 
+  it('brings up the number pad for every number of a scale', () => {
+    for (const scale of [NICHE, { kind: 'turns', turns: 3 } as IGrindScale]) {
+      show(scale);
+      const fields = [
+        ...element().querySelectorAll<HTMLInputElement>('app-stepper input'),
+      ];
+      expect(fields.map((field) => field.inputMode)).toEqual(
+        fields.map(() => 'decimal'),
+      );
+    }
+  });
+
   it('sets the turns of a turns scale', () => {
     show({ kind: 'turns', turns: 3, numbers: 10, ticks: 10 });
     button('Turns 3, increase').click();

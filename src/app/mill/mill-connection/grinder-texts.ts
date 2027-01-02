@@ -6,6 +6,10 @@ import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import {
+  noteTarget,
+  SyncNotes,
+} from '../../../stores/mills/grinder-view-rules';
+import {
   scaleSummary,
   speedSummary,
   takenModel,
@@ -36,13 +40,13 @@ export const GRINDER_NEARBY_TEXTS: NearbyTexts = {
 
 /**
  * What a grinder reports, a dash for what it does not. `notes` are the keys of
- * the lines below.
+ * the lines below; some of them lead to where it can be changed.
  */
 export function reportedRows(
   reading: GrinderReading,
   t: AppText,
   language: string,
-  notes?: Readonly<Record<'grind' | 'speed' | 'feed', string>>,
+  notes?: SyncNotes,
 ): ReportRow[] {
   const said = (
     value: number | undefined,
@@ -51,6 +55,10 @@ export function reportedRows(
     value === undefined
       ? t('GRINDER.REPORTED_NOTHING_SCREEN_READER')
       : heard(numberText(value, language, { max: 0 }));
+  const below = (field: keyof SyncNotes): Pick<ReportRow, 'hint' | 'target'> =>
+    notes
+      ? { hint: notes[field], target: noteTarget(field, notes[field]) }
+      : {};
   return [
     {
       key: 'BREW_DATA_GRIND_SIZE',
@@ -58,7 +66,7 @@ export function reportedRows(
       said: said(reading.grind, (grindSizeInMicrons) =>
         t('GRINDER.REPORTED_GRIND_SIZE_SCREEN_READER', { grindSizeInMicrons }),
       ),
-      hint: notes?.grind,
+      ...below('grind'),
     },
     {
       key: 'MILL_SPEED',
@@ -66,13 +74,13 @@ export function reportedRows(
       said: said(reading.speed, (revolutionsPerMinute) =>
         t('GRINDER.REPORTED_SPEED_SCREEN_READER', { revolutionsPerMinute }),
       ),
-      hint: notes?.speed,
+      ...below('speed'),
     },
     {
       key: 'MILL_FEED',
       value: figureOf(reading.feed, '', language),
       said: said(reading.feed, (feed) => feed),
-      hint: notes?.feed,
+      ...below('feed'),
     },
   ];
 }

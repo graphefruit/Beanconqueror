@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import { GrinderDevice } from '../../../../classes/devices/grinderBluetoothDevice';
+import { GrinderType } from '../../../../classes/devices/types';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill } from '../../../../interfaces/mill/iMill';
@@ -11,6 +13,7 @@ import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { MillCardComponent } from '../mill-card.component';
@@ -122,11 +125,97 @@ describe('MillCardComponent', () => {
       PREPARATION_LIST_DATE_YEAR: 'D. MMM YYYY',
       LAST_USED_GRIND_SIZE_SETTING: 'Letzter Mahlgrad',
       LAST_USE: 'Zuletzt verwendet',
+      CONNECT: 'Verbinden',
+      GRINDER: {
+        NEVER_CONNECTED: 'noch nicht verbunden',
+        AWAY: 'nicht verbunden',
+        CONNECTED: 'verbunden',
+      },
+      MACHINE_PAGE: {
+        CONNECTS_ITSELF: 'Verbindet sich in der Brühung von selbst.',
+      },
       EDIT: 'Bearbeiten',
       DETAIL_ALL: 'Alle Details',
       MILL_UNARCHIVE: 'Zurückholen',
     });
     translate.use('de');
+  });
+
+  describe('with a Bluetooth grinder', () => {
+    const connectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'AA:BB',
+      bluetoothName: '',
+      label: '',
+      stayConnected: true,
+    };
+    const MOTTO = { model: 'bookoo-motto-80' };
+
+    /** The line with its state, the name of the card, the keys and the red one. */
+    const told = async (fields: Partial<IMill>) => {
+      await show(niche(fields), true);
+      const red = element().querySelector('app-card-actions .bq-primary');
+      return {
+        standing: element().querySelector('app-standing')?.textContent.trim(),
+        said: said(),
+        keys: keys().slice(1, -1),
+        red: red?.textContent.trim(),
+        itself: element().querySelector('.itself')?.textContent.trim(),
+      };
+    };
+
+    it('asks in red to connect one that was never connected', async () => {
+      expect(await told(MOTTO)).toEqual({
+        standing: 'noch nicht verbunden',
+        said: 'Niche Zero, noch nicht verbunden, Elektrische Mühle',
+        keys: ['Bearbeiten', 'Verbinden'],
+        red: 'Verbinden',
+        itself: undefined,
+      });
+    });
+
+    it('offers to connect it quietly, as a brew does that by itself', async () => {
+      expect(await told({ ...MOTTO, connectedMillDevice })).toEqual({
+        standing: 'nicht verbunden',
+        said: 'Niche Zero, nicht verbunden, Elektrische Mühle',
+        keys: ['Bearbeiten', 'Verbinden'],
+        red: undefined,
+        itself: 'Verbindet sich in der Brühung von selbst.',
+      });
+      const asked: string[] = [];
+      fixture.componentInstance.action.subscribe((role) => asked.push(role));
+      element()
+        .querySelectorAll<HTMLElement>('app-card-actions .pill')[1]
+        .click();
+      expect(asked).toEqual(['RECONNECT_GRINDER']);
+    });
+
+    it('offers nothing once it is connected, archived or cannot be connected', async () => {
+      TestBed.inject(DeviceState).setGrinder({
+        device_id: 'AA:BB',
+        device_name: '',
+      } as GrinderDevice);
+      expect(await told({ ...MOTTO, connectedMillDevice })).toEqual({
+        standing: 'verbunden',
+        said: 'Niche Zero, verbunden, Elektrische Mühle',
+        keys: ['Bearbeiten'],
+        red: undefined,
+        itself: undefined,
+      });
+      // As quiet as the line below the name.
+      expect(
+        getComputedStyle(element().querySelector('app-standing')).fontWeight,
+      ).toBe('400');
+      for (const fields of [
+        { ...MOTTO, connectedMillDevice, finished: true },
+        { model: 'niche-zero' },
+        { model: '' },
+      ]) {
+        const { standing, keys: shown } = await told(fields);
+        expect(standing).toBeUndefined();
+        expect(shown).not.toContain('Verbinden');
+      }
+    });
   });
 
   /** Unix seconds of noon `days` before today. */

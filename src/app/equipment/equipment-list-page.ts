@@ -879,19 +879,25 @@ export abstract class EquipmentListPage<E extends ListEntry, F> {
       this.chosenEntry.set(added?.config.uuid ?? this.chosenEntry());
     }
     this.pane.set({ kind: 'detail' });
-    // After Save or ×, the focus is on Edit of the detail, or on
-    // Add while there is no entry to show.
     afterNextRender(
       () => {
-        const root = this.host.nativeElement;
-        const target =
-          root.querySelector<HTMLElement>('.pane-bar .edit') ??
-          root.querySelector<HTMLElement>(WAY_TO_ADD);
+        const target = this.afterForm(this.host.nativeElement);
         if (target) {
           void focusControl(target);
         }
       },
       { injector: this.injector },
+    );
+  }
+
+  /**
+   * What takes the focus after Save or ×: Edit of the detail, or Add while there is no
+   * entry to show. Null where what shows then takes it itself.
+   */
+  protected afterForm(root: HTMLElement): HTMLElement | null {
+    return (
+      root.querySelector<HTMLElement>('.pane-bar .edit') ??
+      root.querySelector<HTMLElement>(WAY_TO_ADD)
     );
   }
 

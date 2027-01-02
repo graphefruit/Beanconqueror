@@ -84,7 +84,7 @@ describe('MillGrindPreviewComponent', () => {
   it('keeps room for the longest value from the start', () => {
     show({ kind: 'number', step: 0.5, min: 0, max: 50 });
     const room = element().querySelector<HTMLElement>('.value')?.style.minWidth;
-    expect(room).toBe('4ch');
+    expect(room).toBe('3.5ch');
   });
 
   it('starts anew with another scale, and is a field for words without one', () => {

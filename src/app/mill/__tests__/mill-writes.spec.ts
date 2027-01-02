@@ -195,7 +195,21 @@ describe('Saving grinders', () => {
       expect(showInfoToast).toHaveBeenCalledOnceWith(
         'TOAST_MILL_ADDED_SUCCESSFULLY',
       );
-      expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'saved');
+      expect(modal.dismiss).toHaveBeenCalledOnceWith(
+        stored()[2].config.uuid,
+        'saved',
+      );
+    });
+
+    it('leaves telling of a grinder that can be connected to the wizard after it', async () => {
+      const add = form();
+      draftOf(add).update((draft) => withModel(draft, 'bookoo-motto-80'));
+
+      await save(add);
+
+      expect(stored()[2].has_adjustable_feed).toBeTrue();
+      expect(stored()[2].has_adjustable_speed).toBeTrue();
+      expect(showInfoToast).not.toHaveBeenCalled();
     });
 
     it('stores what the model filled in, with one write', async () => {

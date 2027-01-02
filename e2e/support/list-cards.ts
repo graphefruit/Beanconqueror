@@ -120,7 +120,7 @@ export async function cardAction(
 export async function cardBarAction(
   page: Page,
   name: string,
-  action: 'All details' | 'Details' | 'Edit' | 'Restore',
+  action: 'All details' | 'Details' | 'Edit' | 'Connect' | 'Restore',
 ): Promise<void> {
   await openListCard(page, name);
   await listCard(page, name)

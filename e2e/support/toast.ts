@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * The toast showing `text`. Screen readers announce toasts from the app's
@@ -35,13 +35,21 @@ export function toastButton(
 export async function toastRunsOut(page: Page, message: string): Promise<void> {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   const shown = page.locator('ion-toast').filter({ hasText: message });
-  await shown.evaluate((toast) =>
-    (
-      toast as HTMLElement & {
-        dismiss(data: undefined, role: string): Promise<boolean>;
-      }
-    ).dismiss(undefined, 'timeout'),
-  );
+  // An earlier one with the same words may still be on its way out; that one answers false.
+  await expect
+    .poll(() =>
+      shown.evaluateAll(async (toasts) => {
+        for (const toast of toasts as (HTMLElement & {
+          dismiss(data: undefined, role: string): Promise<boolean>;
+        })[]) {
+          if (await toast.dismiss(undefined, 'timeout')) {
+            return true;
+          }
+        }
+        return false;
+      }),
+    )
+    .toBe(true);
 }
 
 /** The lower edge of the toast showing `message`: one without a key is lower in height. */

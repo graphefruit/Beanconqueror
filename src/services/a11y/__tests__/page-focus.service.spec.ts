@@ -392,6 +392,24 @@ describe('PageFocusService', () => {
       expect(document.activeElement).toBe(settingsLink);
     });
 
+    it('puts focus on the title of the dialog below once the control there that opened it is gone', async () => {
+      settingsLink.click();
+      const detail = await presented('ion-modal');
+      fire(detail, 'ionModalWillPresent');
+      const content = screen('Grinder', 'Connect');
+      detail.append(content);
+      const connect = content.querySelector('button');
+      connect.click();
+      const wizard = await presented('ion-modal');
+      fire(wizard, 'ionModalWillPresent');
+      connect.remove();
+
+      dismissed(wizard, 'ionModalDidDismiss');
+      await afterDismiss();
+      expect(document.activeElement).toBe(heading(content));
+      expect(document.activeElement).not.toBeNull();
+    });
+
     it('forgets the menu of a dialog that opens again from outside a menu', async () => {
       homeTab.click();
       const menu = await presented('ion-modal');

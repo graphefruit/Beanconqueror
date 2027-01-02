@@ -5,6 +5,8 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import en from '../../../../assets/i18n/en.json';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { GrinderDevice } from '../../../../classes/devices/grinderBluetoothDevice';
+import { GrinderType } from '../../../../classes/devices/types';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { IMill, IMillBurr } from '../../../../interfaces/mill/iMill';
@@ -13,6 +15,7 @@ import { UIImage } from '../../../../services/uiImage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { freezeInDev } from '../../../../stores/core/read-only';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -169,7 +172,148 @@ describe('MillDetailComponent', () => {
       'H2 DF64',
       'H2 Grind size per bean',
       'H2 Scale and brewing',
+      'H2 Connection',
       'H2 Notes',
+    ]);
+  });
+
+  describe('with a Bluetooth grinder', () => {
+    const connectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'AA:BB',
+      bluetoothName: 'BOOKOO MT80 1',
+      label: '',
+      stayConnected: true,
+    };
+    const MOTTO = { model: 'bookoo-motto-80', has_adjustable_feed: true };
+
+    /** What the head and the section say, and where each leads. */
+    const told = async (fields: Partial<IMill>) => {
+      const fixture = await render(entry(fields));
+      const element = fixture.nativeElement as HTMLElement;
+      const asked: string[] = [];
+      fixture.componentInstance.grinder.subscribe((action) =>
+        asked.push(action),
+      );
+      const key = element.querySelector<HTMLElement>('.connect button');
+      const row = element.querySelector<HTMLElement>(
+        '[data-group=connection] ion-item',
+      );
+      key?.click();
+      row?.click();
+      return {
+        standing: texts(element, '.standing'),
+        key: texts(element, '.connect button'),
+        isRed: !!key?.classList.contains('bq-outline-pill-main'),
+        itself: texts(element, '.connect p'),
+        // Ionic puts words of its own between the parts of a label.
+        row: row
+          ? [texts(row, 'ion-label > *').join('').replace(',', ', ')]
+          : [],
+        asked,
+      };
+    };
+
+    it('leads to the wizard in red while it was never connected', async () => {
+      expect(await told(MOTTO)).toEqual({
+        standing: ['not connected yet'],
+        key: ['Connect grinder'],
+        isRed: true,
+        itself: [],
+        row: [],
+        asked: ['CONNECT_GRINDER'],
+      });
+    });
+
+    it('offers to connect it quietly, as a brew does that by itself', async () => {
+      expect(await told({ connectedMillDevice })).toEqual({
+        standing: ['not connected'],
+        key: ['Connect'],
+        isRed: false,
+        itself: ['Connects by itself in a brew.'],
+        row: ['BOOKOO MT80 1, not connected'],
+        asked: ['RECONNECT_GRINDER', 'GRINDER_SETTINGS'],
+      });
+    });
+
+    it('tells of its own grinder, not of another one that is connected', async () => {
+      const devices = TestBed.inject(DeviceState);
+      const connect = (device_id: string) =>
+        devices.setGrinder({ device_id, device_name: '' } as GrinderDevice);
+      connect('CC:DD');
+      expect((await told({ ...MOTTO, connectedMillDevice })).standing).toEqual([
+        'not connected',
+      ]);
+
+      connect('aa:bb');
+      expect(
+        await told({
+          ...MOTTO,
+          connectedMillDevice: { ...connectedMillDevice, label: 'Motti' },
+        }),
+      ).toEqual({
+        standing: ['connected'],
+        key: [],
+        isRed: false,
+        itself: [],
+        row: ['Motti, connected'],
+        asked: ['GRINDER_SETTINGS'],
+      });
+    });
+
+    it('keeps the settings of an archived one within reach', async () => {
+      expect(
+        await told({ ...MOTTO, connectedMillDevice, finished: true }),
+      ).toEqual({
+        standing: [],
+        key: [],
+        isRed: false,
+        itself: [],
+        row: ['BOOKOO MT80 1, archived, not synced'],
+        asked: ['GRINDER_SETTINGS'],
+      });
+    });
+
+    it('offers it in a quiet row without a model, and not at all with another one', async () => {
+      const nothing = { standing: [], key: [], isRed: false, itself: [] };
+      expect(await told({ model: '' })).toEqual({
+        ...nothing,
+        row: ['Connect grinder, Bookoo Motto 80'],
+        asked: ['CONNECT_GRINDER'],
+      });
+      expect(await told({ model: 'comandante-c40' })).toEqual({
+        ...nothing,
+        row: [],
+        asked: [],
+      });
+    });
+
+    it('leads to the switch of the bean feed, which an old grinder has not', async () => {
+      const rows = async (fields: Partial<IMill>) => {
+        const fixture = await render(entry(fields));
+        const asked: string[] = [];
+        fixture.componentInstance.edit.subscribe((field) => asked.push(field));
+        const element = fixture.nativeElement as HTMLElement;
+        element.querySelector<HTMLElement>('[data-field=feed]')?.click();
+        return [
+          texts(element, '[data-field=feed] .visually-hidden'),
+          asked,
+        ] as const;
+      };
+      expect(await rows(MOTTO)).toEqual([['Bean feed, On, Edit'], ['feed']]);
+      expect(await rows({})).toEqual([[], []]);
+    });
+  });
+
+  it('says why old grind sizes are not counted once the scale is another', async () => {
+    brews = [brew(1, { grind_size: 'fine' }), brew(2, { grind_size: '' })];
+    const fixture = await render(
+      entry({ grind_scale: { kind: 'micron', step: 1, min: 0, max: 1000 } }),
+    );
+    expect(
+      texts(fixture.nativeElement as HTMLElement, '[data-group=grind] .text'),
+    ).toEqual([
+      'The grind size of the 1 brew so far is text and does not count here. The next brew will show here.',
     ]);
   });
 

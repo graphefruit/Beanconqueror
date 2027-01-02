@@ -8,6 +8,7 @@ import {
   millPickSections,
   millsUsedWith,
   scaleFit,
+  unfitGrindText,
 } from '../mill-rules';
 
 describe('millLists', () => {
@@ -292,6 +293,16 @@ describe('millPickSections', () => {
   });
 });
 
+describe('unfitGrindText', () => {
+  it('writes an old number with the decimal sign of the language, and leaves other texts', () => {
+    expect(unfitGrindText('24.5', 'de')).toBe('24,5');
+    expect(unfitGrindText('24,5', 'en')).toBe('24.5');
+    for (const text of ['24', '24 fein', '2.4.7', '24.5 fein']) {
+      expect(unfitGrindText(text, 'de')).toBe(text);
+    }
+  });
+});
+
 describe('scaleFit', () => {
   const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
   const brews = (...grinds: unknown[]) =>
@@ -326,6 +337,23 @@ describe('scaleFit', () => {
         { text: '24 fein', count: 3 },
         { text: '23-24', count: 2 },
         { text: '2,5', count: 1 },
+      ],
+    });
+  });
+
+  it('counts a number with a point and with a comma as one grind size', () => {
+    const fit = scaleFit(
+      brews('24,5', '24.5', 'medium', '24.5', 24.5, '3.4.5', '3,4,5'),
+      CLICKS,
+    );
+
+    expect(fit).toEqual({
+      fitting: 0,
+      unfitting: 7,
+      examples: [
+        { text: '24,5', count: 4 },
+        { text: '3,4,5', count: 1 },
+        { text: '3.4.5', count: 1 },
       ],
     });
   });

@@ -27,6 +27,8 @@ export interface StepperNotation {
   readonly say: (value: number) => string;
   /** The value that was typed; undefined for a text that is none. */
   readonly read: (text: string) => number | undefined;
+  /** It is written as a plain number, for which the number pad has every sign. */
+  readonly isNumber?: boolean;
 }
 
 /** Reads a number with a decimal comma as well as a point and the grouping of `language`. */
