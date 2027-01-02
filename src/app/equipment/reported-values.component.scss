@@ -54,7 +54,18 @@ app-detail-group {
   flex-basis: 100%;
 }
 
-// The arrow keeps its place beside the value, which has the line to itself.
-:host(.large-text) .leads .value {
-  flex: 1 1 calc(100% - var(--bq-space-4) * 3);
+// A row that leads on has its name in a line of its own too, and its arrow behind the value.
+:host(.large-text) .leads {
+  .words {
+    flex-basis: 100%;
+  }
+
+  .value {
+    flex: 0 1 auto;
+    max-width: calc(100% - 1.25rem - var(--bq-space-4));
+  }
+}
+
+.leads .arrow {
+  font-size: 1.25rem;
 }

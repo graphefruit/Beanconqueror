@@ -50,7 +50,9 @@ describe('The values that a device reports, as they are drawn', () => {
   for (const [width, textSize] of [
     [320, 100],
     [390, 100],
+    [320, 130],
     [320, 200],
+    [390, 200],
   ]) {
     it(`sets the arrow of a row beside its value and its sentence below both, at ${width} and ${textSize} %`, async () => {
       await part.resize(width, textSize);
@@ -68,6 +70,9 @@ describe('The values that a device reports, as they are drawn', () => {
         .map((hint) => part.place(hint));
       expect([leading.from, leading.to]).toEqual([plain.from, plain.to]);
       expect(leading.top).toBeGreaterThanOrEqual(arrow.bottom);
+      // No name is squeezed by what stands beside it.
+      const name = part.place('.leads .words');
+      expect(name.to - name.from).toBeGreaterThan(100);
     });
   }
 });
