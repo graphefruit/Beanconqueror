@@ -39,6 +39,8 @@
   width: var(--bq-lead-width, 84px);
   height: var(--bq-lead-height, 84px);
   border-radius: var(--bq-lead-radius, var(--bq-radius-tile));
+  // As in a tile of 80, so those of a list stay alike however high its cards are.
+  --tallest: calc(0.86 * 80px);
 }
 
 :host(.fill) {
@@ -80,7 +82,10 @@ img {
 // The drawn part takes the most of the width or of the height that it may, and its
 // middle, not that of its square, lies on the middle of the tile.
 .drawing {
-  --drawn: min(var(--most) * 1cqw / var(--wide), 86cqh / var(--high));
+  --drawn: min(
+    var(--most) * 1cqw / var(--wide),
+    min(86cqh, var(--tallest, 86cqh)) / var(--high)
+  );
   position: relative;
   inset: auto;
   margin: 0;

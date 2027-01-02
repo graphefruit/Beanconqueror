@@ -10,6 +10,7 @@ import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { archiveOutline, chevronForwardOutline } from 'ionicons/icons';
 
+import { largeTextOfApp } from '../cell-grid/large-text';
 import { PiecesComponent } from '../pieces/pieces.component';
 
 /**
@@ -18,6 +19,7 @@ import { PiecesComponent } from '../pieces/pieces.component';
  */
 @Component({
   selector: 'app-archive-row',
+  host: { '[class.large]': 'large()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, PiecesComponent],
   styleUrl: './archive-row.component.scss',
@@ -29,7 +31,12 @@ import { PiecesComponent } from '../pieces/pieces.component';
       (click)="opened.emit()"
     >
       <ion-icon name="archive-outline" aria-hidden="true" />
-      <app-pieces class="text" [pieces]="parts()" />
+      @if (large()) {
+        <!-- In one piece, and the number may leave its word, which so keeps one line. -->
+        <span class="text">{{ plain() }}</span>
+      } @else {
+        <app-pieces class="text" [pieces]="parts()" />
+      }
       <ion-icon
         class="chevron"
         name="chevron-forward-outline"
@@ -46,6 +53,11 @@ export class ArchiveRowComponent {
   public readonly opened = output<void>();
   /** Its pieces, so the dot never hangs at the end of a line. */
   protected readonly parts = computed(() => this.label().split(/\s*·\s*/u));
+
+  protected readonly plain = computed(() =>
+    this.label().replaceAll('\u00a0', ' '),
+  );
+  protected readonly large = largeTextOfApp();
 
   public constructor() {
     addIcons({ archiveOutline, chevronForwardOutline });

@@ -1,6 +1,52 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { ArchiveRowComponent } from '../archive-row.component';
+
+@Component({
+  imports: [ArchiveRowComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+  ],
+  template: `<div class="page" lang="de" [style.width.px]="width()">
+    <app-archive-row
+      label="Archiv · 1&nbsp;Zubereitung"
+      say="Archiv, 1 Zubereitung"
+    />
+  </div>`,
+})
+class HostComponent {
+  public readonly width = signal(320);
+}
+
+describe('the row of the archive as it is drawn', () => {
+  const part = new DrawnPart<HostComponent>();
+
+  beforeEach(() => part.open(HostComponent));
+  afterEach(() => {
+    part.close();
+    refreshTextScale(document);
+  });
+
+  for (const [textSize, height] of [
+    [100, 52],
+    [200, 106],
+  ]) {
+    it(`has ${textSize === 100 ? 'one line' : 'two lines, no word parted'} at 320 and ${textSize} %`, async () => {
+      await part.resize(320, textSize);
+      refreshTextScale(document);
+      await part.drawn();
+      const { top, bottom } = part.place('button');
+      expect(Math.round(bottom - top)).toBe(height);
+      const symbols = part.all('ion-icon');
+      expect(symbols.map((symbol) => symbol.offsetHeight)).toEqual([20, 20]);
+    });
+  }
+});
 
 describe('ArchiveRowComponent', () => {
   let fixture: ComponentFixture<ArchiveRowComponent>;

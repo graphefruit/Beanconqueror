@@ -106,6 +106,19 @@ describe('ThumbComponent in a size of its own', () => {
     expect(backgroundColor).toBe('rgb(243, 233, 220)');
   });
 
+  it('draws the drawings of a list alike, however high their cards are', async () => {
+    host.size.set('edge');
+    host.icon.set('beanconqueror-mill-electric');
+    const drawn: number[] = [];
+    for (const height of ['80px', '97px', '120px']) {
+      find('app-thumb').style.setProperty('--bq-lead-height', height);
+      await render();
+      // The drawn part is 0.81 of the height of its square.
+      drawn.push(Math.round(0.81 * box('.drawing').height));
+    }
+    expect(drawn).toEqual([69, 69, 69]);
+  });
+
   it('gives glass two fine shadows for an edge, which its place may take away', async () => {
     const shadows = () =>
       getComputedStyle(find('.drawing')).filter.match(/drop-shadow/g)?.length ??
