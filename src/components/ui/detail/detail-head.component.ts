@@ -53,6 +53,7 @@ export interface DetailHeadPart {
     '[class.bare]': 'bare()',
     '[class.breaks]': 'tooLong()',
     '[class.typing]': 'typing()',
+    '[class.flows]': 'flows()',
     '[class.quiet]': 'quiet()',
     '[class.long]': 'long()',
   },
@@ -159,6 +160,8 @@ export class DetailHeadComponent {
   );
   /** A word did not fit beside the picture when last measured. */
   protected readonly tooLong = signal(false);
+  /** A part of a line below the name is longer than a line. */
+  protected readonly flows = signal(false);
   /** Whether the picture had to go, and with it what a tap on it does. */
   public readonly bare = computed(
     () => this.large() || (this.tooLong() && !this.keepsLead()),
@@ -167,6 +170,7 @@ export class DetailHeadComponent {
   public constructor() {
     afterRenderEffect(() => {
       this.words();
+      this.lines();
       this.textScale();
       this.windowSize();
       untracked(() => this.fit());
@@ -194,7 +198,11 @@ export class DetailHeadComponent {
         (word) => word.getBoundingClientRect().width,
       ),
     );
+    const flows = [
+      ...head.querySelectorAll<HTMLElement>('.lines .part:not(.signed)'),
+    ].some((part) => part.getBoundingClientRect().width > column + 0.5);
     head.classList.remove('measuring');
+    this.flows.set(flows);
     const tooLong = widest > column + 0.5;
     if (tooLong !== this.tooLong()) {
       this.tooLong.set(tooLong);

@@ -41,6 +41,7 @@ import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
 import { BeanFreezeFlow } from '../bean-freeze/bean-freeze-flow';
 import { BeanThawFlow } from '../bean-freeze/bean-thaw-flow';
 import { BeanMenu } from '../bean-menu';
+import { BeanRebuyFlow } from '../bean-rebuy/bean-rebuy-flow';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
 const DAY = 86_400_000;
@@ -132,6 +133,7 @@ describe('BeanMenu', () => {
   let uiHelper: Record<string, jasmine.Spy>;
   let freezeFlow: Record<string, jasmine.Spy>;
   let thawFlow: Record<string, jasmine.Spy>;
+  let rebuyFlow: Record<string, jasmine.Spy>;
 
   const alpha = storedBean('alpha', {
     name: 'Alpha',
@@ -208,6 +210,7 @@ describe('BeanMenu', () => {
     freezeFlow = spies(['freeze']);
     freezeFlow.freeze.and.resolveTo(undefined);
     thawFlow = spies(['thaw']);
+    rebuyFlow = spies(['rebuy']);
     thawFlow.thaw.and.resolveTo(undefined);
     uiHelper.toFixedIfNecessary.and.callFake((value: number, dp: number) =>
       UIHelper.prototype.toFixedIfNecessary(value, dp),
@@ -237,6 +240,7 @@ describe('BeanMenu', () => {
         { provide: ChangeBackup, useValue: backup },
         { provide: BeanFreezeFlow, useValue: freezeFlow },
         { provide: BeanThawFlow, useValue: thawFlow },
+        { provide: BeanRebuyFlow, useValue: rebuyFlow },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -244,6 +248,8 @@ describe('BeanMenu', () => {
       SHARE: 'Teilen',
       BEAN_SHEET_ROASTED: 'Geröstet am {{date}}',
       BEAN_CARD_PORTION: 'Portion {{number}}',
+      BEAN_SHEET_THAWED_PORTION_SCREEN_READER:
+        'Portion {{portionNumber}}, Gefrier-ID {{spelledFrozenId}}',
       BEAN_CARD_FROZEN_SINCE: 'seit {{date}}',
       BEAN_DATA_FROZEN_ID: 'Gefrier-ID',
       FROZEN_BEANS: 'Gefroren',
@@ -454,6 +460,35 @@ describe('BeanMenu', () => {
       expect(opened.subtitle).toEqual(['Gefroren · seit 2026-02-20']);
     });
 
+    it('tell the thawed portions of a bag apart by number and frozen id', async () => {
+      const portion = (uuid: string, at: number, frozenId: string) =>
+        storedBean(uuid, {
+          ...alpha,
+          name: 'Gesha',
+          roastingDate: '2026-02-19T10:00:00.000Z',
+          frozenDate: '2026-02-20T10:00:00.000Z',
+          unfrozenDate: '2026-02-25T10:00:00.000Z',
+          frozenId,
+          frozenGroupId: 'bag',
+          config: { ...alpha.config, uuid, unix_timestamp: at },
+        });
+      const portions = [portion('p1', 1, 'A3F9K2'), portion('p2', 2, 'B8I2D4')];
+      beans.change([alpha, ...portions]);
+      choose(undefined);
+
+      for (const options of [
+        { portion: true },
+        { portion: true, pack: true },
+      ]) {
+        await beanMenu.pick(portions[0], options);
+        expect(opened.title).toBe('Portion 1 · A3F9K2');
+        expect(opened.titleSaid).toBe('Portion 1, Gefrier-ID A 3 F 9 K 2');
+        expect(opened.subtitle).toEqual(['Gesha']);
+        await beanMenu.pick(portions[1], options);
+        expect(opened.title).toBe('Portion 2 · B8I2D4');
+      }
+    });
+
     it('offer the favourite on a portion of a bag, which has no heart', async () => {
       choose(undefined);
       await beanMenu.pick(alpha, { portion: true });
@@ -576,7 +611,7 @@ describe('BeanMenu', () => {
 
     const frozen = { frozenDate: new Date(NOW - DAY).toISOString() };
     const delegated: [BEAN_ACTION, () => jasmine.Spy, Partial<IBean>?][] = [
-      [BEAN_ACTION.REPEAT, () => helper.repeatBean],
+      [BEAN_ACTION.REPEAT, () => rebuyFlow.rebuy],
       [BEAN_ACTION.EDIT, () => helper.editBean],
       [BEAN_ACTION.CUPPING, () => helper.cupBean],
       [BEAN_ACTION.PHOTO_GALLERY, () => image.viewPhotos],
@@ -1235,6 +1270,111 @@ describe('BeanMenu', () => {
       const [, bean, usage] = share.calls.mostRecent().args;
       expect(bean).toBe(TestBed.inject(BeanStore).byUuid().get('alpha'));
       expect(usage.brews).toBe(2);
+    });
+
+    describe('for bags of one coffee', () => {
+      const bags = ['alpha', 'beta', 'gamma'].map((uuid) =>
+        storedBean(uuid, { name: 'Kiambu', packGroupId: 'kiambu' }),
+      );
+      const groups = () =>
+        beans.entries.map((bean) => (bean as IBean).packGroupId);
+      const roles = () =>
+        opened
+          .groups()
+          .flatMap((group) => group.actions.map(({ role }) => role));
+      let shown: jasmine.Spy;
+      let undone: jasmine.Spy;
+
+      beforeEach(async () => {
+        toast.showUndoToast = jasmine.createSpy('showUndoToast');
+        toast.showUndoToast.and.resolveTo(false);
+        toast.announceUndone = jasmine.createSpy('announceUndone');
+        shown = jasmine.createSpy('show');
+        undone = jasmine.createSpy('undone');
+        await beans.load(bags);
+      });
+      const run = (role: 'TAKE_OUT' | 'SEPARATE') =>
+        beanMenu.run(bags[0], role, gone, shown, undone);
+
+      it('offer to take a bag off its card only while others are on it', async () => {
+        await beanMenu.pick(bags[0]);
+        expect(roles()).toContain('TAKE_OUT');
+
+        beans.change([bags[0]]);
+        await beanMenu.pick(bags[0]);
+        expect(roles()).not.toContain('TAKE_OUT');
+      });
+
+      it('name the sheet of one bag as its row, the bean below it', async () => {
+        TestBed.inject(TranslateService).setTranslation(
+          'en',
+          {
+            BEAN_PACK_ROASTED: 'Geröstet {{date}}',
+            BEAN_CARD_NO_ROAST_DATE: 'ohne Röstdatum',
+            PREPARATION_LIST_DATE: 'D.M.',
+            PREPARATION_LIST_DATE_YEAR: 'D.M.YYYY',
+          },
+          true,
+        );
+        const dated = { ...bags[0], roastingDate: '2026-02-19T10:00:00.000Z' };
+        beans.change([dated, { ...bags[1], roastingDate: '' }, bags[2]]);
+
+        await beanMenu.pick(dated, { pack: true });
+        expect(opened.title).toMatch(/^Geröstet 19\.2\./);
+        expect(opened.subtitle).toEqual(['Kiambu']);
+        expect(opened.subtitleSaid).toBe('Kiambu');
+
+        await beanMenu.pick(bags[1], { pack: true });
+        expect(opened.title).toBe('ohne Röstdatum');
+      });
+
+      it('offer buying again and separating for the card of all', async () => {
+        choose('SEPARATE');
+
+        expect(await beanMenu.pickPacks(bags[0])).toBe('SEPARATE');
+
+        expect(opened.title).toBe('Kiambu');
+        expect(roles()).toEqual([BEAN_ACTION.REPEAT, 'SEPARATE']);
+      });
+
+      it('take one bag off, show it, and put it back with Undo', async () => {
+        toast.showUndoToast.and.resolveTo(true);
+
+        await run('TAKE_OUT');
+        expect(shown).toHaveBeenCalledOnceWith('alpha');
+        expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+          'BEAN_PACK_TAKEN_OUT',
+          {},
+        ]);
+        await new Promise((done) => setTimeout(done));
+
+        expect(beanWrites.calls.count()).toBe(2);
+        expect(groups()).toEqual(['kiambu', 'kiambu', 'kiambu']);
+        expect(toast.announceUndone).toHaveBeenCalledTimes(1);
+        expect(undone).toHaveBeenCalledTimes(1);
+      });
+
+      it('separate all of them with one save', async () => {
+        await run('SEPARATE');
+
+        expect(groups()).toEqual(['', '', '']);
+        expect(beanWrites.calls.count()).toBe(1);
+        expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+          'BEAN_PACK_SEPARATED_OTHER',
+          { count: '3' },
+        ]);
+      });
+
+      it('report what could not be saved and change nothing', async () => {
+        beans.failSaves = true;
+
+        await run('TAKE_OUT');
+
+        expect(alert.showMessage).toHaveBeenCalled();
+        expect(groups()).toEqual(['kiambu', 'kiambu', 'kiambu']);
+        expect(shown).not.toHaveBeenCalled();
+        expect(toast.showUndoToast).not.toHaveBeenCalled();
+      });
     });
   });
 });

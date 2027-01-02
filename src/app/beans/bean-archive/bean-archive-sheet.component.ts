@@ -212,6 +212,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
               [min]="0"
               [max]="rating().max"
               [step]="rating().step"
+              [decimals]="rating().decimals ?? null"
               [language]="language()"
               (valueChange)="choose($event ?? 0)"
               (announce)="announce($event)"

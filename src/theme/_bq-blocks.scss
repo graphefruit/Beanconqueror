@@ -1221,6 +1221,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     margin-block-start: 0;
   }
 
+  // In a form that is no sheet of sections, as far below the head as in one.
+  ion-content > .bq-card:first-child {
+    margin-block-start: var(--bq-form-before);
+  }
+
   // The picture in the head of a form: another one is a new element and fades in.
   .bq-form-picture {
     animation: bq-form-picture-comes var(--motion-base) var(--motion-ease);
@@ -1239,7 +1244,11 @@ $bq-page: ':where(.bq-page):is(html *)';
     display: flex;
     flex-direction: column;
     gap: var(--bq-card-gap);
-    padding: var(--bq-card-gap) var(--bq-gutter) 0;
+    padding: var(--bq-form-before) var(--bq-gutter) 0;
+
+    app-note-card + & {
+      padding-block-start: var(--bq-card-gap);
+    }
   }
 
   .bq-form-section {

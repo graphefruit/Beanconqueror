@@ -325,7 +325,7 @@ async function openDetail(page: Page, detail: Detail): Promise<void> {
       .getByRole('button', { name: `Weitere Aktionen für ${name}` })
       .first()
       .click();
-    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+    await page.getByRole('menuitem', { name: /^(Alle )?Details$/ }).click();
   };
   if (detail === 'brew') {
     await openTab(page, 'Brühungen');

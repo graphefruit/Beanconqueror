@@ -27,7 +27,12 @@ const A11Y_SPECS =
   /(a11y|accessibility|announcements|keyboard-focus|reading-order)[\w.-]*\.spec\.ts$/;
 // Also the period with a calendar in a sheet: WebKit moves focus there as the calendar closes,
 // which once sent focus back and forth until the call stack overflowed.
-const WEBKIT_SPECS = [A11Y_SPECS, /\/statistic\.spec\.ts$/];
+// Also the row of a bag just bought: WebKit keeps no place while the rows above are measured.
+const WEBKIT_SPECS = [
+  A11Y_SPECS,
+  /\/statistic\.spec\.ts$/,
+  /\/bean-rebuy\.spec\.ts$/,
+];
 // A build holds one of two brew forms (e2e/tools/new-brew.ts). The specs of the new one alone end in
 // .new.spec.ts, and on its build those are left out that it cannot pass yet.
 const SPECS_OF_OTHER_FORM = NEW_BREW

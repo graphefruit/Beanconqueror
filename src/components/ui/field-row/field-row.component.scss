@@ -13,8 +13,10 @@
 
 .amount {
   min-height: var(--bq-space-12);
+  // The control below its label; a card that spaces its parts itself takes both away.
+  row-gap: var(--field-row-gap, var(--bq-space-1));
   font-size: var(--bq-type-body);
-  padding-block: var(--bq-space-1);
+  padding-block: var(--field-row-inset, var(--bq-space-1));
 }
 
 .amount-label {
@@ -35,7 +37,25 @@
   flex-basis: 100%;
 }
 
+// The word of the import at the end of the line, in the size it has in a box.
+.marked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bq-space-1);
+}
+
+app-recognised-mark {
+  font-size: var(--bq-type-label);
+}
+
 // A word about the value, e.g. "not given", quiet after the label.
 .note {
   color: var(--bq-text-placeholder);
+}
+
+:host(.strong) .amount-label {
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  color: var(--bq-text-primary);
 }

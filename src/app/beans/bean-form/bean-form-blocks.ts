@@ -3,12 +3,24 @@ import { BEAN_VARIETY_FIELDS } from '../../../stores/beans/bean-field-rows-rules
 
 /**
  * How the bean page groups the fields of a section in the order of the
- * layout: values in a grid of cells, single values as rows, the origins and
- * the mix by their own part.
+ * layout: values and dates in a grid of boxes, single values as rows, the
+ * origins and the mix by their own part.
  */
 
-/** The fields shown as a cell of the grid. */
-export const CELL_KEYS: ReadonlySet<string> = new Set([
+/** The fields that hold a date. */
+export const DATE_KEYS: ReadonlySet<string> = new Set([
+  'roastingDate',
+  'buyDate',
+  'date',
+  'openDate',
+  'bestDate',
+  'frozenDate',
+  'unfrozenDate',
+]);
+
+/** The fields shown as a box of the grid. */
+const CELL_KEYS: ReadonlySet<string> = new Set([
+  ...DATE_KEYS,
   'name',
   'roaster',
   'weight',
@@ -79,4 +91,32 @@ export function beanBlocks(
     }
   }
   return blocks;
+}
+
+/**
+ * The dates of a grid that take a row of their own: an empty one, which has the keys
+ * "Today" and "Yesterday", and one that none beside it shares the row with. Two with a
+ * value stand side by side, and so does one behind the roaster.
+ */
+export function wideDates(
+  keys: readonly string[],
+  hasValue: (key: string) => boolean,
+): ReadonlySet<string> {
+  const isShown = (key: string | undefined) =>
+    key !== undefined && DATE_KEYS.has(key) && hasValue(key);
+  const wide = new Set<string>();
+  let roomBeside = false;
+  keys.forEach((key, index) => {
+    if (!DATE_KEYS.has(key)) {
+      roomBeside = key === 'roaster';
+    } else if (isShown(key) && roomBeside) {
+      roomBeside = false;
+    } else {
+      roomBeside = isShown(key) && isShown(keys[index + 1]);
+      if (!roomBeside) {
+        wide.add(key);
+      }
+    }
+  });
+  return wide;
 }

@@ -55,7 +55,10 @@ import {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import { GroupHeadComponent } from '../../components/ui/group-head/group-head.component';
-import { revealCard } from '../../components/ui/list-row/reveal-card';
+import {
+  bringIntoView,
+  revealCard,
+} from '../../components/ui/list-row/reveal-card';
 import {
   SplitShown,
   SplitViewComponent,
@@ -127,7 +130,9 @@ import {
   extendedBeanSorts,
   MAIN_BEAN_SORTS,
 } from '../../stores/beans/bean-sheet-rules';
+import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { PackGroupStore } from '../../stores/beans/pack-group.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { stateHeadWords } from '../../stores/core/list-states';
@@ -148,11 +153,11 @@ import { AiImportFlow } from './ai-import/ai-import-flow';
 import type { AiImportOutcome } from './ai-import/ai-import.page';
 import { BeanCardComponent } from './bean-card/bean-card.component';
 import { BeanFilterParts, type NarrowingParts } from './bean-filter-parts';
+import { BeanFormComponent } from './bean-form/bean-form.component';
 import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
-  BeanFormComponent,
-} from './bean-form/bean-form.component';
+} from './bean-form/bean-quick-start.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanScanComponent,
@@ -239,6 +244,8 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
 export class BeansPage {
   private readonly uiLog = inject(UILog);
   private readonly beanStore = inject(BeanStore);
+  private readonly packGroups = inject(PackGroupStore);
+  private readonly usageStore = inject(BeanUsageStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
   private readonly settingsCommands = inject(SettingsCommands);
@@ -284,6 +291,8 @@ export class BeansPage {
   );
   /** The key of the open card. */
   public readonly open = signal<string | null>(null);
+  /** The uuid of a bag just bought, until another card is opened. */
+  public readonly bought = signal<string | undefined>(undefined);
   /** The uuid of the bean whose sheet is open. */
   public readonly menuFor = signal<string | null>(null);
   /** The terms searched last, on this device only. */
@@ -763,6 +772,7 @@ export class BeansPage {
 
   public toggle(row: Row): void {
     const opening = this.open() !== row.key;
+    this.bought.set(undefined);
     this.open.set(opening ? row.key : null);
     if (opening) {
       const uuid = row.bean.config.uuid;
@@ -810,19 +820,28 @@ export class BeansPage {
     const before = this.storedUuids();
     const listed = this.rowOf(uuid) !== undefined;
     const next = this.neighbour(uuid);
+    const sibling = this.sibling(uuid);
     let moved = false;
     await this.menu.run(
       bean,
       role,
       () => {
         moved = true;
-        this.moveFocus(next);
+        if (sibling) {
+          // The card of the other bags stays, open as it was.
+          this.focusCardOf(sibling, next, true);
+        } else {
+          this.moveFocus(next);
+        }
       },
-      (shown) => {
+      (shown, isBought) => {
         moved = true;
         this.chosen.set(shown);
-        return this.reveal(shown, next);
+        return isBought
+          ? this.showBought(shown, uuid, next)
+          : this.reveal(shown, next);
       },
+      () => this.focusOn('#bean-list-title'),
     );
     if (role === BEAN_ACTION.REPEAT) {
       this.showAdded(before);
@@ -834,16 +853,40 @@ export class BeansPage {
     }
   }
 
-  /** "…" of a card, a long press on it, or a `portion` of a bag: its sheet. */
-  public async more(bean: BeanEntry, portion = false): Promise<void> {
+  /** Another bag on the card of several bags that holds `uuid`. */
+  private sibling(uuid: string): string | undefined {
+    return this.rowOf(uuid)?.packs?.beans.find(
+      (bean) => bean.config.uuid !== uuid,
+    )?.config.uuid;
+  }
+
+  /** "…" of a card, a long press on it, a `portion` of a bag or the row of one of several bags (`pack`): its sheet. */
+  public async more(
+    bean: BeanEntry,
+    portion = false,
+    pack = false,
+  ): Promise<void> {
     this.menuFor.set(bean.config.uuid);
     let role: BeanRole | undefined;
     try {
       // The choice "Share …" is a level of the sheet: "…" stays expanded.
       role = await this.menu.pick(bean, {
         portion,
+        ...(pack ? { pack } : {}),
         ...(this.isBeside(bean) ? { inDetail: true } : {}),
       });
+    } finally {
+      this.menuFor.set(null);
+    }
+    await this.act(bean, role);
+  }
+
+  /** "…" of the card of several bags, the `bean` the first of them, or a long press on it. */
+  public async morePacks(bean: BeanEntry): Promise<void> {
+    this.menuFor.set(bean.config.uuid);
+    let role: BeanRole | undefined;
+    try {
+      role = await this.menu.pickPacks(bean);
     } finally {
       this.menuFor.set(null);
     }
@@ -874,7 +917,15 @@ export class BeansPage {
       filter,
       this.settings().bean_rating,
     );
-    return beanListRows(passed, { query, states });
+    return beanListRows(passed, {
+      query,
+      states,
+      packs: {
+        groups: this.packGroups.groups(),
+        groupOf: this.packGroups.groupOf(),
+        usageOf: (uuid) => this.usageStore.usage().get(uuid) ?? NO_USAGE,
+      },
+    });
   }
 
   private async store(
@@ -1013,8 +1064,30 @@ export class BeansPage {
   ): (() => void) | undefined {
     const hiddenIn = this.hiddenState(uuid);
     this.open.set(null);
+    this.focusCardOf(uuid, next);
+    return (
+      hiddenIn &&
+      (() => {
+        this.chosenStates.set([...this.states(), hiddenIn]);
+        this.reveal(uuid, next);
+      })
+    );
+  }
+
+  /**
+   * Scrolls to the card that holds `uuid` and focuses it; without one, that of `next`. With
+   * `staysInDetails` a focus still in the details stays there.
+   */
+  private focusCardOf(
+    uuid: string,
+    next: string | undefined,
+    staysInDetails = false,
+  ): void {
     afterNextRender(
       () => {
+        if (staysInDetails && this.focusIsInDetails()) {
+          return;
+        }
         const row = this.rowOf(uuid);
         if (!row) {
           this.moveFocus(next);
@@ -1025,13 +1098,69 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
-    return (
-      hiddenIn &&
-      (() => {
-        this.chosenStates.set([...this.states(), hiddenIn]);
-        this.reveal(uuid, next);
-      })
-    );
+  }
+
+  /**
+   * Opens the card of a bag just bought and focuses its row, or the card where
+   * it has one of its own. Where search or filters hide it, the focus goes back
+   * to the card of the bag `from`, and it returns how to show it.
+   */
+  private showBought(
+    uuid: string,
+    from: string,
+    next: string | undefined,
+  ): (() => void) | undefined {
+    const row = this.rowOf(uuid);
+    if (!row) {
+      this.focusCardOf(from, next);
+      return () => void this.unhide(uuid, from, next);
+    }
+    this.open.set(row.key);
+    this.bought.set(undefined);
+    afterNextRender(() => void this.focusBought(uuid, row), {
+      injector: this.injector,
+    });
+    return undefined;
+  }
+
+  /** The row lights up once it can be seen. */
+  private async focusBought(uuid: string, { key, packs }: Row): Promise<void> {
+    const root = this.host.nativeElement;
+    const inCard = `[id="portion-${CSS.escape(uuid)}"]`;
+    const find = () =>
+      packs
+        ? root.querySelector(inCard)?.closest('li')
+        : root.querySelector(`[data-bean="${CSS.escape(uuid)}"]`);
+    await bringIntoView(this.content(), find, () => {
+      if (!this.destroyRef.destroyed) {
+        this.list()?.scrollToKey(key);
+      }
+    });
+    // Closed or taken back meanwhile.
+    if (this.destroyRef.destroyed || this.open() !== key || !this.rowOf(uuid)) {
+      return;
+    }
+    this.bought.set(uuid);
+    if (packs) {
+      this.focusOn(inCard);
+    } else {
+      this.focusCard(key);
+    }
+  }
+
+  /** Shows the beans in stock again, without search and filters, for `uuid`. */
+  private async unhide(
+    uuid: string,
+    from: string,
+    next: string | undefined,
+  ): Promise<void> {
+    if (await this.store(this.none(), this.sort())) {
+      this.query.set('');
+      this.chosenStates.set(
+        offeredStates(['open', ...this.states()], this.offeredStates()),
+      );
+      this.showBought(uuid, from, next);
+    }
   }
 
   /** The state of `uuid` where the list hides it only because that state is not ticked. */
@@ -1059,11 +1188,7 @@ export class BeansPage {
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
-        if (
-          root
-            .querySelector('.bq-split-detail')
-            ?.contains(root.ownerDocument.activeElement)
-        ) {
+        if (this.focusIsInDetails()) {
           return;
         }
         const card =
@@ -1079,6 +1204,13 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
+  }
+
+  private focusIsInDetails(): boolean {
+    const root = this.host.nativeElement;
+    return !!root
+      .querySelector('.bq-split-detail')
+      ?.contains(root.ownerDocument.activeElement);
   }
 
   /** The card of the row `key`, once the list has drawn it. */

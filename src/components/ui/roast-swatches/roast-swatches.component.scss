@@ -7,8 +7,12 @@
 
 // The label in the size of every label of a form.
 .head {
-  display: block;
-  padding-block-end: var(--bq-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--bq-space-3);
+  padding-block-end: calc(var(--bq-space-1) * 1.5);
   @include field-label.field-label;
 }
 
@@ -27,10 +31,10 @@
 button {
   position: relative;
   display: inline-flex;
-  flex: none;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  width: var(--bq-touch-target);
+  min-width: 0;
   height: var(--bq-touch-target);
   padding: 0;
   border: 0;
@@ -90,10 +94,8 @@ button {
 .ends {
   display: flex;
   justify-content: space-between;
-  width: calc(5 * var(--bq-touch-target) + 4 * var(--bq-space-2));
-  max-width: 100%;
-  padding-block-start: var(--bq-space-1);
-  font-size: var(--bq-type-micro);
+  padding-block-start: calc(var(--bq-space-1) * 0.75);
+  font-size: var(--bq-type-label);
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }

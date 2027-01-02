@@ -301,8 +301,8 @@ for (const language of ['en', 'de'] as const) {
         .getByRole('button', {
           name: startsWith(`${t('BEAN_DATA_ROASTING_DATE')}: `),
         })
-        // The button beside it removes the date.
-        .filter({ hasNotText: t('DATE_REMOVE') });
+        // The × beside it removes the date and shows no text.
+        .filter({ hasText: /\d/ });
       await expect(roastDate).toBeFocused();
     });
 

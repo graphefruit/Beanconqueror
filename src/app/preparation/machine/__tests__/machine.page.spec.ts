@@ -66,6 +66,7 @@ describe('MachinePage', () => {
   let writes: jasmine.SpyObj<MachineWrites>;
   let create: jasmine.Spy;
   let sheetAnswer: { data?: unknown; role?: string };
+  let clock: jasmine.Spy<() => number>;
   let navigateBack: jasmine.Spy;
   let navigateForward: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
@@ -104,6 +105,9 @@ describe('MachinePage', () => {
         onWillDismiss: () => Promise.resolve(sheetAnswer),
       }),
     );
+    // Each tap comes long after what the page showed before.
+    let now = 0;
+    clock = spyOn(performance, 'now').and.callFake(() => (now += 1000));
     navigateBack = jasmine.createSpy('navigateBack').and.resolveTo(true);
     navigateForward = jasmine.createSpy('navigateForward').and.resolveTo(true);
     showInfoToast = jasmine.createSpy('showInfoToast').and.resolveTo();
@@ -278,6 +282,33 @@ describe('MachinePage', () => {
     entries.set([]);
     await settle(fixture);
     expect(navigateBack).toHaveBeenCalledWith('/home/profile/preparations');
+  });
+
+  it('does not switch a machine that came back just before the tap on "Connect again"', async () => {
+    const { fixture, element } = setup(
+      method(PreparationDeviceType.SANREMO_YOU),
+    );
+    link.readPower.and.resolveTo('offline');
+    await settle(fixture);
+    switchOf(element).click();
+    await settle(fixture);
+    link.switchPower.calls.reset();
+    expect(words(switchOf(element))).toBe('PREPARATION_MACHINE_RECONNECT');
+
+    clock.and.returnValue(1_000_000);
+    link.readPower.and.resolveTo('on');
+    switchOf(element).click();
+    await settle(fixture);
+    expect(words(switchOf(element))).toBe('MACHINE_POWER_STANDBY');
+    clock.and.returnValue(1_000_200);
+    switchOf(element).click();
+    await settle(fixture);
+    expect(link.switchPower.calls.any()).toBeFalse();
+
+    clock.and.returnValue(1_001_000);
+    switchOf(element).click();
+    await settle(fixture);
+    expect(link.switchPower.calls.mostRecent().args[1]).toBe('off');
   });
 
   it('turns a machine in standby on and asks it again', async () => {

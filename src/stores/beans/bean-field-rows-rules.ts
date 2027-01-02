@@ -127,6 +127,13 @@ const VARIETY_KEYS: readonly BeanFieldKey[] = BEAN_VARIETY_FIELDS.map(
   ([key]) => key,
 );
 
+/** What a bean is roasted for, where it is known. */
+export const BEAN_ROASTING_TYPES = [
+  { value: 'FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
+  { value: 'ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
+  { value: 'OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
+] as const;
+
 /**
  * Whether the bean form of `set` shows `key`: always the fields it needs, a
  * value of the variety only with the variety.

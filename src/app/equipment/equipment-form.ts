@@ -32,6 +32,8 @@ export interface EquipmentForm {
   /** Beside the list, below the title of the page. */
   readonly headingLevel: 1 | 2;
   readonly guard: DiscardGuard;
+  /** Whether something was changed, which closing asks about. */
+  readonly changed: () => boolean;
   /** While a save runs: "Save" is held then. */
   readonly saving: Signal<boolean>;
   /** It is saved, and its modal closes. */
@@ -64,8 +66,9 @@ export function injectEquipmentForm(
   };
   const initial = computed(() => JSON.stringify(options.initial()));
   const saving = signal(false);
+  const changed = () => JSON.stringify(options.current()) !== initial();
   const guard = injectDiscardGuard({
-    changed: () => JSON.stringify(options.current()) !== initial(),
+    changed,
     close: () => leave(false),
     saving,
   });
@@ -95,6 +98,7 @@ export function injectEquipmentForm(
     hostModal,
     headingLevel: hostModal ? 1 : 2,
     guard,
+    changed,
     saving: saving.asReadonly(),
     saved: saved.asReadonly(),
     leave,
