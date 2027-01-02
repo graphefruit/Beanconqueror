@@ -16,17 +16,28 @@ import {
 } from './support/beans';
 import { top, waitForAnimations } from './support/layout';
 import { seedDatabase } from './support/seed';
-import { toast, toastButton } from './support/toast';
+import type { SyntheticBean } from './support/synthetic-data';
+import { toast, toastBox, toastButton } from './support/toast';
 
 /** Putting bags of one coffee on one card, by hand and as the app suggests it. */
 
 const HINT = '1 bean more than once';
 
-/** Each of the named beans as a bag of its own of the coffee, in two ways of writing it. */
-async function start(page: Page, same: readonly string[] = []): Promise<void> {
+const VARIETY = createBeanDataSet({ now: BEAN_TEST_NOW }).BEANS[0]
+  .bean_information[0];
+
+/** Each of the named beans as a bag of its own of the coffee, in two ways of writing it; `changed` by name. */
+async function start(
+  page: Page,
+  same: readonly string[] = [],
+  changed: Readonly<Record<string, Partial<SyntheticBean>>> = {},
+): Promise<void> {
   const data = createBeanDataSet({ now: BEAN_TEST_NOW });
   const decaf = data.BEANS.find((bean) => bean.name === BEANS.small);
   Object.assign(decaf!, { decaffeinated: true });
+  for (const bean of data.BEANS) {
+    Object.assign(bean, changed[bean.name]);
+  }
   const again = data.BEANS.filter((bean) => same.includes(bean.name));
   again.forEach((bean, at) =>
     Object.assign(bean, {
@@ -117,6 +128,38 @@ for (const { width, height, textSize } of [
   });
 }
 
+for (const { place, width, height, textSize } of [
+  { place: 'a phone on its side', width: 844, height: 390, textSize: '100%' },
+  { place: 'a small phone', width: 320, height: 568, textSize: '200%' },
+] as const) {
+  test.describe(`on ${place} with text of ${textSize}`, () => {
+    test.use({ viewport: { width, height }, textSize });
+
+    test('the bag that was ticked and the key stay in sight of a long note', async ({
+      page,
+    }) => {
+      await start(page, [], {
+        [BEANS.small]: {
+          bean_roasting_type: 'ESPRESSO',
+          bean_information: [{ ...VARIETY, country: 'Kenya' }],
+        },
+        [BEANS.alpha]: {
+          bean_information: [{ ...VARIETY, country: 'Brazil' }],
+        },
+      });
+      await openByHand(page);
+      const row = bag(page, new RegExp(`^${BEANS.small}`));
+      await row.click();
+
+      await expect(
+        page.getByText('Different: Decaffeinated, Roast type, Country'),
+      ).toBeVisible();
+      await expect(row).toBeInViewport({ ratio: 0.6 });
+      await expect(join(page)).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
 test('beans of the same name that contradict each other are not suggested', async ({
   page,
 }) => {
@@ -160,6 +203,37 @@ test('a suggestion is answered with one save and comes back with Undo', async ({
   await expect(hint).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Beans' })).toBeFocused();
 });
+
+for (const [state, newest] of [
+  ['in stock', BEANS.overused],
+  ['in the freezer', BEANS.frozen],
+  ['in the archive', BEANS.archived],
+]) {
+  test(`the card of joined bags opens above the message, the latest of them ${state}`, async ({
+    page,
+  }) => {
+    await start(page, [BEANS.alpha, newest], {
+      [newest]: {
+        roastingDate: new Date(
+          BEAN_TEST_NOW.getTime() - 2 * 86_400_000,
+        ).toISOString(),
+      },
+    });
+    await page.getByRole('button', { name: HINT }).click();
+    await join(page).click();
+
+    const message = '2 bags combined';
+    await expect(toast(page, message)).toBeVisible();
+    await dialogsClosed(page);
+    const card = beanCardHead(page, COFFEE);
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute('aria-expanded', 'true');
+    const { bottom } = await card.evaluate((head) =>
+      head.getBoundingClientRect().toJSON(),
+    );
+    expect(bottom).toBeLessThan((await toastBox(page, message)).top);
+  });
+}
 
 test('a declined suggestion stays away after a new start, unless that is undone', async ({
   page,

@@ -1363,6 +1363,14 @@ describe('BeanMenu', () => {
         await beanMenu.pick(alone, { portion: true });
         expect(roles()).not.toContain('JOIN');
 
+        const split = [alone, other].map((bean) => ({
+          ...bean,
+          frozenGroupId: 'split',
+        }));
+        beans.change([...split, storedBean('apart')]);
+        await beanMenu.pick(split[0], { inDetail: true });
+        expect(roles()).not.toContain('JOIN');
+
         beans.change([
           { ...alone, bean_roast_information: { bean_uuid: 'green' } },
           other,

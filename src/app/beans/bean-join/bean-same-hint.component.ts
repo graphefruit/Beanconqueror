@@ -78,7 +78,7 @@ import { countKey } from '../../../stores/core/count-key';
       gap: var(--bq-space-3);
       min-width: 0;
       min-height: var(--bq-button-height);
-      padding: var(--bq-space-3) 0 var(--bq-space-3) var(--bq-section-pad);
+      padding: var(--bq-space-3) var(--bq-section-pad);
       border-radius: var(--bq-radius-card);
       font-weight: 600;
       line-height: 1.3;

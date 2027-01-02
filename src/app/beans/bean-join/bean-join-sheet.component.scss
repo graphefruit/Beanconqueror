@@ -18,15 +18,17 @@ ion-content {
 
 .different {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: calc(var(--bq-space-1) * 2.5);
-  margin: calc(var(--bq-space-1) * 2.5) var(--bq-gutter) 0;
-  padding: calc(var(--bq-space-1) * 3.5) var(--bq-space-4);
+  margin: calc(var(--bq-space-1) * 2.5) var(--bq-gutter) var(--bq-space-1);
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-section-pad);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-fill);
   font-size: var(--bq-type-body);
   font-weight: 600;
   line-height: 1.4;
+  hyphens: manual;
+  overflow-wrap: break-word;
   color: var(--bq-text-primary);
 
   ion-icon {

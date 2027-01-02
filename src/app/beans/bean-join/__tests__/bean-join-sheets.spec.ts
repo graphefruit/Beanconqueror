@@ -12,6 +12,7 @@ import moment from 'moment';
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../../enums/beans/beanRoastingType';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
@@ -81,6 +82,7 @@ describe('The sheets that join bags', () => {
   let announce: jasmine.Spy;
   let closed: jasmine.Spy;
   let locale: string;
+  const today = signal(NOW);
 
   const rows = () => part.all('app-bean-tick-row button');
   const said = () =>
@@ -100,6 +102,7 @@ describe('The sheets that join bags', () => {
   beforeEach(async () => {
     locale = moment.locale();
     moment.locale('de');
+    today.set(NOW);
     announce = jasmine.createSpy('announce');
     closed = jasmine.createSpy('dismiss').and.resolveTo(true);
     await part.open(HostComponent, [
@@ -116,7 +119,7 @@ describe('The sheets that join bags', () => {
         provide: BeanUsageStore,
         useValue: { usage: signal(buildBeanUsage(BREWS)) },
       },
-      { provide: AppClock, useValue: { today: signal(NOW) } },
+      { provide: AppClock, useValue: { today } },
       { provide: Announcer, useValue: { announce } },
       {
         provide: SettingsStore,
@@ -231,6 +234,10 @@ describe('The sheets that join bags', () => {
         await part.resize(width, textSize);
         refreshTextScale(document);
         await part.drawn();
+        // With large words at the top of the list, where the note does not reach its tick.
+        if (textSize > 100) {
+          rows()[0].scrollIntoView({ block: 'start' });
+        }
         const top = () => part.place(rows()[0]).top;
         const before = top();
 
@@ -249,6 +256,44 @@ describe('The sheets that join bags', () => {
           'Die gewählten Packungen unterscheiden sich nicht mehr.',
         );
       }
+    });
+
+    it('moves the row above the note where that would cover its tick', async () => {
+      await byHand([
+        bag('far', {
+          name: 'Huila',
+          decaffeinated: true,
+          bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.ESPRESSO,
+        }),
+        ...SPLIT,
+      ]);
+      await part.resize(320, 200);
+      refreshTextScale(document);
+      await part.drawn();
+
+      await tick(0);
+
+      const box = part.place(rows()[0].querySelector('.box'));
+      expect(box.bottom).toBeLessThanOrEqual(
+        part.place(part.find('ion-content')).bottom,
+      );
+      expect(box.top).toBeGreaterThanOrEqual(
+        part.place(part.find('ion-content')).top,
+      );
+    });
+
+    it('lets the bean scroll with the list on a phone on its side', async () => {
+      const width = spyOnProperty(window, 'innerWidth').and.returnValue(844);
+      const height = spyOnProperty(window, 'innerHeight').and.returnValue(390);
+      await byHand([HUILA]);
+      expect(part.all('ion-content app-bean-who').length).toBe(1);
+      expect(part.all('ion-content ion-searchbar').length).toBe(0);
+
+      width.and.returnValue(390);
+      height.and.returnValue(844);
+      window.dispatchEvent(new Event('resize'));
+      await part.drawn();
+      expect(part.all('ion-content app-bean-who').length).toBe(0);
     });
 
     it('ticks all bags of another card together and says so', async () => {
@@ -321,6 +366,16 @@ describe('The sheets that join bags', () => {
         { uuids: ['full', 'opened'], leftOut: ['old'] },
         'choose',
       );
+    });
+
+    it('leaves out what was taken out, also on the next day', async () => {
+      await suggested([OPENED, FULL, OLD]);
+      await tick(2);
+
+      today.set(NOW + 86_400_000);
+      await part.drawn();
+
+      expect(ticks()).toEqual([true, true, false]);
     });
 
     it('closes for good with "Nicht vorschlagen", and with the cross for now', async () => {

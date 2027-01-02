@@ -1,10 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -15,6 +17,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { windowSizes } from '../../../classes/angular/window-size';
 import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
@@ -58,11 +61,13 @@ export interface JoinChoice {
 
 /** The height of a row before it is measured. */
 const ROW_ESTIMATE = 66;
+/** A phone on its side is no higher than this. */
+const LOW_SCREEN_PX = 500;
 
 /**
  * The bags that the one of `bean` can be joined with, to search and to tick. What speaks
  * against one coffee is said above the key, which only takes from the list, so the row that
- * was ticked stays under the finger; it stops nobody.
+ * was ticked stays under the finger, unless the note would cover its tick; it stops nobody.
  */
 @Component({
   selector: 'app-bean-join-sheet',
@@ -91,6 +96,7 @@ const ROW_ESTIMATE = 66;
 export class BeanJoinSheetComponent {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly announcer = inject(Announcer);
   private readonly packGroups = inject(PackGroupStore);
   private readonly packJoin = inject(PackJoinStore);
@@ -101,6 +107,12 @@ export class BeanJoinSheetComponent {
   public readonly bean = input.required<DeepReadonly<IBean>>();
 
   protected readonly large = largeTextOfApp();
+  private readonly windowSize = windowSizes();
+  protected readonly low = computed(() => {
+    this.windowSize();
+    const { innerWidth, innerHeight } = window;
+    return innerHeight <= LOW_SCREEN_PX && innerWidth > innerHeight;
+  });
   protected readonly query = signal('');
   protected readonly estimate = ROW_ESTIMATE;
   protected readonly keyOf = ({ key }: JoinBag): string => key;
@@ -168,6 +180,17 @@ export class BeanJoinSheetComponent {
       this.announcer.announce(
         now || this.t('BEAN_JOIN_NO_DIFFERENCE_SCREEN_READER'),
       );
+      afterNextRender(() => this.keepInSight(bag), { injector: this.injector });
+    }
+  }
+
+  /** The note takes from the list: where it covers the tick just set, the row moves above it. */
+  private keepInSight({ key }: JoinBag): void {
+    const row = this.host.querySelector(`[data-bag="${CSS.escape(key)}"]`);
+    const list = this.host.querySelector('ion-content');
+    const tick = row?.querySelector('.box').getBoundingClientRect();
+    if (tick && tick.bottom > list.getBoundingClientRect().bottom) {
+      row.scrollIntoView({ block: 'nearest' });
     }
   }
 

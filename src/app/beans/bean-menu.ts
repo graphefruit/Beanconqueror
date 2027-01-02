@@ -197,7 +197,10 @@ export class BeanMenu {
       brews,
       portion,
       packed: this.packGroups.groupOf().has(uuid),
-      joinable: this.packJoin.canJoin(uuid),
+      // One of several goes with them, whose page has a way of its own.
+      joinable:
+        this.packGroups.keyOf(uuid) === undefined &&
+        this.packJoin.canJoin(uuid),
       inDetail,
     };
     const favourite = this.packGroups.isFavourite(shown);

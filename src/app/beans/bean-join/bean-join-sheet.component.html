@@ -1,21 +1,19 @@
 <app-sheet-head [title]="'BEAN_PACK_JOIN_TITLE' | translate" (closed)="close()" />
 @if (!large()) {
-  <ng-container [ngTemplateOutlet]="who" />
+  @if (!low()) {
+    <ng-container [ngTemplateOutlet]="who" />
+  }
+  <ng-container [ngTemplateOutlet]="search" />
 }
-<ion-searchbar
-  class="bq-search"
-  [placeholder]="(large() ? 'LIST_HEAD_SEARCH_SHORT' : 'BEAN_JOIN_SEARCH_PLACEHOLDER') | translate"
-  [searchName]="'A11Y.SEARCH_BEANS' | translate"
-  [debounce]="0"
-  [value]="query()"
-  (ionInput)="query.set($event.detail.value ?? '')"
-/>
 <ion-content>
   <app-sheet-edge />
   <app-virtual-list [items]="found()" [itemKey]="keyOf" [estimateSize]="estimate" [clearOfAddButton]="false">
-    <!-- Large words leave the room to the list. -->
-    @if (large()) {
+    <!-- Large words and a low screen leave the room to the list. -->
+    @if (large() || low()) {
       <ng-container [ngTemplateOutlet]="who" />
+    }
+    @if (large()) {
+      <ng-container [ngTemplateOutlet]="search" />
     }
     @if (found().length === 0) {
       <app-empty-state [text]="'BEAN_LIST_NO_HITS' | translate: { query: query().trim() }" [live]="true" />
@@ -36,4 +34,15 @@
 
 <ng-template #who>
   <app-bean-who [bean]="bean()" [photo]="bean().attachments?.[0]" [degree]="degree()" />
+</ng-template>
+
+<ng-template #search>
+  <ion-searchbar
+    class="bq-search"
+    [placeholder]="(large() ? 'LIST_HEAD_SEARCH_SHORT' : 'BEAN_JOIN_SEARCH_PLACEHOLDER') | translate"
+    [searchName]="'A11Y.SEARCH_BEANS' | translate"
+    [debounce]="0"
+    [value]="query()"
+    (ionInput)="query.set($event.detail.value ?? '')"
+  />
 </ng-template>

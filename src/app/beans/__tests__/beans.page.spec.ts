@@ -2269,6 +2269,13 @@ describe('BeansPage', () => {
       );
     let answer: jasmine.Spy;
     let focused: jasmine.Spy;
+    /** A card takes the focus once it stands still in view. */
+    const focusedOn = async (selector: string) => {
+      for (let i = 0; i < 60 && focused.calls.count() === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(focused.calls.allArgs()).toEqual([[selector]]);
+    };
 
     beforeEach(async () => {
       entries.set([...BEANS, ...same]);
@@ -2302,8 +2309,15 @@ describe('BeansPage', () => {
       >;
       expect(suggestion.key).toBe('huila|nord');
 
+      entries.set([
+        ...BEANS,
+        ...same.map((bean) => ({ ...bean, packGroupId: 'huila' })),
+      ]);
       then.show('S1');
-      await fixture.whenStable();
+      await focusedOn('[data-bean="S1"] button.head');
+      expect(page().open()).toBe('packs-huila-open');
+
+      entries.set([...BEANS, ...same]);
       then.declined();
       entries.set(BEANS);
       then.declined();
@@ -2318,6 +2332,28 @@ describe('BeansPage', () => {
       answer.calls.reset();
       await page().answerSuggestion();
       expect(answer).not.toHaveBeenCalled();
+    });
+
+    it('opens the shared card of a bag that the list does not show, also joined by hand', async () => {
+      const [stock, archived] = same.map((bean, at) => ({
+        ...bean,
+        packGroupId: 'huila',
+        finished: at === 1,
+      }));
+      menu.run.and.callFake((_bean, _role, _gone, show) => {
+        entries.set([...BEANS, stock, archived]);
+        show('S2');
+        return Promise.resolve();
+      });
+      await page().act(same[0], 'JOIN');
+      await focusedOn('[data-bean="S1"] button.head');
+
+      expect(
+        page()
+          .rows()
+          .rows.map(({ key }) => key),
+      ).toContain(page().open());
+      expect(page().open()).not.toBeNull();
     });
 
     it('puts the line aside and stores nothing', async () => {

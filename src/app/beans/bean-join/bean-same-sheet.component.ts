@@ -100,13 +100,18 @@ export class BeanSameSheetComponent {
   protected readonly degree = computed(() =>
     positiveDecimal(this.lead().roast_range),
   );
+  private readonly suggested = computed(() =>
+    joinBags(this.suggestion().beans).sort(byLatestRoast),
+  );
   protected readonly bags = computed(() => {
     const name = storedText(this.lead().name).trim();
-    return joinBags(this.suggestion().beans)
-      .sort(byLatestRoast)
-      .map((bag) => ({ ...bag, row: bagRow(bag, name, this.texts()) }));
+    return this.suggested().map((bag) => ({
+      ...bag,
+      row: bagRow(bag, name, this.texts()),
+    }));
   });
-  protected readonly ticks = new JoinTicks(() => this.bags(), true);
+  /** Not from the rows, whose texts change with the day: what was taken out stays out. */
+  protected readonly ticks = new JoinTicks(this.suggested, true);
   protected readonly keys = computed((): SheetKey<'never' | 'join'>[] => [
     { press: 'never', text: this.t('BEAN_PACK_SAME_NEVER') },
     {
