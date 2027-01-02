@@ -31,6 +31,13 @@ export function isSelfRoasted(bean: {
   return !!bean.bean_roast_information?.bean_uuid;
 }
 
+/** The key of the roasting type of a bean; older entries and imports left it empty. */
+export function roastingTypeOf(
+  bean: BeanFields<'bean_roasting_type'>,
+): IBean['bean_roasting_type'] {
+  return bean.bean_roasting_type || ('UNKNOWN' as IBean['bean_roasting_type']);
+}
+
 /** A bean without a code, also one of null, was not scanned. */
 export function isScannedBean(bean: BeanFields<'qr_code'>): boolean {
   return !!bean.qr_code;

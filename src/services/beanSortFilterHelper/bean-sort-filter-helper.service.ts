@@ -6,6 +6,7 @@ import moment from 'moment/moment';
 
 import { BeanFilterComponent } from '../../app/beans/bean-filter/bean-filter.component';
 import { BeanSortComponent } from '../../app/beans/bean-sort/bean-sort.component';
+import { storedNumber } from '../../classes/storedFields';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import type { IBean } from '../../interfaces/bean/iBean';
@@ -16,6 +17,7 @@ import {
   beanAgeInDays,
   isFrozen,
   isSelfRoasted,
+  roastingTypeOf,
   storedTime,
 } from '../../stores/beans/bean-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
@@ -28,6 +30,12 @@ import { foldSearchText } from './fold-search-text';
 
 /** A bean as it is stored, or built from that for older code. */
 type StoredBean = DeepReadonly<IBean>;
+
+/** Both ends included; older entries hold some numbers as text, also with a comma. */
+function isWithin(stored: unknown, range: IBeanPageFilter['rating']): boolean {
+  const value = storedNumber(stored);
+  return value >= range.lower && value <= range.upper;
+}
 
 @Service()
 export class BeanSortFilterHelperService {
@@ -374,10 +382,8 @@ export class BeanSortFilterHelperService {
     filterBeans: T[],
     filter: IBeanPageFilter,
   ): T[] {
-    return filterBeans.filter(
-      (e) =>
-        e.roast_range >= filter.roast_range.lower &&
-        e.roast_range <= filter.roast_range.upper,
+    return filterBeans.filter((bean) =>
+      isWithin(bean.roast_range, filter.roast_range),
     );
   }
 
@@ -387,8 +393,7 @@ export class BeanSortFilterHelperService {
   ): T[] {
     if (filter.bean_roasting_type.length > 0) {
       return filterBeans.filter(
-        (e) =>
-          filter.bean_roasting_type.includes(e.bean_roasting_type) === true,
+        (e) => filter.bean_roasting_type.includes(roastingTypeOf(e)) === true,
       );
     }
     return filterBeans;
@@ -410,9 +415,7 @@ export class BeanSortFilterHelperService {
     ) {
       return filterBeans;
     }
-    return filterBeans.filter(
-      (e) => e.rating >= filter.rating.lower && e.rating <= filter.rating.upper,
-    );
+    return filterBeans.filter((bean) => isWithin(bean.rating, filter.rating));
   }
 
   private manageFavourites<T extends StoredBean>(

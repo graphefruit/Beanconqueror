@@ -1,8 +1,9 @@
-import { omit } from 'lodash';
+import { isNil, omit, omitBy } from 'lodash';
 
 import type { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
+import type { IBean } from '../../interfaces/bean/iBean';
 import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import type { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
 import { filterSaid } from '../core/filter-said';
@@ -17,6 +18,7 @@ import {
   type BeanSegment,
   type BeanSheetCounts,
 } from './bean-list-rules';
+import { roastingTypeOf } from './bean-rules';
 import { filterRoasters, type BeanSortChoice } from './bean-sheet-rules';
 
 /**
@@ -53,6 +55,7 @@ const ROASTING_TYPES = [
   'FILTER',
   'ESPRESSO',
   'OMNI',
+  'UNKNOWN',
 ] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
 
 const TYPE = 'type:';
@@ -81,7 +84,7 @@ export function storedBeanFilter(
   stored: DeepReadonly<Partial<IBeanPageFilter>> | undefined,
   none: IBeanPageFilter,
 ): IBeanPageFilter {
-  const filter = { ...none, ...stored } as IBeanPageFilter;
+  const filter = { ...none, ...omitBy(stored, isNil) };
   return filter.bean_roaster?.length
     ? filter
     : (omit(filter, 'bean_roaster') as IBeanPageFilter);
@@ -136,15 +139,29 @@ export function chosenBeanListing(
   };
 }
 
-/** The values to pick: roasting types, and the roasters of `beans`. */
+/**
+ * The values to pick: roasting types, and the roasters of `beans`. An unknown type is offered
+ * only where a bean has none, or while the list is narrowed to it.
+ */
 export function beanFilterGroups(
-  beans: Parameters<typeof filterRoasters>[0],
+  beans: readonly Pick<
+    DeepReadonly<IBean>,
+    'name' | 'roaster' | 'bean_roasting_type'
+  >[],
+  { bean_roasting_type: chosen }: Pick<IBeanPageFilter, 'bean_roasting_type'>,
   t: BeanFilterWords['t'],
 ): { title: string; options: { value: string; label: string }[] }[] {
+  const isUnknown = (type: IBean['bean_roasting_type']) =>
+    String(type) === 'UNKNOWN';
+  const withUnknown =
+    chosen.some(isUnknown) ||
+    beans.some((bean) => isUnknown(roastingTypeOf(bean)));
   return [
     {
       title: t('BEAN_DATA_ROASTING_TYPE'),
-      options: ROASTING_TYPES.map((type) => ({
+      options: ROASTING_TYPES.filter(
+        (type) => type !== 'UNKNOWN' || withUnknown,
+      ).map((type) => ({
         value: TYPE + type,
         label: t(`BEAN_ROASTING_TYPE_${type}`),
       })),
@@ -235,7 +252,7 @@ export interface RoastRange extends ValueRange {
   readonly to: string;
 }
 
-/** What only the sheet of the chooser asks for, not that of the list. */
+/** What the sheet asks for from one value to another. */
 export interface BeanFilterRanges {
   readonly rating: ValueRange;
   readonly roast: RoastRange;

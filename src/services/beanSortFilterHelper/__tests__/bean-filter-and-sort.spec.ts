@@ -153,6 +153,34 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       ]);
     });
 
+    it('reads a degree and a rating that were stored as text or as nothing', () => {
+      const beans = [
+        bean('Comma', { roast_range: '2,5', rating: '4,5' } as never),
+        bean('Nothing', { roast_range: null, rating: null }),
+      ];
+
+      expect(shown(beans)).toEqual(['Comma', 'Nothing']);
+      expect(shown(beans, { roast_range: { lower: 2, upper: 3 } })).toEqual([
+        'Comma',
+      ]);
+      expect(shown(beans, { rating: { lower: 4, upper: 5 } })).toEqual([
+        'Comma',
+      ]);
+    });
+
+    it('counts a bean without a roasting type as one of an unknown type', () => {
+      const beans = ['UNKNOWN', '', null, 'OMNI'].map((type) =>
+        bean(`Type ${type}`, { bean_roasting_type: type as never }),
+      );
+
+      expect(
+        shown(beans, { bean_roasting_type: ['UNKNOWN' as never] }),
+      ).toEqual(['Type UNKNOWN', 'Type ', 'Type null']);
+      expect(shown(beans, { bean_roasting_type: ['OMNI' as never] })).toEqual([
+        'Type OMNI',
+      ]);
+    });
+
     it('keeps only the chosen roasters', () => {
       const beans = [
         bean('North', { roaster: 'Nord' }),

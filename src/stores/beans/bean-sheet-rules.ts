@@ -1,3 +1,4 @@
+import { storedNumber } from '../../classes/storedFields';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
@@ -163,7 +164,7 @@ export function filterRatingMax(
   const archived = segment !== 'open';
   return beans
     .filter((bean) => bean.finished === archived)
-    .reduce((max, bean) => (bean.rating > max ? bean.rating : max), scaleMax);
+    .reduce((max, bean) => Math.max(max, storedNumber(bean.rating)), scaleMax);
 }
 
 /** How ratings are given, from the settings. */

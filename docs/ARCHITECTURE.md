@@ -990,8 +990,9 @@ new code ◀─signal── CollectionStore      entries
   closes; keys at its foot come from whoever opens it, and the answer names the
   one that was pressed. One sort and one filter hold for all groups, stored as
   `bean_sort_selection.OPEN` and `bean_filter_selection.OPEN` and set in the
-  sheet of the bean list (`bean-filter-sheet-rules.ts`), with the roast as a
-  range. The chooser with tabs (`bean-modal-select`) serves the older form.
+  sheet of the bean list (`bean-filter-sheet-rules.ts`). What narrows beans by
+  their properties there (types, roasters, roast, rating) comes for both from
+  `BeanFilterParts` (`src/app/beans/bean-filter-parts.ts`). The chooser with tabs (`bean-modal-select`) serves the older form.
 - `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language

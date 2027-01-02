@@ -33,6 +33,7 @@ const WORDS = {
   maxRating: 5,
 };
 const NONE = noBeanFilter(5);
+const OMNI = { bean_roasting_type: 'OMNI' as BEAN_ROASTING_TYPE_ENUM };
 const UNSORTED: BeanListing = {
   filter: NONE,
   sort: {
@@ -144,18 +145,23 @@ describe('sort and filter of the beans in their sheet', () => {
       const old = { favourite: true } as IBeanPageFilter;
 
       expect(storedBeanFilter(old, NONE)).toEqual({ ...NONE, favourite: true });
+      const nulls = { ...old, rating: null, bean_roasting_type: null } as never;
+      expect(storedBeanFilter(nulls, NONE)).toEqual({
+        ...NONE,
+        favourite: true,
+      });
     });
   });
 
   it('offer the roasting types, and the roasters of the beans once each', () => {
     const beans = [
-      { name: 'A', roaster: 'Süd' },
-      { name: 'B', roaster: 'Nord' },
-      { name: 'C', roaster: 'Nord' },
-      { name: 'D', roaster: '' },
+      { name: 'A', roaster: 'Süd', ...OMNI },
+      { name: 'B', roaster: 'Nord', ...OMNI },
+      { name: 'C', roaster: 'Nord', ...OMNI },
+      { name: 'D', roaster: '', ...OMNI },
     ];
     const titles = (from: typeof beans) =>
-      beanFilterGroups(from, WORDS.t).map(({ title, options }) => [
+      beanFilterGroups(from, NONE, WORDS.t).map(({ title, options }) => [
         title,
         options.map(({ value, label }) => `${value} ${label}`),
       ]);
@@ -168,6 +174,32 @@ describe('sort and filter of the beans in their sheet', () => {
       ['Röster', ['roaster:Nord Nord', 'roaster:Süd Süd']],
     ]);
     expect(titles([]).length).withContext('without a roaster').toBe(1);
+  });
+
+  describe('by an unknown roasting type', () => {
+    const offered = (type: unknown, chosen: string[] = []) =>
+      beanFilterGroups(
+        [{ name: 'A', roaster: '', bean_roasting_type: type as never }],
+        { bean_roasting_type: chosen as never },
+        WORDS.t,
+      )[0].options.map(({ label }) => label);
+
+    for (const empty of ['UNKNOWN', '', null, undefined]) {
+      it(`offer it where a bean has ${JSON.stringify(empty)} as its type`, () => {
+        expect(offered(empty)).toEqual([
+          'Filter',
+          'Espresso',
+          'Omni',
+          'Unbekannt',
+        ]);
+      });
+    }
+
+    it('offer it without such a bean only while it is chosen', () => {
+      expect(offered('OMNI')).toEqual(['Filter', 'Espresso', 'Omni']);
+      expect(offered('OMNI', ['FILTER'])).not.toContain('Unbekannt');
+      expect(offered('OMNI', ['UNKNOWN'])).toContain('Unbekannt');
+    });
   });
 
   it('keep to the favourites, and to the own roasts where the app has them', () => {
