@@ -52,7 +52,8 @@ describe('the live weight as it is drawn', () => {
   });
   afterEach(() => part.close());
 
-  async function keysWith(grams: number): Promise<number> {
+  /** Where the keys and the bar below them stand. */
+  async function placesWith(grams: number): Promise<number[]> {
     scale.weightChange.emit({
       actual: grams,
       old: 0,
@@ -62,19 +63,34 @@ describe('the live weight as it is drawn', () => {
       stable: true,
     });
     await part.drawn();
-    return part.place('.keys').top;
+    return [part.place('.keys').top, part.place('.bar').top];
   }
 
-  // The card of phones 320 to 440 wide.
-  for (const language of ['de', 'en'] as const) {
-    it(`keeps its buttons in place as a mark is reached, whatever the weight, in ${language}`, async () => {
+  // The card of phones 320 to 440 wide, and a few wider ones.
+  const WIDTHS = [
+    ...Array.from({ length: 121 }, (_, more) => 288 + more),
+    420,
+    432,
+    448,
+    568,
+  ];
+  for (const { language, textSize, step } of [
+    { language: 'de', textSize: 100, step: 1 },
+    { language: 'en', textSize: 100, step: 1 },
+    { language: 'de', textSize: 130, step: 8 },
+    { language: 'de', textSize: 200, step: 8 },
+  ] as const) {
+    it(`keeps its buttons and its bar in place as a mark is reached, whatever the weight, in ${language} at ${textSize} %`, async () => {
       await part.speak(language);
       const moved: string[] = [];
-      for (let width = 288; width <= 408; width++) {
-        await part.resize(width);
-        const before = await keysWith(0);
+      for (const width of WIDTHS.filter((_, index) => index % step === 0)) {
+        await part.resize(width, textSize);
+        const before = await placesWith(0);
         for (const grams of [18.4, 204.6, -204.6, 1204.6, 12040.6]) {
-          if (Math.abs((await keysWith(grams)) - before) > 0.5) {
+          const places = await placesWith(grams);
+          if (
+            places.some((top, index) => Math.abs(top - before[index]) > 0.5)
+          ) {
             moved.push(`${grams} g at ${width}`);
           }
         }
@@ -82,4 +98,22 @@ describe('the live weight as it is drawn', () => {
       expect(moved).toEqual([]);
     });
   }
+
+  it('keeps a long weight within its card and off what was reached', async () => {
+    for (let width = 288; width <= 408; width += 2) {
+      await part.resize(width);
+      for (const grams of [1204.6, 12040.6]) {
+        await placesWith(grams);
+        const weight = document.createRange();
+        weight.selectNodeContents(part.find('.weight'));
+        const end = weight.getBoundingClientRect().right;
+        const { left, top } = part.find('.reached').getBoundingClientRect();
+        const isBeside = top < part.find('.keys').getBoundingClientRect().top;
+        const limit = isBeside
+          ? left
+          : part.find('.bar').getBoundingClientRect().right;
+        expect(end).withContext(`${grams} g at ${width}`).toBeLessThan(limit);
+      }
+    }
+  });
 });
