@@ -103,12 +103,8 @@ import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
   beanFilterChips,
   beanFilterCounts,
-  beanFilterGroups,
   beanFilterOnly,
   beanFilterSaid,
-  beanFilterState,
-  BeanListing,
-  chosenBeanListing,
 } from '../../stores/beans/bean-filter-sheet-rules';
 import {
   BEAN_STATE_NAMES,
@@ -126,7 +122,6 @@ import {
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
-import { dateShown } from '../../stores/beans/bean-page-rules';
 import {
   reportedCode,
   scanButtonLabel,
@@ -134,7 +129,6 @@ import {
 import {
   extendedBeanSorts,
   MAIN_BEAN_SORTS,
-  noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
@@ -142,7 +136,6 @@ import { PackGroupStore } from '../../stores/beans/pack-group.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
 import { stateHeadWords } from '../../stores/core/list-states';
-import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import { RecentSearches } from '../../stores/recent-searches';
 import { portionNumbers } from '../../stores/roasts/roast-rules';
@@ -159,6 +152,7 @@ import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.di
 import { AiImportFlow } from './ai-import/ai-import-flow';
 import type { AiImportOutcome } from './ai-import/ai-import.page';
 import { BeanCardComponent } from './bean-card/bean-card.component';
+import { BeanFilterParts, type NarrowingParts } from './bean-filter-parts';
 import { BeanFormComponent } from './bean-form/bean-form.component';
 import {
   BEAN_FORM_AI_ROLE,
@@ -314,15 +308,12 @@ export class BeansPage {
 
   private readonly language = appLanguage();
 
+  private readonly filterParts = inject(BeanFilterParts);
   /** The filter that lets every bean pass. */
-  private readonly none = computed(() =>
-    noBeanFilter(this.settings().bean_rating),
-  );
+  private readonly none = this.filterParts.none;
   /** As the beans in stock stored it before the states became filters. */
-  private readonly filter = computed(
-    (): IBeanPageFilter =>
-      (this.settings().bean_filter?.OPEN as IBeanPageFilter | undefined) ??
-      this.none(),
+  private readonly filter = computed((): IBeanPageFilter =>
+    this.filterParts.read(this.settings().bean_filter?.OPEN),
   );
   private readonly sort = computed(
     (): IBeanPageSort =>
@@ -451,16 +442,10 @@ export class BeansPage {
   /** A chip for each filter value, in the words of the sheet. */
   public readonly chips = computed((): ActiveChip[] => {
     const filter = this.filter();
-    const { date_format: dates, bean_rating: maxRating } = this.settings();
     return beanFilterChips(
       beanFilterValues(filter, this.none(), this.states()),
       filter,
-      {
-        t: (key, params) => this.t(key, params),
-        number: (value) => numberText(value, this.language(), { max: 2 }),
-        day: (stored) => dateShown(stored, dates),
-        maxRating,
-      },
+      this.filterParts.words(),
     );
   });
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
@@ -566,16 +551,21 @@ export class BeansPage {
   }
 
   public async openFilter(): Promise<void> {
+    const parts = this.filterParts.of(this.entries(), {
+      filter: this.filter(),
+      sort: this.sort(),
+    });
     const chosen = await FilterSheetComponent.open(
       this.modalController,
       this.tabletLayout.tablet(),
-      this.filterModel(),
-      this.toFilterState(),
+      this.filterModel(parts),
+      { ...parts.state, show: this.states() },
     );
     if (!chosen) {
       return;
     }
-    const { filter, sort, states } = this.fromFilterState(chosen);
+    const { filter, sort } = parts.listing(chosen);
+    const states = this.statesOf(chosen);
     if (!(await this.store(filter, sort))) {
       return;
     }
@@ -953,30 +943,14 @@ export class BeansPage {
     );
   }
 
-  private toFilterState(): FilterState {
-    return {
-      ...beanFilterState({ filter: this.filter(), sort: this.sort() }),
-      show: this.states(),
-    };
+  private statesOf(chosen: FilterState): BeanSegment[] {
+    return offeredStates(
+      (chosen.show ?? []) as BeanSegment[],
+      this.offeredStates(),
+    );
   }
 
-  /** The sheet sets only the values the list offered it; ranges and dates stay. */
-  private fromFilterState(
-    state: FilterState,
-  ): BeanListing & { readonly states: BeanSegment[] } {
-    return {
-      ...chosenBeanListing(state, {
-        filter: this.filter(),
-        sort: this.sort(),
-      }),
-      states: offeredStates(
-        (state.show ?? []) as BeanSegment[],
-        this.offeredStates(),
-      ),
-    };
-  }
-
-  private filterModel(): FilterSheetModel {
+  private filterModel(parts: NarrowingParts): FilterSheetModel {
     const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
     const offered = this.offeredStates();
     const counts = beanSheetCounts(this.entries(), {
@@ -1007,8 +981,8 @@ export class BeansPage {
             },
           }
         : {}),
-      groups: beanFilterGroups(this.entries(), (key) => this.t(key)),
-      ...this.filterCounts(),
+      ...parts.sections,
+      ...this.filterCounts(parts),
     };
   }
 
@@ -1017,15 +991,18 @@ export class BeansPage {
    * the favourites and those of each roaster among them, and the archived
    * matches when none shows.
    */
-  private filterCounts(): Pick<FilterSheetModel, 'result' | 'counts' | 'note'> {
+  private filterCounts(
+    parts: NarrowingParts,
+  ): Pick<FilterSheetModel, 'result' | 'counts' | 'note'> {
     // The result and the note below it ask for the same state in turn.
     let last:
       { chosen: FilterState; list: BeanListResult<BeanEntry> } | undefined;
     let lastCounts: { statesKey: string; map: Map<string, number> } | undefined;
     const listFor = (chosen: FilterState) => {
       if (last?.chosen !== chosen) {
-        const { filter, sort, states } = this.fromFilterState(chosen);
-        last = { chosen, list: this.listOf(filter, sort, states) };
+        const { filter, sort } = parts.listing(chosen);
+        const list = this.listOf(filter, sort, this.statesOf(chosen));
+        last = { chosen, list };
       }
       return last.list;
     };
@@ -1039,7 +1016,7 @@ export class BeansPage {
         return this.t(text.key, text.params);
       },
       counts: (chosen) => {
-        const { states } = this.fromFilterState(chosen);
+        const states = this.statesOf(chosen);
         const statesKey = `${this.query()}\u0000${states.join(',')}`;
         if (lastCounts?.statesKey !== statesKey) {
           const map = beanFilterCounts(
@@ -1154,10 +1131,11 @@ export class BeansPage {
       packs
         ? root.querySelector(inCard)?.closest('li')
         : root.querySelector(`[data-bean="${CSS.escape(uuid)}"]`);
-    if (!find()) {
-      this.list()?.scrollToKey(key);
-    }
-    await bringIntoView(this.content(), find);
+    await bringIntoView(this.content(), find, () => {
+      if (!this.destroyRef.destroyed) {
+        this.list()?.scrollToKey(key);
+      }
+    });
     // Closed or taken back meanwhile.
     if (this.destroyRef.destroyed || this.open() !== key || !this.rowOf(uuid)) {
       return;

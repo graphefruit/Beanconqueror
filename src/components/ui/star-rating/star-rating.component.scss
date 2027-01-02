@@ -57,7 +57,10 @@ button.on svg {
   }
 
   button + button {
-    margin-inline-start: calc(var(--bq-space-1) * -0.75);
+    // A screen with more room has them apart.
+    margin-inline-start: calc(
+      -1 * var(--star-overlap, calc(var(--bq-space-1) * 0.75))
+    );
   }
 
   ion-icon {

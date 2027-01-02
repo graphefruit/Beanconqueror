@@ -22,7 +22,7 @@ import { closeSheet, openSheet } from '../../../components/ui/sheet/open-sheet';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import type { RoastRange } from '../../../stores/beans/bean-filter-sheet-rules';
-import { numberText, rangePin } from '../../../stores/core/number-text';
+import { numberText } from '../../../stores/core/number-text';
 import { BeanDateRowComponent } from '../bean-form/bean-date-row.component';
 
 /** What the sheet is told. */
@@ -74,32 +74,35 @@ export async function chooseRoast(
       <div class="degree">
         <p aria-hidden="true">
           <span>{{ 'BEAN_DATA_ROAST_NAME' | translate }}</span>
-          <span class="chosen">{{ degree() }}</span>
+          <span class="chosen bq-figure">{{ degree() }}</span>
         </p>
         <ion-range
           [rangeLabel]="'BEAN_DATA_ROAST_NAME' | translate"
           [min]="whole().lower"
           [max]="whole().upper"
           [step]="0.5"
-          [dualKnobs]="true"
-          [pin]="true"
-          [pinFormatter]="pin"
+          dualKnobs="true"
           [value]="{ lower: chosen().lower, upper: chosen().upper }"
+          (ionInput)="dragged.set($event.detail.value)"
           (ionChange)="chooseDegree($event.detail.value)"
         />
       </div>
-      <app-bean-date-row
-        label="A11Y.ROAST_DATE_FROM"
-        [value]="chosen().from"
-        [format]="format()"
-        (valueChange)="change({ from: $event })"
-      />
-      <app-bean-date-row
-        label="A11Y.ROAST_DATE_TO"
-        [value]="chosen().to"
-        [format]="format()"
-        (valueChange)="change({ to: $event })"
-      />
+      <div class="days">
+        <app-bean-date-row
+          label="A11Y.ROAST_DATE_FROM"
+          [value]="chosen().from"
+          [format]="format()"
+          [steady]="true"
+          (valueChange)="change({ from: $event })"
+        />
+        <app-bean-date-row
+          label="A11Y.ROAST_DATE_TO"
+          [value]="chosen().to"
+          [format]="format()"
+          [steady]="true"
+          (valueChange)="change({ to: $event })"
+        />
+      </div>
       <span #end class="bq-sheet-end"></span>
     </ion-content>
     <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />
@@ -115,9 +118,10 @@ export class RoastFilterSheetComponent {
   public readonly format = input('DD.MM.YYYY');
 
   protected readonly chosen = linkedSignal(() => this.roast());
-  protected readonly pin = rangePin;
+  /** Where the knobs are, also while one is dragged. */
+  protected readonly dragged = linkedSignal<unknown>(() => this.chosen());
   protected readonly degree = computed(() => {
-    const { lower, upper } = this.chosen();
+    const { lower, upper } = this.dragged() as RoastRange;
     const number = (value: number) =>
       numberText(value, this.language(), { max: 1 });
     return `${number(lower)}–${number(upper)}`;

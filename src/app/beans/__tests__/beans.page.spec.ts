@@ -398,6 +398,8 @@ describe('BeansPage', () => {
       only: [],
       show: ['open'],
       picked: [],
+      range: { lower: 0, upper: 5 },
+      facets: { roast: [] },
     });
     expect(update).not.toHaveBeenCalled();
   });
@@ -493,8 +495,230 @@ describe('BeansPage', () => {
       { value: 'type:FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
       { value: 'type:ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
       { value: 'type:OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
+      // The others have none.
+      { value: 'type:UNKNOWN', label: 'BEAN_ROASTING_TYPE_UNKNOWN' },
     ]);
     expect(keys()).toEqual(['Espresso Roast']);
+  });
+
+  describe('by roast, rating and an unknown type', () => {
+    const DARK = { roast_range: 4, roastingDate: '2026-11-10T09:00:00.000Z' };
+    const OMNI = { bean_roasting_type: 'OMNI' as BEAN_ROASTING_TYPE_ENUM };
+    const ROASTED: Record<string, Partial<IBean>> = {
+      Dark: { ...OMNI, ...DARK, rating: 3 },
+      Early: { ...OMNI, ...DARK, roastingDate: '2026-11-01T09:00:00.000Z' },
+      Light: { ...OMNI, ...DARK, roast_range: 1.5, rating: 5 },
+      Undated: { ...OMNI, roast_range: 2, rating: 4 },
+      Untyped: { bean_roasting_type: '' as never },
+    };
+    const roast = (...values: string[]) => ({ facets: { roast: values } });
+    const FROM = '2026-11-10T20:00:00.000Z';
+    const TO = '2026-11-01T01:00:00.000Z';
+
+    beforeEach(() =>
+      entries.set(
+        Object.entries(ROASTED).map(([name, fields]) =>
+          storedBean(name, fields),
+        ),
+      ),
+    );
+
+    const CASES: [string, Partial<FilterState>, string[], string[]][] = [
+      [
+        'the degree, its ends included',
+        roast('1.5', '2', '', ''),
+        ['Light', 'Undated'],
+        ['LIST_CHIP_ROAST_RANGE'],
+      ],
+      [
+        'the first day, which counts',
+        roast('0', '5', FROM, ''),
+        ['Dark', 'Light'],
+        ['LIST_CHIP_ROASTED_FROM'],
+      ],
+      [
+        'the last day, which counts',
+        roast('0', '5', '', TO),
+        ['Early'],
+        ['LIST_CHIP_ROASTED_TO'],
+      ],
+      [
+        'the rating, its ends included',
+        { range: { lower: 3, upper: 4 } },
+        ['Dark', 'Undated'],
+        ['LIST_CHIP_RATING_RANGE'],
+      ],
+      [
+        'an unknown type',
+        { picked: ['type:UNKNOWN'] },
+        ['Untyped'],
+        ['BEAN_ROASTING_TYPE_UNKNOWN'],
+      ],
+      [
+        'all of them',
+        {
+          ...roast('2', '5', FROM, FROM),
+          range: { lower: 3, upper: 5 },
+          picked: ['type:OMNI'],
+        },
+        ['Dark'],
+        [
+          'BEAN_ROASTING_TYPE_OMNI',
+          'LIST_CHIP_RATING_FROM',
+          'LIST_CHIP_ROAST_RANGE',
+          'LIST_CHIP_ROASTED_FROM',
+          'LIST_CHIP_ROASTED_TO',
+        ],
+      ],
+    ];
+    for (const [what, chosen, names, chips] of CASES) {
+      it(`narrows by ${what}, and its chips take it back`, async () => {
+        const opened = sheet((state) => ({ ...state, ...chosen }));
+        const shown = spyOn(TestBed.inject(TranslateService), 'instant');
+        shown.and.callFake((key: string) => key);
+
+        await page().openFilter();
+
+        expect(keys()).toEqual(names);
+        const { model, state } = opened();
+        shown.calls.reset();
+        model.result({ ...state, ...chosen });
+        expect(shown.calls.mostRecent().args[1]).toEqual(
+          jasmine.objectContaining({ count: names.length }),
+        );
+        expect(
+          page()
+            .chips()
+            .map(({ label }) => label),
+        ).toEqual(chips);
+        expect(page().filters()).toBe(chips.length);
+
+        for (const { key } of page().chips()) {
+          await page().removeChip(key);
+        }
+        expect(keys()).toEqual(Object.keys(ROASTED));
+        expect(page().filters()).toBe(0);
+      });
+    }
+
+    it('reaches up to a rating given before the scale was made smaller', async () => {
+      entries.update((beans) => [...beans, storedBean('Ten', { rating: 9 })]);
+      const choices = [
+        { lower: 5, upper: 9 },
+        { lower: 3, upper: 5 },
+      ];
+      const opened = sheet((state) => ({ ...state, range: choices.shift() }));
+
+      await page().openFilter();
+      expect(opened().model.range?.max).toBe(9);
+      expect(opened().state.range).toEqual({ lower: 0, upper: 9 });
+      expect(keys()).toEqual(['Light', 'Ten']);
+      expect(page().chips()[0].label).toBe('LIST_CHIP_RATING_FROM');
+
+      await page().openFilter();
+      expect(opened().state.range).toEqual({ lower: 5, upper: 9 });
+      expect(keys()).toEqual(['Dark', 'Light', 'Undated']);
+      // "From 3" would promise the bean rated 9 as well.
+      expect(page().chips()[0].label).toBe('LIST_CHIP_RATING_RANGE');
+    });
+
+    for (const upper of [7, 5]) {
+      it(`leaves out a bean rated above 0 to ${upper}, and opens again with that`, async () => {
+        entries.update((beans) => [...beans, storedBean('Ten', { rating: 9 })]);
+        const range = { lower: 0, upper };
+        const opened = sheet((state) => ({ ...state, range }));
+
+        await page().openFilter();
+        expect(keys()).toEqual(Object.keys(ROASTED));
+        expect(
+          page()
+            .chips()
+            .map(({ label }) => label),
+        ).toEqual(['LIST_CHIP_RATING_RANGE']);
+        expect(page().filters()).toBe(1);
+
+        await page().openFilter();
+        expect(opened().state.range).toEqual(range);
+        expect(keys()).toEqual(Object.keys(ROASTED));
+      });
+    }
+
+    it('has no chip for a stored rating that leaves no bean out', () => {
+      entries.update((beans) => [...beans, storedBean('Ten', { rating: 9 })]);
+      settings.update((value) => ({
+        ...value,
+        bean_filter: {
+          ...value.bean_filter,
+          OPEN: { ...value.bean_filter.OPEN, rating: { lower: 0, upper: 9 } },
+        },
+      }));
+
+      expect(keys()).toContain('Ten');
+      expect(page().chips()).toEqual([]);
+    });
+
+    it('opens with a filter that 8.8.2 has stored, and leaves it as it was', async () => {
+      const stored = {
+        favourite: false,
+        rating: { lower: 2, upper: 4 },
+        roast_range: { lower: 1, upper: 3.5 },
+        bean_roasting_type: ['OMNI', 'UNKNOWN'] as never,
+        roastingDateStart: TO,
+        roastingDateEnd: FROM,
+        // Its list of roasters left one where the last was unticked.
+        bean_roaster: [],
+      };
+      settings.update((value) => ({
+        ...value,
+        bean_filter: { ...value.bean_filter, OPEN: stored },
+      }));
+      const opened = sheet((state) => state);
+
+      await page().openFilter();
+
+      const { model, state } = opened();
+      expect(state.range).toEqual(stored.rating);
+      expect(state.facets).toEqual({ roast: ['1', '3.5', TO, FROM] });
+      expect(state.picked).toEqual(['type:OMNI', 'type:UNKNOWN']);
+      expect(model.facets?.[0].text?.(state.facets?.['roast'] ?? [])).toBe(
+        'LIST_CHIP_ROAST_RANGE, LIST_CHIP_ROASTED_FROM, LIST_CHIP_ROASTED_TO',
+      );
+      expect(settings().bean_filter.OPEN).toEqual({
+        ...stored,
+        bean_roaster: undefined,
+        self_roasted: false,
+      } as never);
+    });
+
+    for (const [what, filter] of Object.entries({
+      'no roaster left': { bean_roaster: [] },
+      'less in it than one has today': { favourite: false },
+    })) {
+      it(`leaves no bean out for a stored filter with ${what}`, () => {
+        settings.update((value) => ({
+          ...value,
+          bean_filter: { ...value.bean_filter, OPEN: filter as never },
+        }));
+
+        expect(keys()).toEqual(Object.keys(ROASTED));
+        expect(page().chips()).toEqual([]);
+      });
+    }
+
+    it('keeps "Unknown" on offer while it is chosen, and not without such a bean', async () => {
+      const opened = sheet((state) => ({ ...state, picked: ['type:UNKNOWN'] }));
+      const types = () =>
+        opened().model.groups[0].options.map(({ value }) => value);
+      await page().openFilter();
+      entries.update((beans) => beans.filter(({ name }) => name !== 'Untyped'));
+
+      await page().openFilter();
+      expect(types()).toContain('type:UNKNOWN');
+
+      await page().removeChip('type:UNKNOWN');
+      await page().openFilter();
+      expect(types()).not.toContain('type:UNKNOWN');
+    });
   });
 
   it('counts the beans of each roaster in the states the result counts, old beans without one left out', async () => {

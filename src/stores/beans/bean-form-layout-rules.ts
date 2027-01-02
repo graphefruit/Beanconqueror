@@ -444,8 +444,22 @@ export interface CostCell {
 }
 
 /**
- * The cost of a bag with two decimals in the language of the app, all of
- * them where more are stored, beside the symbol of the currency of the
+ * An amount of money as a cell of the form holds it: two decimals in the language of the
+ * app, all of them where more are stored, '' for none.
+ */
+export function moneyCellText(value: unknown, language: string): string {
+  const number = positiveDecimal(value);
+  const rounded = Math.round(number * 100) / 100;
+  if (number === 0) {
+    return '';
+  }
+  return Math.abs(rounded - number) < 1e-9
+    ? numberText(number, language, { min: 2, max: 2, grouping: false })
+    : typedNumberText(number, language);
+}
+
+/**
+ * The cost of a bag beside the symbol of the currency of the
  * settings; the bean stores no currency.
  */
 export function costCell(
@@ -453,15 +467,8 @@ export function costCell(
   language: string,
   currency: string,
 ): CostCell {
-  const number = positiveDecimal(cost);
-  const rounded = Math.round(number * 100) / 100;
   return {
-    value:
-      number === 0
-        ? ''
-        : Math.abs(rounded - number) < 1e-9
-          ? numberText(number, language, { min: 2, max: 2, grouping: false })
-          : typedNumberText(number, language),
+    value: moneyCellText(cost, language),
     unit: currencySymbol(currency),
   };
 }

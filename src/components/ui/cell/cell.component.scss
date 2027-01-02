@@ -219,6 +219,17 @@ textarea.value {
   }
 }
 
+// A box with a row of its own gets no wider for a long value: that scrolls in its field
+// instead of running under the sign.
+:host(.wide:not(.beside, .flat)) .parts:has(.scale) .figure {
+  grid-template-columns: minmax(0, auto) auto;
+  min-width: 0;
+
+  &::after {
+    overflow: hidden;
+  }
+}
+
 // There the parts have the padding of the box.
 :host(.error:not(.beside, .flat)) .parts .scale {
   inset-inline-end: calc(var(--bq-space-1) * -0.25);
@@ -319,6 +330,13 @@ textarea.value {
   .figure[data-text]:not(:focus-within) > input.value,
   .figure[data-text]:not(:focus-within) > .suggest input.value {
     opacity: 0;
+  }
+
+  .figure[data-room]::before {
+    content: attr(data-room);
+    grid-area: 1 / 1;
+    visibility: hidden;
+    white-space: pre-wrap;
   }
 
   .figure:has(textarea) {

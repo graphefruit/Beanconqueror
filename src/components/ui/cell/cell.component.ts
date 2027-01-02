@@ -123,6 +123,8 @@ export class CellComponent {
   public readonly error = input('');
   /** Id of a warning about the value shown outside the cell, e.g. on a row below. */
   public readonly warnedBy = input('');
+  /** Id of a line outside the cell that tells more of the value, or why the scale gives none. */
+  public readonly describedFrom = input('');
   /** A value to read, not to type, e.g. a calculated one. */
   public readonly readonly = input(false);
   /** Takes a row of the grid on its own. */
@@ -210,6 +212,11 @@ export class CellComponent {
     }
     return this.oneLine() || this.placeholder();
   });
+  /**
+   * The lines of the words in an empty field keep their room while something is typed there,
+   * so that what stands below does not move up with the first letter.
+   */
+  protected readonly heldRoom = signal<string | null>(null);
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -232,6 +239,7 @@ export class CellComponent {
         this.error() || this.hint() || this.source() ? this.noteId : '',
         this.newSaid() ? this.freshId : '',
         this.warnedBy(),
+        this.describedFrom(),
       ]
         .filter((id) => id)
         .join(' ') || null,
@@ -287,8 +295,13 @@ export class CellComponent {
     }
   }
 
+  protected enterField(): void {
+    this.heldRoom.set(this.value() === '' ? this.placeholder() : null);
+  }
+
   protected leave(): void {
     this.typing = false;
+    this.heldRoom.set(null);
     this.heldWidth.set(null);
     this.left.emit();
   }

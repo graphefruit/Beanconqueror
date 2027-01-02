@@ -13,11 +13,14 @@ p {
 }
 
 .chosen {
-  color: var(--bq-text-secondary);
-  font-size: var(--bq-type-caption);
-  font-weight: 400;
+  font-size: var(--bq-type-lead);
+}
+
+.days {
+  container-type: inline-size;
+  margin-inline: var(--bq-gutter);
 }
 
 app-bean-date-row {
-  margin: var(--bq-field-gap) var(--bq-gutter) 0;
+  margin-block-start: var(--bq-field-gap);
 }

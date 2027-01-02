@@ -12,6 +12,7 @@ import {
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { isFrozen, isSelfRoasted } from './bean-rules';
+import { isSameRange } from './bean-sheet-rules';
 import type { BeanUsage } from './bean-usage.store';
 import { orderedPacks, PackCount, packCount } from './pack-card-rules';
 import type { PackGroups } from './pack-group-rules';
@@ -382,8 +383,6 @@ function packsRow<T extends ListBean>(
   };
 }
 
-type Range = IBeanPageFilter['rating'];
-
 export type BeanFilterKind =
   | 'favourite'
   | 'self_roasted'
@@ -406,8 +405,6 @@ export function beanFilterValues(
   none: IBeanPageFilter,
   states: readonly BeanSegment[],
 ): FilterValue<BeanFilterKind>[] {
-  const differs = (a: Range | undefined, b: Range) =>
-    a?.lower !== b.lower || a?.upper !== b.upper;
   const each = (kind: BeanFilterKind, values: readonly string[] = []) =>
     [...new Set(values)].map((value) => filterValue(kind, value));
   const when = (set: unknown, kind: BeanFilterKind, value = '') =>
@@ -418,8 +415,8 @@ export function beanFilterValues(
     ...each('state', isStart(states) ? [] : states),
     ...each('type', filter.bean_roasting_type),
     ...each('roaster', filter.bean_roaster),
-    ...when(differs(filter.rating, none.rating), 'rating'),
-    ...when(differs(filter.roast_range, none.roast_range), 'roast'),
+    ...when(!isSameRange(filter.rating, none.rating), 'rating'),
+    ...when(!isSameRange(filter.roast_range, none.roast_range), 'roast'),
     ...when(filter.roastingDateStart, 'from', filter.roastingDateStart),
     ...when(filter.roastingDateEnd, 'to', filter.roastingDateEnd),
   ];

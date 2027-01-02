@@ -84,43 +84,6 @@ app-value-row.values {
   }
 }
 
-.tools {
-  display: grid;
-  gap: calc(var(--bq-space-3) + var(--bq-space-1) / 2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tool-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 var(--bq-space-3);
-  line-height: 1.3;
-}
-
-.tool-name {
-  flex: 1 1 min-content;
-  min-width: min(100%, 5em);
-  overflow-wrap: anywhere;
-}
-
-.tool .bq-figure {
-  font-size: var(--bq-type-lead);
-}
-
-.tool app-rest-bar {
-  margin-block-start: var(--bq-space-1);
-}
-
-.fields ion-icon {
-  margin-inline-end: var(--bq-space-3);
-  font-size: 1.25rem;
-  color: var(--bq-text-secondary);
-}
-
 // The user's own text: broken where it must be, never hyphenated, and it can be copied.
 .note {
   hyphens: manual;
@@ -129,10 +92,6 @@ app-value-row.values {
 }
 
 :host(.large) {
-  .fields ion-icon {
-    display: none;
-  }
-
   // The button goes below the machine.
   .device .words {
     flex-basis: 100%;

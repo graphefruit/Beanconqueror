@@ -28,7 +28,7 @@
                 <ion-card>
                   @for (water of openWaters(); track water.config.uuid) {
                     <ion-item lines="none" tappable>
-                      <ion-checkbox [ngModel]="multipleSelection()[water.config.uuid]" (ngModelChange)="tick(water.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label no-overflow-ellipsis">{{water.name}}</div></ion-checkbox>
+                      <ion-checkbox [ngModel]="multipleSelection()[water.config.uuid]" (ngModelChange)="tick(water.config.uuid, $event)" justify="start" label-placement="end"><ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: water }" /></ion-checkbox>
                     </ion-item>
                   }
                 </ion-card>
@@ -40,7 +40,7 @@
               <ion-card>
                 @for (water of archivedWaters(); track water.config.uuid) {
                   <ion-item lines="none" tappable>
-                    <ion-checkbox [ngModel]="multipleSelection()[water.config.uuid]" (ngModelChange)="tick(water.config.uuid, $event)" justify="start" label-placement="end"><div class="choice-label no-overflow-ellipsis">{{water.name}}</div></ion-checkbox>
+                    <ion-checkbox [ngModel]="multipleSelection()[water.config.uuid]" (ngModelChange)="tick(water.config.uuid, $event)" justify="start" label-placement="end"><ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: water }" /></ion-checkbox>
                   </ion-item>
                 }
               </ion-card>
@@ -62,7 +62,7 @@
                   <ion-card>
                     @for (water of openWaters(); track water.config.uuid) {
                       <ion-item lines="none" tappable>
-                        <ion-radio justify="start" label-placement="end" [value]="water.config.uuid"><div class="choice-label no-overflow-ellipsis">{{water.name}}</div></ion-radio>
+                        <ion-radio justify="start" label-placement="end" [value]="water.config.uuid"><ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: water }" /></ion-radio>
                       </ion-item>
                     }
                   </ion-card>
@@ -76,7 +76,7 @@
                 <ion-card>
                   @for (water of archivedWaters(); track water.config.uuid) {
                     <ion-item lines="none" tappable>
-                      <ion-radio justify="start" label-placement="end" [value]="water.config.uuid"><div class="choice-label no-overflow-ellipsis">{{water.name}}</div></ion-radio>
+                      <ion-radio justify="start" label-placement="end" [value]="water.config.uuid"><ng-container [ngTemplateOutlet]="choice" [ngTemplateOutletContext]="{ $implicit: water }" /></ion-radio>
                     </ion-item>
                   }
                 </ion-card>
@@ -102,3 +102,11 @@
 
   </ion-row>
 </ion-footer>
+
+<ng-template #choice let-water>
+  @let picture = pictures().get(water.config.uuid);
+  <div class="choice">
+    <app-thumb size="row" [icon]="picture.icon" [image]="picture.image" [photo]="picture.photo" />
+    <div class="choice-label no-overflow-ellipsis">{{water.name}}</div>
+  </div>
+</ng-template>

@@ -39,6 +39,7 @@ import { CellComponent } from '../cell.component';
       [freshSaid]="freshSaid()"
       [readonly]="readonly()"
       [scaleLabel]="scaleLabel()"
+      [wide]="wide()"
       [scaleShows]="scaleShows()"
       [taken]="taken()"
       [suggest]="suggest()"
@@ -71,6 +72,7 @@ class HostComponent {
   public readonly freshSaid = signal('');
   public readonly readonly = signal(false);
   public readonly scaleLabel = signal('');
+  public readonly wide = signal(false);
   public readonly scaleShows = signal('');
   public readonly taken = signal<number | undefined>(undefined);
   public readonly suggest = signal<Suggest | undefined>(undefined);
@@ -443,6 +445,24 @@ describe('CellComponent, as it looks', () => {
       host.readonly.set(false);
       await render();
       expect(element().querySelector('.taken')).toBeNull();
+    });
+
+    it('keeps a value too long for its line and the unit clear of the sign in a row of its own', async () => {
+      host.wide.set(true);
+      await render();
+      const box = find('app-cell').getBoundingClientRect().width;
+      // Not while it is typed: then the box holds its width anyway.
+      host.value.set('ungefähr dreihundert');
+      await render();
+
+      expect(find('app-cell').getBoundingClientRect().width).toBe(box);
+      const sign = find('.scale').getBoundingClientRect();
+      expect(find('.unit').getBoundingClientRect().right).toBeLessThanOrEqual(
+        sign.left,
+      );
+      // The field shows its start and scrolls to the rest.
+      expect(field().getBoundingClientRect().width).toBeGreaterThan(40);
+      expect(field().scrollWidth).toBeGreaterThan(field().clientWidth);
     });
 
     for (const dir of ['ltr', 'rtl'] as const) {

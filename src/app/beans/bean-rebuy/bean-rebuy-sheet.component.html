@@ -17,6 +17,7 @@
     <app-cell-grid>
       <app-bean-date-row
         [wide]="true"
+        [steady]="true"
         data-sr-focus
         label="BEAN_DATA_ROASTING_DATE"
         [value]="draft().roastingDate"
@@ -25,7 +26,7 @@
         (valueChange)="setRoastDate($event)"
       />
       @if (inForm('buyDate')) {
-        <app-bean-date-row [wide]="true" label="BEAN_DATA_BUY_DATE" [value]="draft().buyDate" [format]="settings().date_format" (valueChange)="set('buyDate', $event)" />
+        <app-bean-date-row [wide]="true" [steady]="true" label="BEAN_DATA_BUY_DATE" [value]="draft().buyDate" [format]="settings().date_format" (valueChange)="set('buyDate', $event)" />
       }
       <app-cell
         label="BEAN_DATA_WEIGHT"

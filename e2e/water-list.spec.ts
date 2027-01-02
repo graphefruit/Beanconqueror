@@ -284,7 +284,7 @@ test('an empty list says that no water was added and adds the first', async ({
   // The first water is added right from the empty list.
   await page.getByRole('button', { name: 'Add water' }).click();
   await expect(
-    page.getByRole('heading', { name: 'New water', level: 1 }),
+    page.getByRole('heading', { name: 'Add water', level: 1 }),
   ).toBeVisible();
 });
 

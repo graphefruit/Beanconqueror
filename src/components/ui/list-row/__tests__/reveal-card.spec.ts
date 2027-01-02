@@ -103,13 +103,31 @@ describe('bringIntoView', () => {
   afterEach(() => scroller.remove());
 
   const row = () => scroller.querySelector('p');
+  const goTo = () => undefined;
+
+  it('asks the list for a row again until it is drawn', async () => {
+    const place = scroller.querySelector('p');
+    place.remove();
+    let asked = 0;
+    await bringIntoView(content, row, () => {
+      // The first times the rows above are not measured yet, and it ends beside the row.
+      if (++asked === 3) {
+        scroller.firstElementChild.after(place);
+      }
+    });
+
+    expect(asked).toBe(3);
+    const { top, bottom } = row().getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(8);
+    expect(bottom).toBeLessThanOrEqual(400 - 88);
+  });
 
   it('keeps a row in view that moves while the list still draws', async () => {
     setTimeout(
       () => (scroller.querySelector('div').style.height = '1500px'),
       100,
     );
-    await bringIntoView(content, row);
+    await bringIntoView(content, row, goTo);
 
     const { top, bottom } = row().getBoundingClientRect();
     expect(top).toBeGreaterThanOrEqual(8);
@@ -128,7 +146,7 @@ describe('bringIntoView', () => {
           ] as unknown as NodeListOf<Element>),
       100,
     );
-    await bringIntoView(content, row);
+    await bringIntoView(content, row, goTo);
 
     expect(row().getBoundingClientRect().bottom).toBeLessThanOrEqual(192);
   });
@@ -138,7 +156,7 @@ describe('bringIntoView', () => {
       scroller.dispatchEvent(new Event('wheel'));
       scroller.scrollTop = 0;
     }, 100);
-    await bringIntoView(content, row);
+    await bringIntoView(content, row, goTo);
 
     expect(scroller.scrollTop).toBe(0);
   });

@@ -8,16 +8,20 @@
     <ion-reorder-group [disabled]="false" (ionReorderEnd)="reorderTool($event)">
       @for (tool of tools(); track tool.config.uuid; let index = $index, last = $last) {
         <ion-item role="listitem" [lines]="last ? 'none' : 'full'">
-          <div class="row"><span class="text">
-            <span>{{ tool.name }}</span>
-            @if (tool.archived) {
-              <span class="line">{{ 'ARCHIVED' | translate }}</span>
-            }
-          </span>
-          <app-reorder-buttons [index]="index" [count]="tools().length" [name]="tool.name" (moved)="moveTool($event)" /></div>
-          <ion-reorder slot="end" aria-hidden="true">
-            <ion-icon name="beanconqueror-grip" />
-          </ion-reorder>
+          <div class="row">
+            <span class="text">
+              <span>{{ tool.name }}</span>
+              @if (tool.archived) {
+                <span class="line">{{ 'ARCHIVED' | translate }}</span>
+              }
+            </span>
+            <div class="ways">
+              <app-reorder-buttons [index]="index" [count]="tools().length" [name]="tool.name" (moved)="moveTool($event)" />
+              <ion-reorder aria-hidden="true">
+                <ion-icon name="beanconqueror-grip" />
+              </ion-reorder>
+            </div>
+          </div>
         </ion-item>
       }
     </ion-reorder-group>

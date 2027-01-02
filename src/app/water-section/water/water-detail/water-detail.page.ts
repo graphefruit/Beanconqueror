@@ -46,7 +46,7 @@ import { WaterDetailComponent } from './water-detail.component';
     </ion-header>
     <ion-content>
       @if (water(); as shown) {
-        <app-water-detail [water]="shown" [heading]="shown.name" />
+        <app-water-detail [water]="shown" />
       }
     </ion-content>
   `,

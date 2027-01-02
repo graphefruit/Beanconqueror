@@ -5,4 +5,11 @@
     line-height: 0.75rem;
     font-size: var(--bq-type-micro);
   }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: var(--bq-space-3);
+    padding-block: var(--bq-space-1);
+  }
 }

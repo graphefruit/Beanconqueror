@@ -96,6 +96,11 @@ p {
   hyphenate-limit-chars: 6 3 3;
 }
 
+// Where a part takes two lines, the next one goes on behind it.
+:host(.flows) .part:not(.signed) {
+  display: inline;
+}
+
 :host(.quiet) .name {
   font-weight: 500;
   color: var(--bq-text-secondary);
@@ -136,7 +141,9 @@ p {
     display: block;
   }
 
-  .word {
+  .word,
+  .part:not(.signed) {
+    display: inline-block;
     max-width: none;
     white-space: nowrap;
   }

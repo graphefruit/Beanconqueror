@@ -37,6 +37,18 @@
   flex-basis: 100%;
 }
 
+// The word of the import at the end of the line, in the size it has in a box.
+.marked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bq-space-1);
+}
+
+app-recognised-mark {
+  font-size: var(--bq-type-label);
+}
+
 // A word about the value, e.g. "not given", quiet after the label.
 .note {
   color: var(--bq-text-placeholder);

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { BeanManageParameter } from '../../../../classes/parameter/beanManageParameter';
+import { QuestionSheetComponent } from '../../../../components/ui/question-sheet/question-sheet.component';
 import { IBeanInformation } from '../../../../interfaces/bean/iBeanInformation';
 import { BeanPageHarness } from '../../../../test-utils/bean-page-harness';
 import { BeanOriginsComponent } from '../bean-origins.component';
@@ -232,29 +233,39 @@ describe('BeanOriginsComponent', () => {
   });
 
   it('asks before a single origin drops an origin with values, and keeps both when declined', async () => {
-    harness.form.ask.and.resolveTo('NO');
-    const { click } = await show({
+    harness.form.asked.atOnce = 'keep';
+    const { click, element } = await show({
       origins: [KENYA, ETHIOPIA],
       mix: 'BLEND',
     });
+    const asked = spyOn(QuestionSheetComponent, 'ask').and.callThrough();
 
     await click('Single Origin');
+    await new Promise((resolve) => setTimeout(resolve));
 
-    expect(harness.form.ask).toHaveBeenCalledOnceWith(
-      'Ethiopia · Guji',
-      'Remove 1 origin?',
-      'BEAN_PAGE_ORIGIN_REMOVE',
-      'CANCEL',
-      true,
-    );
+    expect(asked).toHaveBeenCalledTimes(1);
+    const [, question] = asked.calls.mostRecent().args;
+    expect(question.title).toBe('Remove 1 origin?');
+    expect(question.text).toBe('Ethiopia · Guji');
+    expect(question.answers.map(({ text }) => text)).toEqual([
+      'Cancel',
+      'Remove origin',
+    ]);
+    expect(
+      element
+        .querySelector('app-segment [aria-checked="true"]')
+        ?.textContent?.trim(),
+    ).toBe('Blend');
     expect(emitted.origins).toEqual([]);
     expect(emitted.mix).toEqual([]);
   });
 
   it('drops the origin once the question is answered', async () => {
+    harness.form.asked.atOnce = 'remove';
     const { click } = await show({ origins: [KENYA, ETHIOPIA], mix: 'BLEND' });
 
     await click('Single Origin');
+    await new Promise((resolve) => setTimeout(resolve));
 
     expect(emitted.mix).toEqual(['SINGLE_ORIGIN']);
     expect(emitted.origins).toEqual([[KENYA]]);
@@ -273,6 +284,23 @@ describe('BeanOriginsComponent', () => {
 
     expect(emitted.mix).toEqual(['BLEND']);
     expect(emitted.origins).toEqual([[KENYA, ETHIOPIA]]);
+  });
+
+  it('shows the prices with two decimals, and one being typed as it is typed', async () => {
+    const { element, render } = await show({
+      origins: [{ country: 'Kenya', purchasing_price: 14.2, fob_price: 9.8 }],
+      mix: 'SINGLE_ORIGIN',
+    });
+    const field = (key: string) =>
+      element.querySelector<HTMLInputElement>(`[id$="-0-${key}"] input`);
+    expect([field('purchasing_price').value, field('fob_price').value]).toEqual(
+      ['14.20', '9.80'],
+    );
+
+    field('fob_price').value = '7.5';
+    field('fob_price').dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+    expect(emitted.origins.at(-1)?.[0].fob_price).toBe(7.5);
   });
 
   it('sums the shares of a blend and gives a new origin the share missing', async () => {

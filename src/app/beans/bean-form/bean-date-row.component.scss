@@ -13,6 +13,11 @@
   flex-basis: 100%;
 }
 
+// A sign has the colour of the words it stands with.
+ion-icon {
+  color: inherit;
+}
+
 .box {
   position: relative;
   flex: 1;
@@ -21,6 +26,11 @@
 }
 
 .parts {
+  // Date, × and calendar need this to stand side by side; else the calendar goes up beside
+  // the name. By percentages, as a container would no longer be as wide as its date.
+  --room: calc(9.5rem + var(--bq-space-3));
+  --on-middle: -1.25rem calc(var(--bq-space-1) * -1);
+  --sign: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: 1fr auto;
@@ -40,11 +50,31 @@
     @include field-box.label-breaks;
   }
 
-  ion-icon {
-    flex: none;
-    width: 1rem;
+  // Beside "recognised" it is as large as the room left, rather than taking a line, but never
+  // too small to be seen.
+  .above {
+    flex: 1 0 0;
+    width: 0;
+    min-width: clamp(0px, (var(--room) - 100%) * 999, 0.75rem);
+    max-width: clamp(0px, (var(--room) - 100%) * 999, 1rem);
     height: 1rem;
+    margin-inline-end: auto;
   }
+
+  // In a line of its own it keeps to the start, clear of the ×.
+  app-recognised-mark {
+    margin-inline-start: 0;
+  }
+}
+
+.behind {
+  flex: none;
+  width: 0;
+  min-width: clamp(0px, (100% - var(--room)) * 999, var(--sign));
+  // As high as the ×, in the middle of which it is drawn.
+  height: var(--bq-touch-target);
+  margin-block: var(--on-middle);
+  color: var(--bq-text-secondary);
 }
 
 .line {
@@ -88,7 +118,7 @@ button {
   @include field-box.focus;
 }
 
-:is(.remove, .quick button:not(.pick)) {
+:is(.remove, .quick :is(button, .key):not(.pick)) {
   position: relative;
   z-index: 1;
   min-width: var(--bq-touch-target);
@@ -106,12 +136,13 @@ button {
   display: grid;
   flex: none;
   place-items: center;
-  margin-block: -1.25rem calc(var(--bq-space-1) * -1);
-  margin-inline-end: calc(var(--bq-space-1) * -2.5);
+  margin-block: var(--on-middle);
+  margin-inline: auto
+    min(0rem, max(var(--bq-space-1) * -2.5, (100% - var(--room)) * 999));
 
   ion-icon {
-    width: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
-    height: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
+    width: var(--sign);
+    height: var(--sign);
   }
 }
 
@@ -122,6 +153,15 @@ button {
   @include field-box.no-value;
 }
 
+// Unseen behind a date: as much room as the keys take.
+.room {
+  visibility: hidden;
+}
+
+.box:has(> .room) > .parts {
+  grid-area: 1 / 1;
+}
+
 // Beside name and dash, in the middle of the box.
 .quick {
   grid-area: 1 / 2 / span 2;
@@ -129,7 +169,7 @@ button {
   align-items: center;
   margin-block: calc(var(--bq-space-1) * -1);
 
-  button:not(.pick) {
+  :is(button, .key):not(.pick) {
     padding: 0 calc(var(--bq-space-1) * 2.25);
     color: var(--bq-text-accent);
     font-size: var(--bq-type-group);
@@ -144,8 +184,8 @@ button {
   color: var(--bq-text-secondary);
 
   ion-icon {
-    width: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
-    height: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
+    width: var(--sign);
+    height: var(--sign);
   }
 }
 
@@ -154,7 +194,7 @@ button {
   container-type: inline-size;
 }
 
-@container (max-width: 17em) {
+@container (max-width: 16.5em) {
   .quick {
     grid-area: 3 / 1;
     flex-wrap: wrap;

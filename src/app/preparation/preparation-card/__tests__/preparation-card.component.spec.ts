@@ -9,6 +9,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
+import { ThumbnailService } from '../../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import {
   BrewUsageStore,
@@ -121,6 +122,9 @@ describe('PreparationCardComponent', () => {
   });
 
   it('shows the photo of a machine over a portafilter, and an own photo before it', async () => {
+    spyOn(TestBed.inject(ThumbnailService), 'getThumbnailSrc').and.resolveTo(
+      'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=',
+    );
     fixture.componentRef.setInput(
       'preparation',
       method({ type: PREPARATION_TYPES.SANREMO_YOU }),

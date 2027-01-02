@@ -1,4 +1,5 @@
 import type { CardSignKind } from '../../components/ui/card-marks/card-marks.component';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { ROASTS_ENUM } from '../../enums/beans/roasts';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
@@ -176,12 +177,12 @@ function roasterPart(bean: SublineFields): Part | undefined {
   return bean.roaster ? { text: bean.roaster } : undefined;
 }
 
-/** The roast category in words; none while it is unknown. */
+/** The roast category in words; none while it is unknown or none of today's. */
 export function categoryPart(
   bean: Partial<Pick<SublineFields, 'bean_roasting_type'>>,
-): Part | undefined {
+): { readonly key: string } | undefined {
   const type = bean.bean_roasting_type as string | undefined;
-  return type && type !== 'UNKNOWN'
+  return type && type !== 'UNKNOWN' && type in BEAN_ROASTING_TYPE_ENUM
     ? { key: `BEAN_ROASTING_TYPE_${type}` }
     : undefined;
 }

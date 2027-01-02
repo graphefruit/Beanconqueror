@@ -165,12 +165,17 @@ for (const { width, height, large, name } of [
   { width: 1180, height: 820, large: false, name: COFFEE },
   { width: 951, height: 669, large: false, name: COFFEE },
   { width: 390, height: 844, large: true, name: BEANS.alpha },
+  { width: 320, height: 568, large: true, name: BEANS.alpha },
+  { width: 320, height: 700, large: true, name: BEANS.ethiopia },
   // Further down the list.
   { width: 320, height: 640, large: true, name: BEANS.small },
 ]) {
   test(`the new row of ${name} is in view at ${width}${large ? ' with large text' : ''}`, async ({
     page,
+    isMobile,
+    browserName,
   }) => {
+    test.skip(browserName === 'webkit' && isMobile && width > 900, 'a tablet');
     await page.setViewportSize({ width, height });
     await (name === COFFEE ? startWithPacks(page) : startWithBeans(page));
     if (large) {

@@ -81,7 +81,7 @@
               class="pane-bar"
               inPane
               [title]="'BREW_DATA_VESSEL' | translate"
-              [name]="vessel.name"
+              [name]="words.title(vessel)"
               [menuOpen]="menuFor() === vessel.config.uuid"
               editLabel="VESSEL.FORM_EDIT"
               (edit)="edit(vessel)"

@@ -738,6 +738,87 @@ describe('BeanFormComponent', () => {
       ).toBe(0);
     });
 
+    it('marks as many fields as it says an import recognised', async () => {
+      const template = ingestBean(
+        JSON.stringify({ ...fullBean(), finished: false }),
+      );
+      // Everything the import fills in, also where a field is switched off.
+      for (const on of [true, false]) {
+        harness.form.settings.update((settings) => ({
+          ...settings,
+          bean_manage_parameters: Object.fromEntries(
+            Object.keys(settings.bean_manage_parameters).map((key) => [
+              key,
+              on,
+            ]),
+          ) as unknown as typeof settings.bean_manage_parameters,
+        }));
+        const { element, render } = await harness.open({
+          template: {
+            ...template,
+            beanMix: 'SINGLE_ORIGIN',
+            bean_information: [ORIGIN],
+          },
+          recognised: true,
+        });
+        await BeanPageHarness.unfold(element, render);
+
+        const said = /\d+/.exec(
+          element.querySelector('app-note-card')?.textContent ?? '',
+        );
+        expect(Number(said?.[0])).toBe(18);
+        expect(element.querySelectorAll('app-recognised-mark').length).toBe(18);
+        for (const row of ['#bean-form-bean_roasting_type', '[id$="-mix"]']) {
+          const group = element.querySelector(`${row} [role="radiogroup"]`);
+          expect(
+            document.getElementById(
+              group?.getAttribute('aria-describedby') ?? '',
+            )?.textContent,
+          )
+            .withContext(row)
+            .toContain('recognised');
+        }
+        element.remove();
+      }
+    });
+
+    it('chooses a degree of roast that an old version stored as text', async () => {
+      const chosen = async (roast_range: unknown) => {
+        const bean = { ...ingestBean(JSON.stringify(fullBean())), roast_range };
+        const { element } = await harness.open({ bean });
+        const swatches = element.querySelector('#bean-form-roast_range');
+        element.remove();
+        return [
+          swatches
+            ?.querySelector('[aria-checked="true"]')
+            ?.getAttribute('data-stage'),
+          !!swatches?.querySelector('.kept'),
+          swatches?.querySelector('.head .value')?.textContent,
+        ];
+      };
+
+      expect(await chosen('3')).toEqual(['3', false, '3 of 5']);
+      expect(await chosen('3,5')).toEqual([undefined, true, '3.5 of 5']);
+    });
+
+    it('shows a stored rating between two steps as it is', async () => {
+      const bean = ingestBean(JSON.stringify({ ...fullBean(), rating: 4.5 }));
+      const { page, element, render } = await harness.open({ bean });
+      const field = () =>
+        element.querySelector<HTMLInputElement>('#bean-form-rating input');
+      expect(field()?.value).toMatch(/^4[.,]5$/);
+
+      const before = field()?.parentElement?.getBoundingClientRect().width;
+      [...element.querySelectorAll('#bean-form-rating button')]
+        .at(-1)
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await render();
+      expect(page.draft().rating).toBe(5);
+      expect(field()?.parentElement?.getBoundingClientRect().width).toBe(
+        before,
+      );
+    });
+
     it('asks before closing with a change, and closes at once without one', async () => {
       const { page } = await harness.open({});
       const closed = jasmine.createSpy('closed');
@@ -901,6 +982,7 @@ describe('BeanFormComponent', () => {
   });
 
   it('stores the origin kept once a blend became a single origin', async () => {
+    harness.form.asked.atOnce = 'remove';
     const { page, element, render } = await harness.open({
       bean: ingestBean(JSON.stringify(fullBean())),
     });
@@ -1038,6 +1120,28 @@ describe('BeanFormComponent', () => {
 
       expect(harness.form.duplicate).not.toHaveBeenCalled();
       expect(harness.db.entry<IBean>('BEANS').attachments).toEqual(['a.jpg']);
+    });
+
+    it('copies the photo of a green bean bought again, which keeps its own', async () => {
+      const greenTemplate = {
+        name: 'Raw Peru',
+        attachments: ['raw.jpg'],
+      } as IGreenBean;
+      const { page, element } = await harness.open({
+        kind: 'green',
+        greenTemplate,
+      });
+      const head = element.querySelector('app-detail-head app-thumb');
+      expect(head?.querySelector('img, async-image')).not.toBeNull();
+      await page.save();
+
+      const stored = harness.db
+        .entries<IGreenBean>('GREEN_BEANS')
+        .filter(({ name }) => name === 'Raw Peru');
+      expect(stored.map(({ attachments }) => attachments)).toEqual([
+        ['copy-raw.jpg'],
+      ]);
+      expect(greenTemplate.attachments).toEqual(['raw.jpg']);
     });
 
     it('leaves out a photo that cannot be copied', async () => {

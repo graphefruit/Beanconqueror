@@ -206,7 +206,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/vessel-list.spec.ts': ['@profile', '@brew', '@data'],
   'e2e/water-actions.spec.ts': ['@water', '@date'],
   'e2e/water-add.spec.ts': ['@water'],
-  'e2e/water-detail.spec.ts': ['@water', '@brew'],
+  'e2e/water-detail.spec.ts': ['@water', '@brew', '@date'],
   'e2e/water-edit.spec.ts': ['@water'],
   'e2e/water-list.spec.ts': ['@water', '@profile', '@date'],
   'e2e/water-select.spec.ts': ['@water', '@brew'],

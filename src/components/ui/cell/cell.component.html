@@ -44,6 +44,7 @@
         [class.bq-figure]="!words()"
         [class.taken]="flashes()"
         [attr.data-text]="typedText()"
+        [attr.data-room]="heldRoom()"
         (animationend)="flashes.set(false)"
       >
         @if (suggest(); as suggest) {
@@ -71,6 +72,7 @@
           class="scale"
           [attr.aria-label]="scaleLabel() | translate"
           [attr.aria-disabled]="scaleDisabled() || null"
+          [attr.aria-describedby]="(scaleDisabled() && describedFrom()) || null"
           (click)="pressScale()"
         >
           @if (scaleShows(); as reading) {
@@ -138,6 +140,7 @@
       [attr.aria-required]="required() || null"
       (input)="typed($event)"
       (keydown.enter)="enter($event)"
+      (focus)="enterField()"
       (blur)="leave()"
     ></textarea>
   } @else {

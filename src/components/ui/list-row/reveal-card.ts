@@ -70,12 +70,14 @@ function messageTop(): number {
 
 /**
  * Brings what `find` finds into view and keeps it there, clear of the "+" and of a message
- * that comes meanwhile, while the list still draws and measures its rows. Resolves once it
- * stands still; a touch of the user ends it.
+ * that comes meanwhile, while the list still draws and measures its rows. What is not drawn
+ * yet `goTo` asks the list for, again and again, as the rows above may turn out higher or
+ * lower than it took them for. Resolves once it stands still; a touch of the user ends it.
  */
 export async function bringIntoView(
   content: IonContent | undefined,
   find: () => Element | null | undefined,
+  goTo: () => void,
 ): Promise<void> {
   const scroller = await content?.getScrollElement();
   if (!scroller) {
@@ -92,6 +94,7 @@ export async function bringIntoView(
   const move = () => {
     const row = find();
     if (!row) {
+      goTo();
       return true;
     }
     const view = scroller.getBoundingClientRect();

@@ -35,7 +35,7 @@ describe('bean page rules', () => {
     });
 
     it('leaves out what an older bean lacks or does not know', () => {
-      for (const bean_roasting_type of ['UNKNOWN', 'Unknown', null]) {
+      for (const bean_roasting_type of ['UNKNOWN', 'Unknown', 'CITY', null]) {
         const bean = { roaster: null, bean_roasting_type } as unknown as IBean;
         expect(beanFormLine(bean, t)).toEqual([]);
       }

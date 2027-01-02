@@ -1,7 +1,8 @@
 @if (withMix()) {
-  <app-field-row [id]="uid + '-mix'" label="BEAN_DATA_MIX" [note]="mixUnknown() ? 'BEAN_PAGE_MIX_UNKNOWN' : ''">
+  <app-field-row #mixRow [id]="uid + '-mix'" label="BEAN_DATA_MIX" [recognised]="recognised().has('beanMix')" [note]="mixUnknown() ? 'BEAN_PAGE_MIX_UNKNOWN' : ''">
     <app-segment
       label="BEAN_DATA_MIX"
+      [describedBy]="mixRow.recognisedId()"
       [options]="mixOptions"
       [(value)]="shownMix"
       (valueChange)="chooseMix($event)"
@@ -136,6 +137,7 @@
         [unit]="cell.unit"
         [value]="cell.value"
         [wide]="cell.key === 'certification'"
+        [recognised]="cell.recognised"
         [suggest]="suggest[cell.key]"
         (suggestionCount)="announceCount($event)"
         (valueChange)="setValue(origin.index, cell.key, $event)"

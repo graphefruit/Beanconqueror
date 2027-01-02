@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { expectScreenContract } from './support/a11y-contract';
+import { expectNoAxeViolations } from './support/axe';
 import { answerDeleteQuestion, dialogsClosed } from './support/beans';
 import { associatedBrewCards } from './support/brew-list';
 import {
@@ -22,6 +23,7 @@ import {
   storedBrewVessels,
   storedVessel,
   storedVessels,
+  vesselDetailPage,
   VESSELS,
 } from './support/vessels';
 
@@ -61,7 +63,7 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
   ).toBeVisible();
 
   await page.getByRole('button', { name: 'Add vessel', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'New vessel' });
+  const form = page.getByRole('dialog', { name: 'Add vessel' });
   await expect(form).toBeVisible();
   // A name already in the list is named, with the way to it.
   await vesselField(page, 'Name').fill(VESSELS.carafe.toLowerCase());
@@ -70,12 +72,14 @@ test('lists the vessels by name with empty weight and brews, and adds one', asyn
     new RegExp(`Already in the list: ${VESSELS.carafe}\\s·\\s238\\sg`),
   );
   await expect(
-    page.getByRole('button', { name: `Choose ${VESSELS.carafe}` }),
+    page.getByRole('button', {
+      name: `Choose this one, vessel ${VESSELS.carafe}`,
+    }),
   ).toBeVisible();
   await vesselField(page, 'Name').fill('Glass');
   await expect(page.getByText(/^Already in the list:/)).toHaveCount(0);
   // A weight with a thousands separator is refused at its field.
-  const weight = vesselField(page, 'Empty weight (g)');
+  const weight = vesselField(page, 'Empty weight grams');
   await weight.fill('1.020');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(weight).toHaveAttribute('aria-invalid', 'true');
@@ -147,7 +151,7 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
     page.getByText('Applies to all 3 brews with this vessel.'),
   ).toBeVisible();
   await vesselField(page, 'Name').fill('Hario jug');
-  await vesselField(page, 'Empty weight (g)').fill('240');
+  await vesselField(page, 'Empty weight grams').fill('240');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await dialogsClosed(page);
 
@@ -166,6 +170,59 @@ test('an edited vessel is the vessel of its brews at once; their quantities stay
   await expect(
     associatedBrewCards(page).getByText('Hario jug', { exact: true }),
   ).toHaveCount(3);
+});
+
+test('the detail shows weight, brews and methods, and leads to the brews; the form is held to one head', async ({
+  page,
+}) => {
+  await startWithVessels(page);
+  await cardBarAction(page, VESSELS.carafe, 'All details');
+  const detail = vesselDetailPage(page);
+
+  await expect(
+    detail.getByRole('heading', { level: 2, name: VESSELS.carafe }),
+  ).toBeVisible();
+  await expect(detail.getByText('238\u00a0g', { exact: true })).toBeVisible();
+  await expect(
+    detail.getByRole('list', { name: 'Preparations' }).getByRole('listitem'),
+  ).toHaveText([/^.+,\s*3 brews$/]);
+  await expectNoAxeViolations(page);
+
+  await detail.getByRole('button', { name: /^Brews ?, 3$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Brews' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await dialogsClosed(page);
+
+  await detail.getByRole('button', { name: 'Edit vessel' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit vessel' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await vesselField(page, 'Name').fill('');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(vesselField(page, 'Name')).toBeFocused();
+  await expect(vesselField(page, 'Name')).toHaveAccessibleDescription(
+    'Please enter a name.',
+  );
+});
+
+test('a vessel moves up and down in the order of its own', async ({ page }) => {
+  await startWithVessels(page);
+  await page.getByRole('button', { name: /^Sort and filter, / }).click();
+  await page.getByRole('radio', { name: /^Custom sort/ }).click();
+  await page.getByRole('button', { name: 'Set sort order' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Set sort order' }),
+  ).toBeVisible();
+  const move = (name: string, way: 'up' | 'down') =>
+    page.getByRole('button', { name: `Move ${name} ${way}` });
+  await expect(move(VESSELS.carafe, 'up')).toBeDisabled();
+  await expect(move(VESSELS.mug, 'down')).toBeDisabled();
+  await expectNoAxeViolations(page);
+
+  await move(VESSELS.carafe, 'down').click();
+
+  await expect
+    .poll(async () => (await storedVessel(page, VESSELS.carafe))?.sort_index)
+    .toBe(1);
 });
 
 test('deleting a vessel with brews asks first: cancel, archive instead, or reset it in its brews', async ({
