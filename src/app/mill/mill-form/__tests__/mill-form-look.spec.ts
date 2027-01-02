@@ -1,4 +1,5 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
@@ -127,6 +128,38 @@ describe('The form of a grinder, as it is drawn', () => {
       }
     });
   }
+
+  it('puts the focus on the scale beside the list once that is shown', async () => {
+    const fixture = TestBed.createComponent(MillFormComponent);
+    fixture.componentRef.setInput('mill', MILL);
+    fixture.componentRef.setInput('focus', 'scale');
+    const form = fixture.nativeElement as HTMLElement;
+    // As Ionic does with what it has not drawn yet.
+    form.style.visibility = 'hidden';
+    fixture.detectChanges();
+    const frames = async (count: number) => {
+      for (let frame = 0; frame < count; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    };
+    await frames(3);
+    form.style.visibility = '';
+    await frames(10);
+    expect(document.activeElement?.closest('app-mill-scale')).not.toBeNull();
+  });
+
+  it('breaks the name of the bean feed rather than set it under its switch', async () => {
+    await page.resize(320, 200);
+    refreshTextScale(document);
+    await page.drawn();
+    const toggle = page.find<HTMLIonToggleElement>('#mill-form-feed');
+    const words = document.createRange();
+    words.selectNodeContents(toggle);
+    const track = toggle.shadowRoot.querySelector('.native-wrapper');
+    expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(
+      track.getBoundingClientRect().left,
+    );
+  });
 
   it('sets the ends of the scale side by side on a phone, and below each other where it is narrow', async () => {
     await page.resize(390);

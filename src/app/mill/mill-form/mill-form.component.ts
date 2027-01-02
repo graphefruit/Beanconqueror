@@ -367,6 +367,12 @@ export class MillFormComponent implements OnInit {
         title.focus();
       }
     } else if (focus === 'scale') {
+      const section = this.host.nativeElement.querySelector<HTMLElement>(
+        'app-mill-scale section',
+      );
+      if (section) {
+        await whenShown(section);
+      }
       this.scaleSection()?.focus();
     } else if (focus) {
       const id = this.openedBurr()
