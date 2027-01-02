@@ -335,6 +335,22 @@ describe('The form of a bean, as it is drawn', () => {
     expect(below.to).toBeLessThan(
       page.place('#bean-form-roastingDate .remove').from + 12,
     );
+
+    await page.speak('de');
+    for (const size of [130, 150, 160, 170, 180, 190, 200]) {
+      await enlarge(320, size);
+      const { from, to } = page.place('#bean-form-roastingDate .above');
+      // Seen whole, or not at all where there is room for it behind the date.
+      if (
+        page.place('#bean-form-roastingDate .behind').to -
+          page.place('#bean-form-roastingDate .behind').from <
+        1
+      ) {
+        expect(to - from)
+          .withContext(`${size} %`)
+          .toBeGreaterThanOrEqual(0.12 * size - 0.5);
+      }
+    }
   });
 
   it('keeps the height of the roaster where the date beside it has a note', async () => {

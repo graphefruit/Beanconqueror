@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,9 +31,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderDismissButtonComponent } from '../../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../../components/header/header.component';
+import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import { TabPanelDirective } from '../../../../directive/tab-panel.directive';
 import { byName } from '../../../../stores/core/archive-rules';
-import { waterLists } from '../../../../stores/waters/water-rules';
+import { listPicture } from '../../../../stores/core/list-picture';
+import {
+  waterLists,
+  waterPicture,
+} from '../../../../stores/waters/water-rules';
 import { WaterStore } from '../../../../stores/waters/water.store';
 import {
   selectionState,
@@ -45,7 +51,9 @@ import {
   styleUrls: ['./water-modal-select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TabPanelDirective,
+    ThumbComponent,
     FormsModule,
     TranslatePipe,
     IonHeader,
@@ -90,6 +98,19 @@ export class WaterModalSelectComponent {
   public readonly archivedWaters = computed(() => this.choices().archive);
   public readonly showArchive = computed(
     () => this.showFinished() === true && this.archivedWaters().length > 0,
+  );
+
+  /** What stands before each name: its photo, the pack of its profile or a drop. */
+  protected readonly pictures = computed(
+    () =>
+      new Map(
+        this.waterStore
+          .entries()
+          .map((water) => [
+            water.config.uuid,
+            listPicture(waterPicture(water.type), water),
+          ]),
+      ),
   );
 
   public choose(): void {

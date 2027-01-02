@@ -45,10 +45,12 @@
     @include field-box.label-breaks;
   }
 
-  // Beside "recognised" it is as large as the room left, rather than taking a line.
+  // Beside "recognised" it is as large as the room left, rather than taking a line, but never
+  // too small to be seen.
   .above {
     flex: 1 0 0;
     width: 0;
+    min-width: clamp(0px, (var(--room) - 100%) * 999, 0.75rem);
     max-width: clamp(0px, (var(--room) - 100%) * 999, 1rem);
     height: 1rem;
     margin-inline-end: auto;
@@ -111,7 +113,7 @@ button {
   @include field-box.focus;
 }
 
-:is(.remove, .quick button:not(.pick)) {
+:is(.remove, .quick :is(button, .key):not(.pick)) {
   position: relative;
   z-index: 1;
   min-width: var(--bq-touch-target);
@@ -146,6 +148,15 @@ button {
   @include field-box.no-value;
 }
 
+// Unseen behind a date: as much room as the keys take.
+.room {
+  visibility: hidden;
+}
+
+.box:has(> .room) > .parts {
+  grid-area: 1 / 1;
+}
+
 // Beside name and dash, in the middle of the box.
 .quick {
   grid-area: 1 / 2 / span 2;
@@ -153,7 +164,7 @@ button {
   align-items: center;
   margin-block: calc(var(--bq-space-1) * -1);
 
-  button:not(.pick) {
+  :is(button, .key):not(.pick) {
     padding: 0 calc(var(--bq-space-1) * 2.25);
     color: var(--bq-text-accent);
     font-size: var(--bq-type-group);

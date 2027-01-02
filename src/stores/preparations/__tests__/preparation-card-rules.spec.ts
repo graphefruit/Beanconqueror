@@ -116,6 +116,8 @@ describe('preparationCardFacts', () => {
     });
     expect(preparationCardFacts(mine, undefined, 'checking').picture).toEqual({
       icon: 'beanconqueror-preparation-portafilter',
+      image:
+        'assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
       photo: 'mine.jpg',
     });
   });

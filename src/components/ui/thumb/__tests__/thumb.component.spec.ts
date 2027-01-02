@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ThumbnailService } from '../../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { ThumbComponent } from '../thumb.component';
 
@@ -99,5 +100,24 @@ describe('ThumbComponent', () => {
     );
     await settle();
     expect(getComputedStyle(drawing).visibility).toBe('visible');
+  });
+
+  it('shows a picture of the app in place of a photo whose file is gone, and loads none beside a photo', async () => {
+    const pack = 'assets/img/water-presets/empirical-water-spring.png';
+    fixture.componentInstance.image.set(pack);
+    fixture.componentInstance.photo.set('mine.jpg');
+    const thumbnails = spyOn(
+      TestBed.inject(ThumbnailService),
+      'getThumbnailSrc',
+    ).and.resolveTo('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
+    await settle();
+    expect(thumb().querySelectorAll('img').length).toBe(1);
+    expect(thumb().querySelector('async-image img')).not.toBeNull();
+
+    thumbnails.and.resolveTo(undefined);
+    fixture.componentInstance.photo.set('gone.jpg');
+    await settle();
+    expect(thumb().querySelector('async-image img')).toBeNull();
+    expect(thumb().querySelector('img.cover')?.getAttribute('src')).toBe(pack);
   });
 });

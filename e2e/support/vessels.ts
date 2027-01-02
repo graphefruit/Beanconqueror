@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { BEANS, createBeanDataSet, type BeanDataSet } from './bean-data';
 import { BEAN_TEST_NOW } from './beans';
@@ -96,4 +96,10 @@ export async function storedVessel(
 export async function storedBrewVessels(page: Page): Promise<string[]> {
   const brews = (await readStoredValue<SyntheticBrew[]>(page, 'BREWS')) ?? [];
   return brews.map((brew) => brew.vessel).filter((uuid) => uuid !== '');
+}
+
+/** The page of a vessel, not the list left open below it in the stack. */
+export function vesselDetailPage(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('app-vessel-detail-page');
 }

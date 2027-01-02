@@ -36,15 +36,15 @@ test('saving an edited water stores only the changed values', async ({
   ).toBeVisible();
   await expect(waterField(page, 'Name')).toHaveValue(WATERS.tap);
   await expect(
-    waterField(page, 'General hardness, degrees of German hardness'),
+    waterField(page, 'General hardness degrees of German hardness'),
   ).toHaveValue('8.5');
-  await expect(waterField(page, 'Calcium, milligrams per litre')).toHaveValue(
+  await expect(waterField(page, 'Calcium milligrams per litre')).toHaveValue(
     '40',
   );
   await expect(waterField(page, 'Notes')).toHaveValue(TAP_NOTE);
   // KH 5 °dH is above the SCA recommendation, said with the field.
   await expect(
-    waterField(page, 'Total alkalinity, degrees of German hardness'),
+    waterField(page, 'Total alkalinity degrees of German hardness'),
   ).toHaveAccessibleDescription(
     'KH above the SCA recommendation (2.2 to 4.2 degrees of German hardness)',
   );
@@ -54,7 +54,7 @@ test('saving an edited water stores only the changed values', async ({
   );
 
   await waterField(page, 'Name').fill('Tap water 2');
-  await waterField(page, 'Magnesium, milligrams per litre').fill('14,5');
+  await waterField(page, 'Magnesium milligrams per litre').fill('14,5');
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(toast(page, 'Water has been edited')).toBeVisible();
@@ -130,7 +130,7 @@ test('duplicating a water opens a copy without its photos, saved as a water of i
 
   await waterAction(page, WATERS.tap, 'Duplicate');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'New water' }),
+    page.getByRole('heading', { level: 1, name: 'Add water' }),
   ).toBeVisible();
   await expect(waterField(page, 'Name')).toHaveValue(`Copy of ${WATERS.tap}`);
   await expect(page.getByRole('button', { name: /^Photo 1 of/ })).toHaveCount(
@@ -194,11 +194,11 @@ test('the hardness is taken from calcium and magnesium, only into its own field'
   // Calcium 40 and magnesium 12 mg/l are 8.4 °dH.
   await page
     .getByRole('button', {
-      name: 'Calculate from calcium and magnesium, gives 8.4 degrees of German hardness',
+      name: 'Use general hardness from calcium and magnesium: 8.4 degrees of German hardness',
     })
     .click();
   await expect(
-    waterField(page, 'General hardness, degrees of German hardness'),
+    waterField(page, 'General hardness degrees of German hardness'),
   ).toHaveValue('8.4');
   await expect(
     toast(page, 'General hardness 8.4 °dH taken over'),
@@ -226,11 +226,11 @@ test('a hardness without a unit is calculated in mg/l and stored with it', async
   // Calcium 40 and magnesium 12 mg/l are 149 mg/l as calcium carbonate.
   await page
     .getByRole('button', {
-      name: 'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      name: 'Use general hardness from calcium and magnesium: 149 milligrams per litre',
     })
     .click();
   await expect(
-    waterField(page, 'General hardness, milligrams per litre'),
+    waterField(page, 'General hardness milligrams per litre'),
   ).toHaveValue('149');
   await expect(
     toast(page, 'General hardness 149 mg/L taken over'),

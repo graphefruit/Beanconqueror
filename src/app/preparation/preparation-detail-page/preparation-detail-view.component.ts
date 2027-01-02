@@ -24,7 +24,6 @@ import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
 import { DetailPhotoComponent } from '../../../components/ui/detail/detail-photo.component';
-import { RestBarComponent } from '../../../components/ui/rest-bar/rest-bar.component';
 import {
   ValuePair,
   ValueRowComponent,
@@ -34,7 +33,6 @@ import { UIImage } from '../../../services/uiImage';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { countKey } from '../../../stores/core/count-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { countFigure } from '../../../stores/core/value-text';
 import {
   connectsMachine,
   detailMachine,
@@ -57,6 +55,7 @@ import {
 } from '../../../stores/preparations/preparation-type-rules';
 import { toLegacyPreparation } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { BrewSharesComponent } from '../../equipment/brew-shares.component';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import { preparationDetailTexts } from './preparation-detail-texts';
 import { PreparationSuccessComponent } from './preparation-success.component';
@@ -84,6 +83,7 @@ function partsOf(line: string): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    BrewSharesComponent,
     CardRatingComponent,
     DetailGroupComponent,
     DetailHeadComponent,
@@ -93,7 +93,6 @@ function partsOf(line: string): string[] {
     IonLabel,
     IonList,
     PreparationSuccessComponent,
-    RestBarComponent,
     ValueRowComponent,
   ],
   host: { '[class.large]': 'large()' },
@@ -262,24 +261,10 @@ function partsOf(line: string): string[] {
           >
             {{ 'PREPARATION_DETAIL_TOOLS_MANAGE' | translate }}
           </button>
-          <ul
-            class="tools"
-            [attr.aria-label]="'PREPARATION_DETAIL_TOOLS' | translate"
-          >
-            @for (tool of tools(); track tool.uuid) {
-              <li class="tool">
-                <span class="tool-line">
-                  <span class="tool-name">{{ tool.name }}</span><span
-                    class="visually-hidden"
-                    >,
-                  </span>
-                  <!-- prettier-ignore -->
-                  <span class="bq-figure">{{ tool.brews.number }} <small>{{ tool.brews.unit }}</small></span>
-                </span>
-                <app-rest-bar whole [value]="tool.share" />
-              </li>
-            }
-          </ul>
+          <app-brew-shares
+            [label]="'PREPARATION_DETAIL_TOOLS' | translate"
+            [shares]="tools()"
+          />
         </app-detail-group>
       }
 
@@ -476,16 +461,10 @@ export class PreparationDetailViewComponent {
     connectsMachine(this.preparation()),
   );
 
-  /** Its accessories, each with its share of the most used one. */
+  /** Its accessories, each with its brews. */
   protected readonly tools = computed(() => {
     const preparation = this.preparation();
-    const tools = detailTools(preparation, toolUses(preparation, this.brews()));
-    const most = Math.max(...tools.map((tool) => tool.brews));
-    return tools.map((tool) => ({
-      ...tool,
-      share: most > 0 ? tool.brews / most : 0,
-      brews: this.brewsFigure(tool.brews),
-    }));
+    return detailTools(preparation, toolUses(preparation, this.brews()));
   });
 
   protected readonly note = computed(() => showsNote(this.preparation()));
@@ -532,12 +511,5 @@ export class PreparationDetailViewComponent {
   /** The plural form of `key` for `value`. */
   private counted(key: string, value: number): string {
     return countKey(key, value, this.texts.language()).key;
-  }
-
-  /** "312 brews": the number, and the word behind it. */
-  private brewsFigure(brews: number) {
-    const number = this.texts.number(brews, 0);
-    const text = this.count('PREPARATION_DETAIL_BREWS', brews);
-    return countFigure(text, number)?.figure ?? { number: text, unit: '' };
   }
 }

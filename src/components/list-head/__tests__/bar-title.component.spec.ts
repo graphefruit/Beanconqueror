@@ -30,7 +30,11 @@ import { ListSearchComponent } from '../list-search.component';
     @for (page of ['earlier', 'page']; track page) {
       <section [class]="page">
         <ion-header>
-          <app-bar-title title="Brühungen" titleId="brew-title" />
+          <app-bar-title
+            title="Brühungen"
+            titleId="brew-title"
+            [centred]="centred()"
+          />
         </ion-header>
         <ion-content>
           <app-list-head
@@ -63,6 +67,7 @@ import { ListSearchComponent } from '../list-search.component';
 })
 class HostComponent {
   public readonly searchable = signal(true);
+  public readonly centred = signal(false);
   public readonly query = signal('');
   public readonly filterLabel = signal('Sort and filter');
   public readonly items = ['a', 'b'];
@@ -418,6 +423,30 @@ describe('BarTitleComponent', () => {
     expect(find('h1').classList).not.toContain('small');
     expect(find('h1').offsetHeight).toBeGreaterThan(0);
     expect(find('h1').classList).toContain('wraps');
+  });
+
+  it('is as small at the top as rolled and in the middle beside "×" where it is no list', async () => {
+    host.centred.set(true);
+    host.filterLabel.set('');
+    await settle();
+    const bar = find('app-bar-title');
+    bar.style.width = '320px';
+    bar.style.setProperty('--bq-touch-target', '44px');
+    bar.style.setProperty('--bq-type-head-title', '17px');
+    const words = document.createRange();
+    const middle = () => {
+      words.selectNodeContents(inBar('h1 span'));
+      const { left, width } = words.getBoundingClientRect();
+      return left + width / 2 - bar.getBoundingClientRect().left;
+    };
+
+    // The button before it takes 44, so the middle of the screen is 22 nearer.
+    expect(middle()).toBeCloseTo((320 - 44) / 2, 0);
+    expect(getComputedStyle(inBar('h1')).fontSize).toBe('17px');
+    expect(inBar('h1').classList).not.toContain('small');
+    await roll(true);
+    expect(inBar('h1').classList).not.toContain('small');
+    expect(nameOf(inBar('ion-button'))).toBe('Brühungen durchsuchen');
   });
 
   it('stops watching when it goes', () => {

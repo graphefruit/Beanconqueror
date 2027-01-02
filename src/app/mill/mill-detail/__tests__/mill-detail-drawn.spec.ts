@@ -121,6 +121,18 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
     return range.getBoundingClientRect().right - card.right;
   }
 
+  it('draws its rows from edge to edge of their card, with no frame of their own', async () => {
+    await resize(390, 100);
+    const list = part.find('[data-group="scale"] ion-list');
+    const style = getComputedStyle(list);
+    expect([
+      style.marginInline,
+      style.borderTopWidth,
+      style.borderTopLeftRadius,
+      style.boxShadow,
+    ]).toEqual(['0px', '0px', '0px', 'none']);
+  });
+
   for (const [width, textSize] of [
     [320, 100],
     [390, 100],

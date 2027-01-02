@@ -139,6 +139,13 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       expect(shown(beans, { rating: { lower: 2, upper: 5 } })).toEqual([
         'In scale',
       ]);
+      // Also where it is the top that is chosen below such a bean.
+      for (const rating of [
+        { lower: 0, upper: 7 },
+        { lower: -1, upper: 5 },
+      ]) {
+        expect(shown(beans, { rating })).toEqual(['Unrated', 'In scale']);
+      }
     });
 
     it('always keeps only the beans inside the roast degree range, its ends included', () => {
@@ -150,6 +157,34 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
         'Degree 1',
         'Degree 2',
         'Degree 3',
+      ]);
+    });
+
+    it('reads a degree and a rating that were stored as text or as nothing', () => {
+      const beans = [
+        bean('Comma', { roast_range: '2,5', rating: '4,5' } as never),
+        bean('Nothing', { roast_range: null, rating: null }),
+      ];
+
+      expect(shown(beans)).toEqual(['Comma', 'Nothing']);
+      expect(shown(beans, { roast_range: { lower: 2, upper: 3 } })).toEqual([
+        'Comma',
+      ]);
+      expect(shown(beans, { rating: { lower: 4, upper: 5 } })).toEqual([
+        'Comma',
+      ]);
+    });
+
+    it('counts a bean without a roasting type as one of an unknown type', () => {
+      const beans = ['UNKNOWN', '', null, 'OMNI'].map((type) =>
+        bean(`Type ${type}`, { bean_roasting_type: type as never }),
+      );
+
+      expect(
+        shown(beans, { bean_roasting_type: ['UNKNOWN' as never] }),
+      ).toEqual(['Type UNKNOWN', 'Type ', 'Type null']);
+      expect(shown(beans, { bean_roasting_type: ['OMNI' as never] })).toEqual([
+        'Type OMNI',
       ]);
     });
 

@@ -90,7 +90,12 @@ import { ThumbComponent } from '../thumb/thumb.component';
         [attr.aria-label]="label()"
         (click)="opened.emit()"
       >
-        <app-thumb size="head" [icon]="icon()" [photo]="path" />
+        <app-thumb
+          size="head"
+          [icon]="icon()"
+          [image]="image()"
+          [photo]="path"
+        />
         @if (photos().length > 1) {
           <!-- No text of the button, whose name says it in words. -->
           <span

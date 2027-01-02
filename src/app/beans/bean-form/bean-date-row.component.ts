@@ -112,6 +112,17 @@ let nextId = 0;
           </span>
         }
       </div>
+      @if (steady() && shown()) {
+        <div class="parts unset room" aria-hidden="true">
+          <span class="label">{{ label() | translate }}</span>
+          <span class="none">–</span>
+          <span class="quick">
+            <span class="key">{{ 'TODAY' | translate }}</span>
+            <span class="key">{{ 'YESTERDAY' | translate }}</span>
+            <span class="pick"><ion-icon name="calendar-outline" /></span>
+          </span>
+        </div>
+      }
     </div>
     @if (error() || hint(); as note) {
       <p class="note" [id]="noteId">
@@ -142,6 +153,8 @@ export class BeanDateRowComponent {
   public readonly hint = input('');
   /** Takes a row of the grid on its own. */
   public readonly wide = input(false);
+  /** Keeps the room of its keys once a date is chosen, so nothing moves under the finger. */
+  public readonly steady = input(false);
   public readonly valueChange = output<string>();
 
   protected readonly labelId = `bean-date-${nextId++}`;

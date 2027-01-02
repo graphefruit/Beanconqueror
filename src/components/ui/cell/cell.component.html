@@ -72,6 +72,7 @@
           class="scale"
           [attr.aria-label]="scaleLabel() | translate"
           [attr.aria-disabled]="scaleDisabled() || null"
+          [attr.aria-describedby]="(scaleDisabled() && describedFrom()) || null"
           (click)="pressScale()"
         >
           @if (scaleShows(); as reading) {

@@ -255,7 +255,8 @@ ion-footer {
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding-block-start: var(--bq-space-2);
+  // Below it room for the ring of a pressed knob, which the row would cut off.
+  padding-block: var(--bq-space-2) var(--bq-space-1);
 }
 
 .range-head {
@@ -264,4 +265,8 @@ ion-footer {
   justify-content: space-between;
   gap: var(--bq-space-3);
   margin: 0;
+}
+
+.range-value {
+  font-size: var(--bq-type-lead);
 }

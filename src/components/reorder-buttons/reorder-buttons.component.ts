@@ -12,12 +12,7 @@ import {
 
 import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  arrowDownOutline,
-  arrowUpOutline,
-  chevronDownOutline,
-  chevronUpOutline,
-} from 'ionicons/icons';
+import { arrowDownOutline, arrowUpOutline } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -52,11 +47,7 @@ export interface ReorderMove {
         <ion-icon aria-hidden="true" slot="start" name="arrow-up-outline" />
         {{ 'REORDER_UP' | translate }}
       } @else {
-        <ion-icon
-          aria-hidden="true"
-          slot="icon-only"
-          name="chevron-up-outline"
-        />
+        <ion-icon aria-hidden="true" slot="icon-only" name="arrow-up-outline" />
       }
     </ion-button>
     <ion-button
@@ -74,7 +65,7 @@ export interface ReorderMove {
         <ion-icon
           aria-hidden="true"
           slot="icon-only"
-          name="chevron-down-outline"
+          name="arrow-down-outline"
         />
       }
     </ion-button>
@@ -132,8 +123,6 @@ export class ReorderButtonsComponent {
 
   constructor() {
     addIcons({
-      chevronUpOutline,
-      chevronDownOutline,
       arrowUpOutline,
       arrowDownOutline,
     });

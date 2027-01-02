@@ -100,6 +100,8 @@ describe('bean sheet rules', () => {
       expect(filterRatingMax(beans, 'open', 5)).toBe(7);
       expect(filterRatingMax(beans, 'open', 10)).toBe(10);
       expect(filterRatingMax([], 'open', 5)).toBe(5);
+      const text = [{ finished: false, rating: '7,5' as unknown as number }];
+      expect(filterRatingMax(text, 'open', 5)).toBe(7.5);
     });
 
     it('looks at the archived beans for every other segment, also the frozen one', () => {

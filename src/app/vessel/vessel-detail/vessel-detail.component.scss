@@ -1,0 +1,14 @@
+@use '../../../components/ui/detail/detail-page';
+
+@include detail-page.page;
+
+:host {
+  display: block;
+}
+
+// The date has the most to say, the number of brews the least.
+app-value-row.values {
+  grid-template-columns:
+    minmax(min-content, 1fr) minmax(min-content, 0.86fr)
+    minmax(min-content, 1.25fr);
+}

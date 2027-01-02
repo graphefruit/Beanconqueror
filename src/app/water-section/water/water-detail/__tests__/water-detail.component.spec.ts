@@ -40,7 +40,6 @@ describe('WaterDetailComponent', () => {
   async function show(water: DeepReadonly<IWater>, titleId = '') {
     fixture = TestBed.createComponent(WaterDetailComponent);
     fixture.componentRef.setInput('water', water);
-    fixture.componentRef.setInput('heading', water.name);
     fixture.componentRef.setInput('titleId', titleId);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -81,12 +80,25 @@ describe('WaterDetailComponent', () => {
       WATER_KH_BELOW_SCA_IN: 'KH below the SCA recommendation ({{range}})',
       MILL_STATS_SAY_RANGE: '{{min}} to {{max}}',
       WATER_NO_VALUE: 'no value',
-      WATER_BREWS_WITH: 'Brews with this water',
+      NAV_BREWS: 'Brews',
+      WATER_NO_VALUES_FOR: 'No value: {{names}}',
+      WATER_DETAIL_USED: '{{amount}} used',
+      EQUIPMENT_DETAIL_BREWS_SCREEN_READER: 'Brews, {{brewCount}}',
+      WATER_DETAIL_BREWS_LAST_SCREEN_READER:
+        'Brews, {{brewCount}}, last used {{lastUse}}',
+      WATER_DETAIL_BREWS_LITRES_SCREEN_READER:
+        'Brews, {{brewCount}}, litres used: {{litres}}',
+      WATER_DETAIL_BREWS_LAST_LITRES_SCREEN_READER:
+        'Brews, {{brewCount}}, last used {{lastUse}}, litres used: {{litres}}',
       WATER_TYPE_PURE_COFFEE_WATER: 'Pure Coffee Water',
       WATER_DETAIL_PHOTO_SAY: 'Photo 1 of {{count}} of the water {{name}}',
       WATER_SECTION: {
         WATER: {
           CALCIUM: 'Calcium',
+          MAGNESIUM: 'Magnesium',
+          POTASSIUM: 'Potassium',
+          CHLORIDE: 'Chloride',
+          SULFATE: 'Sulfate',
           SODIUM: 'Sodium',
           WATER_UNIT: { MG_L: 'mg/L', DH: '°dH' },
         },
@@ -102,7 +114,21 @@ describe('WaterDetailComponent', () => {
     translate.use('en');
   });
 
-  it('shows hardness, alkalinity and dissolved solids, a dash for what is not known', async () => {
+  const shownValues = () =>
+    [...element().querySelectorAll('app-value-row .value [aria-hidden]')].map(
+      (value) => value.textContent,
+    );
+  const group = (name: string) =>
+    element().querySelector<HTMLElement>(`[data-group="${name}"]`);
+  const minerals = () =>
+    [...group('minerals').querySelectorAll('.bq-card-value')].map((cell) =>
+      [...cell.querySelectorAll('dt, dd > :first-child')]
+        .map((one) => one.textContent.replaceAll('\u00a0', ' ').trim())
+        .join(': '),
+    );
+  const brewsRow = () => element().querySelector<HTMLElement>('.brews');
+
+  it('shows hardness, alkalinity and dissolved solids in its head, a dash for what is not known', async () => {
     await show(
       entry({
         general_hardness: 8.5,
@@ -111,10 +137,10 @@ describe('WaterDetailComponent', () => {
       }),
     );
 
-    const values = [
-      ...element().querySelectorAll('app-value-row .value [aria-hidden]'),
-    ].map((value) => value.textContent);
-    expect(values).toEqual(['8.5 °dH', '–', '150 ppm']);
+    expect(element().querySelector('app-detail-head app-value-row')).not.toBe(
+      null,
+    );
+    expect(shownValues()).toEqual(['8.5\u00a0°dH', '–', '150\u00a0ppm']);
     // Said with the units in words, "no value" for the dash.
     const said = [
       ...element().querySelectorAll('app-value-row .value .visually-hidden'),
@@ -125,18 +151,44 @@ describe('WaterDetailComponent', () => {
       '150 parts per million',
     ]);
     expect(element().querySelector('h1')).toBeNull();
-    expect(element().querySelector('h2.title')?.textContent?.trim()).toBe(
-      'Tap water',
-    );
+    expect(
+      element().querySelector('app-detail-head h2')?.textContent?.trim(),
+    ).toBe('Tap water');
     // A custom water names no profile.
-    expect(element().querySelector('.meta')).toBeNull();
+    expect(element().querySelector('p.lines')).toBeNull();
   });
 
-  it('names the profile a water was made from', async () => {
+  it('names the profile a water was made from, unless its name does', async () => {
     await show(entry({ type: WATER_TYPES.PURE_COFFEE_WATER }));
-    expect(element().querySelector('.meta')?.textContent).toBe(
+    expect(element().querySelector('p.lines')?.textContent?.trim()).toBe(
       'Pure Coffee Water',
     );
+
+    await show(
+      entry({ type: WATER_TYPES.PURE_COFFEE_WATER, name: 'Pure Coffee Water' }),
+    );
+    expect(element().querySelector('p.lines')).toBeNull();
+  });
+
+  it('has its photo, else the pack of its profile, else a drop in its head', async () => {
+    const thumb = () => element().querySelector('app-detail-head app-thumb');
+    const look = () => [
+      !!thumb().querySelector('async-image'),
+      thumb().querySelector('img')?.getAttribute('src'),
+      thumb().querySelector('ion-icon')?.getAttribute('name'),
+    ];
+    const type = WATER_TYPES.PURE_COFFEE_WATER;
+    const drop = 'beanconqueror-nodo-droplet';
+
+    const pack = 'assets/img/water-presets/pure-coffee-water.png';
+
+    await show(entry({ type, attachments: ['gone.jpg'] }));
+    // In place of the photo, whose file is gone.
+    expect(look()).toEqual([true, pack, drop]);
+    await show(entry({ type }));
+    expect(look()).toEqual([false, pack, drop]);
+    await show(entry());
+    expect(look()).toEqual([false, undefined, drop]);
   });
 
   it('tells where the alkalinity stands against the SCA recommendation, only outside it', async () => {
@@ -146,7 +198,7 @@ describe('WaterDetailComponent', () => {
         total_alkalinity_type: 'PPM' as WATER_UNIT,
       }),
     );
-    expect(element().querySelector('.hint span')?.textContent).toBe(
+    expect(element().querySelector('p.hint span')?.textContent).toBe(
       'KH above the SCA recommendation (40–75\u00a0ppm)',
     );
     const range = element().querySelector<HTMLElement>('.hint .range');
@@ -160,10 +212,12 @@ describe('WaterDetailComponent', () => {
         total_alkalinity_type: 'DH' as WATER_UNIT,
       }),
     );
-    expect(element().querySelector('.hint span')?.textContent).toBe(
+    expect(element().querySelector('p.hint span')?.textContent).toBe(
       'KH below the SCA recommendation (2.2–4.2\u00a0°dH)',
     );
-    expect(element().querySelector('.hint .visually-hidden')?.textContent).toBe(
+    expect(
+      element().querySelector('p.hint .visually-hidden')?.textContent,
+    ).toBe(
       'KH below the SCA recommendation (2.2 to 4.2 degrees of German hardness)',
     );
 
@@ -173,93 +227,124 @@ describe('WaterDetailComponent', () => {
         total_alkalinity_type: 'PPM' as WATER_UNIT,
       }),
     );
-    expect(element().querySelector('.hint')).toBeNull();
+    expect(element().querySelector('p.hint')).toBeNull();
   });
 
-  it('lists every mineral as a value, the unit they share once in the heading', async () => {
-    const minerals = {
-      calcium_type: 'MG_L' as WATER_UNIT,
-      magnesium_type: 'MG_L' as WATER_UNIT,
-      sodium_type: 'MG_L' as WATER_UNIT,
-      potassium_type: 'MG_L' as WATER_UNIT,
-      chloride_type: 'MG_L' as WATER_UNIT,
-      sulfate_type: 'MG_L' as WATER_UNIT,
-    };
-    await show(entry({ calcium: 40, ...minerals }));
+  const inMgL = Object.fromEntries(
+    ['calcium', 'magnesium', 'sodium', 'potassium', 'chloride', 'sulfate'].map(
+      (field) => [`${field}_type`, 'MG_L'],
+    ),
+  ) as Partial<IWater>;
 
-    const rows = element().querySelectorAll<HTMLElement>(
-      'ion-item[data-field]',
-    );
-    expect([...rows].map((row) => row.getAttribute('data-field'))).toEqual([
-      'calcium',
-      'magnesium',
-      'sodium',
-      'potassium',
-      'chloride',
-      'sulfate',
-    ]);
-    expect(rows[0].querySelector('.visually-hidden')?.textContent).toBe(
-      'Calcium, 40 milligrams per litre',
-    );
-    expect(rows[0].querySelector('.field-value')?.textContent).toBe('40');
-    // A value 600 as in the opened card.
+  it('shows the minerals with a value, the unit they share once in the heading, and names the others', async () => {
+    await show(entry({ calcium: 40, sodium: 6, ...inMgL }));
+
+    expect(minerals()).toEqual(['Calcium: 40', 'Sodium: 6']);
     expect(
-      getComputedStyle(rows[0].querySelector('.field-value')).fontWeight,
-    ).toBe('600');
-    expect(rows[2].querySelector('.visually-hidden')?.textContent).toBe(
-      'Sodium, no value',
-    );
-    expect(rows[2].querySelector('.field-value')?.textContent).toBe('–');
+      group('minerals').querySelector('dd .visually-hidden')?.textContent,
+    ).toBe('40 milligrams per litre');
+    expect(
+      group('minerals').querySelector('.missing')?.textContent?.trim(),
+    ).toBe('No value: Magnesium, Potassium, Chloride, Sulfate');
     // Values, not buttons: changed through Edit.
-    expect(rows[0].hasAttribute('button')).toBeFalse();
-    const title = element().querySelectorAll('app-section-title')[0];
-    expect(title.querySelector('[aria-hidden]')?.textContent).toBe(
-      'Minerals · mg/L',
-    );
+    expect(group('minerals').querySelector('button')).toBeNull();
+    const title = group('minerals').querySelector('h2');
+    expect(
+      title.querySelector('[aria-hidden=true]:not(ion-icon)')?.textContent,
+    ).toBe('Minerals\u00a0· mg/L');
     expect(title.querySelector('.visually-hidden')?.textContent).toBe(
       'Minerals in milligrams per litre',
     );
-
-    // Different units: each value names its own.
-    await show(
-      entry({ calcium: 40, ...minerals, sodium_type: 'DH' as WATER_UNIT }),
-    );
-    expect(
-      element().querySelector('ion-item[data-field="calcium"] .field-value')
-        ?.textContent,
-    ).toBe('40 mg/L');
   });
 
-  it('leads to the brews with the water, where it has some', async () => {
+  it('names the unit at each mineral where they have different ones', async () => {
+    await show(
+      entry({
+        calcium: 40,
+        sodium: 2,
+        ...inMgL,
+        sodium_type: 'DH' as WATER_UNIT,
+      }),
+    );
+    expect(minerals()).toEqual(['Calcium: 40 mg/L', 'Sodium: 2 °dH']);
+  });
+
+  it('names no mineral as missing where all are there, and shows none where none is', async () => {
+    const all = {
+      calcium: 1,
+      magnesium: 2,
+      sodium: 3,
+      potassium: 4,
+      chloride: 5,
+      sulfate: 6,
+    };
+    await show(entry({ ...all, ...inMgL }));
+    expect(minerals().length).toBe(6);
+    expect(group('minerals').querySelector('.missing')).toBeNull();
+
+    await show(entry(inMgL));
+    expect(minerals()).toEqual([]);
+    expect(group('minerals').querySelector('.missing')).not.toBeNull();
+    // No unit without a value it belongs to.
+    expect(group('minerals').querySelector('h2').textContent).not.toContain(
+      'mg/L',
+    );
+  });
+
+  it('reads a value an older version stored as text, and none that is no number', async () => {
+    await show(
+      entry({
+        ...inMgL,
+        calcium: '12,5' as unknown as number,
+        sodium: null,
+        general_hardness: 'soft' as unknown as number,
+      }),
+    );
+    expect(minerals()).toEqual(['Calcium: 12.5']);
+    expect(shownValues()[0]).toBe('–');
+  });
+
+  it('leads to its brews, with their last use and the litres used, where it has some', async () => {
     await show(entry());
-    expect(element().textContent).not.toContain('Brews with this water');
+    expect(brewsRow()).toBeNull();
 
-    usage.set(
-      new Map([
-        [
-          'w1',
-          {
-            brews: 13,
-            lastBrew: {
-              config: { unix_timestamp: Math.floor(Date.now() / 1000) },
-            },
-          },
-        ],
-      ]),
-    );
+    const lastBrew = {
+      config: { unix_timestamp: Math.floor(Date.now() / 1000) },
+    };
+    usage.set(new Map([['w1', { brews: 13, lastBrew, quantity: 38_420 }]]));
     fixture.detectChanges();
-    const row = [...element().querySelectorAll<HTMLElement>('ion-item')].find(
-      (item) => item.textContent.includes('Brews with this water'),
+    expect(brewsRow().querySelector('.name')?.textContent).toBe('Brews');
+    expect(brewsRow().querySelector('.hint')?.textContent).toBe(
+      'last used today\u00a0· 38.4\u00a0l used',
     );
-    expect(row.querySelector('.field-value')?.textContent).toBe(
-      '13 · last used today',
-    );
-    expect(row.querySelector('.visually-hidden')?.textContent).toBe(
-      'Brews with this water, 13 brews, last used today',
-    );
+    expect(brewsRow().querySelector('.bq-figure')?.textContent).toBe('13');
+    // One sentence, and nothing of what is shown beside it.
+    const said = () =>
+      [...brewsRow().querySelectorAll('ion-label > :not([aria-hidden])')].map(
+        (one) => one.textContent,
+      );
+    expect(said()).toEqual(['Brews, 13, last used today, litres used: 38.4']);
 
-    row.click();
+    brewsRow().click();
     expect(showAssociatedBrews).toHaveBeenCalledOnceWith('w1', 'water');
+
+    // Less than 50 g would read "0 l".
+    usage.set(new Map([['w1', { brews: 1, lastBrew, quantity: 49 }]]));
+    fixture.detectChanges();
+    expect(brewsRow().querySelector('.hint')?.textContent).toBe(
+      'last used today',
+    );
+    expect(said()).toEqual(['Brews, 1, last used today']);
+
+    // A brew without its time, as from a damaged import.
+    for (const [quantity, sentence] of [
+      [300, 'Brews, 2, litres used: 0.3'],
+      [0, 'Brews, 2'],
+    ] as const) {
+      usage.set(new Map([['w1', { brews: 2, lastBrew: {}, quantity }]]));
+      fixture.detectChanges();
+      expect(said()).toEqual([sentence]);
+    }
   });
 
   it('shows the first photo, which opens all of them, and the note', async () => {
@@ -269,7 +354,9 @@ describe('WaterDetailComponent', () => {
     expect(photo.getAttribute('aria-label')).toBe(
       'Photo 1 of 2 of the water Tap water',
     );
-    expect(photo.querySelector('.count')?.textContent).toBe('1 / 2');
+    expect(photo.querySelector('.count')?.getAttribute('data-text')).toBe(
+      '1 / 2',
+    );
     photo.click();
     await fixture.whenStable();
     expect(viewPhotos).toHaveBeenCalledTimes(1);
@@ -280,7 +367,7 @@ describe('WaterDetailComponent', () => {
   it('adds a photo without the form where it has none, and then moves the focus to it', async () => {
     const water = entry();
     await show(water);
-    const row = element().querySelector<HTMLElement>('.add-photo ion-item');
+    const row = element().querySelector<HTMLElement>('.add-photo');
     expect(row.textContent.trim()).toBe('Add Photo');
     expect(row.getAttribute('button')).not.toBeNull();
     expect(element().querySelector('button.photo')).toBeNull();
@@ -301,7 +388,7 @@ describe('WaterDetailComponent', () => {
 
   it('leaves the focus where it is when no photo was added', async () => {
     await show(entry());
-    const row = element().querySelector<HTMLElement>('.add-photo ion-item');
+    const row = element().querySelector<HTMLElement>('.add-photo');
 
     row.click();
     await fixture.whenStable();
@@ -315,36 +402,15 @@ describe('WaterDetailComponent', () => {
     expect(element().querySelector('.add-photo')).toBeNull();
   });
 
+  it('offers to add a photo also where it shows the pack of its profile', async () => {
+    await show(entry({ type: WATER_TYPES.PURE_COFFEE_WATER }));
+    expect(element().querySelector('.add-photo')).not.toBeNull();
+  });
+
   it('beside the list, titles the column with the name as a heading of level 2', async () => {
     await show(entry(), 'water-pane-title');
-    const title = element().querySelector('h2.title');
+    const title = element().querySelector('app-detail-head h2');
     expect(title?.id).toBe('water-pane-title');
     expect(element().querySelector('h1')).toBeNull();
-  });
-
-  it('sets the name 22/600 and the minerals in the digits font', async () => {
-    await show(entry({ calcium: 40 }));
-    element().style.setProperty('--bq-type-detail-name', '22px');
-    element().style.setProperty('--bq-font-family-digits', 'Digits');
-
-    const name = getComputedStyle(element().querySelector('h2.title'));
-    expect(name.fontSize).toBe('22px');
-    expect(name.fontWeight).toBe('600');
-    expect(
-      getComputedStyle(element().querySelector('.field-value')).fontFamily,
-    ).toBe('Digits');
-  });
-
-  it('keeps a missing mineral and the line of use in the font of text', async () => {
-    usage.set(new Map([['w1', { brews: 7 }]]));
-    await show(entry({ calcium: 40 }));
-    element().style.setProperty('--bq-font-family-digits', 'Digits');
-    const fontOf = (selector: string) =>
-      getComputedStyle(element().querySelector(`${selector} .field-value`))
-        .fontFamily;
-
-    expect(fontOf('[data-field="calcium"]')).toBe('Digits');
-    expect(fontOf('[data-field="sodium"]')).not.toBe('Digits');
-    expect(fontOf('.use')).not.toBe('Digits');
   });
 });
