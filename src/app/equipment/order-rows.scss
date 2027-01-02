@@ -1,15 +1,37 @@
 // The rows of a list that is put in order: a name, a quiet line below it, buttons and a handle.
-ion-item {
-  --min-height: var(--bq-touch-target);
+// The card lies as far below the head as the cards of other pages, its words as far from
+// its edge, which is a border here. The handle brings room at the end along.
+:host ion-list.bq-rows:first-child {
+  margin-block-start: calc(var(--bq-card-gap) + var(--bq-space-1) / 2);
 }
 
-// Where name and buttons do not fit side by side, as at large text, the buttons go below.
+:host ion-list.bq-rows ion-item {
+  --min-height: var(--bq-touch-target);
+  --padding-start: calc(var(--bq-section-pad) - 1px);
+  --inner-padding-end: var(--bq-space-1);
+}
+
+// Where name and buttons do not fit side by side, as at large text, the buttons and the
+// handle go below.
 .row {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;
   min-width: 0;
+}
+
+.ways {
+  display: flex;
+  align-items: center;
+}
+
+ion-reorder {
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin: 0;
 }
 
 .text {
@@ -20,6 +42,11 @@ ion-item {
   min-width: 0;
   padding-block: var(--bq-space-2);
   overflow-wrap: break-word;
+}
+
+.name {
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .line {

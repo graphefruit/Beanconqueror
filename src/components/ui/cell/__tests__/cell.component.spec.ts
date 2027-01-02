@@ -24,6 +24,7 @@ import { CellComponent } from '../cell.component';
     [scaleLabel]="scaleLabel()"
     [scaleDisabled]="scaleDisabled()"
     [source]="source()"
+    [describedFrom]="describedFrom()"
     [required]="required()"
     [error]="error()"
     [readonly]="readonly()"
@@ -49,6 +50,7 @@ class HostComponent {
   public readonly scaleLabel = signal('');
   public readonly scaleDisabled = signal(false);
   public readonly source = signal('');
+  public readonly describedFrom = signal('');
   public readonly required = signal(false);
   public readonly error = signal('');
   public readonly readonly = signal(false);
@@ -206,6 +208,21 @@ describe('CellComponent', () => {
     scale.click();
     expect(host.scalePresses).toBe(1);
     expect(document.activeElement).not.toBe(field());
+  });
+
+  it('is described by a line outside it, which also tells why the scale gives nothing', async () => {
+    host.scaleLabel.set('BEAN_FORM_SCALE');
+    host.source.set('from the scale');
+    host.describedFrom.set('why');
+    await render();
+    const described = (selector: string) =>
+      element().querySelector(selector).getAttribute('aria-describedby');
+    expect(described('input')).toMatch(/^bq-cell-\d+-note why$/);
+    expect(described('.scale')).toBeNull();
+
+    host.scaleDisabled.set(true);
+    await render();
+    expect(described('.scale')).toBe('why');
   });
 
   it('takes nothing from a scale that has nothing to give, and keeps the focus', async () => {

@@ -12,31 +12,31 @@ import {
   OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   form,
   FormField,
   provideSignalFormsConfig,
+  required,
   requiredError,
   validate,
 } from '@angular/forms/signals';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
-  IonInput,
-  IonSearchbar,
   IonTextarea,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  chevronForwardOutline,
+  beakerOutline,
+  chevronDownOutline,
   closeOutline,
+  documentTextOutline,
   informationCircleOutline,
 } from 'ionicons/icons';
 
@@ -44,13 +44,17 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../../classes/storedOrReported';
 import { Water } from '../../../../classes/water/water';
+import { HeaderComponent } from '../../../../components/header/header.component';
 import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { CellGridComponent } from '../../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOfApp } from '../../../../components/ui/cell-grid/large-text';
+import { CellComponent } from '../../../../components/ui/cell/cell.component';
+import { DetailHeadComponent } from '../../../../components/ui/detail/detail-head.component';
+import { HeadTypingDirective } from '../../../../components/ui/detail/head-typing.directive';
 import { HeadSaveComponent } from '../../../../components/ui/head-save/head-save.component';
 import { ThumbComponent } from '../../../../components/ui/thumb/thumb.component';
 import TrackContentImpression from '../../../../data/tracking/trackContentImpression/trackContentImpression';
 import WATER_TRACKING from '../../../../data/tracking/waterTracking';
-import { OneLineDirective } from '../../../../directive/one-line.directive';
-import { SearchbarNameDirective } from '../../../../directive/searchbar-name.directive';
 import { WATER_TYPES } from '../../../../enums/water/waterTypes';
 import { IWater } from '../../../../interfaces/water/iWater';
 import { revealAfterRender } from '../../../../services/a11y/focus-when-shown';
@@ -62,16 +66,15 @@ import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIImage } from '../../../../services/uiImage';
 import { UIToast } from '../../../../services/uiToast';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { changedFields } from '../../../../stores/core/changed-fields';
-import { nameMatches } from '../../../../stores/core/name-match';
+import { listPicture } from '../../../../stores/core/list-picture';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
   parseAmount,
   WATER_FIELD_LABELS,
   WATER_UNIT_KEYS,
   WaterField,
-  waterPartText,
-  waterSubline,
 } from '../../../../stores/waters/water-card-rules';
 import { WaterCommands } from '../../../../stores/waters/water-commands';
 import {
@@ -98,37 +101,28 @@ import {
   injectEquipmentForm,
   openFormModal,
 } from '../../../equipment/equipment-form';
-import { focusControl, whenShown } from '../../../settings/group/focus-setting';
+import { whenShown } from '../../../settings/group/focus-setting';
 import { openChoice } from '../../../settings/group/open-choice';
 import { WaterWording } from '../water-wording';
-import { AmountRow, GROUPS, SHORT, UnitGroup } from './water-form-groups';
+import { AmountRow, GROUPS, UnitGroup } from './water-form-groups';
+import { WaterProfilesComponent } from './water-profiles.component';
 
-/** A profile to start a new water from. */
-interface PresetRow {
-  readonly type: WATER_TYPES;
-  readonly group: 'tww' | 'more';
-  /** Within its group, without the maker. */
-  readonly name: string;
-  readonly line: string;
-  /** Name and values in words, without "·" (Plan 2.19). */
-  readonly said: string;
-  readonly icon: string;
-  readonly image?: string;
-}
+/** Id of the title of the form, which names its column beside the list. */
+export const WATER_FORM_TITLE = 'water-form-title';
 
 /**
  * New water, copy of a water and edit water in one form, in a modal
  * on a phone and beside the list on a wide tablet: in a modal it closes the
  * modal, elsewhere it says `closed`. A new water starts with the choice of a
  * profile, whose values it fills in; a custom one with the units of the
- * language. One row chooses the unit of each group of values. Closing with
+ * language. One field chooses the unit of the hardness. Closing with
  * changes asks first (DiscardGuard). Nothing is written before "Save", which
  * writes once and rewrites only the values that were changed.
  */
 @Component({
   selector: 'app-water-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
+  host: { class: 'bq-page', '[class.bq-large]': 'large()' },
   providers: [
     // Ionic copies the ng- classes of a field into the ion- classes that show
     // its error text.
@@ -140,28 +134,24 @@ interface PresetRow {
     }),
   ],
   imports: [
-    OneLineDirective,
     TranslatePipe,
-    HeadSaveComponent,
+    CellComponent,
+    CellGridComponent,
+    DetailHeadComponent,
     FormField,
+    HeaderComponent,
+    HeadSaveComponent,
+    HeadTypingDirective,
     PhotoAddComponent,
     ThumbComponent,
+    WaterProfilesComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
-    IonInput,
-    IonSearchbar,
     IonTextarea,
-    IonToolbar,
-    SearchbarNameDirective,
   ],
-  // The fields look like those of the other equipment forms.
-  styleUrls: [
-    '../../../equipment/equipment-form.scss',
-    './water-form.component.scss',
-  ],
+  styleUrl: './water-form.component.scss',
   templateUrl: './water-form.component.html',
 })
 export class WaterFormComponent implements OnInit {
@@ -175,12 +165,15 @@ export class WaterFormComponent implements OnInit {
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
+  private readonly usage = inject(BrewUsageStore);
   private readonly chooseUnitOf = openChoice();
 
   public static readonly COMPONENT_ID = 'water-form';
   private static instances = 0;
   /** Ties names to fields, unique even with a second form on the page. */
-  private readonly uid = `water-form-${++WaterFormComponent.instances}`;
+  protected readonly uid = `water-form-${++WaterFormComponent.instances}`;
+  protected readonly khHintId = `${this.uid}-kh-hint`;
+  protected readonly titleId = WATER_FORM_TITLE;
 
   /** The form as a full screen modal, which guards its own closing. */
   public static async open(
@@ -211,7 +204,7 @@ export class WaterFormComponent implements OnInit {
   );
 
   /** What "Save" writes onto: the stored water, the copy or a new one. */
-  private readonly base = computed((): DeepReadonly<IWater> | undefined => {
+  protected readonly base = computed((): DeepReadonly<IWater> | undefined => {
     const stored = this.water();
     if (stored) {
       return stored;
@@ -243,6 +236,7 @@ export class WaterFormComponent implements OnInit {
     return {};
   });
   protected readonly waterForm = form(this.draft, (path) => {
+    required(path.name);
     // Only spaces are no name either.
     validate(path.name, ({ value }) =>
       isBlank(value()) ? requiredError() : undefined,
@@ -273,74 +267,42 @@ export class WaterFormComponent implements OnInit {
     closed: this.closed,
     photos: () => this.photos(),
   });
-  protected readonly headingLevel = this.equipment.headingLevel;
+  /** Beside the list: its title and headings are a level lower. */
+  protected readonly inPane = !this.equipment.hostModal;
+  protected readonly sectionLevel = this.inPane ? 3 : null;
   protected readonly saving = this.equipment.saving;
   protected readonly saved = this.equipment.saved;
 
   protected readonly title = computed(() =>
-    this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'WATER_FORM_NEW',
+    this.mode() === 'edit' ? 'WATER_FORM_EDIT' : 'ADD_WATER',
   );
 
-  /** The search of the profiles. */
-  protected readonly query = signal('');
-  protected readonly presetCount = WATER_PRESETS.length;
-  private readonly presetRows = computed((): PresetRow[] =>
-    WATER_PRESETS.map((preset) => {
-      const fields = Object.assign(new Water(), presetFields(preset));
-      const tds = { value: preset.tds, unit: 'TDS' };
-      const name = this.words.t(`WATER_TYPE_${preset.type}`);
-      return {
-        type: preset.type,
-        group: preset.group,
-        name:
-          preset.group === 'tww'
-            ? this.words.t(`WATER_TYPE_SHORT_${preset.type}`)
-            : name,
-        line: [
-          ...waterSubline(fields, 0, this.words.shown()).map(waterPartText),
-          `${this.words.t(WATER_FIELD_LABELS.tds)}\u00a0${this.words.amount(tds)}`,
-        ].join(' · '),
-        said: [
-          name,
-          ...waterSubline(fields, 0, this.words.said()).map(waterPartText),
-          `${this.words.t(WATER_FIELD_LABELS.tds)} ${this.words.amountSaid(tds)}`,
-        ].join(', '),
-        ...waterPicture(preset.type),
-      };
-    }),
+  protected readonly large = largeTextOfApp();
+  protected readonly head = viewChild(DetailHeadComponent);
+  private readonly content = viewChild.required(IonContent);
+  protected readonly name = computed(() => this.draft().name.trim());
+  /** The first photo, which the photo field tells of as it changes. */
+  protected readonly cover = linkedSignal<string | undefined>(
+    () => this.photos().attachments[0],
   );
-  protected readonly customSaid = computed(
-    () =>
-      `${this.words.t('WATER_TYPE_ADD_CUSTOM')}, ${this.words.t('WATER_FORM_CUSTOM_HINT')}`,
-  );
-  /**
-   * Third Wave Water, then the others, each with the profiles whose name
-   * has a word starting with the search, and their number.
-   */
-  protected readonly presetGroups = computed(() => {
-    const query = this.query();
-    const found = this.presetRows().filter((row) =>
-      nameMatches(this.words.t(`WATER_TYPE_${row.type}`), query),
-    );
-    return (['tww', 'more'] as const)
-      .map((group) => {
-        const rows = found.filter((row) => row.group === group);
-        const title = this.words.t(
-          group === 'tww'
-            ? 'WATER_FORM_PROFILES_TWW'
-            : 'WATER_FORM_PROFILES_MORE',
-        );
-        return {
-          key: group,
-          shown: `${title}\u00a0· ${this.words.number(rows.length)}`,
-          said: this.words.t('WATER_FORM_PROFILES_SAY', {
-            group: title,
-            count: rows.length,
-          }),
-          rows,
-        };
-      })
-      .filter((group) => group.rows.length > 0);
+  protected readonly picture = computed(() => {
+    const cover = this.cover();
+    return listPicture(waterPicture(this.base()?.type), {
+      attachments: cover ? [cover] : [],
+    });
+  });
+  /** Where the values come from, or how many brews a change touches. */
+  protected readonly headLines = computed(() => {
+    const stored = this.water();
+    if (stored) {
+      const use = this.usage.byWater().get(stored.config.uuid);
+      return [[this.words.brews(use?.brews ?? 0)]];
+    }
+    return this.preset() ? [[this.words.t('WATER_FORM_FROM_PROFILE')]] : [];
+  });
+  protected readonly nameMissing = computed(() => {
+    const name = this.waterForm.name();
+    return name.touched() && name.invalid();
   });
 
   /** The unit of `key` as shown: nothing while it is unknown. */
@@ -358,31 +320,25 @@ export class WaterFormComponent implements OnInit {
   }
 
   private amountRow(field: WaterField): AmountRow {
-    const draft = this.draft();
-    const key = field === 'tds' ? 'TDS' : draft[`${field}_type`];
-    const id = `${this.uid}-${field}`;
-    const label = this.words.t(WATER_FIELD_LABELS[field]);
+    const key = field === 'tds' ? 'TDS' : this.draft()[`${field}_type`];
     const unit = this.unitShown(key);
-    const hint =
-      field === 'total_alkalinity'
-        ? this.words.khHint({
-            value: parseAmount(draft.total_alkalinity, this.words.language()),
-            unit: WATER_UNIT_KEYS.includes(key) ? key : undefined,
-          })
-        : undefined;
-    const short = SHORT[field];
     return {
       field,
-      id,
-      label,
-      short: short ? this.words.t(short) : '',
+      id: `${this.uid}-${field}`,
+      label: WATER_FIELD_LABELS[field],
       unit,
-      nameId: `${id}-name`,
-      said: unit ? `${label}, ${this.unitHeard(key)}` : label,
-      hintId: field === 'total_alkalinity' ? `${id}-hint` : null,
-      hint,
+      unitSaid: unit ? this.unitHeard(key) : '',
     };
   }
+
+  /** Where the alkalinity typed stands against the SCA recommendation. */
+  protected readonly khHint = computed(() => {
+    const { total_alkalinity, total_alkalinity_type: unit } = this.draft();
+    return this.words.khHint({
+      value: parseAmount(total_alkalinity, this.words.language()),
+      unit: WATER_UNIT_KEYS.includes(unit) ? unit : undefined,
+    });
+  });
 
   /** The general hardness from calcium and magnesium, as the button names it. */
   protected readonly calculated = computed(() => {
@@ -413,6 +369,8 @@ export class WaterFormComponent implements OnInit {
       const title = this.words.t(group.title);
       return {
         key: group.key,
+        icon: group.icon,
+        titleId: `${this.uid}-${group.key}-title`,
         title:
           group.key === 'minerals'
             ? this.words.mineralsTitle(unit)
@@ -426,9 +384,9 @@ export class WaterFormComponent implements OnInit {
             ? mixed
             : this.words.t(`WATER_SECTION.WATER.WATER_UNIT.${unit}`),
         unitSaid: group.unitTitle
-          ? `${this.words.t(group.unitTitle)}, ${
-              unit === undefined ? mixed : this.unitHeard(unit)
-            }`
+          ? this.words.t('WATER_FORM_UNIT_HARDNESS_CHOICE_SCREEN_READER', {
+              unitName: unit === undefined ? mixed : this.unitHeard(unit),
+            })
           : '',
         rows: group.rows.map((field) => this.amountRow(field)),
       };
@@ -437,8 +395,10 @@ export class WaterFormComponent implements OnInit {
 
   public constructor() {
     addIcons({
-      chevronForwardOutline,
+      beakerOutline,
+      chevronDownOutline,
       closeOutline,
+      documentTextOutline,
       informationCircleOutline,
     });
     // In a modal, Ionic moves the focus to the modal once it is presented;
@@ -459,8 +419,9 @@ export class WaterFormComponent implements OnInit {
   }
 
   private async focusTitle(): Promise<void> {
-    const title =
-      this.host.nativeElement.querySelector<HTMLElement>('#water-form-title');
+    const title = this.host.nativeElement.querySelector<HTMLElement>(
+      `#${WATER_FORM_TITLE}`,
+    );
     if (title) {
       await whenShown(title);
       title.focus();
@@ -477,8 +438,8 @@ export class WaterFormComponent implements OnInit {
     return this.equipment.guard.confirmLeave();
   }
 
-  protected search(event: CustomEvent<{ value?: string | null }>): void {
-    this.query.set(event.detail.value ?? '');
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
   }
 
   /** A profile, or custom water (null): the form with its values. */
@@ -502,7 +463,13 @@ export class WaterFormComponent implements OnInit {
       ['UNKNOWN', ...WATER_UNIT_KEYS].map((unit) => ({
         value: unit,
         label: this.words.t(`WATER_SECTION.WATER.WATER_UNIT.${unit}`),
-        hint: unit === 'UNKNOWN' ? undefined : this.unitHeard(unit),
+        // It explains the unit, where what is said elsewhere repeats its name.
+        hint:
+          unit === 'UNKNOWN'
+            ? undefined
+            : unit === 'PPM'
+              ? this.words.t('WATER_UNIT_PPM_HINT')
+              : this.unitHeard(unit),
       })),
       sharedUnit(this.draft(), group.fields),
     );
@@ -544,7 +511,7 @@ export class WaterFormComponent implements OnInit {
     revealAfterRender(
       this.injector,
       () => form.querySelector(`#${this.uid}-${changed.at(-1)}`),
-      () => form.querySelector(`#${unitId} .unit-value`),
+      () => form.querySelector(`#${unitId} .bq-pick-value`),
     );
     const numbers = changed.map((field) => {
       const value = parseAmount(after[field], this.words.language());
@@ -590,18 +557,13 @@ export class WaterFormComponent implements OnInit {
       general_hardness: written,
       general_hardness_type: calc.unit,
     }));
-    // The button is gone; the field it wrote keeps the focus.
-    afterNextRender(
-      () => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>(
-          `#${this.uid}-general_hardness`,
-        );
-        if (field) {
-          void focusControl(field);
-        }
-      },
-      { injector: this.injector },
+    // The button is gone and the field it wrote takes the focus. The page moves only as far
+    // as that is out of sight.
+    const field = this.host.nativeElement.querySelector<HTMLElement>(
+      `#${this.uid}-general_hardness`,
     );
+    field?.querySelector('input')?.focus({ preventScroll: true });
+    revealAfterRender(this.injector, () => field);
     const undone = await this.uiToast.showUndoToast(
       'WATER_FORM_HARDNESS_TAKEN',
       {

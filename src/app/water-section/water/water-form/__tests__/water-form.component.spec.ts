@@ -1,5 +1,6 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { ModalController } from '@ionic/angular';
 
@@ -50,13 +51,7 @@ interface FormView {
     unit: string;
     unitSaid: string;
     unitChoice: boolean;
-    rows: {
-      field: string;
-      id: string;
-      unit: string;
-      said: string;
-      nameId: string;
-    }[];
+    rows: { field: string; id: string; unit: string; unitSaid: string }[];
   }[];
 }
 
@@ -97,6 +92,26 @@ describe('WaterFormComponent', () => {
         ).componentOnReady?.(),
       ),
     );
+  }
+
+  const title = () =>
+    element().querySelector('#water-form-title')?.textContent?.trim();
+  const head = () => element().querySelector<HTMLElement>('app-detail-head');
+  const field = (name: string) =>
+    element().querySelector<HTMLInputElement>(
+      `app-cell[id$="-${name}"] :is(input, textarea)`,
+    );
+  /** What names the field of `name`, in words. */
+  const named = (name: string) =>
+    field(name)
+      .getAttribute('aria-labelledby')
+      .split(' ')
+      .map((id) => element().querySelector(`[id="${id}"]`).textContent.trim())
+      .join(' ');
+
+  function search(query: string): void {
+    const profiles = fixture.debugElement.query(By.css('app-list-head'));
+    profiles.triggerEventHandler('searched', query);
   }
 
   function form(): FormView {
@@ -167,7 +182,10 @@ describe('WaterFormComponent', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
-      WATER_FORM_NEW: 'New water',
+      ADD_WATER: 'Add water',
+      WATER_FORM_FROM_PROFILE: 'Values from the template',
+      WATER_FORM_MINERALS_HINT: 'mg/l is the same as ppm.',
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
       WATER_FORM_EDIT: 'Edit water',
       WATER_TYPE_EMPIRICAL_WATER_GLACIAL: 'empirical water GLACIAL',
       PREPARATION_FORM_COPY_NAME: 'Copy of {{name}}',
@@ -177,16 +195,19 @@ describe('WaterFormComponent', () => {
       WATER_UNIT_SAY_DH: 'degrees of German hardness',
       WATER_UNIT_SAY_TDS: 'parts per million',
       WATER_FORM_UNIT_HARDNESS: 'Unit of the hardness',
+      WATER_FORM_UNIT_HARDNESS_CHOICE_SCREEN_READER:
+        'Unit of the hardness, {{unitName}}',
+      WATER_FORM_PROFILE_SCREEN_READER:
+        '{{profileName}}, General hardness {{generalHardness}}, Total alkalinity {{totalAlkalinity}}, Total dissolved solids {{dissolvedSolids}}',
+      WATER_UNIT_PPM_HINT: 'Parts per million, as calcium carbonate',
       WATER_MINERALS: 'Minerals',
       WATER_MINERALS_IN: 'Minerals in {{unit}}',
       WATER_FORM_UNIT_MIXED: 'Differs per value',
       WATER_KH_ABOVE_SCA_IN: 'KH above the SCA recommendation ({{range}})',
       MILL_STATS_SAY_RANGE: '{{min}} to {{max}}',
       WATER_FORM_CONVERTED: 'Hardness converted',
-      WATER_FORM_HARDNESS_CALC:
-        'Calculate from calcium and magnesium (=\u00a0{{value}})',
-      WATER_FORM_HARDNESS_CALC_SAY:
-        'Calculate from calcium and magnesium, gives {{value}}',
+      WATER_FORM_HARDNESS_CALC: 'Use hardness from Ca and Mg: {{value}}',
+      WATER_FORM_HARDNESS_CALC_SAY: 'Use hardness from Ca and Mg: {{value}}',
       WATER_SECTION: {
         WATER: {
           GENERAL_HARDNESS: 'General hardness',
@@ -221,9 +242,7 @@ describe('WaterFormComponent', () => {
     it('starts with the profiles: custom water, Third Wave Water, then the others', () => {
       show();
 
-      expect(element().querySelector('[role="heading"]')?.textContent).toBe(
-        'New water',
-      );
+      expect(title()).toBe('Add water');
       const groups = [...element().querySelectorAll('.presets')].map(
         (group) => group.querySelectorAll('button.preset').length,
       );
@@ -231,7 +250,9 @@ describe('WaterFormComponent', () => {
       const glacial = element().querySelectorAll('button.preset')[9];
       expect(glacial.textContent).toContain('empirical water GLACIAL');
       // Dissolved solids by their name, not "TDS".
-      expect(glacial.textContent).toContain('Total dissolved solids 70.2 ppm');
+      expect(glacial.textContent).toContain(
+        'Total dissolved solids 70.2\u00a0ppm',
+      );
       expect(glacial.textContent).not.toContain('TDS');
       // The packing pictures stay: the empirical waters show theirs.
       expect(glacial.querySelector('app-thumb')).not.toBeNull();
@@ -257,30 +278,31 @@ describe('WaterFormComponent', () => {
       );
       show();
       const heads = () =>
-        [...element().querySelectorAll('h2.bq-section-title')].map((head) => [
-          head.textContent?.trim(),
-          head.getAttribute('aria-label'),
+        [...element().querySelectorAll('app-group-head h2')].map((one) => [
+          one.textContent?.trim(),
+          one.getAttribute('aria-label'),
         ]);
       expect(heads()[0]).toEqual([
-        'Third Wave Water\u00a0· 6',
+        'Third Wave Water 6',
         'Third Wave Water, 6 profiles',
       ]);
       const cold = element().querySelectorAll('button.preset')[5];
       expect(cold.querySelector('.preset-name')?.textContent).toBe('Cold Brew');
-      expect(cold.getAttribute('aria-label')).toMatch(
-        /^Third Wave Water - Cold Brew Profile, /,
+      // Its group names the maker.
+      expect(cold.querySelector('.visually-hidden')?.textContent).toBe(
+        'Cold Brew, General hardness 180 milligrams per litre, Total alkalinity 180 milligrams per litre, Total dissolved solids 220 parts per million',
       );
 
-      (form() as unknown as { query: { set(q: string): void } }).query.set(
-        'glac',
-      );
+      search('glac');
       fixture.detectChanges();
       expect(element().querySelectorAll('button.preset').length).toBe(2);
-      (form() as unknown as { query: { set(q: string): void } }).query.set(
-        'xyz',
-      );
+      search('xyz');
       fixture.detectChanges();
-      expect(element().querySelector('.presets-none')).not.toBeNull();
+      // Custom water stays, and the search can be taken out again.
+      expect(element().querySelectorAll('button.preset').length).toBe(1);
+      element().querySelector<HTMLElement>('app-empty-state button').click();
+      fixture.detectChanges();
+      expect(element().querySelectorAll('button.preset').length).toBe(10);
     });
 
     it('fills in a profile and stores it with its minerals', async () => {
@@ -407,9 +429,7 @@ describe('WaterFormComponent', () => {
     it('shows its values with their units and names each field with its unit', async () => {
       show({ water: entry('a') });
 
-      expect(element().querySelector('[role="heading"]')?.textContent).toBe(
-        'Edit water',
-      );
+      expect(title()).toBe('Edit water');
       expect(element().querySelector('.presets')).toBeNull();
       expect(form().draft().calcium).toBe('12');
       const rows = form()
@@ -427,36 +447,27 @@ describe('WaterFormComponent', () => {
         'sulfate',
       ]);
       expect(rows[2].unit).toBe('ppm');
-      // Each field is named with its unit in words.
-      expect(rows[2].said).toBe('Total dissolved solids, parts per million');
+      // Each field is named with its unit in words, with and without a value.
+      expect(named('tds')).toBe('Total dissolved solids parts per million');
       // Stored without a unit, as 8.x did: in mg/l.
-      expect(rows[3].said).toBe('Calcium, milligrams per litre');
-      // Named by an element whose text follows the unit: Ionic takes the
-      // names of a field once.
-      const tds = element().querySelector<HTMLElement>(`#${rows[2].nameId}`);
-      expect(tds?.textContent).toBe(
-        'Total dissolved solids, parts per million',
-      );
-      const field = element().querySelector<HTMLElement>(`#${rows[2].id}`);
-      expect(field?.getAttribute('aria-labelledby')).toBe(rows[2].nameId);
+      expect(named('calcium')).toBe('Calcium milligrams per litre');
+      type({ tds: '150' });
+      fixture.detectChanges();
+      expect(named('tds')).toBe('Total dissolved solids parts per million');
       expect(
-        field?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
+        field('tds').closest('app-cell').querySelector('.unit')?.textContent,
       ).toBe('ppm');
-      // One unit row for the hardness, said with what it chooses; the
+      // One field chooses the unit of the hardness, said with what it chooses; the
       // minerals stay in their unit, named in their heading.
       expect(form().sections()[0].unitSaid).toBe(
         'Unit of the hardness, Unknown',
       );
-      expect(element().querySelectorAll('.unit-row').length).toBe(1);
+      expect(element().querySelectorAll('.bq-pick').length).toBe(1);
       expect(form().sections()[1].unitChoice).toBeFalse();
-      expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
-      // The number 600 at the end of its short field.
-      const short = element().querySelector<HTMLElement>(
-        '.amount-in ion-input',
+      expect(element().querySelector('.same')?.textContent).toBe(
+        'mg/l is the same as ppm.',
       );
-      await drawn();
-      expect(getComputedStyle(short).textAlign).toBe('end');
-      expect(getComputedStyle(short).fontWeight).toBe('600');
+      expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
     });
 
     it('breaks the range of the SCA hint only where it does not fit and hyphenates no word', async () => {
@@ -469,29 +480,61 @@ describe('WaterFormComponent', () => {
       expect(getComputedStyle(hint).hyphens).toBe('manual');
     });
 
-    it('puts unit and field below their name, at its edge, where they do not fit beside it', async () => {
-      show({ water: entry('a') });
-      await drawn();
-      const row = element().querySelector<HTMLElement>('.unit-row');
-      const amount = element().querySelector<HTMLElement>('.amount');
-      row.style.width = '120px';
-      amount.style.width = '120px';
-      const label = row.querySelector<HTMLElement>('.unit-label');
-      const value = row.querySelector<HTMLElement>('.unit-value');
-      expect(value.offsetTop).toBeGreaterThan(label.offsetTop);
-      expect(value.getBoundingClientRect().left).toBe(
-        label.getBoundingClientRect().left,
-      );
-      // A name is not hyphenated.
-      expect(getComputedStyle(label).hyphens).toBe('manual');
-      const name = amount.querySelector<HTMLElement>('.amount-label');
-      const input = amount.querySelector<HTMLElement>('.amount-in');
-      expect(input.getBoundingClientRect().top).toBeGreaterThan(
-        name.getBoundingClientRect().top,
-      );
-      expect(input.getBoundingClientRect().left).toBe(
-        name.getBoundingClientRect().left,
-      );
+    describe('its head', () => {
+      const thumb = () => {
+        const shown = head().querySelector('app-thumb');
+        return shown.querySelector('async-image')
+          ? 'photo'
+          : (shown.querySelector('img')?.getAttribute('src') ??
+              shown.querySelector<HTMLElement & { name?: string }>('ion-icon')
+                ?.name);
+      };
+      const line = () => head().querySelector('p.lines')?.textContent?.trim();
+      const headName = () => head().querySelector('h2').textContent.trim();
+
+      it('follows the name and says how many brews a change touches', () => {
+        show({ water: entry('a') });
+        expect(headName()).toBe('Tap');
+        expect(line()).toBe('0 brews');
+        type({ name: 'Tap v2' });
+        fixture.detectChanges();
+        expect(headName()).toBe('Tap v2');
+        // Without a name the one before stands in, quiet.
+        type({ name: ' ' });
+        fixture.detectChanges();
+        expect(headName()).toBe('Tap');
+        expect(head().classList).toContain('quiet');
+      });
+
+      it('shows a photo at once as it is added or taken off', () => {
+        show({ water: entry('a') });
+        expect(thumb()).toBe('photo');
+        // The field of photos is left out here; this is what it tells.
+        const change = (paths: string[]) => {
+          const photos = fixture.debugElement.query(By.css('photo-add'));
+          photos.triggerEventHandler('changed', paths);
+          fixture.detectChanges();
+        };
+        change([]);
+        expect(thumb()).toBe('beanconqueror-nodo-droplet');
+        change(['b.jpg']);
+        expect(thumb()).toBe('photo');
+      });
+
+      it('has the pack of the profile a new water starts from, and none for a custom one', () => {
+        show();
+        form().pick(WATER_TYPES.EMPIRICAL_WATER_GLACIAL);
+        fixture.detectChanges();
+        expect(thumb()).toBe(
+          'assets/img/water-presets/empirical-water-glacial.png',
+        );
+        expect(line()).toBe('Values from the template');
+
+        show();
+        form().pick(null);
+        fixture.detectChanges();
+        expect(head()).toBeNull();
+      });
     });
 
     it('rewrites only what was changed and keeps the rest exactly as stored', async () => {
@@ -581,6 +624,10 @@ describe('WaterFormComponent', () => {
         }
       ).componentProps;
       expect(props.title).toBe('Unit of the hardness');
+      // The name of the unit has "ppm" already.
+      expect(props.options.find(({ value }) => value === 'PPM')?.hint).toBe(
+        'Parts per million, as calcium carbonate',
+      );
       expect(props.options.find((one) => one.value === 'MG_L')?.hint).toBe(
         'milligrams per litre',
       );
@@ -588,8 +635,9 @@ describe('WaterFormComponent', () => {
       expect(form().draft().total_alkalinity_type).toBe('DH');
       expect(form().draft().calcium_type).toBe('MG_L');
       expect(form().sections()[0].unit).toBe('°dH');
-      expect(form().sections()[0].rows[1].said).toBe(
-        'Total alkalinity, degrees of German hardness',
+      fixture.detectChanges();
+      expect(named('total_alkalinity')).toBe(
+        'Total alkalinity degrees of German hardness',
       );
     });
 
@@ -652,7 +700,7 @@ describe('WaterFormComponent', () => {
           'Hardness converted, General hardness 152 ppm as calcium carbonate, Total alkalinity 89 ppm as calcium carbonate',
         );
         expect(document.activeElement).toBe(
-          element().querySelector('.unit-row'),
+          element().querySelector('.bq-pick'),
         );
       });
 
@@ -661,11 +709,9 @@ describe('WaterFormComponent', () => {
         await choose('PPM');
         await fixture.whenStable();
 
-        const row = element().querySelectorAll('.amount')[1];
-        expect(row.textContent).toContain('Total alkalinity');
-        const last = row.querySelector('ion-input');
+        const last = field('total_alkalinity').closest('app-cell');
         // The focus is on the unit, which stays in sight in any case.
-        const unit = element().querySelector('.unit-row .unit-value');
+        const unit = element().querySelector('.bq-pick .bq-pick-value');
         expect(scroll.calls.all().map(({ object }) => object)).toEqual([
           last,
           unit,
@@ -737,16 +783,18 @@ describe('WaterFormComponent', () => {
         sulfate_type: 'MG_L',
       });
       fixture.detectChanges();
-      const heading = element().querySelectorAll('h2.bq-section-title')[1];
-      expect(heading.textContent?.trim()).toBe('Minerals · mg/L');
-      expect(heading.getAttribute('aria-label')).toBe(
+      const heading = element().querySelector('[id$="-minerals-title"]');
+      const shown = () =>
+        heading.querySelector('span[aria-hidden]')?.textContent;
+      expect(shown()).toBe('Minerals · mg/L');
+      expect(heading.querySelector('.visually-hidden')?.textContent).toBe(
         'Minerals in milligrams per litre',
       );
 
       // A stored value in another unit keeps it, shown at its field.
       type({ calcium_type: 'PPM' });
       fixture.detectChanges();
-      expect(heading.textContent?.trim()).toBe('Minerals');
+      expect(shown()).toBe('Minerals');
       expect(form().sections()[1].rows[0].unit).toBe('ppm');
     });
 
@@ -756,8 +804,10 @@ describe('WaterFormComponent', () => {
       show({ water: entry('a') });
       type({ magnesium: '12', general_hardness_type: 'PPM' });
       fixture.detectChanges();
-      const heading = element().querySelectorAll('h2.bq-section-title')[1];
-      expect(heading.textContent?.trim()).toBe('Minerals\u00a0· mg/L');
+      const heading = element().querySelector('[id$="-minerals-title"]');
+      const shown = () =>
+        heading.querySelector('span[aria-hidden]')?.textContent;
+      expect(shown()).toBe('Minerals\u00a0· mg/L');
       expect(form().sections()[1].rows[0].unit).toBe('mg/L');
       expect(element().querySelector('button.calc')).not.toBeNull();
 
@@ -791,17 +841,14 @@ describe('WaterFormComponent', () => {
       );
       // The range is apart, to stay on one line.
       expect(hint.querySelector('.range').textContent).toBe('(40–75\u00a0ppm)');
-      // Described by the hint even before it shows: Ionic reads it once.
-      const fields = element().querySelectorAll<HTMLElement>(
-        'ion-input[aria-describedby]',
-      );
-      expect(fields.length).toBe(1);
-      expect(fields[0].getAttribute('aria-describedby')).toBe(hint?.id);
+      const described = () =>
+        field('total_alkalinity').getAttribute('aria-describedby');
+      expect(described()).toBe(hint.id);
 
       type({ total_alkalinity: '60' });
       fixture.detectChanges();
       expect(element().querySelector('.hint')).toBeNull();
-      expect(fields[0].getAttribute('aria-describedby')).toBe(hint?.id);
+      expect(described()).toBeNull();
     });
   });
 
@@ -824,17 +871,13 @@ describe('WaterFormComponent', () => {
       fixture.detectChanges();
     });
 
-    it('is offered below the hardness once both minerals are there, and names its result', () => {
-      expect(button()?.textContent?.trim()).toBe(
-        'Calculate from calcium and magnesium (=\u00a0149\u00a0ppm)',
+    it('is offered below the values once both minerals are there, and names its result', () => {
+      expect(button()?.querySelector('[aria-hidden]')?.textContent).toBe(
+        'Use hardness from Ca and Mg: 149\u00a0ppm',
       );
-      expect(button()?.getAttribute('aria-label')).toBe(
-        'Calculate from calcium and magnesium, gives 149 ppm as calcium carbonate',
+      expect(button()?.querySelector('.visually-hidden')?.textContent).toBe(
+        'Use hardness from Ca and Mg: 149 ppm as calcium carbonate',
       );
-      // Right below the field it writes.
-      expect(
-        button()?.previousElementSibling?.querySelector('ion-input')?.id,
-      ).toMatch(/^water-form-\d+-general_hardness$/);
 
       type({ magnesium: '' });
       fixture.detectChanges();
@@ -859,6 +902,22 @@ describe('WaterFormComponent', () => {
       expect(form().draft()).toEqual(before);
     });
 
+    it('gives the focus to the hardness and moves the page only as far as that is out of sight', async () => {
+      // Only what is on the page takes the focus.
+      document.body.append(element());
+      await drawn();
+      const cell = field('general_hardness').closest<HTMLElement>('app-cell');
+      const moved = spyOn(cell, 'scrollIntoView');
+
+      await form().takeCalculated();
+      fixture.detectChanges();
+      await drawn();
+
+      expect(document.activeElement).toBe(cell.querySelector('input'));
+      expect(moved).toHaveBeenCalledOnceWith({ block: 'nearest' });
+      element().remove();
+    });
+
     it('keeps the value when Undo is not chosen, and then offers nothing', async () => {
       await form().takeCalculated();
       fixture.detectChanges();
@@ -872,11 +931,11 @@ describe('WaterFormComponent', () => {
       type({ general_hardness_type: 'MG_L' });
       fixture.detectChanges();
 
-      expect(button()?.textContent?.trim()).toBe(
-        'Calculate from calcium and magnesium (=\u00a0149\u00a0mg/L)',
+      expect(button()?.querySelector('[aria-hidden]')?.textContent).toBe(
+        'Use hardness from Ca and Mg: 149\u00a0mg/L',
       );
-      expect(button()?.getAttribute('aria-label')).toBe(
-        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      expect(button()?.querySelector('.visually-hidden')?.textContent).toBe(
+        'Use hardness from Ca and Mg: 149 milligrams per litre',
       );
     });
 
@@ -892,8 +951,8 @@ describe('WaterFormComponent', () => {
         }),
       });
       expect(form().draft().general_hardness_type).toBe('UNKNOWN');
-      expect(button()?.getAttribute('aria-label')).toBe(
-        'Calculate from calcium and magnesium, gives 149 milligrams per litre',
+      expect(button()?.querySelector('.visually-hidden')?.textContent).toBe(
+        'Use hardness from Ca and Mg: 149 milligrams per litre',
       );
       let written: string[] = [];
       showUndoToast.and.callFake(() => {

@@ -26,15 +26,17 @@ import {
   ReorderButtonsComponent,
   ReorderMove,
 } from '../../../components/reorder-buttons/reorder-buttons.component';
+import { IVessel } from '../../../interfaces/vessel/iVessel';
 import { UIAlert } from '../../../services/uiAlert';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
+import { DeepReadonly } from '../../../stores/core/read-only';
 import { VesselActionRunner } from '../../../stores/vessels/vessel-action-runner';
 import { VesselCommands } from '../../../stores/vessels/vessel-commands';
 import {
   inOwnOrder,
   movedSortIndexes,
+  vesselGrams,
   vesselLists,
-  vesselSubline,
 } from '../../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { VESSELS_ROUTE } from '../vessel-menu';
@@ -97,21 +99,23 @@ import { VesselWording } from '../vessel-wording';
             <ion-item role="listitem" [lines]="last ? 'none' : 'full'">
               <div class="row">
                 <span class="text">
-                  <span>{{ row.name }}</span>
+                  <span class="name">{{ row.name }}</span>
                   @if (row.line) {
                     <span class="line">{{ row.line }}</span>
                   }
                 </span>
-                <app-reorder-buttons
-                  [index]="index"
-                  [count]="rows().length"
-                  [name]="row.name"
-                  (moved)="move($event)"
-                />
+                <div class="ways">
+                  <app-reorder-buttons
+                    [index]="index"
+                    [count]="rows().length"
+                    [name]="row.said"
+                    (moved)="move($event)"
+                  />
+                  <ion-reorder aria-hidden="true">
+                    <ion-icon name="beanconqueror-grip" />
+                  </ion-reorder>
+                </div>
               </div>
-              <ion-reorder slot="end" aria-hidden="true">
-                <ion-icon name="beanconqueror-grip" />
-              </ion-reorder>
             </ion-item>
           }
         </ion-reorder-group>
@@ -143,15 +147,23 @@ export class VesselOrderPage {
   protected readonly rows = computed(() =>
     this.ordered().map((vessel) => ({
       uuid: vessel.config.uuid,
-      name: vessel.name,
-      line: vesselSubline(
-        vessel,
-        this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0,
-        undefined,
-        this.words.shownWords(),
-      ).join(' · '),
+      name: this.words.title(vessel),
+      said: this.words.titleSaid(vessel),
+      line: this.line(vessel),
     })),
   );
+
+  /** "238 g · 312 brews", each part only when known; a line ends after the dot, not in a part. */
+  private line(vessel: DeepReadonly<IVessel>): string {
+    const grams = vesselGrams(vessel);
+    const brews = this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0;
+    return [
+      grams > 0 ? this.words.grams(grams) : '',
+      brews > 0 ? this.words.brews(brews).replaceAll(' ', '\u00a0') : '',
+    ]
+      .filter((part) => part !== '')
+      .join('\u00a0· ');
+  }
 
   protected dropped(event: CustomEvent<ItemReorderEventDetail>): void {
     // The list keeps the place the vessel was dropped at.

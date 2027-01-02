@@ -7,13 +7,19 @@ ion-list.bq-rows ion-item {
   // The edge of the card in the dark lies inside it.
   --background: transparent;
   --detail-icon-font-size: 1.25rem;
-  // Ionic moves the arrow 6 towards the edge; here it stands below those of other rows.
-  --inner-padding-end: calc(var(--bq-section-pad) + var(--bq-space-1) * 1.5);
+  --padding-start: var(--bq-section-pad);
+  --inner-padding-end: var(--bq-section-pad);
 
   // The edge of the card ends the last one.
   &:last-child {
     --border-width: 0;
   }
+}
+
+ion-item > ion-icon[slot='start'] {
+  margin-inline-end: var(--bq-space-3);
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
 }
 
 ion-label {
@@ -74,8 +80,14 @@ ion-label p.hint {
   display: block;
   margin: calc(var(--bq-space-1) / 2) 0 0;
   font-size: var(--bq-type-caption);
+  font-weight: 400;
   line-height: 1.35;
   color: var(--bq-text-secondary);
+}
+
+// How many there are, at the end of the line.
+.entry > .bq-figure {
+  font-size: var(--bq-type-lead);
 }
 
 // A part of a line stays together.
@@ -93,6 +105,13 @@ ion-label p.hint {
 }
 
 :host(.large) {
+  // As in the headings of the cards, which know the size of the text themselves.
+  --bq-section-pad: 14px;
+
+  ion-item > ion-icon[slot='start'] {
+    display: none;
+  }
+
   .entry {
     flex-wrap: wrap;
     gap: var(--bq-space-1) var(--bq-space-3);

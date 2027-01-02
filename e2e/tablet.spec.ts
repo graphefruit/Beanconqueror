@@ -31,6 +31,7 @@ import {
 } from './support/preparations';
 import { openFromProfile, profileHub, showProfileHub } from './support/profile';
 import { fakeCamera, fakeNfc, openScan } from './support/scan';
+import { startWithWaters, WATERS } from './support/waters';
 
 /**
  * Tablet layout rules (tablet projects in playwright.config.ts): content sits in a centred
@@ -350,6 +351,47 @@ test('grinders: the list beside the detail, edited in the right column, asks bef
     unused.getByRole('button', { name: 'Edit grinder' }),
   ).toBeFocused();
   await expect(card(MILLS.hand)).toBeVisible();
+});
+
+test('waters: the detail and the form stand in the right column, beside the list', async ({
+  page,
+}) => {
+  test.skip(
+    page.viewportSize()!.width < SPLIT_MIN_WIDTH,
+    'list and detail sit side by side only from 900 wide',
+  );
+  await startWithWaters(page);
+  const card = (name: string) =>
+    page.getByRole('button', { name: new RegExp(`^${name} ?,`) });
+  await card(WATERS.tap).click();
+
+  const detail = page.getByRole('region', { name: WATERS.tap });
+  await expect(
+    detail.getByRole('heading', { level: 2, name: WATERS.tap }),
+  ).toBeVisible();
+  await expect(
+    detail.getByRole('heading', { level: 3, name: /^Minerals/ }),
+  ).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Edit water' }).click();
+  const form = page.getByRole('region', { name: 'Edit water' });
+  const title = form.getByRole('heading', { name: 'Edit water' });
+  await expect(title).toBeFocused();
+  // Below the title of the list; the headings of the form are a level lower again.
+  await expect(title).toHaveAttribute('aria-level', '2');
+  await expect(
+    form.getByRole('heading', { name: /^Minerals/ }),
+  ).toHaveAttribute('aria-level', '3');
+  await expect(card(WATERS.bottled)).toBeVisible();
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // The profiles of a new water take the column, too.
+  await page.getByRole('button', { name: 'Add water', exact: true }).click();
+  const profiles = page.getByRole('region', { name: 'Add water' });
+  await expect(
+    profiles.getByRole('heading', { name: 'Add water' }),
+  ).toHaveAttribute('aria-level', '2');
+  await expect(card(WATERS.bottled)).toBeVisible();
 });
 
 test('methods: the list beside the detail, a card chooses the method shown', async ({
