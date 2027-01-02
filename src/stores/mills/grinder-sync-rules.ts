@@ -5,7 +5,7 @@ import type {
 } from '../../classes/devices/grinderBluetoothDevice';
 import { IGrindScale, IMill } from '../../interfaces/mill/iMill';
 import { DeepReadonly } from '../core/read-only';
-import { clampGrind, parseGrind } from './grind-scale';
+import { clampGrind, formatGrind, parseGrind } from './grind-scale';
 import type { GrinderStanding } from './grinder-link-rules';
 import { hasGrinderModel, hasMicronScale } from './grinder-view-rules';
 import { hasAdjustableFeed } from './mill-rules';
@@ -101,18 +101,27 @@ export function takesPart(
   return SYNC_FIELDS.filter((field) => shown.has(field) && isAble[field]);
 }
 
-/** The value of a form as it compares with the grinder; takes whatever old data hold. */
+/**
+ * The value of a form as it compares with the grinder; takes whatever old data hold. A
+ * grind size beyond the scale is one only where the grinder itself `standsAt` it.
+ */
 export function formValue(
   field: SyncField,
   raw: unknown,
   scale: IGrindScale,
+  standsAt?: number,
 ): Pick<SyncValue, 'value' | 'isEmpty'> {
   const text =
     typeof raw === 'string' || typeof raw === 'number'
       ? String(raw).trim()
       : '';
   if (!isSentField(field)) {
-    return { value: parseGrind(text, scale), isEmpty: text === '' };
+    const isThere =
+      standsAt !== undefined && text === formatGrind(standsAt, scale);
+    return {
+      value: isThere ? standsAt : parseGrind(text, scale),
+      isEmpty: text === '',
+    };
   }
   const number = text === '' ? 0 : Number(text.replace(',', '.'));
   return {
@@ -161,9 +170,14 @@ export function goOn(state: SyncState, input: SyncInput): SyncStep {
     if (!shown) {
       continue;
     }
-    const one = state[field] ?? opened(field, shown, input);
+    const before = state[field];
+    const one = before
+      ? pulledDown(field, before, input)
+      : opened(field, shown, input);
     next[field] = one;
-    const filling = fillingOf(field, shown, one, input);
+    const filling = isFeedToWait(field, next.mill_speed, input)
+      ? undefined
+      : fillingOf(field, shown, one, input);
     if (filling !== undefined) {
       put[field] = filling;
       next[field] = met(filling);
@@ -214,7 +228,7 @@ export function turned(
   input: SyncInput,
 ): SyncStep {
   const at = input.reading[field];
-  const one = state[field];
+  const one = state[field] && pulledDown(field, state[field], input);
   const shown = input.fields[field];
   if (at === undefined || !one || !shown) {
     return goOn(state, input);
@@ -225,6 +239,9 @@ export function turned(
       { ...state, [field]: isTaken ? met(at) : { ...one, at } },
       input,
     );
+  }
+  if (at === one.at) {
+    return goOn({ ...state, [field]: one }, input);
   }
   if (at === one.value) {
     const isReached =
@@ -238,7 +255,7 @@ export function turned(
     // Sent before the form was changed again.
     return goOn({ ...state, [field]: { ...one, at, sent: undefined } }, input);
   }
-  if (!comesIntoForm(field, one, shown, at, input)) {
+  if (!comesIntoForm(field, one, shown, input)) {
     const stand = standOf(one.value, at);
     return goOn({ ...state, [field]: { ...one, at, stand } }, input);
   }
@@ -334,6 +351,41 @@ function standOf(
   return value === at ? 'same' : 'wanted';
 }
 
+/**
+ * A lower speed takes the feed down with it, which nobody has set. That shows only while
+ * the highest feed is the lower one, so it counts at once and not when the feed is at rest.
+ */
+function pulledDown(
+  field: SyncField,
+  one: FieldState,
+  { reading, limits }: SyncInput,
+): FieldState {
+  const at = reading[field];
+  const highest = field === 'mill_feed' ? limits.mill_feed?.max : undefined;
+  if (
+    at !== highest ||
+    !(one.at > highest) ||
+    isPending(one) ||
+    at === one.sent
+  ) {
+    return one;
+  }
+  const isRefused = one.stand === 'refused' && one.value !== at;
+  return { ...one, at, stand: isRefused ? 'refused' : standOf(one.value, at) };
+}
+
+/** What the grinder tells of its feed is not the last word before the speed is there. */
+function isFeedToWait(
+  field: SyncField,
+  speed: FieldState | undefined,
+  { fields }: SyncInput,
+): boolean {
+  return (
+    field === 'mill_feed' &&
+    (isPending(speed) || fields.mill_speed?.isHeld === true)
+  );
+}
+
 function isPending(one: FieldState | undefined): boolean {
   return one?.stand === 'sending' || one?.stand === 'sent';
 }
@@ -386,7 +438,6 @@ function comesIntoForm(
   field: SyncField,
   one: FieldState,
   { isEmpty, isHeld }: SyncValue,
-  at: number,
   { limits, takesValues }: SyncInput,
 ): boolean {
   if (isHeld || one.at === undefined) {
@@ -398,17 +449,13 @@ function comesIntoForm(
   if (takesValues === false) {
     return false;
   }
-  const limit = limits[field];
-  // A lower speed takes the feed down with it, which nobody has set.
-  const isPulledDown =
-    limit !== undefined && one.value > limit.max && at === limit.max;
   switch (one.stand) {
     case 'none':
       return isEmpty;
     case 'wanted':
-      return !isPulledDown && !isWithin(one.value, limit);
+      return !isWithin(one.value, limits[field]);
     default:
-      return !isPulledDown;
+      return true;
   }
 }
 
@@ -499,22 +546,11 @@ export function syncView(state: SyncState, input: SyncInput): SyncView {
   const notes: Partial<Record<SentField, SyncNote>> = {};
   let waitsForNeutral = false;
   for (const field of ['mill_speed', 'mill_feed'] as const) {
-    const one = state[field];
-    const limit = input.limits[field];
-    // What is being changed says nothing until it counts.
-    if (one?.value === undefined || one.value !== input.fields[field]?.value) {
-      continue;
-    }
-    if (limit && !isWithin(one.value, limit)) {
-      notes[field] = { kind: 'out-of-range', limit };
-    } else if (one.stand === 'same') {
-      notes[field] = { kind: 'set' };
-    } else if (input.takesValues === false) {
+    const note = noteOf(field, state[field], input);
+    if (note === 'waits-for-neutral') {
       waitsForNeutral = true;
-    } else if (one.stand === 'refused') {
-      notes[field] = { kind: 'not-taken' };
-    } else if (limit) {
-      notes[field] = { kind: 'sending' };
+    } else if (note) {
+      notes[field] = note;
     }
   }
   return {
@@ -529,4 +565,32 @@ export function syncView(state: SyncState, input: SyncInput): SyncView {
     waitsForNeutral,
     notes,
   };
+}
+
+function noteOf(
+  field: SentField,
+  one: FieldState | undefined,
+  { fields, limits, reading, takesValues }: SyncInput,
+): SyncNote | 'waits-for-neutral' | undefined {
+  const shown = fields[field];
+  const limit = limits[field];
+  // What is being changed says nothing until it counts.
+  if (one?.value === undefined || one.value !== shown?.value) {
+    return undefined;
+  }
+  if (limit && !isWithin(one.value, limit)) {
+    return { kind: 'out-of-range', limit };
+  }
+  if (one.stand === 'same' && one.value === reading[field]) {
+    return { kind: 'set' };
+  }
+  if (takesValues === false) {
+    return 'waits-for-neutral';
+  }
+  if (one.stand === 'refused') {
+    return { kind: 'not-taken' };
+  }
+  const isUnderWay =
+    isPending(one) || (one.stand === 'wanted' && !shown.isHeld);
+  return limit && isUnderWay ? { kind: 'sending' } : undefined;
 }

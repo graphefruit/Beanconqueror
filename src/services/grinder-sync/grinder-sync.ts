@@ -120,6 +120,8 @@ export class GrinderSync {
   /** Undefined while there is nothing to keep in step. */
   private readonly seen = computed(() => this.look());
   private readonly state = signal<SyncState | undefined>(undefined);
+  /** Where its burrs last were at rest. */
+  private readonly standsAt = computed(() => this.state()?.grind_size?.at);
 
   /** What the brew says of its grinder; undefined for nothing. */
   public readonly view = keptView(() => this.say());
@@ -195,10 +197,12 @@ export class GrinderSync {
     const limits = device.limits();
     const values = host.values();
     const cleared = host.cleared();
+    const reading = toldValues(device.reading(), scale);
+    const standsAt = this.standsAt() ?? reading.grind_size;
     const fields = takesPart(mill, host.shown()).map((field) => [
       field,
       {
-        ...formValue(field, values[field], scale),
+        ...formValue(field, values[field], scale, standsAt),
         isCleared: cleared.has(field),
         isHeld: typing === field,
       },
@@ -209,7 +213,7 @@ export class GrinderSync {
       typing,
       input: {
         fields: Object.fromEntries(fields) as SyncInput['fields'],
-        reading: toldValues(device.reading(), scale),
+        reading,
         limits: { mill_speed: limits.speed, mill_feed: limits.feed },
         takesValues: device.takesValues(),
         isTurning: device.isTurning(),

@@ -116,6 +116,14 @@ describe('grinder-sync-rules', () => {
       });
     });
 
+    it('a grind size beyond the scale only where the grinder stands there', () => {
+      expect(formValue('grind_size', '1010', MICRONS, 1010).value).toBe(1010);
+      expect(formValue('grind_size', '1010', MICRONS, 900).value).toBe(
+        undefined,
+      );
+      expect(formValue('grind_size', '', MICRONS, 1010).value).toBe(undefined);
+    });
+
     it('what the grinder tells in the steps of the form', () => {
       expect(
         toldValues({ grind: 262.4, speed: 800.2, feed: 40 }, MICRONS),
@@ -481,6 +489,40 @@ describe('grinder-sync-rules', () => {
       expect(turned(down.state, 'mill_feed', byHand).put).toEqual({
         mill_feed: 30,
       });
+    });
+  });
+
+  describe('when the speed takes the feed down', () => {
+    const kept = (feed: number) => {
+      const values = { mill_feed: feed };
+      const at = (mill_feed: number) => input(values, { mill_feed });
+      const tried = begun(at(50));
+      const refused = overdue(tried.state, 'mill_feed', at(50));
+      const lower = input(values, { mill_feed: 40 }, lowFeed);
+      return turned(refused.state, 'mill_feed', lower);
+    };
+
+    it('keeps a feed that was not taken, and does not send it again by itself', () => {
+      for (const feed of [30, 60]) {
+        const values = { mill_feed: feed };
+        const step = kept(feed);
+        expect(step.put).toBeUndefined();
+
+        const higher = input(values, { mill_feed: 40 });
+        expect(goOn(step.state, higher).send).toBeUndefined();
+        expect(syncView(step.state, higher).notes.mill_feed).toEqual({
+          kind: 'not-taken',
+        });
+      }
+    });
+
+    it('calls it set where it is the one that was wanted', () => {
+      const step = kept(40);
+
+      expect(
+        syncView(step.state, input({ mill_feed: 40 }, { mill_feed: 40 })).notes
+          .mill_feed,
+      ).toEqual({ kind: 'set' });
     });
   });
 

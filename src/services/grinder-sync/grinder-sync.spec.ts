@@ -334,6 +334,24 @@ describe('GrinderSync', () => {
       expect(radio.settings).toEqual([{ grindRpm: 900 }]);
     });
 
+    it('goes on following the grinder from beyond the scale', async () => {
+      radio.turn({ bladeGap: 1010 });
+      await open();
+      expect(form.values().grind_size).toBe('1010');
+      expect(line()).toEqual({ kind: 'stands-at', at: 1010 });
+
+      radio.turn({ bladeGap: 900 });
+      await pass(1_000);
+      expect(form.values().grind_size).toBe('900');
+      radio.turn({ bladeGap: 1020 });
+      await pass(1_000);
+      expect(form.values().grind_size).toBe('1020');
+      radio.turn({ bladeGap: 800 });
+      await pass(1_000);
+      expect(form.values().grind_size).toBe('800');
+      expect(line()).toEqual({ kind: 'stands-at', at: 800 });
+    });
+
     it('leaves the line in place before the grinder has told one', async () => {
       radio.turn({ bladeGap: undefined });
       await open();
@@ -447,6 +465,85 @@ describe('GrinderSync', () => {
       expect(note('mill_feed')).toEqual({ kind: 'set' });
     });
 
+    for (const [how, isTyped] of [
+      ['in steps', false],
+      ['by typing', true],
+    ] as const) {
+      it(`keep the feed when the speed is lowered and raised within a second ${how}`, async () => {
+        radio.turn({ feedingRpm: 60 });
+        await open({ grind_size: '262', mill_speed: 800, mill_feed: 60 });
+        const change = async (mill_speed: number) => {
+          form.typing.set(isTyped ? 'mill_speed' : undefined);
+          form.set({ mill_speed });
+          await pass();
+          form.typing.set(undefined);
+          await pass(isTyped ? 200 : 550);
+        };
+        await change(500);
+        expect(note('mill_feed')?.kind).toBe('out-of-range');
+        await change(800);
+        await pass(3_000);
+
+        expect(form.puts).toEqual([]);
+        expect(radio.settings).toEqual([
+          { grindRpm: 500 },
+          { grindRpm: 800 },
+          { feedingRpm: 60 },
+        ]);
+        expect(note('mill_feed')).toEqual({ kind: 'set' });
+      });
+    }
+
+    it('fill an empty feed with what is left of it at the speed of the form', async () => {
+      radio.turn({ feedingRpm: 60 });
+      await open({ grind_size: '262', mill_speed: 500 });
+      await pass(3_000);
+
+      expect(form.puts).toEqual([{ mill_feed: 40 }]);
+      expect(radio.settings).toEqual([{ grindRpm: 500 }]);
+      expect(note('mill_feed')).toEqual({ kind: 'set' });
+    });
+
+    it('fill no feed that the user has emptied when the speed takes it down', async () => {
+      radio.turn({ feedingRpm: 60 });
+      form.cleared.set(new Set(['mill_feed']));
+      await open({ grind_size: '262', mill_speed: 500 });
+      await pass(3_000);
+      expect(form.puts).toEqual([]);
+
+      radio.turn({ feedingRpm: 30 });
+      await pass(1_000);
+      expect(form.puts).toEqual([{ mill_feed: 30 }]);
+    });
+
+    it('are not replaced by what the grinder told before the time to take them was over', async () => {
+      radio.isObedient = false;
+      await open({ grind_size: '262', mill_speed: 900, mill_feed: 40 });
+      await pass(4_600);
+      radio.turn({ grindRpm: 850 });
+      await pass(3_000);
+      expect(form.puts).toEqual([]);
+      expect(note('mill_speed')).toEqual({ kind: 'not-taken' });
+
+      radio.turn({ grindRpm: 860 });
+      await pass(1_000);
+      expect(form.puts).toEqual([{ mill_speed: 860 }]);
+    });
+
+    it('are not called set while the grinder is being turned', async () => {
+      await open({ mill_speed: 800 });
+      expect(note('mill_speed')).toEqual({ kind: 'set' });
+      for (const grindRpm of [810, 820, 830, 840]) {
+        radio.turn({ grindRpm });
+        await pass(500);
+        expect(note('mill_speed')).toBeUndefined();
+      }
+      await pass(500);
+
+      expect(form.values().mill_speed).toBe(840);
+      expect(note('mill_speed')).toEqual({ kind: 'set' });
+    });
+
     it('are not sent beyond the limits, which is no failure', async () => {
       await open({ mill_speed: 200 });
       await pass(6_000);
@@ -513,6 +610,9 @@ describe('GrinderSync', () => {
       radio.turn({ grindRpm: 900, feedingRpm: 50 });
       await pass(1_000);
       expect(form.puts).toEqual([{ mill_speed: 900 }]);
+      await pass(6_000);
+      expect(note('mill_feed')).toBeUndefined();
+      expect(radio.settings).toEqual([]);
 
       form.typing.set(undefined);
       await pass(300);
@@ -708,16 +808,41 @@ describe('GrinderSync', () => {
       expect(line()).toEqual({ kind: 'not-found' });
       expect(said).toEqual(['Motto a is away.']);
 
+      void sync.connect();
+      await pass();
+      expect(line()).toEqual({ kind: 'searching' });
+      await pass(12_000);
+      expect(line()).toEqual({ kind: 'not-found' });
+
       radio.around.set(A, NAME_A);
       void sync.connect();
       await pass(12_000);
       expect(line().kind).toBe('stands-at');
     });
 
+    it('says of a grinder that is found but not connected that it found nothing', async () => {
+      radio.failsToConnect = true;
+      await open();
+      await pass(12_000);
+      expect(radio.connected).toContain(A);
+      expect(line()).toEqual({ kind: 'not-found' });
+
+      const tries = radio.connected.length;
+      void sync.connect();
+      await pass(12_000);
+      expect(radio.connected.length).toBeGreaterThan(tries);
+      expect(line()).toEqual({ kind: 'not-found' });
+    });
+
     it('says that it searches while it waits for the saved devices', async () => {
       const state = TestBed.inject(DeviceState);
       state.setStartConnectionRunning(true);
       await open();
+      await pass(3_000);
+      expect(radio.scannedAt).toEqual([]);
+      expect(line()).toEqual({ kind: 'searching' });
+
+      void sync.connect();
       await pass(3_000);
       expect(radio.scannedAt).toEqual([]);
       expect(line()).toEqual({ kind: 'searching' });
