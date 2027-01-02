@@ -1560,6 +1560,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | How connecting a device went; the values that it reports now             | `app-connected-card`, `app-reported-values` with `ReportRow`s                           | `src/app/equipment/`                                          |
 | The rows, keys and sentences of the steps of connecting a device         | `@use` of `connect`                                                                     | `src/app/equipment/_connect.scss`                             |
 | The Bluetooth grinder of a mill, for a screen about its connection       | `GrinderLink`, provided by the screen; `open()`, `close()`, `pick()`, `connect()` …     | `src/services/grinder-link.service.ts`                        |
+| Keep the values of a brew before its start and its grinder in step       | `GrinderSync`, provided by the form; `attach()` with a `GrinderSyncHost`, `view`        | `src/services/grinder-sync/grinder-sync.ts`                   |
 | "Rebuilt?" where the scale of a grinder with brews is to change          | `askRebuilt()`                                                                          | `src/app/mill/mill-form/ask-rebuilt.ts`                       |
 | The speed of a grinder, or its scale, in short                           | `speedSummary()`, `scaleSummary()`                                                      | `src/stores/mills/mill-form-rules.ts`                         |
 
