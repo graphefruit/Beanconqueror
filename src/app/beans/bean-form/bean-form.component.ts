@@ -10,16 +10,15 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
   IonButton,
-  IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonToggle,
-  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -27,8 +26,7 @@ import {
   chevronDownOutline,
   chevronForwardOutline,
   closeOutline,
-  documentTextOutline,
-  qrCodeOutline,
+  pencilOutline,
 } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -36,7 +34,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Bean } from '../../../classes/bean/bean';
 import { GreenBean } from '../../../classes/green-bean/green-bean';
 import { storedOrReported } from '../../../classes/storedOrReported';
+import { HeaderComponent } from '../../../components/header/header.component';
 import { PhotoAddComponent } from '../../../components/photo-add/photo-add.component';
+import {
+  CardValue,
+  CardValuesComponent,
+} from '../../../components/ui/card-values/card-values.component';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
 import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
@@ -45,14 +48,18 @@ import {
   ChoiceSheetComponent,
   openChosen,
 } from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { DetailHeadComponent } from '../../../components/ui/detail/detail-head.component';
+import { HeadTypingDirective } from '../../../components/ui/detail/head-typing.directive';
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
+import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { StarRatingComponent } from '../../../components/ui/star-rating/star-rating.component';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { ROASTS_ENUM } from '../../../enums/beans/roasts';
 import { IBean } from '../../../interfaces/bean/iBean';
@@ -81,11 +88,13 @@ import {
 } from '../../../stores/beans/bean-form-layout-rules';
 import { hasBeanName } from '../../../stores/beans/bean-form-rules';
 import {
+  beanFormLine,
   dateShown,
   greenBeanStock,
   newBeanStart,
   newGreenBeanOrigins,
   recognisedFields,
+  RoastValue,
   roastValues,
   storedText as textOf,
 } from '../../../stores/beans/bean-page-rules';
@@ -124,17 +133,14 @@ import {
 import { RoastOpener } from '../../roasting-section/roast/roast-opener';
 import { announceStep } from '../../settings/group/open-choice';
 import { BeanDateRowComponent } from './bean-date-row.component';
-import { beanBlocks } from './bean-form-blocks';
+import { beanBlocks, DATE_KEYS, wideDates } from './bean-form-blocks';
 import { BeanFormSaving, RebuyTarget } from './bean-form-saving';
 import { BeanOriginsComponent } from './bean-origins.component';
+import { BeanQuickStartComponent } from './bean-quick-start.component';
 import { OriginSuggestions } from './origin-suggestions';
 
 /** What the page edits: the fields of a bean or of a green bean, as stored. */
 export type BeanDraft = Partial<IBean> & Partial<IGreenBean>;
-
-/** Roles the page closes with to start the scan or the import from photos instead. */
-export const BEAN_FORM_SCAN_ROLE = 'scan';
-export const BEAN_FORM_AI_ROLE = 'ai';
 
 /** A cell of the page, everything it shows worked out. */
 interface CellView {
@@ -142,6 +148,8 @@ interface CellView {
   readonly value: string;
   readonly kind: 'decimal' | 'text' | 'url';
   readonly multiline: boolean;
+  readonly rows: number;
+  readonly placeholder: string;
   readonly literal: boolean;
   readonly unit: string;
   readonly unitSaid: string;
@@ -164,10 +172,12 @@ const MULTILINE_KEYS: ReadonlySet<string> = new Set([
   'note',
   'frozenNote',
 ]);
+/** Notes, which have room for some lines from the start. */
+const NOTE_KEYS: ReadonlySet<string> = new Set(['note', 'frozenNote']);
 const WIDE_KEYS: ReadonlySet<string> = new Set([
   'name',
-  'roaster',
   'aromatics',
+  'cupping_points',
   'note',
   'frozenNote',
   'roast_custom',
@@ -237,23 +247,28 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     PiecesComponent,
     BeanDateRowComponent,
     BeanOriginsComponent,
+    BeanQuickStartComponent,
+    CardValuesComponent,
     CellComponent,
     CellGridComponent,
+    DetailHeadComponent,
     FieldRowComponent,
+    HeaderComponent,
+    HeadTypingDirective,
     MoreRowComponent,
+    NoteCardComponent,
     PhotoAddComponent,
     RoastSwatchesComponent,
     HeadSaveComponent,
     SegmentComponent,
     StarRatingComponent,
     StepperComponent,
+    ThumbComponent,
     IonButton,
-    IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
     IonToggle,
-    IonToolbar,
   ],
   styleUrl: './bean-form.component.scss',
   templateUrl: './bean-form.component.html',
@@ -391,7 +406,9 @@ export class BeanFormComponent {
     closed: this.closed,
     photos: () => this.photos(),
   });
-  protected readonly headingLevel = this.equipment.headingLevel;
+  /** Beside the list: its title and headings are a level lower. */
+  protected readonly inPane = !this.equipment.hostModal;
+  protected readonly sectionLevel = this.inPane ? 3 : null;
   protected readonly busy = this.equipment.saving;
   protected readonly saved = this.equipment.saved;
 
@@ -423,6 +440,52 @@ export class BeanFormComponent {
     );
   });
 
+  private readonly content = viewChild.required(IonContent);
+  private readonly detailHead = viewChild(DetailHeadComponent);
+  private readonly quickStartHead = viewChild(BeanQuickStartComponent);
+  /** What the head has below its bar; a new green bean has nothing there. */
+  protected readonly head = computed(
+    () => this.detailHead() ?? this.quickStartHead(),
+  );
+  protected readonly name = computed(() => textOf(this.draft().name).trim());
+  /** The first photo, which the photo field tells of as it changes. */
+  protected readonly cover = linkedSignal<string | undefined>(
+    () => this.photos().attachments[0],
+  );
+  /** The colour of the picture without a photo: half a degree of before is rounded up. */
+  protected readonly roastStage = computed(() =>
+    this.green() ? 0 : Math.ceil(positiveDecimal(this.draft().roast_range)),
+  );
+  /** The first section and the sign it shares with the picture. */
+  protected readonly section = computed(() =>
+    this.green()
+      ? { title: 'PROFILE_HUB.GREEN_BEANS', icon: 'beanconqueror-nodo-sack' }
+      : {
+          title: 'BEAN_FORM_SECTION_BEAN',
+          icon: 'beanconqueror-nodo-coffee-bean',
+        },
+  );
+  private readonly words = viewChild.required(HeadTypingDirective);
+  /**
+   * While words are typed it stays as it was: a longer roaster would take another line
+   * and move the field it is typed in.
+   */
+  protected readonly headLines = linkedSignal<
+    { line: ReturnType<typeof beanFormLine>; isHeld: boolean },
+    ReturnType<typeof beanFormLine>[]
+  >({
+    source: () => ({
+      line: this.green() ? [] : beanFormLine(this.draft(), this.text),
+      isHeld: this.words().typing(),
+    }),
+    computation: ({ line, isHeld }, before) =>
+      isHeld && before ? before.value : [line],
+  });
+  /** A word whose room is kept while there is no line yet. */
+  protected readonly headRoom = computed(() =>
+    this.green() ? [] : [this.text('BEAN_DATA_ROASTER')],
+  );
+
   /** The places of the fields, from what the page opened with, so nothing jumps while typing. */
   protected readonly layout = computed(() =>
     this.green()
@@ -444,7 +507,11 @@ export class BeanFormComponent {
     const { sections, more } = this.layout();
     const custom = this.custom();
     return {
-      bean: beanBlocks(sections.bean, false),
+      // The name stands beside the photo.
+      bean: beanBlocks(
+        sections.bean.filter((key) => key !== 'name'),
+        false,
+      ),
       roast: beanBlocks(sections.roast, custom),
       tasting: beanBlocks(sections.tasting, false),
       frozen: beanBlocks(this.layout().frozen, false),
@@ -480,7 +547,7 @@ export class BeanFormComponent {
   });
   protected readonly recognisedOrigin = this.recognisedSet;
   /** "From 2 photos recognised: 12 fields", without the photos where their count is unknown. */
-  protected readonly recognisedText = computed(() => {
+  private readonly recognisedText = computed(() => {
     const count = this.recognisedSet().size;
     const photos = this.photoCount();
     const language = this.language();
@@ -508,10 +575,15 @@ export class BeanFormComponent {
     return `${from} ${fields}`;
   });
 
-  protected readonly productPageText = computed(() => {
+  private readonly productPageText = computed(() => {
     const result = this.productPage();
     return result ? this.text(PRODUCT_PAGE_TEXTS[result]) : '';
   });
+
+  /** What the import did, before the fields. */
+  protected readonly notes = computed(() =>
+    [this.recognisedText(), this.productPageText()].filter((note) => !!note),
+  );
 
   private readonly roasterSuggest = computed<Suggest>(() => {
     const { counts } = countValues(this.beanStore.entries(), (bean) =>
@@ -556,6 +628,8 @@ export class BeanFormComponent {
       value: this.typed().get(key) ?? this.shownValue(key, draft, cost.value),
       kind: cellKind(key, number),
       multiline: MULTILINE_KEYS.has(key),
+      rows: NOTE_KEYS.has(key) ? 3 : 1,
+      placeholder: key === 'name' ? this.text('FORM_NAME_PLACEHOLDER') : '–',
       literal: key === 'url' || key === 'ean_article_number',
       unit: UNITS[key] ?? (key === 'cost' ? cost.unit : ''),
       unitSaid: key === 'weight' ? this.text('BEAN_PAGE_GRAMS_SAID') : '',
@@ -581,6 +655,22 @@ export class BeanFormComponent {
       ? cellNumberText(draft[key], this.language())
       : textOf(draft[key]);
   }
+
+  protected readonly dateKeys = DATE_KEYS;
+  /** The dates that take a row of their own. */
+  protected readonly wideDates = computed<ReadonlySet<string>>(() => {
+    const { bean, roast, tasting, frozen, more } = this.blocks();
+    const dates = this.dates();
+    return new Set(
+      [bean, roast, tasting, frozen, ...more.map((group) => group.blocks)]
+        .flat()
+        .flatMap((block) =>
+          block.kind === 'cells'
+            ? [...wideDates(block.keys, (key) => positiveText(dates[key]))]
+            : [],
+        ),
+    );
+  });
 
   /** The dates by their field, for the date rows. */
   protected readonly dates = computed(
@@ -660,9 +750,22 @@ export class BeanFormComponent {
     return {
       from: greenBean?.name ?? '',
       greenBean,
-      values: roastValues(draft, machine?.name ?? '', this.language()),
+      values: roastValues(draft, machine?.name ?? '', this.language()).map(
+        (value) => this.roastValue(value),
+      ),
     };
   });
+
+  private roastValue({ label, value, unit, words }: RoastValue): CardValue {
+    const named = { key: label, label: this.text(label) };
+    return value === ''
+      ? { ...named, shown: '–', spoken: this.text('A11Y.CELL_EMPTY') }
+      : {
+          ...named,
+          shown: unit ? `${value} ${unit}` : value,
+          ...(!words && { figure: { number: value, unit } }),
+        };
+  }
 
   /** The roasts of a green bean being edited, from all beans once per change of them. */
   private readonly roastsOfGreenBean = computed(() => {
@@ -702,8 +805,7 @@ export class BeanFormComponent {
   public constructor() {
     addIcons({
       closeOutline,
-      qrCodeOutline,
-      documentTextOutline,
+      pencilOutline,
       chevronDownOutline,
       chevronForwardOutline,
     });
@@ -731,6 +833,7 @@ export class BeanFormComponent {
     attachments.forEach((path) => this.uiImage.photoAdded(entry, path));
     // Only the photos change: what was typed meanwhile stays.
     entry.attachments = [...attachments, ...entry.attachments];
+    this.cover.set(entry.attachments[0]);
     this.start.update((start) => ({ ...start, attachments }));
     this.draft.update((draft) => ({ ...draft, attachments }));
   }
@@ -753,6 +856,10 @@ export class BeanFormComponent {
   /** "×", Android back and Escape: asks first when something changed. */
   public close(): Promise<void> {
     return this.equipment.guard.confirmDismiss();
+  }
+
+  protected toTop(): void {
+    void this.content().scrollToTop(300);
   }
 
   protected set(key: string, value: unknown): void {

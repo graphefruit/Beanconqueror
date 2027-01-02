@@ -156,11 +156,11 @@ import { SubordinateHeadingsDirective } from '../profile/subordinate-headings.di
 import { AiImportFlow } from './ai-import/ai-import-flow';
 import type { AiImportOutcome } from './ai-import/ai-import.page';
 import { BeanCardComponent } from './bean-card/bean-card.component';
+import { BeanFormComponent } from './bean-form/bean-form.component';
 import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
-  BeanFormComponent,
-} from './bean-form/bean-form.component';
+} from './bean-form/bean-quick-start.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanScanComponent,

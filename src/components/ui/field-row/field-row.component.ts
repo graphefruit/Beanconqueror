@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -24,6 +25,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   styleUrl: './field-row.component.scss',
+  host: { '[class.strong]': 'strong()' },
   template: `
     <div #row class="amount" [class.stacked]="stacked()">
       <!-- prettier-ignore -->
@@ -37,6 +39,9 @@ export class FieldRowComponent {
   public readonly label = input.required<string>();
   /** Translation key of a quiet word after the label, e.g. "not given". */
   public readonly note = input('');
+
+  /** Its name is as large as that of a switch in a row above or below it. */
+  public readonly strong = input(false, { transform: booleanAttribute });
 
   /** The id of the label, for the `aria-labelledby` of the control. */
   public readonly labelId = `bq-field-row-${nextId++}`;

@@ -114,25 +114,34 @@ describe('BeanDateRowComponent', () => {
     expect(chosen).toEqual(['2026-02-20T10:00:00.000Z']);
   });
 
-  it('removes the date with a button named with its label', async () => {
-    const { buttons, chosen } = await show('2026-02-10T10:00:00.000Z');
+  it('removes the date with a × named with its label, and the focus goes to "Today"', async () => {
+    const { element, buttons, chosen, set } = await show(
+      '2026-02-10T10:00:00.000Z',
+    );
+    document.body.append(element);
 
     const remove = buttons()[1];
-    expect(remove.textContent?.trim()).toBe('Remove date');
+    expect(remove.querySelector('ion-icon')?.getAttribute('name')).toBe(
+      'close-outline',
+    );
     expect(remove.getAttribute('aria-label')).toBe('Roast date: Remove date');
     remove.click();
+    await set('value', '');
 
     expect(chosen).toEqual(['']);
     expect(pickDate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(buttons()[0]);
+    expect(buttons()[0].textContent?.trim()).toBe('Today');
+    element.remove();
   });
 
   it('says below the date what is wrong with it, or else what to look at', async () => {
     const { element, buttons, set } = await show('2026-04-01T10:00:00.000Z');
-    const note = () => element.querySelector('.note')?.textContent;
+    const note = () => element.querySelector('.note')?.textContent?.trim();
     const described = () =>
-      document.getElementById(
-        buttons()[0].getAttribute('aria-describedby') ?? '',
-      )?.textContent;
+      document
+        .getElementById(buttons()[0].getAttribute('aria-describedby') ?? '')
+        ?.textContent?.trim();
     expect(note()).toBeUndefined();
     expect(buttons()[0].hasAttribute('aria-describedby')).toBeFalse();
 
@@ -143,32 +152,6 @@ describe('BeanDateRowComponent', () => {
     await set('error', 'WRONG');
     expect([note(), described()]).toEqual(['WRONG', 'WRONG']);
     expect(element.classList).toContain('error');
-  });
-
-  it('puts the quick buttons of 44 below the label at its edge, also where both fit in a line', async () => {
-    // The tokens of the app are not loaded here.
-    const root = document.documentElement.style;
-    const tokens = {
-      '--bq-touch-target': '44px',
-      '--bq-space-1': '4px',
-      '--bq-space-2': '8px',
-      '--bq-space-4': '16px',
-    };
-    Object.entries(tokens).forEach(([name, value]) =>
-      root.setProperty(name, value),
-    );
-    const { element, buttons } = await show('');
-    document.body.append(element);
-    element.style.width = '600px';
-    const label = element.querySelector('.label').getBoundingClientRect();
-    const today = buttons()[0].getBoundingClientRect();
-    element.remove();
-    Object.keys(tokens).forEach((name) => root.removeProperty(name));
-
-    // Below the label, so its focus ring never crosses the label's text.
-    expect(today.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
-    expect(today.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(today.left - label.left)).toBeLessThanOrEqual(2);
   });
 
   it('marks a recognised date', async () => {

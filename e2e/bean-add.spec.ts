@@ -207,7 +207,7 @@ test('Tab moves through the bean form in screen order', async ({ page }) => {
   ).toEqual([0, 1, 2, 3, 4]);
 });
 
-test('the labels over the choices of the bean form look alike, the date choices stand below theirs', async ({
+test('the labels over the choices of the bean form look alike, the quick dates stand in the box of theirs', async ({
   page,
 }) => {
   await startWithBeans(page);
@@ -218,43 +218,42 @@ test('the labels over the choices of the bean form look alike, the date choices 
     page.getByRole('group', { name: 'Bag open date' }),
   ).toBeVisible();
 
-  // Label styles and boxes are no roles: read in the page. The switch's
-  // label lies in its shadow root and is styled by the app's blocks.
+  // Label styles and boxes are no roles: read in the page.
   const form = await page.evaluate(() => {
     const page = [...document.querySelectorAll('app-bean-form')].at(-1)!;
     const look = (selector: string) => {
-      const element = page.querySelector(selector);
-      const label =
-        element?.shadowRoot?.querySelector('[part="label"]') ?? element;
+      const label = page.querySelector(selector);
       if (!label) {
         return `${selector} missing`;
       }
       const style = getComputedStyle(label);
       return `${style.fontSize} ${style.color}`;
     };
-    const below = (key: string) => {
-      const label = page
-        .querySelector(`#bean-form-${key} .label`)
+    const inBox = (key: string) => {
+      const box = page
+        .querySelector(`#bean-form-${key} .box`)
         ?.getBoundingClientRect();
       const today = page
         .querySelector(`#bean-form-${key} .quick button`)
         ?.getBoundingClientRect();
-      return !!label && !!today
-        ? today.top + today.height / 2 > label.bottom &&
-            Math.abs(today.left - label.left) <= 2
+      return !!box && !!today
+        ? today.top > box.top &&
+            today.bottom < box.bottom &&
+            today.height >= 44 &&
+            today.right < box.right
         : `${key} missing`;
     };
     return {
       looks: [
-        '#bean-form-roastingDate .label',
-        '#bean-form-rating .amount-label',
+        '#bean-form-bean_roasting_type .amount-label',
+        'app-bean-origins .amount-label',
         '#bean-form-roast_range .head',
       ].map(look),
-      below: ['roastingDate', 'openDate'].map(below),
+      inBox: ['roastingDate', 'openDate'].map(inBox),
     };
   });
   expect(new Set(form.looks).size).toBe(1);
-  expect(form.below).toEqual([true, true]);
+  expect(form.inBox).toEqual([true, true]);
 
   // A name is one line: Enter adds no line break.
   const field = beanField(page, /^Name/);

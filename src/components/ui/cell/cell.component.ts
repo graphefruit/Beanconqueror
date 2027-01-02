@@ -63,7 +63,7 @@ const NO_VALUE = '–';
     '[class.error]': 'error() !== ""',
     '[class.readonly]': 'readonly()',
     '[class.words]': 'words()',
-    '[class.note-field]': 'multiline()',
+    '[class.note-field]': 'multiline() && !asValue()',
     '[class.beside]': 'beside()',
     '[class.flat]': 'flat()',
     '(click)': 'focusField($event)',
@@ -84,6 +84,10 @@ export class CellComponent {
   >('decimal');
   /** A text with breaks of its own, e.g. a note; any other has none. */
   public readonly multiline = input(false);
+  /** Such a text looks like a value, not like a note, e.g. what a coffee tastes of. */
+  public readonly asValue = input(false);
+  /** The lines such a text has room for before it is longer. */
+  public readonly rows = input(1);
   /** A value typed as it is, e.g. a web address or a code: on one line, no capitals, corrections or spelling marks. */
   public readonly literal = input(false);
   /** Names and terms: a sentence with its capitals, but the phone neither corrects nor marks a word. */

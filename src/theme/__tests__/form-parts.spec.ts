@@ -179,11 +179,11 @@ describe('the parts of a form', () => {
     document.documentElement.classList.remove('ion-palette-dark');
   });
 
-  it('give each section a card of its own, 12 apart and 16 off the edge', () => {
+  it('give each section a card of its own, 14 below the head, 12 apart and 16 off the edge', () => {
     const [first, second] = page.all('.bq-form-section');
 
     expect([page.place(first).from, page.place(first).to]).toEqual([16, 374]);
-    expect(page.place(first).top).toBe(12);
+    expect(page.place(first).top).toBe(14);
     expect(page.place(second).top - page.place(first).bottom).toBeCloseTo(
       12,
       1,

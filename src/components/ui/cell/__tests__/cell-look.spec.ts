@@ -28,6 +28,8 @@ import { CellComponent } from '../cell.component';
       [(value)]="value"
       [kind]="kind()"
       [multiline]="multiline()"
+      [asValue]="asValue()"
+      [rows]="rows()"
       [unit]="unit()"
       [placeholder]="placeholder()"
       [source]="source()"
@@ -58,6 +60,8 @@ class HostComponent {
   public readonly value = signal('');
   public readonly kind = signal<'decimal' | 'figure' | 'text'>('decimal');
   public readonly multiline = signal(false);
+  public readonly asValue = signal(false);
+  public readonly rows = signal(1);
   public readonly unit = signal('g');
   public readonly placeholder = signal('–');
   public readonly source = signal('');
@@ -245,6 +249,32 @@ describe('CellComponent, as it looks', () => {
 
     const look = getComputedStyle(field());
     expect([look.fontSize, look.fontWeight]).toEqual(['17px', '400']);
+  });
+
+  it('has room for three lines of a note before one is written, and grows with the fourth', async () => {
+    host.kind.set('text');
+    host.multiline.set(true);
+    host.rows.set(3);
+    await render();
+    const empty = height();
+    expect(empty).toBeCloseTo(6 + 17.55 + 3 * 24.65 + 5, 0);
+
+    await type('Sweet\nlong\nfinish');
+    expect(height()).toBeCloseTo(empty, 0);
+    await type('Sweet\nlong\nfinish\nclear');
+    expect(height() - empty).toBeCloseTo(24.65, 0);
+  });
+
+  it('shows a text with breaks as strong as a value where it is one', async () => {
+    host.kind.set('text');
+    host.multiline.set(true);
+    host.asValue.set(true);
+    await render();
+    await type('Plum\nhoney');
+
+    expect(field().tagName).toBe('TEXTAREA');
+    expect(host.value()).toBe('Plum\nhoney');
+    expect(getComputedStyle(field()).fontWeight).toBe('500');
   });
 
   it('wraps a long name also while it is typed, with no line empty below it', async () => {

@@ -19,5 +19,5 @@ p {
 }
 
 app-bean-date-row {
-  --date-row-edge: var(--bq-gutter);
+  margin: var(--bq-field-gap) var(--bq-gutter) 0;
 }

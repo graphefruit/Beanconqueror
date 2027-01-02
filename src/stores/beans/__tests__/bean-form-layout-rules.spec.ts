@@ -99,14 +99,32 @@ describe('bean form layout rules', () => {
           'co2e_kg',
         ],
         origin: ['certification', 'purchasing_price', 'fob_price'],
-        other: ['cupping_points', 'attachments'],
+        other: ['cupping_points'],
       });
-      expect(layout.moreCount).toBe(11);
+      expect(layout.moreCount).toBe(10);
       expect(layout.more.map((group) => group.label)).toEqual([
         'BEAN_FORM_GROUP_PURCHASE',
         'BEAN_FORM_GROUP_ORIGIN',
         'BEAN_FORM_GROUP_MISC',
       ]);
+    });
+
+    it('leaves the photos to their place beside the name, whatever their switch says', () => {
+      for (const attachments of [true, false]) {
+        for (const photos of [[], ['a.jpg']]) {
+          const bean = { attachments: photos };
+          const layouts = [
+            beanFormLayout({ ...factory(), attachments }, bean),
+            greenBeanFormLayout(bean),
+          ];
+          for (const layout of layouts) {
+            expect([
+              ...layout.sections.bean,
+              ...Object.values(moreKeys(layout)).flat(),
+            ]).not.toContain('attachments' as BeanFormKey);
+          }
+        }
+      }
     });
 
     it('offers no switch to archive a stored bean, which its menu does', () => {
@@ -164,7 +182,7 @@ describe('bean form layout rules', () => {
         roast: ['bean_roasting_type', 'roast_range', 'roast', 'decaffeinated'],
         // The origins hide as one: their own switches only count with them.
         origin: ['beanMix', 'bean_information'],
-        other: ['aromatics', 'cupping_points', 'rating', 'note', 'attachments'],
+        other: ['aromatics', 'cupping_points', 'rating', 'note'],
       });
       expect(layout.more.map((group) => group.label)).toContain(
         'BEAN_PAGE_ROAST',
@@ -217,14 +235,7 @@ describe('bean form layout rules', () => {
       const layout = beanFormLayout(off, bean);
 
       expect(layout.sections).toEqual({
-        bean: [
-          'name',
-          'roaster',
-          'roastingDate',
-          'weight',
-          'cost',
-          'attachments',
-        ],
+        bean: ['name', 'roaster', 'roastingDate', 'weight', 'cost'],
         roast: [],
         origin: [],
         tasting: ['aromatics', 'rating', 'note'],
@@ -592,15 +603,9 @@ describe('bean form layout of freezing and of green beans', () => {
       tasting: ['aromatics', 'rating', 'note'],
     });
     expect(moreKeys(layout)).toEqual({
-      other: [
-        'url',
-        'ean_article_number',
-        'attachments',
-        'cupping_points',
-        'decaffeinated',
-      ],
+      other: ['url', 'ean_article_number', 'cupping_points', 'decaffeinated'],
     });
-    expect(layout.moreCount).toBe(5);
+    expect(layout.moreCount).toBe(4);
   });
 
   it('shows the rare fields of a green bean that hold a value', () => {
@@ -619,7 +624,6 @@ describe('bean form layout of freezing and of green beans', () => {
       'cost',
       'url',
       'ean_article_number',
-      'attachments',
     ]);
     expect(layout.sections.tasting).toEqual([
       'aromatics',

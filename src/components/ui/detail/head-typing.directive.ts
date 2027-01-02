@@ -38,7 +38,10 @@ export class HeadTypingDirective implements OnDestroy {
   }
 
   protected follow({ target }: FocusEvent): void {
-    this.inWords.set((target as Element).matches('textarea'));
+    this.inWords.set(
+      // A field with suggestions is a line of its own kind.
+      (target as Element).matches('textarea, input[role="combobox"]'),
+    );
   }
 
   /** After the click, whose target would move before it. */

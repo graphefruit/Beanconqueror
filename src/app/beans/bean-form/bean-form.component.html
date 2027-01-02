@@ -1,168 +1,208 @@
 <ion-header>
-  <ion-toolbar class="bq-head">
-    <ion-buttons slot="start">
-      <ion-button [attr.aria-label]="'CLOSE' | translate" (click)="close()">
-        <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
-      </ion-button>
-    </ion-buttons>
-    <!-- Not ion-title: the title may wrap. -->
-    <div class="bq-form-title centred">
-      <span id="bean-form-title" role="heading" tabindex="-1" [attr.aria-level]="headingLevel">{{ title() | translate }}</span>
-    </div>
-    <ion-buttons slot="end">
-      <app-head-save [busy]="busy()" [done]="saved()" (save)="save()" />
-    </ion-buttons>
-  </ion-toolbar>
+  <app-header
+    [title]="title() | translate"
+    titleId="bean-form-title"
+    [inPane]="inPane"
+    [class.bq-head-goes-on]="head() && !head()?.rolled()"
+    [rolled]="head()?.rolled()"
+    [runningName]="name() || (title() | translate)"
+    (runningPressed)="toTop()"
+  >
+    <ion-button header-slot="start" [attr.aria-label]="'CLOSE' | translate" (click)="close()">
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+    <app-head-save header-slot="end" [busy]="busy()" [done]="saved()" (save)="save()" />
+  </app-header>
 </ion-header>
-<ion-content>
+<ion-content appHeadTyping #words="headTyping">
   @if (quickStart()) {
-    <div class="quick">
-      <button type="button" (click)="startFrom('scan')">
-        <ion-icon name="qr-code-outline" aria-hidden="true" />{{ 'BEAN_PAGE_SCAN' | translate }}
-      </button>
-      @if (aiImport()) {
-        <button type="button" (click)="startFrom('ai')">
-          <ion-icon name="document-text-outline" aria-hidden="true" />{{ 'BEAN_PAGE_AI_IMPORT' | translate }}
-        </button>
+    <app-bean-quick-start [aiImport]="aiImport()" (chosen)="startFrom($event)" />
+  } @else if (!green() || editing() || greenTemplate()) {
+    <app-detail-head
+      ofForm
+      [name]="name() || ('BEAN_FORM_UNNAMED' | translate)"
+      [quiet]="!name()"
+      [lines]="headLines()"
+      [lineRoom]="headRoom()"
+      [typing]="words.typing()"
+    >
+      <!-- A new picture is a new element, so that it fades in. -->
+      @for (picture of [cover() ?? roastStage()]; track picture) {
+        <app-thumb bqLead class="bq-form-picture" size="form" [icon]="section().icon" [roast]="roastStage()" [photo]="cover()" />
       }
-    </div>
+    </app-detail-head>
   }
-  @if (recognisedText()) {
-    <p class="recognised">{{ recognisedText() }}</p>
-  }
-  @if (productPageText()) {
-    <p class="recognised">{{ productPageText() }}</p>
+  @for (note of notes(); track note) {
+    <app-note-card>{{ note }}</app-note-card>
   }
 
-  <div class="bq-card bq-form-card">
-    <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().bean }" />
-    @if (stock(); as stock) {
-      <div class="stock">
-        <span class="stock-label">{{ 'BEAN_PAGE_STOCK' | translate }}</span>
-        <span class="stock-value" [class.empty]="!stock.value">{{ stock.value || '–' }}</span>
-        <app-pieces class="stock-note" [pieces]="stock.note" />
+  <div class="bq-form-sheet">
+    <section class="bq-form-section" aria-labelledby="bean-form-bean-title">
+      <h2 class="bq-form-section-head" id="bean-form-bean-title" [attr.aria-level]="sectionLevel">
+        <ion-icon [name]="section().icon" aria-hidden="true" />{{ section().title | translate }}
+      </h2>
+      <div class="bq-photo-lead">
+        <photo-add id="bean-form-attachments" [(data)]="photos" [name]="name()" (changed)="cover.set($event[0])" />
+        <ng-container *ngTemplateOutlet="cellOf; context: { $implicit: 'name' }" />
+      </div>
+      <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().bean }" />
+      @if (stock(); as stock) {
+        <div class="stock">
+          <span class="stock-label">{{ 'BEAN_PAGE_STOCK' | translate }}</span>
+          <span class="stock-value" [class.empty]="!stock.value">{{ stock.value || '–' }}</span>
+          <app-pieces class="stock-note" [pieces]="stock.note" />
+        </div>
+      }
+    </section>
+
+    @if (blocks().roast.length > 0 || roast()) {
+      <section class="bq-form-section" aria-labelledby="bean-form-roast-title">
+        <h2 class="bq-form-section-head" id="bean-form-roast-title" [attr.aria-level]="sectionLevel">
+          <ion-icon name="beanconqueror-nodo-flame" aria-hidden="true" />{{ 'BEAN_PAGE_ROAST' | translate }}
+        </h2>
+        @if (roast(); as roast) {
+          <div class="bq-rows from">
+            @if (roast.greenBean) {
+              <button type="button" class="row-key" id="bean-form-from" (click)="openGreenBean()">
+                <span class="row-words"
+                  ><span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>&ngsp;<span class="row-name">{{ roast.from }}</span></span
+                >
+                <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+              </button>
+            } @else {
+              <p class="row-key">
+                <span class="row-words"
+                  ><span class="from-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>&ngsp;<ng-container *ngTemplateOutlet="noValue" /></span
+                >
+              </p>
+            }
+          </div>
+        }
+        <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().roast }" />
+        @if (roast(); as roast) {
+          <app-card-values class="roast-values" [values]="roast.values" />
+          @if (editing()) {
+            <div class="bq-rows">
+              <button type="button" class="row-key" id="bean-form-roast-edit" (click)="editRoast()">
+                <ion-icon class="sign" name="pencil-outline" aria-hidden="true" />
+                <span class="row-words row-name">{{ 'BEAN_PAGE_ROAST_EDIT' | translate }}</span>
+                <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+              </button>
+            </div>
+          }
+        }
+      </section>
+    }
+
+    @if (showOrigins()) {
+      <section class="bq-form-section" aria-labelledby="bean-form-origin-title">
+        <h2 class="bq-form-section-head" id="bean-form-origin-title" [attr.aria-level]="sectionLevel">
+          <ion-icon name="beanconqueror-nodo-sack" aria-hidden="true" />{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}
+        </h2>
+        <app-bean-origins
+          [part]="originPart()"
+          [origins]="draft().bean_information ?? []"
+          [mix]="draft().beanMix"
+          [green]="green()"
+          [set]="beanFields()"
+          [recognised]="recognisedOrigin()"
+          (originsChange)="setOrigins($event)"
+          (mixChange)="set('beanMix', $event)"
+        />
+      </section>
+    }
+
+    @if (blocks().tasting.length > 0) {
+      <section class="bq-form-section" aria-labelledby="bean-form-tasting-title">
+        <h2 class="bq-form-section-head" id="bean-form-tasting-title" [attr.aria-level]="sectionLevel">
+          <ion-icon name="beanconqueror-nodo-coffee" aria-hidden="true" />{{ 'BEAN_PAGE_TASTING' | translate }}
+        </h2>
+        <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
+      </section>
+    }
+
+    @if (blocks().frozen.length > 0) {
+      <div class="bq-form-section folded">
+        <app-more-row
+          label="BEAN_TAB_FROZEN_INFORMATION"
+          [count]="layout().frozen.length"
+          [summary]="frozenSummary()"
+          [(expanded)]="frozenOpen"
+          controls="bean-form-frozen"
+        />
+        @if (frozenOpen()) {
+          <div class="fields" id="bean-form-frozen">
+            <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().frozen }" />
+          </div>
+        }
+      </div>
+    }
+
+    @if (layout().moreCount > 0) {
+      <div class="bq-form-section folded">
+        <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [summary]="moreSummary()" [(expanded)]="moreOpen" controls="bean-form-more" />
+        @if (moreOpen()) {
+          <div class="fields" id="bean-form-more">
+            @for (group of blocks().more; track group.label) {
+              @if (moreLabelled()) {
+                <h3 class="more-group" [attr.aria-level]="sectionLevel && sectionLevel + 1">{{ group.label | translate }}</h3>
+              }
+              <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: group.blocks }" />
+            }
+          </div>
+        }
       </div>
     }
   </div>
-
-  @if (blocks().roast.length > 0 || roast()) {
-    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_PAGE_ROAST' | translate }}</h2>
-    <div class="bq-card bq-form-card">
-      @if (roast(); as roast) {
-        <app-cell-grid>
-          @if (roast.greenBean) {
-            <button type="button" class="bq-pick" id="bean-form-from" (click)="openGreenBean()">
-              <span class="bq-pick-label">{{ 'BEAN_PAGE_SELF_ROASTED_FROM' | translate }}</span>
-              <span class="bq-pick-line">
-                <span class="bq-pick-value">{{ roast.from }}</span>
-              </span>
-              <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-            </button>
-          } @else {
-            <app-cell label="BEAN_PAGE_SELF_ROASTED_FROM" kind="text" [readonly]="true" />
-          }
-        </app-cell-grid>
-      }
-      <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().roast }" />
-      @if (roast(); as roast) {
-        <app-cell-grid>
-          @for (value of roast.values; track value.label) {
-            <app-cell [label]="value.label" [value]="value.value" [unit]="value.unit" [kind]="value.words ? 'text' : 'decimal'" [readonly]="true" />
-          }
-        </app-cell-grid>
-        @if (editing()) {
-          <button type="button" class="roast-edit" id="bean-form-roast-edit" (click)="editRoast()">
-            <span>{{ 'BEAN_PAGE_ROAST_EDIT' | translate }}</span>
-            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
-          </button>
-        }
-      }
-    </div>
-  }
-
-  @if (showOrigins()) {
-    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</h2>
-    <div class="bq-card bq-form-card">
-      <app-bean-origins
-        [part]="originPart()"
-        [origins]="draft().bean_information ?? []"
-        [mix]="draft().beanMix"
-        [green]="green()"
-        [set]="beanFields()"
-        [recognised]="recognisedOrigin()"
-        (originsChange)="setOrigins($event)"
-        (mixChange)="set('beanMix', $event)"
-      />
-    </div>
-  }
-
-  @if (blocks().tasting.length > 0) {
-    <h2 class="bq-form-group-title" [attr.aria-level]="headingLevel + 1">{{ 'BEAN_PAGE_TASTING' | translate }}</h2>
-    <div class="bq-card bq-form-card">
-      <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().tasting }" />
-    </div>
-  }
-
-  @if (blocks().frozen.length > 0) {
-    <div class="bq-card bq-form-card">
-      <app-more-row
-        label="BEAN_TAB_FROZEN_INFORMATION"
-        [count]="blocks().frozen.length"
-        [summary]="frozenSummary()"
-        [(expanded)]="frozenOpen"
-        controls="bean-form-frozen"
-      />
-      @if (frozenOpen()) {
-        <div id="bean-form-frozen">
-          <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().frozen }" />
-        </div>
-      }
-    </div>
-  }
-
-  @if (layout().moreCount > 0) {
-    <div class="bq-card bq-form-card">
-      <app-more-row label="BEAN_PAGE_MORE_FIELDS" [count]="layout().moreCount" [summary]="moreSummary()" [(expanded)]="moreOpen" controls="bean-form-more" />
-      @if (moreOpen()) {
-        <div id="bean-form-more">
-          @for (group of blocks().more; track group.label) {
-            @if (moreLabelled()) {
-              <h3 class="more-group" [attr.aria-level]="headingLevel + 2">{{ group.label | translate }}</h3>
-            }
-            <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: group.blocks }" />
-          }
-        </div>
-      }
-    </div>
-  }
 </ion-content>
+
+<ng-template #cellOf let-key>
+  @let cell = cells()[key];
+  <app-cell
+    [id]="'bean-form-' + key"
+    [label]="cell.label"
+    [kind]="cell.kind"
+    [multiline]="cell.multiline"
+    [asValue]="key === 'aromatics'"
+    [rows]="cell.rows"
+    [literal]="cell.literal"
+    [placeholder]="cell.placeholder"
+    [value]="cell.value"
+    [unit]="cell.unit"
+    [unitSaid]="cell.unitSaid"
+    [required]="cell.required"
+    [error]="cell.error"
+    [recognised]="cell.recognised"
+    [wide]="cell.wide"
+    [scaleLabel]="cell.scale"
+    [suggest]="cell.suggest"
+    (suggestionCount)="announceCount($event)"
+    (scalePressed)="takeScaleWeight()"
+    (valueChange)="typedValue(key, $event)"
+  />
+</ng-template>
 
 <ng-template #fieldBlocks let-blocks>
   @for (block of blocks; track $index) {
     @switch (block.kind) {
       @case ('cells') {
-        <app-cell-grid>
+        <app-cell-grid [maxColumns]="2">
           @for (key of block.keys; track key) {
-            @let cell = cells()[key];
-            <app-cell
-              [id]="'bean-form-' + key"
-              [label]="cell.label"
-              [kind]="cell.kind"
-              [multiline]="cell.multiline"
-              [literal]="cell.literal"
-              [value]="cell.value"
-              [unit]="cell.unit"
-              [unitSaid]="cell.unitSaid"
-              [required]="cell.required"
-              [error]="cell.error"
-              [recognised]="cell.recognised"
-              [wide]="cell.wide"
-              [scaleLabel]="cell.scale"
-              [suggest]="cell.suggest"
-              (suggestionCount)="announceCount($event)"
-              (scalePressed)="takeScaleWeight()"
-              (valueChange)="typedValue(key, $event)"
-            />
+            @if (dateKeys.has(key)) {
+              <app-bean-date-row
+                [id]="'bean-form-' + key"
+                [label]="cells()[key].label"
+                [value]="dates()[key]"
+                [format]="dateFormat()"
+                [recognised]="cells()[key].recognised"
+                [wide]="wideDates().has(key)"
+                [error]="key === 'roastingDate' ? roastDateNote().error : ''"
+                [hint]="key === 'roastingDate' ? roastDateNote().hint : ''"
+                (valueChange)="set(key, $event)"
+              />
+            } @else {
+              <ng-container *ngTemplateOutlet="cellOf; context: { $implicit: key }" />
+            }
           }
         </app-cell-grid>
       }
@@ -234,14 +274,14 @@
       />
     }
     @case ('decaffeinated') {
-      <ion-toggle id="bean-form-decaffeinated" class="row toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
+      <ion-toggle id="bean-form-decaffeinated" class="toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
         'BEAN_DATA_DECAFFEINATED' | translate
       }}</ion-toggle>
     }
     @case ('rating') {
-      <app-field-row #ratingRow id="bean-form-rating" label="BREW_DATA_RATING">
+      <app-field-row #ratingRow strong id="bean-form-rating" label="BREW_DATA_RATING">
         @if (rating().stars) {
-          <app-star-rating [label]="'BREW_DATA_RATING' | translate" [value]="rating().value" (valueChange)="setRating($event)" />
+          <app-star-rating brass [label]="'BREW_DATA_RATING' | translate" [value]="rating().value" (valueChange)="setRating($event)" (announce)="announce($event)" />
         } @else {
         <app-stepper
           [label]="'BREW_DATA_RATING' | translate"
@@ -256,39 +296,28 @@
         }
       </app-field-row>
     }
-    @case ('attachments') {
-      <photo-add id="bean-form-attachments" [(data)]="photos" [name]="draft().name" />
-    }
-    @default {
-      <app-bean-date-row
-        [id]="'bean-form-' + key"
-        [label]="cells()[key]?.label ?? key"
-        [value]="dates()[key]"
-        [format]="dateFormat()"
-        [recognised]="cells()[key]?.recognised ?? false"
-        [error]="key === 'roastingDate' ? roastDateNote().error : ''"
-        [hint]="key === 'roastingDate' ? roastDateNote().hint : ''"
-        (valueChange)="set(key, $event)"
-      />
-    }
   }
 </ng-template>
 
 <!-- A field that opens a choice: its name, the chosen value or "–", and an arrow down. -->
 <ng-template #pickRow let-id="id" let-label="label" let-shown="shown" let-choose="choose">
   <app-cell-grid>
-    <button type="button" class="bq-pick" aria-haspopup="dialog" [id]="id" (click)="choose === 'roast' ? chooseRoastType() : chooseStorage()">
+    <button type="button" class="bq-pick wide" aria-haspopup="dialog" [id]="id" (click)="choose === 'roast' ? chooseRoastType() : chooseStorage()">
       <span class="bq-pick-label">{{ label | translate }}</span>
       <span class="bq-pick-line">
         @if (shown) {
           <span class="bq-pick-value">{{ shown }}</span>
         } @else {
-          <span class="bq-pick-value empty"
-            ><span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span></span
-          >
+          <ng-container *ngTemplateOutlet="noValue" />
         }
       </span>
       <ion-icon name="chevron-down-outline" aria-hidden="true" />
     </button>
   </app-cell-grid>
+</ng-template>
+
+<ng-template #noValue>
+  <span class="bq-pick-value empty"
+    ><span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span></span
+  >
 </ng-template>
