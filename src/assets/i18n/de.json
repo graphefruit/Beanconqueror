@@ -5963,7 +5963,14 @@
     "GRINDER_SYNC": {
         "WAITS_FOR_N_BOTH": "Stell die Mühle auf N, dann gehen Drehzahl und Bohnenzufuhr hin.",
         "WAITS_FOR_N_SPEED": "Stell die Mühle auf N, dann geht die Drehzahl hin.",
-        "WAITS_FOR_N_FEED": "Stell die Mühle auf N, dann geht die Bohnenzufuhr hin."
+        "WAITS_FOR_N_FEED": "Stell die Mühle auf N, dann geht die Bohnenzufuhr hin.",
+        "BREW_FORM_GRINDER_CONNECTED_SCREEN_READER": "{{grinderName}} ist verbunden.",
+        "BREW_FORM_GRINDER_DISCONNECTED_SCREEN_READER": "{{grinderName}} ist nicht mehr verbunden.",
+        "BREW_FORM_GRINDER_UNREACHABLE_SCREEN_READER": "{{grinderName}} ist nicht erreichbar.",
+        "BREW_FORM_GRIND_SIZE_REACHED_SCREEN_READER": "Mahlgrad eingestellt.",
+        "BREW_FORM_GRIND_SIZE_TAKEN_SCREEN_READER": "Mahlgrad {{grindSizeInMicrons}} Mikrometer von der Mühle übernommen.",
+        "BREW_FORM_SPEED_TAKEN_SCREEN_READER": "Drehzahl {{revolutionsPerMinute}} Umdrehungen pro Minute von der Mühle übernommen.",
+        "BREW_FORM_BEAN_FEED_TAKEN_SCREEN_READER": "Bohnenzufuhr {{beanFeed}} von der Mühle übernommen."
     },
     "BEAN_FORM_UNNAMED": "ohne Namen",
     "BEAN_FORM_SECTION_BEAN": "Bohne",
