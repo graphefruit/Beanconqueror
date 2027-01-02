@@ -720,6 +720,39 @@ describe('ProfilePage', () => {
     }
   });
 
+  it('keeps the hits while a switch in one is pressed, and finds them anew on coming back from a setting', async () => {
+    const fixture = open();
+    const page = fixture.nativeElement as HTMLElement;
+    const outlet = document.createElement('ion-router-outlet');
+    outlet.append(page);
+    document.body.append(outlet);
+    const hits = () =>
+      page.querySelectorAll('app-hub-search :is(.switch-hit, ion-item)').length;
+    const drawn = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    try {
+      fixture.componentInstance.search('scale timer on new brew');
+      await drawn();
+      const before = hits();
+
+      // Each of the two timers has a row of its own once they differ.
+      settings.bluetooth_scale_stop_timer_on_brew =
+        !settings.bluetooth_scale_reset_timer_on_brew;
+      saved();
+      await drawn();
+      expect(hits()).toBe(before);
+
+      page.dispatchEvent(new CustomEvent('ionViewWillEnter'));
+      await drawn();
+      expect(hits()).not.toBe(before);
+    } finally {
+      outlet.remove();
+    }
+  });
+
   it('resets a search without hits by its button and puts the focus in the field', async () => {
     const fixture = open();
     const page = fixture.nativeElement as HTMLElement;
