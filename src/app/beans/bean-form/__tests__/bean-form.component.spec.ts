@@ -4,9 +4,11 @@ import { BeanManageParameter } from '../../../../classes/parameter/beanManagePar
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIImage } from '../../../../services/uiImage';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { ingestBean } from '../../../../stores/beans/bean.store';
+import { PackGroupCommands } from '../../../../stores/beans/pack-group-commands';
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { ingestGreenBean } from '../../../../stores/green-beans/green-bean.store';
@@ -1073,6 +1075,33 @@ describe('BeanFormComponent', () => {
       const bought = await save(false);
 
       expect(bought.packGroupId).toBe('');
+    });
+
+    it('declines to suggest it where it was not to join, and Undo takes back both', async () => {
+      const { settings, updateSettings } = harness.form;
+      updateSettings.and.callFake((change: (draft: ISettings) => void) => {
+        const draft = structuredClone(settings());
+        change(draft);
+        settings.set(draft);
+        return Promise.resolve(true);
+      });
+      const declined = () => settings().bean_pack_suggestions_declined;
+      const count = harness.db.entries<IBean>('BEANS').length;
+      const { page } = await harness.open({
+        template,
+        buyDate,
+        rebuy: { from: 'bought', join: false, changed: false },
+      });
+      const commands = TestBed.inject(PackGroupCommands);
+      const buyAgain = spyOn(commands, 'buyAgain').and.callThrough();
+      await page.save();
+      const done = await buyAgain.calls.mostRecent().returnValue;
+
+      expect(declined()).toEqual([`bag:${done.bought.config.uuid}`]);
+
+      await commands.undo(done);
+      expect(harness.db.entries<IBean>('BEANS').length).toBe(count);
+      expect(declined()).toEqual([]);
     });
 
     it('asks before what was typed in the sheet is lost', async () => {

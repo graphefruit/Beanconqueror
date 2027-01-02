@@ -14,8 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
  * opens in place, so it carries ⌄ and ⌃ instead of ›, and says whether it
  * is open. The form shows what it folds while `expanded`. Where the folded
  * fields hold values, a summary of them takes the place of the count until they
- * are seen. It
- * reads as a heading within the form; where it is a mere action, the screen
+ * are seen. It reads as a heading within the form; where it is a mere action, the screen
  * sets its font on it, and where it is alone in its card, the inset of the
  * rows around it (--more-row-inset).
  */
@@ -88,6 +87,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 
     .below {
       display: block;
+      /* Typed in by somebody: a word too long for its line breaks with a hyphen. */
+      hyphens: auto;
+      hyphenate-limit-chars: 16 3 3;
+      -webkit-hyphenate-limit-before: 3;
+      -webkit-hyphenate-limit-after: 3;
       font-size: var(--bq-type-caption);
       font-weight: 400;
       line-height: 1.35;

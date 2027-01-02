@@ -23,6 +23,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
 import {
   ChoiceSheetComponent,
@@ -41,7 +42,10 @@ import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import {
+  focusAfterRender,
+  revealAfterRender,
+} from '../../../services/a11y/focus-when-shown';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { ScaleSwitch } from '../../../services/scale-switch.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -61,6 +65,7 @@ import {
   carriedText,
   originsText,
   Rebuy,
+  shownOrigin,
 } from '../../../stores/beans/bean-rebuy-rules';
 import { roastDateAhead } from '../../../stores/beans/bean-rules';
 import { ingestBean } from '../../../stores/beans/bean.store';
@@ -156,6 +161,7 @@ export class BeanRebuySheetComponent {
   });
   public readonly busy = this.form.saving;
 
+  protected readonly large = largeTextOfApp();
   protected readonly photo = computed(() => this.rebuy().photos[0]);
   protected readonly degree = computed(() =>
     positiveDecimal(this.draft().roast_range),
@@ -232,7 +238,8 @@ export class BeanRebuySheetComponent {
   }
 
   protected originText(key: 'country' | 'processing'): string {
-    return storedText(this.draft().bean_information?.[0]?.[key]);
+    const draft = this.draft();
+    return storedText(draft.bean_information?.[shownOrigin(draft)]?.[key]);
   }
 
   public set(key: keyof IBean, value: unknown): void {
@@ -240,8 +247,10 @@ export class BeanRebuySheetComponent {
   }
 
   protected setOrigin(key: 'country' | 'processing', value: string): void {
-    const [first, ...others] = this.draft().bean_information ?? [];
-    this.set('bean_information', [{ ...first, [key]: value }, ...others]);
+    const origins = [...(this.draft().bean_information ?? [])];
+    const at = shownOrigin(this.draft());
+    origins[at] = { ...origins[at], [key]: value };
+    this.set('bean_information', origins);
   }
 
   public setRoastDate(date: string): void {
@@ -336,9 +345,13 @@ export class BeanRebuySheetComponent {
     await this.form.leave(true, done);
   }
 
+  /** The box goes into view whole, with what is wrong with it below. */
   private focus(selector: string): void {
-    focusAfterRender(this.injector, () =>
-      this.host.nativeElement.querySelector<HTMLElement>(selector),
+    const find = () =>
+      this.host.nativeElement.querySelector<HTMLElement>(selector);
+    focusAfterRender(this.injector, find);
+    revealAfterRender(this.injector, () =>
+      find()?.closest('app-cell, app-bean-date-row'),
     );
   }
 }

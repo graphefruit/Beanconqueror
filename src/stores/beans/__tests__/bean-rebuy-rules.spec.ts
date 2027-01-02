@@ -130,6 +130,16 @@ describe('what the folded part takes over', () => {
     expect(carriedText(bean, set, { type: '', degree: '' })).toEqual(['Nord']);
   });
 
+  it('names the origin that holds something after an empty one', () => {
+    const second = {
+      bean_information: [{}, { country: 'Kenya' }],
+    } as Partial<IBean>;
+
+    expect(carriedText(second, set, { type: '', degree: '' })).toEqual([
+      'Kenya',
+    ]);
+  });
+
   it('names each of several origins', () => {
     const blend = {
       ...bean,

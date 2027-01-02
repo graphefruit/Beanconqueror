@@ -19,7 +19,7 @@ import { EitherTextComponent } from '../either-text/either-text.component';
  * A row with a switch in the middle of its name, and what the switch does below both: the
  * switch stays where it is when that text changes, comes or goes. A screen reader hears it
  * with the switch, as its description, and not once more below it. A tap anywhere in the row
- * switches. A place may bring the same name with a part of it marked (`bqName`).
+ * switches. A place where it is a part of its own sets --switch-row-weight and --switch-row-gap. A place may bring the same name with a part of it marked (`bqName`).
  */
 @Component({
   selector: 'app-switch-row',
@@ -74,7 +74,7 @@ import { EitherTextComponent } from '../either-text/either-text.component';
 
     .name {
       font-size: var(--bq-type-body);
-      font-weight: 500;
+      font-weight: var(--switch-row-weight, 500);
       line-height: var(--bq-leading-subhead);
       color: var(--bq-text-primary);
       hyphens: manual;
@@ -86,7 +86,7 @@ import { EitherTextComponent } from '../either-text/either-text.component';
 
     /* Not below the switch, where it would read as its label. */
     .hint {
-      margin: var(--bq-space-1) 0 0;
+      margin: var(--switch-row-gap, var(--bq-space-1)) 0 0;
       padding-inline-end: calc(var(--bq-toggle-width) + var(--bq-space-3));
       font-size: var(--bq-type-caption);
       line-height: var(--bq-leading-caption);

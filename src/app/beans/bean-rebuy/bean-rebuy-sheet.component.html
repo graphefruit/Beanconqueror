@@ -3,7 +3,10 @@
   <app-sheet-edge />
   <div class="body">
     <div class="who">
-      <app-thumb size="row" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" [roast]="photo() ? 0 : degree()" />
+      <!-- Large words need the width. -->
+      @if (!large()) {
+        <app-thumb size="row" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" [roast]="photo() ? 0 : degree()" />
+      }
       <p>
         <span class="name">{{ rebuy().start.name }}</span>
         @if (line()) {
@@ -13,7 +16,7 @@
     </div>
     <app-cell-grid>
       <app-bean-date-row
-        class="date"
+        [wide]="true"
         data-sr-focus
         label="BEAN_DATA_ROASTING_DATE"
         [value]="draft().roastingDate"
@@ -22,7 +25,7 @@
         (valueChange)="setRoastDate($event)"
       />
       @if (inForm('buyDate')) {
-        <app-bean-date-row class="date" label="BEAN_DATA_BUY_DATE" [value]="draft().buyDate" [format]="settings().date_format" (valueChange)="set('buyDate', $event)" />
+        <app-bean-date-row [wide]="true" label="BEAN_DATA_BUY_DATE" [value]="draft().buyDate" [format]="settings().date_format" (valueChange)="set('buyDate', $event)" />
       }
       <app-cell
         label="BEAN_DATA_WEIGHT"

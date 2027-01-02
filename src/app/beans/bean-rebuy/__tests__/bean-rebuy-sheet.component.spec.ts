@@ -231,6 +231,42 @@ describe('BeanRebuySheetComponent', () => {
     expect(bought().cost).toBe(17.9);
   });
 
+  it('takes the purchase date where its field is on', async () => {
+    const sheet = await render();
+    const row = [...element.querySelectorAll('app-bean-date-row')].find((one) =>
+      one.textContent.includes('Kaufdatum'),
+    );
+    [...row.querySelectorAll('button')]
+      .find((one) => one.textContent.trim() === 'Heute')
+      .click();
+    await sheet.add();
+
+    expect(new Date(bought().buyDate).toDateString()).toBe(
+      new Date(NOW).toDateString(),
+    );
+    expect(bought().roastingDate).toBe('');
+  });
+
+  it('shows and changes the origin that holds something after an empty one', async () => {
+    const origins = [{}, { country: 'Kenia' }];
+    const sheet = await render(stored('a', { bean_information: origins }));
+    element.querySelector<HTMLElement>('app-more-row button').click();
+    await fixture.whenStable();
+    const country = [...element.querySelectorAll('app-cell')].find((cell) =>
+      cell.textContent.trim().startsWith('Herkunftsland'),
+    );
+    expect(
+      country.querySelector<HTMLInputElement>('input, textarea').value,
+    ).toBe('Kenia');
+
+    await type('Herkunftsland', 'Ruanda');
+    await sheet.add();
+    expect(bought().bean_information.map(({ country }) => country)).toEqual([
+      undefined,
+      'Ruanda',
+    ]);
+  });
+
   it('shows several origins to read and keeps them', async () => {
     const origins = [{ country: 'Kenia' }, { country: 'Brasilien' }];
     const sheet = await render(stored('a', { bean_information: origins }));

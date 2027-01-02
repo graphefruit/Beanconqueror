@@ -37,9 +37,17 @@
   color: var(--bq-text-secondary);
 }
 
-.date {
-  --date-row-edge: 0px;
-  flex: 1 1 100%;
+.who + app-cell-grid,
+#bean-rebuy-carried {
+  app-cell,
+  app-bean-date-row {
+    scroll-margin-block: var(--bq-space-4);
+  }
+}
+
+// As wide as the box beside it.
+#bean-rebuy-type {
+  flex-basis: var(--bq-box-width, auto);
 }
 
 // The parts below the fields, a line before each.
@@ -55,6 +63,8 @@ app-more-row {
 }
 
 app-switch-row {
+  --switch-row-weight: 600;
+  --switch-row-gap: 0px;
   padding-inline: 0;
 }
 

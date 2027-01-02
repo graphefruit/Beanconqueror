@@ -67,6 +67,16 @@ export function originsText(bean: DeepReadonly<Partial<IBean>>): string[] {
     .map(originSummary);
 }
 
+/** The place of the first origin that holds anything, 0 where none does. */
+export function shownOrigin(bean: DeepReadonly<Partial<IBean>>): number {
+  return Math.max(
+    0,
+    (bean.bean_information ?? []).findIndex(
+      (origin) => !!origin && hasSortInformation(origin),
+    ),
+  );
+}
+
 /** The values taken over, in the order of their fields; only those the form shows. */
 export function carriedText(
   bean: DeepReadonly<Partial<IBean>>,
@@ -76,7 +86,7 @@ export function carriedText(
   const shown = (key: Parameters<typeof beanFieldInForm>[1], text: unknown) =>
     beanFieldInForm(set, key) ? storedText(text).trim() : '';
   const origins = originsText(bean);
-  const [origin] = bean.bean_information ?? [];
+  const origin = bean.bean_information?.[shownOrigin(bean)];
   return [
     storedText(bean.roaster).trim(),
     shown('bean_roasting_type', words.type),

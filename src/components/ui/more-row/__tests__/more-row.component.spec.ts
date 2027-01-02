@@ -76,6 +76,17 @@ describe('MoreRowComponent', () => {
     );
   });
 
+  it('says a summary below the label with commas, its dots only to be seen', async () => {
+    fixture.componentRef.setInput('summary', ['Nord', 'Filter']);
+    fixture.componentRef.setInput('below', true);
+    await render();
+
+    const below = button().querySelector<HTMLElement>('.below');
+    expect(below.textContent).toBe('Nord · Filter');
+    expect(getComputedStyle(below).hyphens).toBe('auto');
+    expect(accessibleName(button())).toBe('More fields , Nord, Filter');
+  });
+
   it('shows all of a long summary, on as many lines as it takes', async () => {
     const host = fixture.nativeElement as HTMLElement;
     host.style.width = '180px';
