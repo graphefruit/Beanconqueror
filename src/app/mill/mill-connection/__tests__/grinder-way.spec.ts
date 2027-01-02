@@ -73,7 +73,7 @@ describe('GrinderWay', () => {
   it('lays the page over a brew, whose input stays', async () => {
     await way.go('m', MILL_ACTION.RECONNECT_GRINDER, {
       from: 'mill',
-      inModal: true,
+      pageOverBrew: () => Promise.resolve({ GrinderPage }),
     });
     expect(steps).toEqual([
       [GrinderPage, { uuid: 'm', from: 'mill' }],
@@ -82,10 +82,7 @@ describe('GrinderWay', () => {
   });
 
   it('opens the wizard over everything, wherever it starts', async () => {
-    await way.go('m', MILL_ACTION.CONNECT_GRINDER, {
-      from: 'mill',
-      inModal: true,
-    });
+    await way.go('m', MILL_ACTION.CONNECT_GRINDER, { from: 'mill' });
     expect(steps).toEqual([
       [GrinderWizardComponent, { uuid: 'm', isNew: false }],
     ]);

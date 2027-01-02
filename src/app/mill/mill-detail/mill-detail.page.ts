@@ -132,7 +132,9 @@ export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
   ): Promise<void> {
     return this.way.go(mill.config.uuid, action, {
       from: 'mill',
-      inModal: !!this.hostModal,
+      pageOverBrew: this.hostModal
+        ? () => import('../mill-connection/grinder.page')
+        : undefined,
     });
   }
 

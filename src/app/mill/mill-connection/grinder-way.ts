@@ -8,13 +8,18 @@ import { appText } from '../../../services/i18n/app-language';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import { GrinderAction } from '../../../stores/mills/grinder-view-rules';
 import { grinderPageLink } from '../mill-link';
-import type { GrinderPageOrigin } from './grinder.page';
+import type { GrinderPage, GrinderPageOrigin } from './grinder.page';
 
 /** Where somebody comes from who goes to the Bluetooth grinder of a mill. */
 export interface GrinderPlace {
   readonly from: GrinderPageOrigin;
-  /** The mill is shown over a brew, which stays below. */
-  readonly inModal?: boolean;
+  /**
+   * Loads the page where the mill is shown over a brew, which stays below. Whoever is
+   * there brings it: the page leads to the form, and that back to all that leads here.
+   */
+  readonly pageOverBrew?: () => Promise<{
+    readonly GrinderPage: typeof GrinderPage;
+  }>;
 }
 
 /** The ways from a mill to its Bluetooth grinder: the wizard and its page. */
@@ -44,7 +49,7 @@ export class GrinderWay {
 
   /** The wizard over everything; resolves whether a grinder was connected. */
   public async openWizard(uuid: string, isNew = false): Promise<boolean> {
-    // Loaded here, as is the page: the start of the app needs neither.
+    // Loaded here: the start of the app does not need it.
     const loaded = await this.screens.load(
       () => import('./grinder-wizard.component'),
     );
@@ -57,14 +62,14 @@ export class GrinderWay {
   /** The page of the grinder; resolves once it is there, `false` where it is not. */
   public async openPage(
     uuid: string,
-    { from, inModal }: GrinderPlace,
+    { from, pageOverBrew }: GrinderPlace,
   ): Promise<boolean> {
-    if (!inModal) {
+    if (!pageOverBrew) {
       return this.navController.navigateForward(grinderPageLink(uuid), {
         queryParams: { from },
       });
     }
-    const loaded = await this.screens.load(() => import('./grinder.page'));
+    const loaded = await this.screens.load(pageOverBrew);
     if (!loaded) {
       return false;
     }

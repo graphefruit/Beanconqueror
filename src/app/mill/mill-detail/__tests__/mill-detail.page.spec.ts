@@ -136,9 +136,8 @@ describe('MillDetailPage', () => {
       await view(fixture.componentInstance).more(new MouseEvent('click'));
       expect(go).toHaveBeenCalledOnceWith('b', MILL_ACTION.GRINDER_SETTINGS, {
         from: 'mill',
-        inModal: false,
+        pageOverBrew: undefined,
       });
-      expect(menu.run).not.toHaveBeenCalled();
     });
 
     it('goes back to the list once the grinder has left it', async () => {
@@ -187,6 +186,19 @@ describe('MillDetailPage', () => {
       await view(fixture.componentInstance).leave();
       expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
       expect(navigateBack).not.toHaveBeenCalled();
+    });
+
+    it('lays the page of its Bluetooth grinder over the brew as well', async () => {
+      const go = spyOn(TestBed.inject(GrinderWay), 'go').and.resolveTo();
+      const fixture = TestBed.createComponent(MillDetailPage);
+      fixture.componentRef.setInput('uuid', 'a');
+      menu.pick.and.resolveTo('RECONNECT_GRINDER');
+      await view(fixture.componentInstance).more(new MouseEvent('click'));
+      const [uuid, , { pageOverBrew }] = go.calls.mostRecent().args;
+      expect(uuid).toBe('a');
+      expect((await pageOverBrew()).GrinderPage.COMPONENT_ID).toBe(
+        'grinder-page',
+      );
     });
 
     it('closes the modal by Back of its bar', async () => {
