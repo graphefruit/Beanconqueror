@@ -1,0 +1,37 @@
+// As wide as the cards of the rows.
+ion-searchbar {
+  padding: 0 var(--bq-gutter);
+}
+
+h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bq-space-2);
+}
+
+// Its sign stands in the middle of the line.
+.section {
+  align-items: center;
+
+  ion-icon {
+    flex: none;
+    width: var(--bq-space-6);
+    height: var(--bq-space-6);
+    color: inherit;
+  }
+}
+
+// Quiet beside the heading, below it where both do not fit.
+.count {
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+  color: var(--bq-text-secondary);
+}
+
+.none {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}

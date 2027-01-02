@@ -1,0 +1,14 @@
+<ion-header>
+  <app-fields-bar [beside]="pane() === 'beside'">
+    @if (pane() === 'alone') {
+      <ion-button header-slot="start" [attr.aria-label]="'BACK' | translate" (click)="closed.emit()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    } @else if (!pane()) {
+      <ion-back-button header-slot="start" icon="chevron-back-outline" [attr.aria-label]="'BACK' | translate" [defaultHref]="back" />
+    }
+  </app-fields-bar>
+</ion-header>
+<ion-content>
+  <app-bean-fields-editor [tab]="tab()" [opening]="opening() + entered()" [titleId]="paneTitle() ?? null" (tabChange)="show($event)" />
+</ion-content>

@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "Télécharger JSON",
     "NAV_BEAN_PARAMS": "Paramètres des grains de café",
     "BEAN_DATA_ROAST_NAME_TYPE": "Type de torréfaction",
-    "ENABLE_BEAN_SORT_INFORMATION": "Activer les informations sur la variété",
     "BEAN_SORT_MIX": "Mélange de grains de café",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "Indiquer les paramètres à afficher lors de la modification des informations des grains de café",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Décide quels paramètres doivent être affichés dans les vues en liste pour les grains de café",

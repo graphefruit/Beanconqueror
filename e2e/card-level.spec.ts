@@ -175,9 +175,10 @@ test('the bean list shows name, age and rest in compact, the roaster in standard
   // In the stack of the beans: Back returns to their list.
   await expect(page).toHaveURL(/\/home\/beans\/card$/);
   await expect(
-    page
-      .getByRole('heading', { level: 1, name: 'Bean card' })
-      .filter({ visible: true }),
+    page.getByRole('radio', { name: 'Card', exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole('heading', { name: 'What does the card show?' }),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Back' })

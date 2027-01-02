@@ -1,0 +1,7 @@
+@use '../../../theme/fields-page';
+
+// 8 from the words of the head to the tabs.
+app-segment {
+  display: block;
+  margin-block-start: var(--bq-space-2);
+}

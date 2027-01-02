@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { dialogsClosed, showTab } from '../support/beans';
+import { dialogsClosed } from '../support/beans';
 import { startWithSkippedFirstRun } from '../support/first-run';
 import {
   openPreparationDetailRow,
@@ -79,23 +79,12 @@ test('fields pages', async ({ page }) => {
   }
   await back(page);
 
-  const beans = pageContent(page, 'app-fields-beans-page');
+  const beans = pageContent(page, 'app-fields-bean-page');
   await page.getByRole('button', { name: /^In the form/ }).click();
   await expect(page.getByRole('switch').first()).toBeVisible();
-  await shot(page, 'beans-form-closed');
-  await page.getByRole('button', { name: /^Not in the form/ }).click();
-  await shotsWhileScrolling(page, beans, 'beans-form-open');
-  await back(page);
-
-  const card = pageContent(page, 'app-fields-bean-card-page');
-  await page.getByRole('button', { name: /^On the card/ }).click();
-  for (const [tab, name] of [
-    ['Fields', 'beans-card-fields'],
-    ['Preview', 'beans-card-preview'],
-  ]) {
-    await showTab(page.getByRole('tab', { name: tab, exact: true }));
-    await shotsWhileScrolling(page, card, name);
-  }
+  await shotsWhileScrolling(page, beans, 'beans-form');
+  await page.getByRole('radio', { name: 'Card', exact: true }).click();
+  await shotsWhileScrolling(page, beans, 'beans-card');
   await back(page);
 });
 

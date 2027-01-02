@@ -6,7 +6,6 @@ import {
   CardLevelSource,
   changedPart,
 } from '../core/card-level-rules';
-import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { SettingsPatch } from '../settings/settings-rules';
 
@@ -39,26 +38,7 @@ export const BEAN_FIELD_PAGES: Readonly<
   },
 };
 
-/** A field on Fields › Beans › In the form, with its switch. */
-export interface BeanFieldRow {
-  readonly key: BeanFieldKey;
-  readonly label: string;
-  /** What the field records, below its name. */
-  readonly hint: string;
-  readonly on: boolean;
-  /** Always in the form: said as "always", no switch. */
-  readonly always: boolean;
-}
-
-export interface BeanFieldRows {
-  /** The fields on, in the order of the form. */
-  readonly on: readonly BeanFieldRow[];
-  /** The fields off, collapsed below them. */
-  readonly off: readonly BeanFieldRow[];
-  readonly count: number;
-}
-
-/** Each field of the form with its label; its hint is the label's key plus `_TOOLTIP`. */
+/** Each field of the form with its label. */
 const FORM: readonly (readonly [BeanFieldKey, string])[] = [
   ['name', 'BEAN_DATA_NAME'],
   ['roaster', 'BEAN_DATA_ROASTER'],
@@ -81,7 +61,7 @@ const FORM: readonly (readonly [BeanFieldKey, string])[] = [
   ['co2e_kg', 'BEAN_DATA_CO2E_KG'],
   ['note', 'NOTES'],
   ['attachments', 'BREW_DATA_ATTACHMENTS'],
-  ['bean_information', 'ENABLE_BEAN_SORT_INFORMATION'],
+  ['bean_information', 'BEAN_SORT_INFORMATION'],
 ];
 
 /** The fields of the variety, in the form only while the variety is. */
@@ -104,7 +84,7 @@ export const BEAN_VARIETY_FIELDS: readonly (readonly [
 ];
 
 /** A bean needs its name, roaster, roast date and weight in the form. */
-const ALWAYS: readonly BeanFieldKey[] = [
+export const BEAN_ALWAYS_FIELDS: readonly BeanFieldKey[] = [
   'name',
   'roaster',
   'roastingDate',
@@ -117,7 +97,7 @@ const ALWAYS: readonly BeanFieldKey[] = [
  */
 export function beanFormFields(set: Readonly<IBeanParameter>): IBeanParameter {
   const fields = { ...set };
-  for (const key of ALWAYS) {
+  for (const key of BEAN_ALWAYS_FIELDS) {
     fields[key] = true;
   }
   return fields;
@@ -145,7 +125,7 @@ export function beanFieldInForm(
   if (VARIETY_KEYS.includes(key) && set.bean_information !== true) {
     return false;
   }
-  return ALWAYS.includes(key) || set[key] === true;
+  return BEAN_ALWAYS_FIELDS.includes(key) || set[key] === true;
 }
 
 /**
@@ -213,31 +193,6 @@ export function beanFieldLabel(key: BeanFieldKey): string {
 /** The label of the value `key` on the bean card. */
 export function beanCardLabel(key: BeanCardKey): string {
   return CARD_LABELS.get(key) ?? beanFieldLabel(key);
-}
-
-/** The fields of the form: those on, those off, how many are on. */
-export function beanFieldRows(set: IBeanParameter): BeanFieldRows {
-  const fields = set.bean_information
-    ? [...FORM, ...BEAN_VARIETY_FIELDS]
-    : FORM;
-  const rows = fields.map(([key, label]) => ({
-    key,
-    label,
-    hint: `${label}_TOOLTIP`,
-    on: beanFieldInForm(set, key),
-    always: ALWAYS.includes(key),
-  }));
-  const on = rows.filter((row) => row.on);
-  return { on, off: rows.filter((row) => !row.on), count: on.length };
-}
-
-/** The rows whose name, as `nameOf` gives it, has a word starting with `query`. */
-export function beanFieldsMatching(
-  rows: readonly BeanFieldRow[],
-  query: string,
-  nameOf: (label: string) => string,
-): readonly BeanFieldRow[] {
-  return rows.filter((row) => nameMatches(nameOf(row.label), query));
 }
 
 /**

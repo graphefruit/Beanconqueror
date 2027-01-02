@@ -214,9 +214,7 @@ test('the labels over the choices of the bean form look alike, the quick dates s
   await openAddBean(page);
   await page.getByRole('button', { name: /^More fields/ }).click();
   // The open date lies in "More fields": the reading below waits for it.
-  await expect(
-    page.getByRole('group', { name: 'Bag open date' }),
-  ).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Opened on' })).toBeVisible();
 
   // Label styles and boxes are no roles: read in the page.
   const form = await page.evaluate(() => {

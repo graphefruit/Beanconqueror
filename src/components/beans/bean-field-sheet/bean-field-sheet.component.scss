@@ -1,0 +1,52 @@
+@use '../../../theme/field-sheet';
+
+// Both lie on each other, so the sheet is as high as the higher one.
+.body {
+  display: grid;
+  padding-block-end: var(--bq-space-6);
+
+  > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+}
+
+// Neither seen nor read out.
+.room {
+  visibility: hidden;
+}
+
+.effects {
+  margin: var(--bq-space-4) var(--bq-gutter) 0;
+  padding-block-start: var(--bq-space-4);
+  border-block-start: 1px solid var(--bq-border-subtle);
+  color: var(--bq-text-primary);
+
+  h2 {
+    margin: 0 0 var(--bq-space-1);
+    font-size: var(--bq-type-value);
+    font-weight: 700;
+    line-height: var(--bq-leading-caption);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: var(--bq-space-2);
+    padding-block: calc(var(--bq-space-1) * 1.25);
+    font-size: var(--bq-type-group);
+    line-height: var(--bq-leading-caption);
+  }
+
+  ion-icon {
+    flex: none;
+    width: 1.125rem;
+    height: calc(1em * var(--bq-leading-caption));
+    color: var(--bq-brass);
+  }
+}

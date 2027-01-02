@@ -174,18 +174,19 @@ describe('the overview of the fields on a tablet', () => {
     expect(current()).toEqual([]);
   });
 
-  it('shows a method, the template and the two pages of a bean beside the list, without a way back of their own', async () => {
+  it('shows a method, the template and the two tabs of a bean beside the list, without a way back of their own', async () => {
     const page = await render(FieldsPage);
-    for (const [row, name] of [
-      ['V60', 'V60'],
-      ['Chemex', 'Chemex'],
-      [de.FIELDS_TEMPLATE, de.FIELDS_TEMPLATE],
-      [de.FIELDS_BEANS_FORM, de.FIELDS_BEANS_FORM],
-      [de.FIELDS_BEANS_CARD, de.BEAN_CARD_LEVELS_TITLE],
+    for (const [row, name, tab] of [
+      ['V60', 'V60', de.FIELDS_TAB_FORM],
+      ['Chemex', 'Chemex', de.FIELDS_TAB_FORM],
+      [de.FIELDS_TEMPLATE, de.FIELDS_TEMPLATE, de.FIELDS_TAB_FORM],
+      [de.FIELDS_BEANS_FORM, de.BEAN_DETAIL_TITLE, de.FIELDS_TAB_FORM],
+      [de.FIELDS_BEANS_CARD, de.BEAN_DETAIL_TITLE, de.FIELDS_TAB_CARD],
     ]) {
       await page.choose(row);
 
       expect(page.name()).withContext(row).toBe(name);
+      expect(page.tab()).withContext(row).toBe(tab);
       expect(page.backKey()).withContext(row).toBeNull();
       // One heading of the page: the title of the list.
       expect(
@@ -316,12 +317,19 @@ describe('the overview of the fields on a tablet', () => {
     expect(page.name()).toBe('V60');
   });
 
-  it('shows the card of a bean by "Fields · Preview" in the column, which is as narrow as a phone', async () => {
+  it('marks the row of the tab of a bean that is shown, also once the tablet is turned', async () => {
     const page = await render(FieldsPage);
-    await page.choose(de.FIELDS_BEANS_CARD);
+    await page.choose(de.FIELDS_BEANS_FORM);
+    await page.pressTab(de.FIELDS_TAB_CARD);
 
-    expect(page.region().querySelector('ion-segment')).not.toBeNull();
-    expect(page.region().querySelector('.side-by-side')).toBeNull();
+    expect(page.current().length).toBe(1);
+    expect(page.current()[0]).toMatch(new RegExp(`^${de.FIELDS_BEANS_CARD} `));
+    await page.turn(false);
+    expect(page.name()).toBe(de.BEAN_DETAIL_TITLE);
+    expect(page.tab()).toBe(de.FIELDS_TAB_CARD);
+    await page.turn(true);
+    await page.choose(de.FIELDS_BEANS_FORM);
+    expect(page.tab()).toBe(de.FIELDS_TAB_FORM);
   });
 
   it('asks to choose again once the method shown has left the list', async () => {
