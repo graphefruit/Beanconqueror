@@ -5,7 +5,7 @@ import { beanRemaining } from '../beans/bean-card-rules';
 import { isActiveBean } from '../beans/bean-list-rules';
 import { isFrozen } from '../beans/bean-rules';
 import type { BeanUsage } from '../beans/bean-usage.store';
-import { orderedPacks, packSum } from '../beans/pack-card-rules';
+import { orderedPacks } from '../beans/pack-card-rules';
 import type { PackGroups } from '../beans/pack-group-rules';
 import { beanUuidsOfBrew } from '../brews/brew-bean-rules';
 import { brewTime, StoredBrew } from '../brews/brew-overview-rules';
@@ -96,19 +96,20 @@ type LowBean = HomeBean &
  * The open beans with a quarter of their bag or less left, the least grams
  * first as the bean list sorts by the weight left; of equal rests by name.
  * Frozen beans and beans without a weight are not among them. Of the bags of
- * one coffee (`groups`) only the one to brew with first is, and only while
- * the others in stock are empty, as on their card.
+ * one coffee (`groups`) only the one to brew with first is, and only once
+ * all in stock are that low: one without a weight may still be full.
  */
 export function almostEmptyBeans<B extends LowBean>(
   beans: readonly B[],
   usageOf: (uuid: string) => BeanUsage,
   groups: PackGroups<LowBean>,
 ): B[] {
+  const isLow = (bean: LowBean) =>
+    beanRemaining(bean, usageOf(bean.config.uuid)).low;
   const covered = new Set<string>();
   for (const bags of groups.values()) {
     const packs = orderedPacks(bags.flat().filter(isActiveBean), usageOf);
-    const others = packs.slice(1);
-    for (const { config } of packSum(others, usageOf) === 0 ? others : packs) {
+    for (const { config } of packs.every(isLow) ? packs.slice(1) : packs) {
       covered.add(config.uuid);
     }
   }

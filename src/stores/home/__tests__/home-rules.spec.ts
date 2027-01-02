@@ -149,15 +149,16 @@ describe('almostEmptyBeans', () => {
     ).map((entry) => entry.config.uuid);
   }
 
-  it('says nothing of a bag while another of its coffee in stock has something left', () => {
+  it('says nothing of a bag while another of its coffee in stock is not almost empty', () => {
     expect(lowWith(bean('full', 250))).toEqual([]);
-    expect(lowWith(bean('rest', 250))).toEqual([]);
+    expect(lowWith(bean('rest', 250), bean('full', 250))).toEqual([]);
     // Nobody knows what is left of it.
     expect(lowWith(bean('unweighed', null))).toEqual([]);
   });
 
-  it('names the bag to brew with alone once the others are empty, archived or frozen', () => {
+  it('names the bag to brew with alone once the others are almost empty, archived or frozen', () => {
     expect(lowWith(bean('empty', 250))).toEqual(['low']);
+    expect(lowWith(bean('rest', 250))).toEqual(['low']);
     expect(lowWith(bean('full', 250, { finished: true }))).toEqual(['low']);
     expect(lowWith(bean('full', 250, { frozenDate: '2026-12-01' }))).toEqual([
       'low',
