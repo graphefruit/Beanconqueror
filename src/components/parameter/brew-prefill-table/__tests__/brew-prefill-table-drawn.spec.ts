@@ -92,4 +92,40 @@ describe('the table of what a brew takes over, as it is drawn', () => {
       }
     });
   }
+
+  it('leaves the names of the fields room for their words, and its last head a distance to the edge', async () => {
+    for (const [width, textSize] of [
+      [343, 125],
+      [358, 125],
+      [358, 130],
+      [398, 125],
+    ]) {
+      await part.resize(width, textSize);
+      refreshTextScale(document);
+      await part.drawn();
+      const name = part
+        .all('tbody th')
+        .find((head) => head.textContent.trim() === 'Bohnensorte');
+      const words = document.createRange();
+      words.selectNodeContents(name);
+      const at = `${width} wide at ${textSize} %`;
+      expect(
+        new Set([...words.getClientRects()].map(({ top }) => Math.round(top)))
+          .size,
+      )
+        .withContext(at)
+        .toBe(1);
+      words.selectNodeContents(
+        [...part.all('thead th').at(-1).children].find(
+          (shown) => shown.getBoundingClientRect().width > 1,
+        ),
+      );
+      expect(
+        part.find('.table').getBoundingClientRect().right -
+          words.getBoundingClientRect().right,
+      )
+        .withContext(at)
+        .toBeGreaterThan(8);
+    }
+  });
 });

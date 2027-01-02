@@ -199,8 +199,8 @@ button {
   @include short-heads;
 }
 
-// Larger text leaves two whole words no room either.
-@container (max-width: 16.5rem) {
+// Larger text leaves two whole words no room either, beside names that keep theirs.
+@container (max-width: 18.5rem) {
   @include short-heads;
 }
 
