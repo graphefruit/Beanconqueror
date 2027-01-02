@@ -16,7 +16,7 @@ import {
 } from './support/beans';
 import { detailName, details } from './support/details';
 import { answerDiscardQuestion } from './support/discard';
-import { toast, toastButton } from './support/toast';
+import { toast, toastBox, toastButton } from './support/toast';
 
 /** Buying a bag again: only its roast date is new, and it joins the bags of its coffee. */
 
@@ -160,39 +160,40 @@ test('not to be joined with all fields, the bag stands alone and Undo takes it b
   await expect(beanCard(page, COFFEE)).toHaveCount(1);
 });
 
-for (const { width, height, large, several } of [
-  { width: 390, height: 844, large: false, several: true },
-  { width: 1180, height: 820, large: false, several: true },
-  { width: 320, height: 640, large: true, several: false },
-  { width: 390, height: 844, large: true, several: false },
+for (const { width, height, large, name } of [
+  { width: 390, height: 844, large: false, name: COFFEE },
+  { width: 1180, height: 820, large: false, name: COFFEE },
+  { width: 951, height: 669, large: false, name: COFFEE },
+  { width: 390, height: 844, large: true, name: BEANS.alpha },
+  // Further down the list.
+  { width: 320, height: 640, large: true, name: BEANS.small },
 ]) {
-  test(`the new row is in view at ${width}${large ? ' with large text' : ''}`, async ({
+  test(`the new row of ${name} is in view at ${width}${large ? ' with large text' : ''}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await (several ? startWithPacks(page) : startWithBeans(page));
+    await (name === COFFEE ? startWithPacks(page) : startWithBeans(page));
     if (large) {
       await doubleTextSize(page);
     }
-    const name = several ? COFFEE : BEANS.alpha;
-    // Beside the details the first tap chooses the card, the next one opens it.
-    await beanCardHead(page, name).click();
+    if (width > 900) {
+      // Beside the details the first tap chooses the card, the next one opens it.
+      await beanCardHead(page, name).click();
+    }
     await beanAction(page, name, 'Buy again');
     await page.getByRole('button', { name: 'Today' }).click();
     await page.getByRole('button', { name: 'Add bag' }).click();
     await dialogsClosed(page);
 
+    await expect(toast(page, 'Bag added')).toBeVisible();
     const added = beanCard(page, name).getByRole('button', {
       name: /^Roasted .*[, ]0 days old/,
     });
     await expect(added).toBeFocused();
     const row = (await added.boundingBox())!;
     const list = (await beanListView(page).boundingBox())!;
-    const message = (await toast(page, 'Bag added').boundingBox())!;
+    const message = await toastBox(page, 'Bag added');
     expect(row.y).toBeGreaterThanOrEqual(list.y);
-    // One higher than what is free above the message shows from its top.
-    expect(
-      Math.min(row.y + row.height, row.y + message.y - list.y - 24),
-    ).toBeLessThanOrEqual(message.y);
+    expect(row.y + row.height).toBeLessThanOrEqual(message.top);
   });
 }
