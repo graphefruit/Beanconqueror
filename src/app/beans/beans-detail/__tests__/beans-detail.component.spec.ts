@@ -631,6 +631,7 @@ describe('BeansDetailComponent', () => {
       BEAN_ACTION.UNFREEZE,
       jasmine.any(Function),
       jasmine.any(Function),
+      jasmine.any(Function),
     ]);
   });
 
@@ -934,6 +935,7 @@ describe('BeansDetailComponent', () => {
       BEAN_ACTION.SHOW_BREWS,
       jasmine.any(Function),
       jasmine.any(Function),
+      jasmine.any(Function),
     ]);
     expect(menu.pick.calls.allArgs()).toContain([
       jasmine.anything(),
@@ -970,6 +972,24 @@ describe('BeansDetailComponent', () => {
     expect(show('new', true)).toBe(showHidden);
     expect(showInList).toHaveBeenCalledOnceWith('new', true);
     expect(modals.dismiss.calls.count()).toBe(1);
+  });
+
+  it('hands the focus to the list after Undo once it has closed, not while it is open', async () => {
+    const fixture = await open(kiambu());
+    const undoneInList = jasmine.createSpy('undone');
+    fixture.componentRef.setInput('undoneInList', undoneInList);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('app-detail-bar .more')
+      .click();
+    await fixture.whenStable();
+    const undone = menu.run.calls.mostRecent().args[4];
+
+    undone();
+    expect(undoneInList).not.toHaveBeenCalled();
+
+    fixture.destroy();
+    undone();
+    expect(undoneInList).toHaveBeenCalledTimes(1);
   });
 
   it('opens nothing for a bean without a website', async () => {

@@ -248,6 +248,8 @@ describe('BeanMenu', () => {
       SHARE: 'Teilen',
       BEAN_SHEET_ROASTED: 'Geröstet am {{date}}',
       BEAN_CARD_PORTION: 'Portion {{number}}',
+      BEAN_SHEET_THAWED_PORTION_SCREEN_READER:
+        'Portion {{portionNumber}}, Gefrier-ID {{spelledFrozenId}}',
       BEAN_CARD_FROZEN_SINCE: 'seit {{date}}',
       BEAN_DATA_FROZEN_ID: 'Gefrier-ID',
       FROZEN_BEANS: 'Gefroren',
@@ -480,6 +482,7 @@ describe('BeanMenu', () => {
       ]) {
         await beanMenu.pick(portions[0], options);
         expect(opened.title).toBe('Portion 1 · A3F9K2');
+        expect(opened.titleSaid).toBe('Portion 1, Gefrier-ID A 3 F 9 K 2');
         expect(opened.subtitle).toEqual(['Gesha']);
         await beanMenu.pick(portions[1], options);
         expect(opened.title).toBe('Portion 2 · B8I2D4');

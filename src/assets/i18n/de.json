@@ -3487,6 +3487,7 @@
     "BEAN_ACTION_FREEZE": "Einfrieren",
     "BEAN_ACTION_SHARE": "Teilen …",
     "BEAN_SHEET_ROASTED": "Geröstet am {{date}}",
+    "BEAN_SHEET_THAWED_PORTION_SCREEN_READER": "Portion {{portionNumber}}, Gefrier-ID {{spelledFrozenId}}",
     "BEAN_CARD_THAWED": "Aufgetaut",
     "CARD_LEVEL_BUTTON": "Ansicht: {{level}}",
     "CARD_LEVEL_COMPACT_HINT": "Kopf und {{values}}",

@@ -88,7 +88,7 @@ import { BeanRebuyFlow } from './bean-rebuy/bean-rebuy-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
 
-/** The line below the name of the sheet, as shown and as said. */
+/** The name of the sheet or the line below it, as shown and as said. */
 interface SheetLine {
   readonly shown: string;
   readonly said: string;
@@ -211,7 +211,8 @@ export class BeanMenu {
         : this.roastLine(shown);
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
-      title: ownTitle ?? shown.name,
+      title: ownTitle?.shown ?? shown.name,
+      ...(ownTitle ? { titleSaid: ownTitle.said } : {}),
       ...(line ? { subtitle: [line.shown], subtitleSaid: line.said } : {}),
       groups,
       tablet: this.tabletLayout.tablet(),
@@ -262,8 +263,8 @@ export class BeanMenu {
     >
   > = {
     BREW: (bean) => this.uiBrewHelper.addBrewWithPresetBean(bean),
-    [BEAN_ACTION.DETAIL]: (bean, _gone, show) =>
-      this.uiBeanHelper.detailBean(bean, show),
+    [BEAN_ACTION.DETAIL]: (bean, _gone, show, undone) =>
+      this.uiBeanHelper.detailBean(bean, show, undone),
     [BEAN_ACTION.REPEAT]: async (bean, _gone, show, undone) => {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
@@ -325,13 +326,22 @@ export class BeanMenu {
    * "Portion 1 · A3F9K2" of a thawed portion: name and roast day are those of
    * the other portions of its bag as well.
    */
-  private thawedTitle(bean: BeanEntry): string | undefined {
+  private thawedTitle(bean: BeanEntry): SheetLine | undefined {
     const number = isFrozen(bean) ? undefined : this.portionNumber(bean);
-    return number === undefined
-      ? undefined
-      : [this.t('BEAN_CARD_PORTION', { number }), bean.frozenId]
-          .filter((part) => !!part)
-          .join(' · ');
+    if (number === undefined) {
+      return undefined;
+    }
+    const name = this.t('BEAN_CARD_PORTION', { number });
+    const id = bean.frozenId;
+    return id
+      ? {
+          shown: `${name} · ${id}`,
+          said: this.t('BEAN_SHEET_THAWED_PORTION_SCREEN_READER', {
+            portionNumber: number,
+            spelledFrozenId: spelledId(id),
+          }),
+        }
+      : { shown: name, said: name };
   }
 
   private portionNumber(bean: BeanEntry): number | undefined {
@@ -339,10 +349,11 @@ export class BeanMenu {
   }
 
   /** "Geröstet 12. Dez.", as the row of the bag is named. */
-  private packTitle(bean: BeanEntry): string {
+  private packTitle(bean: BeanEntry): SheetLine {
     const day = (at: number) =>
       dayText(at, dateFormatsOf(this.t), moment(this.today()));
-    return packName(bean, { t: this.t, day }).shown;
+    const { shown, spoken } = packName(bean, { t: this.t, day });
+    return { shown, said: spoken };
   }
 
   private roastLine(bean: BeanEntry): SheetLine | undefined {

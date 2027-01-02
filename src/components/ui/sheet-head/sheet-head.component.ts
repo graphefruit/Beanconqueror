@@ -52,7 +52,7 @@ export function setSheetDismissible(
     }
     <div class="text">
       <!-- prettier-ignore -->
-      <h1 #heading class="title" tabindex="-1" [attr.id]="titleId()">{{ title() }}</h1>
+      <h1 #heading class="title" tabindex="-1" [attr.id]="titleId()" [attr.aria-label]="titleSaid() || null">{{ title() }}</h1>
       <ng-content />
     </div>
     @if (actionIcon(); as icon) {
@@ -82,6 +82,8 @@ export function setSheetDismissible(
 })
 export class SheetHeadComponent {
   public readonly title = input.required<string>();
+  /** The title as said, where it is said other than it is shown. */
+  public readonly titleSaid = input('');
   /** Id of the title, for what it names. */
   public readonly titleId = input<string>();
   /** False while the sheet must not close, e.g. while it sends to a machine. */

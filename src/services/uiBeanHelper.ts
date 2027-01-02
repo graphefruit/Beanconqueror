@@ -432,8 +432,15 @@ export class UIBeanHelper {
     }
   }
 
-  /** `showInList`: shows a bag bought from the details in the list they close to. */
-  public async detailBean(_bean: Bean, showInList?: ShowBean) {
+  /**
+   * `showInList`: shows a bag bought from the details in the list they close
+   * to; `undoneInList` is called once what closed them was taken back.
+   */
+  public async detailBean(
+    _bean: Bean,
+    showInList?: ShowBean,
+    undoneInList?: () => void,
+  ) {
     const loaded = await this.screens.load(
       () => import('../app/beans/beans-detail/beans-detail.component'),
     );
@@ -448,6 +455,7 @@ export class UIBeanHelper {
       componentProps: {
         bean: _bean,
         ...(showInList ? { showInList } : {}),
+        ...(undoneInList ? { undoneInList } : {}),
       },
     });
     await modal.present();
