@@ -63,14 +63,10 @@ import {
 import {
   PortionLine,
   portionLines,
+  portionsCost,
   portionsDiffer,
 } from '../../../stores/beans/bean-card-rules';
-import {
-  BEAN_DETAIL_ICONS,
-  BeanDetailGroupId,
-  BeanDetailKey,
-  VARIETY,
-} from '../../../stores/beans/bean-detail-rules';
+import { BEAN_DETAIL_ICONS } from '../../../stores/beans/bean-detail-rules';
 import { isFrozen } from '../../../stores/beans/bean-rules';
 import {
   BeanUsageStore,
@@ -78,7 +74,7 @@ import {
 } from '../../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
 import { packGrinds } from '../../../stores/beans/pack-brew-rules';
-import { packSum } from '../../../stores/beans/pack-card-rules';
+import { bagCostsDiffer, packSum } from '../../../stores/beans/pack-card-rules';
 import { bagKey } from '../../../stores/beans/pack-group-rules';
 import { PackGroupStore } from '../../../stores/beans/pack-group.store';
 import {
@@ -91,14 +87,21 @@ import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import { dateFormatsOf, dayText } from '../../../stores/core/value-text';
+import {
+  costValue,
+  dateFormatsOf,
+  dayText,
+  ValueText,
+} from '../../../stores/core/value-text';
 import { MillStore } from '../../../stores/mills/mill.store';
+import { spokenName } from '../../../stores/preparations/preparation-card-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { portionNumbers } from '../../../stores/roasts/roast-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
 import {
   gramsOf,
+  join,
   packName,
   packRow,
   portionRow,
@@ -111,11 +114,15 @@ import {
 import { BeanDetailValues } from '../beans-detail/bean-detail-values';
 import { PacksHead } from './bean-packs-head';
 import {
+  BAG_KEYS,
   GrindLine,
   grindLine,
+  GROUPS,
+  inCommon,
   ownValues,
   packHistory,
   PacksPageContext,
+  SHARED_KEYS,
 } from './bean-packs-texts';
 
 type BeanEntry = DeepReadonly<IBean>;
@@ -123,42 +130,14 @@ type BeanEntry = DeepReadonly<IBean>;
 /** Before the uuid in the id of a row; the card of the bags may stand beside it. */
 const ROW_ID = 'pack-';
 
-/** The groups of values the bags share, in their order here. */
-const GROUPS: readonly BeanDetailGroupId[] = [
-  'freshness',
-  'roast',
-  'tasting',
-  'origin',
-  'purchase',
-];
-/** What all bags can share; a cupping, a cost or a day is that of one, and the head has the roast category. */
-const SHARED_KEYS: ReadonlySet<BeanDetailKey> = new Set<BeanDetailKey>([
-  'roast_range',
-  'roast',
-  'beanMix',
-  'decaffeinated',
-  'aromatics',
-  'cupping_points',
-  'flavors',
-  'varieties',
-  'url',
-  'ean_article_number',
-  ...VARIETY,
-]);
-/** The portions of one bag share its age as well. */
-const BAG_KEYS: ReadonlySet<BeanDetailKey> = new Set<BeanDetailKey>([
-  'roastingDate',
-  'age',
-  'bestDate',
-  'openDate',
-]);
-
 /** The bags of one list: a split bag under a line of its own. */
 interface RowList {
   readonly key: string;
   /** "Geröstet 19. Dez." and "160 g in 2 Portionen" above its portions. */
   readonly head?: { readonly name: string; readonly amount: string };
   readonly said: string;
+  /** What its portions have in common and the other bags do not. */
+  readonly shared?: ValueText;
   readonly rows: readonly PackRow[];
 }
 
@@ -178,7 +157,8 @@ export interface PackTarget {
 /**
  * All bags of one coffee, or all portions of one bag: the head as on their card, the bags in
  * stock, the frozen ones with their portions, the archived ones folded, how the coffee was
- * ground, and the values that all of them share. A row opens the sheet of its bag. It opens over
+ * ground, and the values that the bags of the head share; what a frozen or an archived one has
+ * other than those stands at it. A row opens the sheet of its bag. It opens over
  * the list or the details of one of them, on a wide screen beside the list (`inPane`), and
  * closes once fewer than two are left.
  */
@@ -235,7 +215,7 @@ export class BeanPacksComponent {
     input.required<Pick<BeanMenu, 'pick' | 'pickPacks' | 'run'>>();
   /** Opens the details of a bean over this page; beside the list `acted` does. */
   public readonly details = input<UIBeanHelper['detailBean']>();
-  /** The part of it to go to. */
+  /** The part of it to go to, once: `reached` tells that it did. */
   public readonly target = input<PackTarget>();
   public readonly modalId = input(BeanPacksComponent.COMPONENT_ID);
   /** In the right column beside the list, which edits and shows a single bean there. */
@@ -250,6 +230,7 @@ export class BeanPacksComponent {
     readonly bean: BeanEntry;
     readonly role: BeanRole;
   }>();
+  public readonly reached = output<void>();
   /** In the column: the bag that leads now that another one left it. */
   public readonly leads = output<string>();
 
@@ -318,13 +299,18 @@ export class BeanPacksComponent {
     () => this.parameters(),
   );
 
-  /** The bags whose costs are compared; the portions of one hold a share of its cost. */
-  private readonly all = computed(() => {
-    if (!this.grouped()) {
-      return [];
-    }
-    const { packs, frozen, thawed, archived } = this.sections();
-    return [...packs, ...frozen.flat(), ...thawed, ...archived];
+  /** Whether the bags shown cost differently, each with all its portions; one bag has no other. */
+  private readonly costsDiffer = computed(() => {
+    const { packs, frozen, archived } = this.sections();
+    const shown = new Set(
+      [...packs, ...frozen.flat(), ...archived].map(bagKey),
+    );
+    return (
+      this.grouped() &&
+      bagCostsDiffer(
+        this.place().beans.filter((bean) => shown.has(bagKey(bean))),
+      )
+    );
   });
   protected readonly packRows = computed(() =>
     this.sections().packs.map((bean) => this.rowOf(bean)),
@@ -345,21 +331,35 @@ export class BeanPacksComponent {
       const isSplit = bag.length > 1 || !isGroup;
       const name = packName(first, this.texts());
       const sum = packSum(bag, this.usageOf());
-      const amount =
-        sum === undefined ? undefined : gramsOf(sum, bag.length, this.texts());
+      const amounts = [
+        sum === undefined ? undefined : gramsOf(sum, bag.length, this.texts()),
+        this.costOf(bag),
+      ].filter((text) => text !== undefined);
+      const amount = join(amounts);
       const lines = portionLines(
         bag,
         numbers,
         ({ config }) => this.usageOf()(config.uuid).grams,
       );
+      const own = lines.map(({ portion }) => this.ownOf(portion));
+      const shared = isSplit ? inCommon(own) : [];
       return {
         key: bagKey(first),
         ...(isSplit && isGroup
-          ? { head: { name: name.shown, amount: amount?.shown ?? '' } }
+          ? { head: { name: name.shown, amount: amount.shown } }
           : {}),
-        said: [name.spoken, amount?.spoken].filter((text) => !!text).join(', '),
+        said: join([name, ...amounts]).spoken,
+        ...(shared.length > 0 ? { shared: join(shared) } : {}),
         rows: isSplit
-          ? lines.map((line) => this.portionOf(line, lines))
+          ? lines.map((line, index) =>
+              this.portionOf(
+                line,
+                lines,
+                own[index].filter(
+                  ({ shown }) => !shared.some((value) => value.shown === shown),
+                ),
+              ),
+            )
           : [this.rowOf(first)],
       };
     });
@@ -442,7 +442,10 @@ export class BeanPacksComponent {
       const target = this.target();
       // Focus set before a window has opened is lost.
       if (target && this.inPane()) {
-        untracked(() => this.goTo(target.part));
+        untracked(() => {
+          this.goTo(target.part);
+          this.reached.emit();
+        });
       }
     });
   }
@@ -463,10 +466,22 @@ export class BeanPacksComponent {
     const texts = this.texts();
     return packRow(
       bean,
-      ownValues(bean, this.head.shared(), this.all(), texts),
+      this.ownOf(bean, this.costsDiffer()),
       texts,
       this.historyOf(bean),
     );
+  }
+
+  private ownOf(bean: BeanEntry, hasCost = false): ValueText[] {
+    return ownValues(bean, this.head.shared(), hasCost, this.texts());
+  }
+
+  /** What the portions of a bag cost together, where the bags were paid differently. */
+  private costOf(bag: readonly BeanEntry[]): ValueText | undefined {
+    const cost = this.costsDiffer() ? portionsCost(bag) : undefined;
+    return cost === undefined
+      ? undefined
+      : costValue(cost, this.language(), this.currency());
   }
 
   /** The page of a bag in portions says nothing of how they were ground. */
@@ -481,14 +496,18 @@ export class BeanPacksComponent {
     );
   }
 
-  /** A portion is brewed with straight from the freezer, too. */
+  /** A portion with what is its `own`; it is brewed with straight from the freezer, too. */
   private portionOf(
     line: PortionLine<BeanEntry>,
     lines: readonly PortionLine<BeanEntry>[],
+    own: readonly ValueText[],
   ): PackRow {
     const { description, descriptionSaid, grind } = this.rowOf(line.portion);
+    const row = portionRow(line, lines, this.texts());
     return {
-      ...portionRow(line, lines, this.texts()),
+      ...row,
+      line: [...row.line, ...own.map(({ shown }) => ({ text: shown }))],
+      said: spokenName([row.said, ...own.map(({ spoken }) => spoken)]),
       description,
       descriptionSaid,
       ...(grind ? { grind } : {}),

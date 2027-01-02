@@ -4,6 +4,7 @@ import { beanCardValue } from '../bean-card-rules';
 import { beanListRows, BeanListView } from '../bean-list-rules';
 import { BeanUsage, NO_USAGE } from '../bean-usage.store';
 import {
+  bagCostsDiffer,
   orderedPacks,
   packCount,
   packsAsOne,
@@ -175,6 +176,17 @@ describe('pack-card-rules', () => {
       expect(packsNote([none])).toBe('');
       expect(packsNote([sweet, { note: 'Sour' }])).toBeUndefined();
     });
+  });
+
+  it('compares what was paid for whole bags, to the cent', () => {
+    const third = (cost: unknown) => ({ weight: 50, cost, frozenGroupId: 'i' });
+    const whole = bag('a', { weight: 150, cost: '16,90' });
+    const split = [5.63, 5.63, 5.64].map((cost, index) =>
+      bag(`i${index}`, third(cost)),
+    );
+    expect(bagCostsDiffer([whole, ...split])).toBeFalse();
+    expect(bagCostsDiffer([whole, ...split.slice(1)])).toBeTrue();
+    expect(bagCostsDiffer([whole, bag('unpaid', third(0))])).toBeFalse();
   });
 
   describe('on the list', () => {

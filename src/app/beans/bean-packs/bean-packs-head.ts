@@ -28,8 +28,8 @@ import { pluralKey } from '../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { beanRating, beanRestLine } from '../bean-card/bean-card-texts';
 import {
+  ageWords,
   frozenPacksLine,
-  packAge,
   packLine,
 } from '../bean-card/pack-card-texts';
 import { partText } from '../beans-detail/bean-detail-values';
@@ -163,7 +163,8 @@ export class PacksHead {
         }),
       };
     }
-    const age = this.frozen() ? '' : packAge(this.first(), this.texts());
+    // As on the card of the bags, which has the age of an empty one, too.
+    const age = this.frozen() ? '' : ageWords(this.first(), this.texts());
     return age ? { shown: age, spoken: age } : undefined;
   });
 }

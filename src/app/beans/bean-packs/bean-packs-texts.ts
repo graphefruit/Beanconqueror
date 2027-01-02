@@ -8,6 +8,11 @@ import {
   sameValue,
 } from '../../../stores/beans/bean-card-rules';
 import {
+  BeanDetailGroupId,
+  BeanDetailKey,
+  VARIETY,
+} from '../../../stores/beans/bean-detail-rules';
+import {
   BeanCardKey,
   beanCardLabel,
 } from '../../../stores/beans/bean-field-rows-rules';
@@ -16,7 +21,6 @@ import {
   PackGrind,
   packGrinds,
 } from '../../../stores/beans/pack-brew-rules';
-import { packsDiffer } from '../../../stores/beans/pack-card-rules';
 import { numberText, positiveDecimal } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { asShown, grindText, ValueText } from '../../../stores/core/value-text';
@@ -45,6 +49,36 @@ export interface PacksPageContext extends PackTextContext {
   readonly mills: ReadonlyMap<string, DeepReadonly<IMill>>;
   readonly preparations: ReadonlyMap<string, { readonly name: string }>;
 }
+
+/** The groups of values the bags share, in their order here. */
+export const GROUPS: readonly BeanDetailGroupId[] = [
+  'freshness',
+  'roast',
+  'tasting',
+  'origin',
+  'purchase',
+];
+/** What all bags can share; a cupping, a cost or a day is that of one, and the head has the roast category. */
+export const SHARED_KEYS: ReadonlySet<BeanDetailKey> = new Set<BeanDetailKey>([
+  'roast_range',
+  'roast',
+  'beanMix',
+  'decaffeinated',
+  'aromatics',
+  'cupping_points',
+  'flavors',
+  'varieties',
+  'url',
+  'ean_article_number',
+  ...VARIETY,
+]);
+/** The portions of one bag share its age as well. */
+export const BAG_KEYS: ReadonlySet<BeanDetailKey> = new Set<BeanDetailKey>([
+  'roastingDate',
+  'age',
+  'bestDate',
+  'openDate',
+]);
 
 /** The values the page shows once where all bags share them, else at each bag. */
 const SHARED: readonly BeanCardKey[] = [
@@ -103,19 +137,17 @@ function ownValue(
 
 /**
  * What `bean` holds other than `shared`, the one bean for what all share: each value with
- * its name, its cost where the bags `all` were paid differently, and container and note of
- * the freezer.
+ * its name, its cost where the bags were paid differently (`hasCost`), and container and note
+ * of the freezer.
  */
 export function ownValues(
   bean: BeanEntry,
   shared: BeanEntry,
-  all: readonly BeanEntry[],
+  hasCost: boolean,
   context: PacksPageContext,
 ): ValueText[] {
   const { t } = context;
-  const cost = packsDiffer(all, 'cost')
-    ? beanCardValue(bean, 'cost')
-    : undefined;
+  const cost = hasCost ? beanCardValue(bean, 'cost') : undefined;
   const { container, note } = freezerTexts(bean, t);
   const isOwnDecaf = !shared.decaffeinated && !!bean.decaffeinated;
   return [
@@ -129,6 +161,18 @@ export function ownValues(
     container,
     note,
   ].filter((value) => value !== undefined);
+}
+
+/** What all of `portions` hold alike, to be said once for them; nothing of a single one. */
+export function inCommon(
+  portions: readonly (readonly ValueText[])[],
+): ValueText[] {
+  const [first, ...others] = portions;
+  return others.length === 0
+    ? []
+    : first.filter(({ shown }) =>
+        others.every((values) => values.some((value) => value.shown === shown)),
+      );
 }
 
 const grindOf = (

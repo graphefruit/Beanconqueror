@@ -200,6 +200,28 @@ describe('BeanPacksComponent as it is drawn', () => {
     );
   });
 
+  it('keeps the signs of the archive and lets the line of a split bag breathe at large text', async () => {
+    await sized(320, 200);
+    const sizes = part
+      .all('.archive button ion-icon')
+      .map((icon) => getComputedStyle(icon).fontSize);
+    expect(sizes).toEqual(['22px', '20px']);
+
+    const bag = part.place('.bag');
+    expect(part.place('.bag-name').top - bag.top).toBeGreaterThanOrEqual(10);
+    expect(bag.bottom - part.place('.amount').bottom).toBeGreaterThanOrEqual(
+      10,
+    );
+    expect(getComputedStyle(part.find('.bag-name')).lineHeight).toBe('44.8px');
+  });
+
+  it('draws the frame of the focus around the words of a row', async () => {
+    await sized(390, 100);
+    const row = part.find('button.open');
+    row.focus({ focusVisible: true });
+    expect(getComputedStyle(row).outlineOffset).toBe('2px');
+  });
+
   it('puts the grind size at the end of its line, below it at large text', async () => {
     await sized(390, 100);
     const name = () => part.place('.grinds .with');
@@ -211,13 +233,16 @@ describe('BeanPacksComponent as it is drawn', () => {
     expect(grind().top).toBeGreaterThanOrEqual(name().bottom);
   });
 
-  it('has the values in two columns where there is room for 900', async () => {
+  it('has the values in two columns where a screen of 900 has room for them', async () => {
     const tops = () =>
-      part.all('.values app-detail-group').map((each) => part.place(each));
-    await sized(900, 100);
+      part.all('.values section').map((each) => part.place(each));
+    // That less its edges, with the gutter of the page.
+    await sized(856, 100);
     const [first, second] = tops();
     expect(second.from).toBeGreaterThan(first.to);
-    await sized(899, 100);
+    expect(second.top).toBe(first.top);
+    expect(first.top - part.place('.alone').bottom).toBe(12);
+    await sized(855, 100);
     expect(tops()[1].from).toBe(first.from);
   });
 });

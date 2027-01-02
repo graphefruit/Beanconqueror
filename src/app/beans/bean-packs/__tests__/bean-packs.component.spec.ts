@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
 import de from '../../../../assets/i18n/de.json';
+import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { Bean } from '../../../../classes/bean/bean';
 import { Settings } from '../../../../classes/settings/settings';
 import { BEAN_ACTION } from '../../../../enums/beans/beanAction';
@@ -268,6 +269,72 @@ describe('BeanPacksComponent', () => {
     );
   });
 
+  it('compares what bags cost with all portions of each, which hold a share of it', async () => {
+    const halves = ICE.map((ice) => ({ ...ice, weight: 125, cost: 8.45 }));
+    await open([OPENED, { ...FULL, cost: 16.9 }, ...halves]);
+    expect(root().textContent).not.toContain('€');
+
+    entries.set([OPENED, { ...FULL, cost: 16.9 }, halves[0]]);
+    await fixture.whenStable();
+    expect(all('[data-group="packs"] app-bean-card-line')[1]).toBe(
+      '250 g · voll · 16,90 €',
+    );
+  });
+
+  it('says once what the portions of a bag have in common, and the rest at each of them', async () => {
+    const [second, third] = ICE.map((ice) => ({
+      ...ice,
+      aromatics: 'Nuss',
+      cost: 0,
+      frozenStorageType: 'TUBE' as never,
+    }));
+    await open([
+      OPENED,
+      { ...FULL, cost: 16.9 },
+      { ...second, frozenNote: 'Regal 3' },
+      { ...third, rating: 2 },
+    ]);
+
+    const tube = de.BEAN_FREEZING_STORAGE_TYPE_TUBE;
+    expect(all('.shared > span')[0]).toBe(
+      `${de.BEAN_DATA_AROMATICS}: Nuss · ${de.BEAN_DATA_FROZEN_STORAGE_TYPE}: ${tube}`,
+    );
+    expect(rows('[data-group="frozen"]').map(([, , line]) => line)).toEqual([
+      `Gefroren · 80 g · ${de.BEAN_DATA_FROZEN_NOTE}: Regal 3`,
+      'Gefroren · 80 g · Bewertung: 2',
+    ]);
+    expect(clean(accessibleName(root().querySelector('#pack-ice2')))).toContain(
+      `${de.BEAN_DATA_FROZEN_NOTE}: Regal 3`,
+    );
+  });
+
+  it('opens the gallery from the photo in the head', async () => {
+    await open([{ ...OPENED, attachments: ['a.jpg'] }, FULL]);
+    const photo = root().querySelector<HTMLElement>('app-detail-head .photo');
+    expect(photo.closest('.lead')).not.toBeNull();
+    photo.click();
+    await fixture.whenStable();
+    expect(menu.run.calls.mostRecent().args[1]).toBe(BEAN_ACTION.PHOTO_GALLERY);
+
+    document.documentElement.style.fontSize = '200%';
+    refreshTextScale(document);
+    try {
+      await fixture.whenStable();
+      expect(all('app-detail-head .photos')).toEqual([de.DETAIL_PHOTOS_VIEW]);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
+  it('keeps the age in the head once all bags are empty, and leaves it out in their rows', async () => {
+    brews.set([brew('opened', '2026-12-22', { bean_weight_in: 250 })]);
+    await open([OPENED, { ...PAST, finished: true }]);
+
+    expect(all('app-bean-rest')[0]).toContain('14 Tage alt');
+    expect(rows('[data-group="packs"]')[0][1]).not.toContain('Tage alt');
+  });
+
   it('folds the archived bags, each with what it has other than those in stock', async () => {
     await open([OPENED, FULL, PAST]);
     const key = () => root().querySelector<HTMLElement>('.archive button');
@@ -306,7 +373,9 @@ describe('BeanPacksComponent', () => {
     expect(
       accessibleName(part.querySelector('h3, h2')).replace(/\s+/g, ' '),
     ).toContain('Gefroren, 2 Packungen');
-    expect(all('.bag')).toEqual(['Geröstet 19. Dez.160 g in 2 Portionen']);
+    expect(all('.bag')).toEqual([
+      'Geröstet 19. Dez.160 g in 2 Portionen · 33,80 €',
+    ]);
     expect(rows('[data-group="frozen"]')).toEqual([
       [
         'Geröstet 1. Dez.',
@@ -351,6 +420,30 @@ describe('BeanPacksComponent', () => {
       'Startwert, aus der Packung vom 8. Dezember',
       'Früher 23 Klicks (20. Okt.)',
       'Früher 23 Klicks (20. Oktober)',
+    ]);
+  });
+
+  it('says of a grind size that its bag has no roast date', async () => {
+    const undated = { ...FULL, roastingDate: '', buyDate: '' };
+    brews.set([
+      brew('opened', '2026-12-14'),
+      brew('full', '2026-12-20', { grind_size: '22' }),
+    ]);
+    await open([OPENED, undated]);
+    const lines = () => all('.grinds .line');
+    expect(lines()).toEqual([
+      'Startwert, aus einer Packung ohne Röstdatum',
+      'Früher 24 Klicks (8. Dez.)',
+    ]);
+
+    brews.update((every) => [
+      ...every,
+      brew('opened', '2026-12-22', { grind_size: '23' }),
+    ]);
+    await fixture.whenStable();
+    expect(lines()).toEqual([
+      'Startwert, aus der Packung vom 8. Dez.',
+      'Früher 22 Klicks (ohne Röstdatum)',
     ]);
   });
 
@@ -469,6 +562,30 @@ describe('BeanPacksComponent', () => {
       expect(foot()).toEqual(['Nachkaufen']);
     });
 
+    it('has container and note of the freezer with its portions', async () => {
+      await open(
+        [
+          { ...portions[0], frozenNote: 'Hinten links' },
+          portions[1],
+          portions[2],
+        ],
+        { packs: 'split' },
+      );
+      const note = `${de.BEAN_DATA_FROZEN_NOTE}: Hinten links`;
+      expect(rows('[data-group="frozen"]').map(([, , line]) => line)).toEqual([
+        `Gefroren · 80 g · ${note}`,
+        'Gefroren · 80 g',
+      ]);
+
+      entries.update(([first, second, third]) => [
+        first,
+        { ...second, frozenNote: 'Hinten links' },
+        third,
+      ]);
+      await fixture.whenStable();
+      expect(all('.shared > span')[0]).toBe(note);
+    });
+
     it('lists the rest left open when it was split before them', async () => {
       await open(
         [...portions, { ...OPENED, packGroupId: '', frozenGroupId: 'split' }],
@@ -495,6 +612,12 @@ describe('BeanPacksComponent', () => {
       });
       expect(root().querySelectorAll('li.fresh').length).toBe(2);
       expect(document.activeElement.id).toBe('pack-ice2');
+
+      let reached = 0;
+      fixture.componentInstance.reached.subscribe(() => reached++);
+      fixture.componentRef.setInput('target', { part: 'frozen' });
+      await fixture.whenStable();
+      expect(reached).toBe(1);
     });
   });
 

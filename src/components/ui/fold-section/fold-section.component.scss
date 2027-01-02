@@ -117,6 +117,17 @@ ion-icon {
   }
 }
 
+// As the other rows of a page, whose signs do not grow with the text and leave it the width.
+:host(:is(.card, .in-card)) > * > button {
+  > ion-icon {
+    font-size: calc(var(--bq-space-1) * 5.5);
+  }
+
+  > .arrow {
+    font-size: calc(var(--bq-space-1) * 5);
+  }
+}
+
 // Its own key alone: a part that it holds may be folded, too.
 :host(.strong) > * > button {
   background: var(--bq-surface-fill);

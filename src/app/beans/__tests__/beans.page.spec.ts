@@ -153,6 +153,7 @@ class PacksDouble {
     role: BeanRole;
   }>();
   public readonly leads = output<string>();
+  public readonly reached = output<void>();
 }
 
 describe('BeansPage', () => {
@@ -1530,6 +1531,28 @@ describe('BeansPage', () => {
         });
       });
 
+      it('offers details and editing in the sheet of the first bag, as their page has none', async () => {
+        await page().more(bags[0], false, true);
+        expect(menu.pick.calls.mostRecent().args[1]).toEqual({
+          portion: false,
+          pack: true,
+        });
+      });
+
+      it('leads to a part of them once, not again after a form', async () => {
+        await page().showPacks(bags[0], 'archive');
+        await fixture.whenStable();
+        expect(packs().target()).toEqual({ part: 'archive' });
+
+        packs().reached.emit();
+        await page().act(bags[1], BEAN_ACTION.EDIT);
+        await fixture.whenStable();
+        form().closed.emit(false);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Bags kiambu');
+        expect(packs().target()).toBeUndefined();
+      });
+
       it('leaves the focus in the column when one of them is archived there', async () => {
         const inside = document.createElement('button');
         root.querySelector('.bq-split-detail').append(inside);
@@ -2094,10 +2117,14 @@ describe('BeansPage', () => {
       expect(helper.showPacks.calls.count()).toBe(1);
     });
 
-    it('leads from the card of a frozen bag to the frozen ones', async () => {
+    it('leads from the card of a frozen bag to the top of its page, in a group to the frozen ones', async () => {
       page().search('Bag P');
       const [row] = page().rows().rows;
-      expect(page().partOf(row)).toBe('frozen');
+      expect(page().partOf(row)).toBeUndefined();
+      const inGroup = { ...bags[1], frozenDate: '2026-01-01T00:00:00.000Z' };
+      expect(
+        page().partOf({ ...row, bean: { ...inGroup, unfrozenDate: '' } }),
+      ).toBe('frozen');
       page().search('');
       expect(page().partOf(page().rows().rows[2])).toBeUndefined();
       await page().act(row.bean, 'PACKS');

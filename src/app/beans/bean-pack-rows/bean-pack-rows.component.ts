@@ -110,7 +110,8 @@ export interface PackRow {
 
     .open:focus-visible {
       outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
-      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+      /* Around the words, which reach to its edges. */
+      outline-offset: calc(var(--bq-space-1) / 2);
     }
 
     .first {

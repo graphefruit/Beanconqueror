@@ -86,6 +86,7 @@
               [undoneInList]="undoneInList"
               (acted)="act($event.bean, $event.role)"
               (leads)="chosen.set($event)"
+              (reached)="packTarget.set(undefined)"
             />
           } @empty {
             @for (bean of beside(); track bean.config.uuid) {

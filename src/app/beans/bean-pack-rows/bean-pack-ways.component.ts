@@ -36,7 +36,7 @@ export interface PackWay {
       gap: var(--bq-space-2);
       width: 100%;
       min-height: var(--bq-touch-target);
-      padding: 0;
+      padding: var(--bq-space-1) 0;
       border: 0;
       border-block-start: 1px solid var(--bq-card-line);
       background: none;
@@ -44,6 +44,7 @@ export interface PackWay {
       font: inherit;
       font-size: var(--bq-type-group);
       font-weight: 500;
+      line-height: 1.4;
       text-align: start;
       cursor: pointer;
     }

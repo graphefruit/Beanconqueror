@@ -15,7 +15,6 @@
       <button bqLead type="button" class="photo" [attr.aria-label]="head.photosSaid()" (click)="showPhotos($event)">
         <app-thumb size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="head.photo()" />
       </button>
-      <button bqBare type="button" class="photos" [attr.aria-label]="head.photosSaid()" (click)="showPhotos($event)">{{ 'DETAIL_PHOTOS_VIEW' | translate }}</button>
     } @else {
       <app-thumb
         bqLead
@@ -24,6 +23,10 @@
         [frozen]="head.frozen()"
         [roast]="head.frozen() ? 0 : head.degree()"
       />
+    }
+    <!-- A block of its own: two parts in one would reach neither place of the head. -->
+    @if (head.photo()) {
+      <button bqBare type="button" class="photos" [attr.aria-label]="head.photosSaid()" (click)="showPhotos($event)">{{ 'DETAIL_PHOTOS_VIEW' | translate }}</button>
     }
     @if (head.rating() || head.counted()) {
       <div bqRating class="counted">
@@ -96,10 +99,16 @@
               <span class="amount">{{ split.amount }}</span>
             </p>
           }
+          @if (bag.shared; as shared) {
+            <p class="shared">
+              <span aria-hidden="true">{{ shared.shown }}</span>
+              <span class="visually-hidden">{{ shared.spoken }}</span>
+            </p>
+          }
           <app-bean-pack-rows
             class="listed"
             [class.portions]="!!bag.head"
-            [class.next]="!$first"
+            [class.next]="!$first || !!bag.shared"
             [idPrefix]="rowId"
             [listId]="'bean-packs-' + bag.key"
             [label]="grouped() ? bag.said : ('FROZEN_BEANS' | translate)"

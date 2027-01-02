@@ -1,7 +1,13 @@
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { groupedBy } from '../core/grouped-by';
 import { DeepReadonly } from '../core/read-only';
-import { beanCardValue, gramsLeft, sameValue } from './bean-card-rules';
+import {
+  beanCardValue,
+  gramsLeft,
+  portionsCost,
+  sameValue,
+} from './bean-card-rules';
 import type { BeanCardKey } from './bean-field-rows-rules';
 import { storedText } from './bean-page-rules';
 import { storedTime } from './bean-rules';
@@ -197,6 +203,16 @@ export function packsDiffer(
   }
   const [first, ...others] = holders(beans, key);
   return others.some(({ value }) => !sameValue(first.value, value));
+}
+
+/** Whether the bags were paid for differently; the portions of one hold a share of its cost each. */
+export function bagCostsDiffer(beans: readonly CardBean[]): boolean {
+  const bags = [...groupedBy(beans, bagKey).values()].map((bag) => ({
+    ...bag[0],
+    cost: portionsCost(bag) ?? 0,
+    weight: bag.reduce((sum, { weight }) => sum + (Number(weight) || 0), 0),
+  }));
+  return packsDiffer(bags, 'cost');
 }
 
 /** The bag whose `key` all others share; undefined without one. */

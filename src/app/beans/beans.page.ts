@@ -409,7 +409,7 @@ export class BeansPage {
     const { key } = this.packsOfChosen();
     return key && this.packGroups.place(key) ? [key] : [];
   });
-  /** The part of them asked for from a card. */
+  /** The part of them asked for from a card, until they have gone there. */
   public readonly packTarget = signal<PackTarget | undefined>(undefined);
   /** The form in the right column, one at most; it stays when the tablet is turned. */
   public readonly forms = signal<readonly PaneForm[]>([]);
@@ -897,9 +897,11 @@ export class BeansPage {
   };
   public readonly undoneInList = (): void => this.focusOn('#bean-list-title');
 
-  /** "All details" of the card of a bag in portions, which may belong to a group. */
+  /** "All details" of the card of a bag in portions: among the other bags of its group, where it has one. */
   public partOf(row: Row): PackPart | undefined {
-    return !row.packs && segmentOf(row.bean) === 'frozen'
+    return !row.packs &&
+      segmentOf(row.bean) === 'frozen' &&
+      this.packGroups.groupOf().has(row.bean.config.uuid)
       ? 'frozen'
       : undefined;
   }
@@ -985,11 +987,12 @@ export class BeansPage {
     await this.act(bean, role);
   }
 
-  /** The right column shows the details of `bean`, which edit in their bar. */
+  /** The right column shows the details of `bean`, which edit in their bar; the page of its bags does not. */
   private isBeside(bean: BeanEntry): boolean {
     return (
       this.split() &&
       !this.forming() &&
+      this.packsBeside().length === 0 &&
       bean.config.uuid === this.beside()[0]?.config.uuid
     );
   }

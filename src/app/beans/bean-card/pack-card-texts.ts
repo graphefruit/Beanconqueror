@@ -342,16 +342,20 @@ function packRest(bean: BeanEntry, context: PackTextContext): ValueText {
   };
 }
 
-/** "14 Tage alt"; none of an empty or archived bag. */
-export function packAge(
+/** "14 Tage alt" in the row of a bag; none of an empty or archived one. */
+export function packAge(bean: BeanEntry, context: PackTextContext): string {
+  return bean.finished || packState(bean, context.usageOf) === 'empty'
+    ? ''
+    : ageWords(bean, context);
+}
+
+/** "14 Tage alt", of an empty bag as well; '' without a roast date. */
+export function ageWords(
   bean: BeanEntry,
   { t, language, usageOf, today }: PackTextContext,
 ): string {
-  const usage = usageOf(bean.config.uuid);
-  const days =
-    bean.finished || packState(bean, usageOf) === 'empty'
-      ? undefined
-      : shownAgeInDays(bean, today, usage.lastBrewAt);
+  const { lastBrewAt } = usageOf(bean.config.uuid);
+  const days = shownAgeInDays(bean, today, lastBrewAt);
   if (days === undefined) {
     return '';
   }
@@ -398,7 +402,7 @@ export interface PackHistory {
   readonly grind?: ValueText;
 }
 
-const join = (texts: readonly ValueText[]) => ({
+export const join = (texts: readonly ValueText[]) => ({
   shown: texts.map(({ shown }) => shown).join(' · '),
   spoken: texts.map(({ spoken }) => spoken).join(', '),
 });

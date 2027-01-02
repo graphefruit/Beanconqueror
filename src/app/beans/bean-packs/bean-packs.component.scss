@@ -58,6 +58,7 @@
 
 // "Geröstet 19. Dez. · 160 g in 2 Portionen" above its portions, which stand in from it.
 .bag {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -65,6 +66,7 @@
   gap: 0 var(--bq-space-3);
   min-height: var(--bq-touch-target);
   margin: 0 var(--bq-section-pad);
+  padding-block: calc(var(--bq-space-1) * 2.5);
 
   .listed + & {
     border-block-start: 1px solid var(--bq-card-line);
@@ -73,10 +75,25 @@
 
 .bag-name {
   font-weight: 600;
+  line-height: 1.4;
 }
 
-.amount {
+// What the portions have in common and the other bags do not.
+.shared {
+  margin: 0 var(--bq-section-pad);
+  padding-block: calc(var(--bq-space-1) * 2.5);
+
+  .bag + & {
+    margin-block-start: calc(var(--bq-space-1) * -1.5);
+    padding-block-start: 0;
+  }
+}
+
+.amount,
+.shared {
   font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   color: var(--bq-text-secondary);
 }
 
@@ -139,17 +156,19 @@
   color: var(--bq-text-accent);
 }
 
-// Opened from elsewhere on a screen with the room for it.
+// On a screen from 900 on, less its edges: a phone on its side, a wide column.
 .detail {
   container-type: inline-size;
 }
 
-@container (width >= 868px) {
+@container (width >= 824px) {
   .values {
     columns: 2;
     column-gap: var(--bq-card-gap);
 
     app-detail-group {
+      // Keeps the gap above its card, which the top of a column would else swallow.
+      display: flow-root;
       break-inside: avoid;
     }
   }
