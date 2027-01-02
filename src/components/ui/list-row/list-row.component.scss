@@ -723,9 +723,17 @@
   }
 }
 
+// Cut at the end of the name in the direction of its own script, still at the edge of the card.
 :host(.one-line) .title {
   white-space: nowrap;
-  text-overflow: ellipsis;
+
+  bdi {
+    display: block;
+    overflow: hidden;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+    text-overflow: ellipsis;
+  }
 }
 
 :host(.two-lines) .title {
@@ -746,7 +754,7 @@
   display: none;
 }
 
-:host(.bare.large-text.one-line) .title {
+:host(.bare.large-text.one-line) .title bdi {
   display: -webkit-box;
   white-space: normal;
   -webkit-box-orient: vertical;

@@ -25,6 +25,54 @@ class HostComponent {
   public readonly subtitle = signal<readonly string[]>([]);
 }
 
+@Component({
+  imports: [ListRowComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+  ],
+  template: `<div class="page" [dir]="dir()" [style.width.px]="width()">
+    <app-list-row
+      panelId="card"
+      [titleLines]="1"
+      title="Collection Sweet Daterra Grande Reserve"
+    />
+  </div>`,
+})
+class OneLineHostComponent {
+  public readonly width = signal(288);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+}
+
+describe('a Latin name kept to one line', () => {
+  const part = new DrawnPart<OneLineHostComponent>();
+
+  beforeEach(() => part.open(OneLineHostComponent));
+  afterEach(() => part.close());
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`loses its end and not its beginning, ${dir}`, async () => {
+      part.host.dir.set(dir);
+      await part.resize(288);
+      const title = part.find('.title').getBoundingClientRect();
+      const first = part.find('.first').getBoundingClientRect();
+      const last = part.all('.word').at(-1).getBoundingClientRect();
+      expect(first.left).toBeCloseTo(title.left, 0);
+      expect(last.right).toBeGreaterThan(title.right);
+
+      await part.resize(700);
+      const whole = part.find('.title').getBoundingClientRect();
+      const [from, to] = [
+        part.find('.first').getBoundingClientRect().left,
+        part.all('.word').at(-1).getBoundingClientRect().right,
+      ];
+      const start = dir === 'rtl' ? whole.right - to : from - whole.left;
+      expect(start).toBeCloseTo(0, 0);
+    });
+  }
+});
+
 describe('the line below the name of a card with its picture at the edge', () => {
   const part = new DrawnPart<HostComponent>();
 

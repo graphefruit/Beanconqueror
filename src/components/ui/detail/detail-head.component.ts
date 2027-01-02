@@ -55,14 +55,16 @@ export interface DetailHeadPart {
     '[class.typing]': 'typing()',
     '[class.quiet]': 'quiet()',
     '[class.long]': 'long()',
+    '[class.small]': 'small()',
   },
   template: `
     <div #head class="head">
       <span class="lead"><ng-content select="[bqLead]" /></span>
       <div class="words">
+        <!-- In the order of the script of the name, also where its words are boxes. -->
         <ng-template #called>
           <!-- prettier-ignore -->
-          @for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}
+          <bdi>@for (word of words(); track $index; let last = $last) {<span class="word">{{ word }}</span>{{ last ? '' : ' ' }}}</bdi>
         </ng-template>
         @if (level() > 2) {
           <h3
@@ -159,6 +161,10 @@ export class DetailHeadComponent {
   );
   /** A word did not fit beside the picture when last measured. */
   protected readonly tooLong = signal(false);
+  /** A word breaks beside a picture that stays: smaller, it takes no more lines for that. */
+  protected readonly small = computed(
+    () => this.keepsLead() && this.tooLong() && !this.large(),
+  );
   /** Whether the picture had to go, and with it what a tap on it does. */
   public readonly bare = computed(
     () => this.large() || (this.tooLong() && !this.keepsLead()),
