@@ -1633,6 +1633,24 @@ the fields of its model where the user wants that, in one save with its last key
 leaves before that disconnects it again. Nothing leads to either screen yet; their
 addresses are `/home/profile/mills/<uuid>/connect` and `…/connection`.
 
+`GrinderSync` (`src/services/grinder-sync/grinder-sync.ts`) keeps the grind size, speed and
+bean feed of a brew before its start in step with the grinder. The form provides it, hands it
+a `GrinderSyncHost` and shows its `view`; no form does so yet. What follows from what is in
+`src/stores/mills/grinder-sync-rules.ts`, the service has the times and the connection:
+
+- The form wins. Speed and bean feed are sent where they differ, the speed first, as the
+  highest feed follows it. The grind size is never sent, as the grinder ignores it: it is the
+  target the user turns to by hand.
+- What the grinder tells fills empty fields, except those the user has emptied. A later change
+  at the grinder comes into the form once it has been at rest for a second, unless a target is open
+  or the field has the focus.
+- A value counts as set only once the grinder tells it. An answer to writing proves nothing,
+  and after 5 s without it the field says so. Nothing is sent twice by itself.
+- While a preset is chosen on the grinder, nothing is sent and no speed or feed is taken over.
+  What still differs is sent once it is on N.
+- From the start of the brew on, nothing goes either way, and the comparison begins anew when
+  the brew is before its start again.
+
 ### Scale of a brew
 
 `ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
