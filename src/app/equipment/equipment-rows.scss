@@ -1,14 +1,15 @@
 @use '../../theme/hyphens';
+@use '../../theme/paper-card';
 
 // Rows in a card of a detail: name 16/600 with a quiet line of 14 below it, a value at the
 // end, which moves below both at large text.
+ion-list.bq-rows {
+  @include paper-card.rows;
+}
+
 ion-list.bq-rows ion-item {
   --min-height: var(--bq-row-height);
-  // The edge of the card in the dark lies inside it.
-  --background: transparent;
   --detail-icon-font-size: 1.25rem;
-  --padding-start: var(--bq-section-pad);
-  --inner-padding-end: var(--bq-section-pad);
 
   // The edge of the card ends the last one.
   &:last-child {
