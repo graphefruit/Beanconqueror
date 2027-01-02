@@ -157,12 +157,12 @@ describe('the method a new brew starts with', () => {
 });
 
 describe('the state of the list', () => {
-  it('counts the archive and each chosen style as filters for the badge, not the sort', () => {
+  it('counts each chosen style as a filter for the badge, not the sort and not the archive', () => {
     expect(filterCount(state({ sort: 'name' }))).toBe(0);
-    expect(filterCount(state({ show: 'archive', sort: 'name' }))).toBe(1);
+    expect(filterCount(state({ show: 'archive', sort: 'name' }))).toBe(0);
     expect(filterCount(state({ styles: [S.ESPRESSO, S.POUR_OVER] }))).toBe(2);
     expect(filterCount(state({ show: 'archive', styles: [S.ESPRESSO] }))).toBe(
-      2,
+      1,
     );
   });
 

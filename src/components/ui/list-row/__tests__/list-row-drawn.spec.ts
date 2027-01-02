@@ -25,6 +25,87 @@ class HostComponent {
   public readonly subtitle = signal<readonly string[]>([]);
 }
 
+@Component({
+  imports: [ListRowComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+  ],
+  template: `<div class="page" [dir]="dir()" [style.width.px]="width()">
+    <app-list-row
+      panelId="card"
+      [titleLines]="1"
+      [objectCard]="true"
+      [tileAtLargeText]="false"
+      title="Collection Sweet Daterra Grande Reserve"
+    />
+  </div>`,
+})
+class OneLineHostComponent {
+  public readonly width = signal(288);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+}
+
+describe('a Latin name kept to one line', () => {
+  const part = new DrawnPart<OneLineHostComponent>();
+
+  beforeEach(() => part.open(OneLineHostComponent));
+  afterEach(() => {
+    part.close();
+    refreshTextScale(document);
+  });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`loses its end and not its beginning, ${dir}`, async () => {
+      part.host.dir.set(dir);
+      await part.resize(288);
+      const title = part.find('.title').getBoundingClientRect();
+      const first = part.find('.first').getBoundingClientRect();
+      const last = part.all('.word').at(-1).getBoundingClientRect();
+      const name = part.find('.title bdi').getBoundingClientRect();
+      expect(first.left).toBeCloseTo(name.left, 0);
+      expect(last.right).toBeGreaterThan(title.right);
+      if (dir === 'rtl') {
+        // The beginning stands beside the arrow there, and keeps off it.
+        const arrow = part.find('.chevron').getBoundingClientRect();
+        expect(first.left - arrow.right).toBeGreaterThanOrEqual(4);
+      }
+
+      await part.resize(700);
+      const whole = part.find('.title').getBoundingClientRect();
+      const [from, to] = [
+        part.find('.first').getBoundingClientRect().left,
+        part.all('.word').at(-1).getBoundingClientRect().right,
+      ];
+      const start = dir === 'rtl' ? whole.right - to : from - whole.left;
+      expect(start).toBeCloseTo(0, 0);
+    });
+  }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`begins each line at its own start, so the sign of the cut has room, and one line stands at the edge, ${dir}`, async () => {
+      part.host.dir.set(dir);
+      for (const width of [288, 358]) {
+        await part.resize(width, 200);
+        refreshTextScale(document);
+        await part.drawn();
+        const name = part.find('.title bdi');
+        expect(name.scrollHeight).toBeGreaterThan(name.clientHeight);
+        expect(name.scrollWidth).toBe(name.clientWidth);
+        const { left } = name.getBoundingClientRect();
+        expect(part.find('.first').getBoundingClientRect().left).toBeCloseTo(
+          left,
+          0,
+        );
+      }
+      await part.resize(900, 200);
+      const title = part.place('.title');
+      expect(part.place('.title bdi').from).toBeCloseTo(title.from, 0);
+    });
+  }
+});
+
 describe('the line below the name of a card with its picture at the edge', () => {
   const part = new DrawnPart<HostComponent>();
 

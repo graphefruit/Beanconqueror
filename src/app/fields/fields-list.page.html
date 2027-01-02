@@ -6,7 +6,7 @@
       </app-header>
     </ion-header>
     <ion-content>
-      <app-fields-overview [mode]="mode" [opening]="opening()" [shown]="pane() === 'beside' ? shown() : undefined" (opened)="open($event)" />
+      <app-fields-overview [mode]="mode" [opening]="opening()" [holds]="layout() !== 'list'" [shown]="pane() === 'beside' ? shown() : undefined" (opened)="open($event)" />
     </ion-content>
   </div>
   <!-- Projected content is built even where it is not shown: only with the column. -->

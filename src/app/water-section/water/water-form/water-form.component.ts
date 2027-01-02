@@ -340,6 +340,8 @@ export class WaterFormComponent implements OnInit {
     });
   });
 
+  /** The words of the button that took the general hardness, '' before that. */
+  protected readonly taken = signal('');
   /** The general hardness from calcium and magnesium, as the button names it. */
   protected readonly calculated = computed(() => {
     const amount = hardnessFromIons(
@@ -551,6 +553,7 @@ export class WaterFormComponent implements OnInit {
       return;
     }
     const { general_hardness, general_hardness_type } = this.draft();
+    this.taken.set(calc.shown);
     const written = amountTyped(calc.value, this.words.language());
     this.draft.update((draft) => ({
       ...draft,

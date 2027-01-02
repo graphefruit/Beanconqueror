@@ -125,6 +125,10 @@ svg {
     line-height: var(--bq-leading-subhead);
   }
 
+  .text {
+    row-gap: var(--bq-space-1);
+  }
+
   .label {
     font-weight: 500;
   }

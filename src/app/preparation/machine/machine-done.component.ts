@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,6 +18,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { MachineSettingsChoice } from '../../../stores/preparations/machine-rules';
 import {
@@ -71,6 +73,7 @@ const SETTINGS: readonly {
   selector: 'app-machine-done',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     IonIcon,
     IonToggle,
@@ -101,10 +104,15 @@ const SETTINGS: readonly {
               ? 'MACHINE_CONNECT.TELLS_NOW'
               : 'PREPARATION_MACHINE_CONNECTION'
           "
-          [note]="note()"
-          [isLost]="isLost()"
-          (retried)="retried.emit()"
-        />
+          [note]="isLost() ? '' : note()"
+        >
+          @if (isLost()) {
+            <ng-container
+              [ngTemplateOutlet]="wayBack"
+              [ngTemplateOutletContext]="{ $implicit: rows.length > 0 }"
+            />
+          }
+        </app-reported-values>
         @if (room) {
           <app-reported-values
             class="room"
@@ -112,9 +120,34 @@ const SETTINGS: readonly {
             [rows]="room.report"
             [note]="room.note"
           />
+          <app-reported-values
+            class="room"
+            aria-hidden="true"
+            [rows]="room.report"
+          >
+            <ng-container
+              [ngTemplateOutlet]="wayBack"
+              [ngTemplateOutletContext]="{ $implicit: true }"
+            />
+          </app-reported-values>
         }
       </div>
     }
+    <ng-template #wayBack let-isBelowRows>
+      <div class="part" [class.below]="isBelowRows">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="retried.emit()"
+        >
+          {{ 'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN' | translate }}
+        </button>
+      </div>
+      <!-- It takes the room that the longer sentence of a connected machine leaves at large text. -->
+      @if (large()) {
+        <p class="note below">{{ 'MACHINE_CONNECT.LOST_HINT' | translate }}</p>
+      }
+    </ng-template>
     @if (firmware(); as asked) {
       <app-detail-group
         rows
@@ -199,6 +232,7 @@ export class MachineDoneComponent {
     on: boolean;
   }>();
 
+  protected readonly large = largeTextOfApp();
   protected readonly firmwareShown = computed(() =>
     firmwareState(this.firmware().choice, !!this.firmware().isDetected),
   );

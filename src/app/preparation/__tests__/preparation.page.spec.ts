@@ -1034,8 +1034,8 @@ describe('PreparationPage', () => {
           picked: [PREPARATION_STYLE_TYPE.ESPRESSO],
         });
         await page().openFilter();
-        // One for each chip: the archive and the style.
-        expect(page().filters()).toBe(2);
+        // A chip for the archive and the style, of which only the style is a filter.
+        expect(page().filters()).toBe(1);
         expect(page().chips().length).toBe(2);
 
         open.and.resolveTo({

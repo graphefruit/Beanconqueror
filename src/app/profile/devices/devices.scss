@@ -17,9 +17,24 @@
   white-space: normal;
 }
 
+// The lines of the rows that only experts need are as wide as their words.
+.bq-fold {
+  --rows-line: 0px;
+  --rows-inner-line: 1px;
+  --rows-line-inset: var(--bq-section-pad);
+
+  // So is the one below the head.
+  ion-accordion:is(.accordion-expanding, .accordion-expanded)
+    > ion-item[slot='header'] {
+    --padding-end: var(--rows-line-inset);
+    --inner-padding-end: 0;
+    --border-width: 0;
+    --inner-border-width: 0 0 1px 0;
+  }
+}
+
 // Without a device the card keeps off the head as the first one of a list.
 .known-empty {
-  --empty-note-size: var(--bq-type-caption);
   margin-block-start: var(--bq-space-3);
 }
 

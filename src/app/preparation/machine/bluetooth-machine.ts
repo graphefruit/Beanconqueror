@@ -35,6 +35,10 @@ export class BluetoothMachine {
   /** What it reports now; undefined before a shot runs and while it is not connected. */
   public readonly temperature = this.reported.asReadonly();
 
+  private readonly hasReported = signal(false);
+  /** It has reported a temperature since it was chosen, also where it is lost now. */
+  public readonly reports = this.hasReported.asReadonly();
+
   private reading?: Subscription;
   /** Connects to the chosen machine once more. */
   private again: () => void = () => undefined;
@@ -105,6 +109,7 @@ export class BluetoothMachine {
     this.isInterrupted = false;
     this.chosen.set(undefined);
     this.reported.set(undefined);
+    this.hasReported.set(false);
     this.now.set('none');
   }
 
@@ -121,6 +126,9 @@ export class BluetoothMachine {
       case 'connected':
         this.wasThere = true;
         this.reported.set(told.temperature);
+        if (told.temperature !== undefined) {
+          this.hasReported.set(true);
+        }
         this.now.set('connected');
         return;
       default:

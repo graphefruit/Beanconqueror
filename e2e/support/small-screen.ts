@@ -5,7 +5,6 @@ import {
   atCardEdge,
   clippedTexts,
   misrounded,
-  onSeveralLines,
   outsideViewport,
   overflowing,
   overlapping,
@@ -327,10 +326,6 @@ export async function expectRowsInset(page: Page, min: number): Promise<void> {
   expect(atCardEdge(contents, min), 'row content at the card edge').toEqual([]);
 }
 
-/**
- * Each text in `scope` stays on one line, e.g. a name that ends in "…" instead of breaking, and
- * keeps its full text as title.
- */
 /** Every element of `scope` shows its text whole: nothing is cut off at its end ("…"). */
 export async function expectUncut(scope: Locator): Promise<void> {
   await expect(scope.first()).toBeVisible();
@@ -340,33 +335,6 @@ export async function expectUncut(scope: Locator): Promise<void> {
       .map((element) => element.textContent?.trim()),
   );
   expect(cut, 'cut off at the end').toEqual([]);
-}
-
-export async function expectOneLine(scope: Locator): Promise<void> {
-  await expect(scope.first()).toBeVisible();
-  const untitled = await scope.evaluateAll((elements) =>
-    elements
-      .filter(
-        (element) =>
-          !element.getAttribute('title') ||
-          !element.textContent
-            ?.trim()
-            .startsWith(element.getAttribute('title')!),
-      )
-      .map((element) => element.textContent?.trim()),
-  );
-  expect(untitled, 'without its text as title').toEqual([]);
-  const texts = await scope.evaluateAll((elements) =>
-    elements.map((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return {
-        name: element.textContent?.trim() ?? '',
-        tops: [...range.getClientRects()].map((rect) => rect.top),
-      };
-    }),
-  );
-  expect(onSeveralLines(texts), 'on several lines').toEqual([]);
 }
 
 /**

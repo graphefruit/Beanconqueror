@@ -723,9 +723,22 @@
   }
 }
 
+// Cut at the end of the name in the direction of its own script, still at the edge of the card.
 :host(.one-line) .title {
   white-space: nowrap;
-  text-overflow: ellipsis;
+
+  bdi {
+    display: block;
+    overflow: hidden;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+    text-overflow: ellipsis;
+  }
+}
+
+// A Latin name from right to left begins beside the arrow, not with the "…" there.
+:host(.one-line:not(.large-text):dir(rtl)) .title {
+  padding-inline-end: var(--bq-space-1);
 }
 
 :host(.two-lines) .title {
@@ -746,12 +759,17 @@
   display: none;
 }
 
-:host(.bare.large-text.one-line) .title {
+:host(.bare.large-text.one-line) .title bdi {
   display: -webkit-box;
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+  // The sign of the cut hangs behind the last line, so each line begins where its script
+  // does, and a name of one line stands at the edge of the card.
+  width: fit-content;
+  max-width: 100%;
+  text-align: start;
 }
 
 // ── A card whose lines flow beside its picture (a bean) ───────────────────

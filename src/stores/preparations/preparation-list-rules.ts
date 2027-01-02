@@ -155,9 +155,9 @@ export function firstOfList<P extends ListItem>(
   );
 }
 
-/** The number on the button "Sort and filter": the archive and each style, as their chips. */
+/** The number on the button "Sort and filter"; the archive is a place, no filter. */
 export function filterCount(state: PreparationListState): number {
-  return activeChips(state).length;
+  return state.styles.length;
 }
 
 /** The row "Archive · 4 methods" ends the list of current methods without search. */

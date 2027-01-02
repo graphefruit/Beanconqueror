@@ -57,6 +57,11 @@ li:not(:has(.found, .count)) > .words {
   min-block-size: calc(var(--bq-space-1) * 7);
 }
 
+// The line above it belongs to the height of a row.
+li + li:not(:has(.found, .count)) > .words {
+  min-block-size: calc(var(--bq-space-1) * 7 - 1px);
+}
+
 // Its longest word is the least room it takes beside the state, so it is not hyphenated here.
 .step {
   flex: 1 1 auto;

@@ -77,7 +77,11 @@ import { EitherTextComponent } from '../either-text/either-text.component';
       font-weight: var(--switch-row-weight, 500);
       line-height: var(--bq-leading-subhead);
       color: var(--bq-text-primary);
-      hyphens: manual;
+      /* A short word is never parted, one wider than the row with a hyphen. */
+      hyphens: auto;
+      hyphenate-limit-chars: 16 3 3;
+      -webkit-hyphenate-limit-before: 3;
+      -webkit-hyphenate-limit-after: 3;
 
       &.grey {
         color: var(--bq-text-secondary);

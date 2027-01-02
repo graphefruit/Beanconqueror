@@ -1,0 +1,6 @@
+// A marked text in the ink of a chosen control; the system may set dark words on a dark
+// ground in dark mode.
+::selection {
+  background: var(--bq-selected-fill);
+  color: var(--bq-selected-text);
+}
