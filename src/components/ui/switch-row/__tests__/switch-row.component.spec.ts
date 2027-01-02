@@ -114,6 +114,19 @@ describe('SwitchRowComponent', () => {
     expect(said()).toBe('');
   });
 
+  it('gives the switch its description once Ionic has loaded it, which would take it away before', async () => {
+    const said = () => toggle().getAttribute('aria-description');
+    const before = said();
+    // As in the built app, where the row is drawn before the switch has loaded.
+    toggle().classList.remove('hydrated');
+    await set({ hint: 'Devices › Scale' });
+    expect(said()).toBe(before);
+
+    toggle().classList.add('hydrated');
+    await new Promise(requestAnimationFrame);
+    expect(said()).toBe('Devices › Scale');
+  });
+
   it('has the longest name of a switch in one line on a phone of 390', async () => {
     TestBed.createComponent(AppStylesComponent);
     // That has taken the place of the row.

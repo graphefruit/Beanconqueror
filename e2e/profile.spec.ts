@@ -287,7 +287,7 @@ for (const theme of ['light', 'dark'] as const) {
         return color;
       };
       const tokens = getComputedStyle(document.documentElement);
-      const card = document.querySelector('app-profile ion-list.bq-rows')!;
+      const card = document.querySelector('app-profile .bq-section-card')!;
       const title = document.querySelector('app-profile .bq-section-title')!;
       const name = card.querySelector('ion-label')!;
       return {

@@ -44,9 +44,7 @@ async function openFormWithPhotos(
   );
   /* eslint-disable playwright/no-raw-locators -- the way there by places, not by texts */
   await page.locator('ion-tab-button[tab=profile]').click();
-  await page
-    .locator('app-profile ion-item[rowLink="/home/profile/mills"]')
-    .click();
+  await page.locator('app-profile [data-row="/home/profile/mills"]').click();
   const card = page.locator(`app-mill-card[data-mill="${mill.config.uuid}"]`);
   await card.getByRole('button').first().click();
   const edit = card.locator('app-card-actions button.pill').first();

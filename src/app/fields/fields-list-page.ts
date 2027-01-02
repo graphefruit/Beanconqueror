@@ -209,7 +209,9 @@ export abstract class FieldsListPage {
 
   private focusPane(): void {
     focusAfterRender(this.injector, () =>
-      this.host.nativeElement.querySelector<HTMLElement>('section h1'),
+      this.host.nativeElement.querySelector<HTMLElement>(
+        'section app-header :is(h1, h2)',
+      ),
     );
   }
 }
