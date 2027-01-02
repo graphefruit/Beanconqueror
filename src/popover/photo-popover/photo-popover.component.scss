@@ -1,3 +1,5 @@
+@use '../../theme/hyphens';
+
 // Dark in both modes: the modal carries .bq-always-dark (UIImage). On a
 // tablet the photo takes the width of the screen, 24 from its edges, and the
 // actions below it stay centred.
@@ -24,6 +26,12 @@ ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only ion-icon {
   margin: 0;
   font: inherit;
   overflow-wrap: anywhere;
+  @include hyphens.long-words;
+}
+
+// A name over several lines keeps off the edges of the bar, which grows with it.
+.centred {
+  padding-block: var(--bq-space-2);
 }
 
 // In its own row the name starts at the edge and grows like the name of a
