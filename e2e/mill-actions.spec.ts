@@ -50,6 +50,7 @@ test('the sheet names the brews and offers archiving or restoring, deleting last
     'Edit',
     'Brews, 5',
     'Merge grinders',
+    'Connect grinder',
     'Archive',
     'Delete',
   ]);
@@ -58,6 +59,7 @@ test('the sheet names the brews and offers archiving or restoring, deleting last
     'All details',
     'Edit',
     'Merge grinders',
+    'Connect grinder',
     'Archive',
     'Delete',
   ]);

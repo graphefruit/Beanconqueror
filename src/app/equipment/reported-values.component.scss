@@ -1,4 +1,5 @@
 @use 'connect' as *;
+@use '../../theme/row-key';
 
 :host {
   display: block;
@@ -24,8 +25,22 @@ app-detail-group {
   padding-block-end: var(--report-hint-end, var(--bq-space-3));
 }
 
+// A row that leads on: the same row, and the arrow beside its value.
+.leads {
+  @include row-key.look;
+  display: block;
+  width: 100%;
+  padding: 0;
+}
+
+.entry + .leads,
+.leads + .leads,
+.leads + .entry {
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
 // Without values the line below the heading is the only one.
-.below:not(.entry ~ .below) {
+.below:not(.entry ~ .below, .leads ~ .below) {
   border-block-start: 0;
 }
 
@@ -37,4 +52,20 @@ app-detail-group {
 
 :host(.large-text) .value {
   flex-basis: 100%;
+}
+
+// A row that leads on has its name in a line of its own too, and its arrow behind the value.
+:host(.large-text) .leads {
+  .words {
+    flex-basis: 100%;
+  }
+
+  .value {
+    flex: 0 1 auto;
+    max-width: calc(100% - 1.25rem - var(--bq-space-4));
+  }
+}
+
+.leads .arrow {
+  font-size: 1.25rem;
 }

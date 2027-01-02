@@ -1,13 +1,16 @@
-import { inject, Service } from '@angular/core';
+import { inject, Injector, Service } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
+import { GrinderWay } from '../app/mill/mill-connection/grinder-way';
 import {
   MillFormComponent,
   MillFormFocus,
 } from '../app/mill/mill-form/mill-form.component';
 import { IMill } from '../interfaces/mill/iMill';
 import { DeepReadonly } from '../stores/core/read-only';
+import { hasGrinderModel } from '../stores/mills/grinder-view-rules';
+import { MillStore } from '../stores/mills/mill.store';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 
 /**
@@ -18,19 +21,35 @@ import { ScreenLoader } from './screenLoader/screen-loader.service';
 export class UIMillHelper {
   private readonly modalController = inject(ModalController);
   private readonly screens = inject(ScreenLoader);
+  // This one is there from the start of the app, what follows is not needed by then.
+  private readonly injector = inject(Injector);
 
-  public addMill(_hideToastMessage = false): Promise<void> {
-    return MillFormComponent.open(this.modalController, {
+  /**
+   * The form of a new grinder. The wizard for its Bluetooth grinder follows where its
+   * model is one, but not in the first set-up (`_hideToastMessage`), which goes on itself.
+   */
+  public async addMill(_hideToastMessage = false): Promise<void> {
+    const uuid = await MillFormComponent.open(this.modalController, {
       hideToastMessage: _hideToastMessage,
     });
+    if (!uuid || _hideToastMessage) {
+      return;
+    }
+    const added = this.injector
+      .get(MillStore)
+      .entries()
+      .find((mill) => mill.config.uuid === uuid);
+    if (added && hasGrinderModel(added)) {
+      await this.injector.get(GrinderWay).openWizard(uuid, true);
+    }
   }
 
   /** Opens the form, with focus on `focus` if given. */
-  public editMill(
+  public async editMill(
     _mill: DeepReadonly<IMill>,
     focus?: MillFormFocus,
   ): Promise<void> {
-    return MillFormComponent.open(
+    await MillFormComponent.open(
       this.modalController,
       focus ? { mill: _mill, focus } : { mill: _mill },
     );

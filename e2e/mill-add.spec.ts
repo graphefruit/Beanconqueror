@@ -5,6 +5,7 @@ import { dialogsClosed } from './support/beans';
 import { answerDiscardQuestion } from './support/discard';
 import {
   createMillDataSet,
+  millBarAction,
   millField,
   millNames,
   MILLS,
@@ -76,6 +77,43 @@ test('a grinder is added with a model from the search sheet', async ({
     finished: false,
   });
   expect(added.speed_range).toBeUndefined();
+});
+
+test('a grinder that can be connected goes on to that, now or later', async ({
+  page,
+}) => {
+  await startWithMills(page);
+
+  await openAddMill(page);
+  await page.getByRole('button', { name: 'Model, Other grinder' }).click();
+  await page.getByRole('searchbox', { name: 'Search model' }).fill('motto');
+  await page.getByRole('radio', { name: /Motto 80/ }).click();
+  await expect(
+    page.getByText('Scale, speed, bean feed and timer were taken', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('switch', { name: 'Adjustable bean feed' }),
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await page.getByRole('button', { name: 'Connect later' }).click();
+  await expect(
+    toast(page, 'Grinder added. You can connect it there at any time.'),
+  ).toBeVisible();
+  await dialogsClosed(page);
+  await millBarAction(page, 'Bookoo Motto 80', 'Connect');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Connect grinder' }),
+  ).toBeVisible();
+  const added = (await storedMills(page)).at(-1) as unknown;
+  expect(added).toMatchObject({
+    model: 'bookoo-motto-80',
+    has_adjustable_speed: true,
+    has_adjustable_feed: true,
+  });
+  expect(added).not.toHaveProperty('connectedMillDevice');
 });
 
 test('without a matching model the scale is chosen by hand', async ({

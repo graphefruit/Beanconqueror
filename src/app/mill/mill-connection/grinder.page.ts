@@ -48,20 +48,21 @@ import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row
 import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { GrinderLink } from '../../../services/grinder-link.service';
+import { GrinderStandings } from '../../../services/grinder-standings';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { SearchAccess } from '../../../services/search-access.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { isArchived } from '../../../stores/core/archive-rules';
-import { DeviceState, problemOf } from '../../../stores/devices/device-state';
+import { DeviceState } from '../../../stores/devices/device-state';
 import {
-  grinderStanding,
+  grinderName,
   storedGrinder,
 } from '../../../stores/mills/grinder-link-rules';
 import {
   neutralNote,
-  STANDING_TEXTS,
+  NoteTarget,
   syncNotes,
 } from '../../../stores/mills/grinder-view-rules';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
@@ -70,6 +71,10 @@ import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ReportedValuesComponent } from '../../equipment/reported-values.component';
 import { DeviceLogLinkComponent } from '../../profile/devices/device-log-link.component';
+import {
+  MillFormComponent,
+  MillFormFocus,
+} from '../mill-form/mill-form.component';
 import { millDetailLink, MILLS_PATH } from '../mill-link';
 import { GrinderNameSheetComponent } from './grinder-name-sheet.component';
 import { reportedRows } from './grinder-texts';
@@ -82,6 +87,9 @@ const BACK_LABELS: Readonly<Record<GrinderPageOrigin, string>> = {
   mills: 'GRINDER.BACK_TO_MILLS',
   brew: 'BREW_LEAVE.BACK',
 };
+
+/** The fields that a new brew offers. */
+const TEMPLATE_PATH = '/home/profile/fields/template';
 
 /** The one button for the connection. */
 interface ConnectionKey {
@@ -128,6 +136,7 @@ export class GrinderPage implements OnInit {
   private readonly link = inject(GrinderLink);
   protected readonly access = inject(SearchAccess);
   private readonly devices = inject(DeviceState);
+  private readonly standings = inject(GrinderStandings);
   private readonly mills = inject(MillStore).entries;
   private readonly settings = inject(SettingsStore).settings;
   private readonly commands = inject(MillCommands);
@@ -155,6 +164,8 @@ export class GrinderPage implements OnInit {
       : 'mill',
   );
   public readonly closed = output();
+  /** Beside the list: a value leads to this field of the form of the mill. */
+  public readonly edit = output<MillFormFocus>();
 
   private readonly routeUuid =
     this.route?.snapshot.paramMap.get('uuid') ?? undefined;
@@ -170,36 +181,17 @@ export class GrinderPage implements OnInit {
     return mill !== undefined && isArchived(mill);
   });
   protected readonly device = computed(() => storedGrinder(this.mill()));
-  protected readonly deviceName = computed(() => {
-    const device = this.device();
-    return device?.label || device?.bluetoothName || device?.bluetoothId || '';
-  });
+  protected readonly deviceName = computed(() => grinderName(this.device()));
   protected readonly backLabel = computed(() => BACK_LABELS[this.from()]);
 
-  protected readonly standing = computed(() =>
-    grinderStanding(
-      this.mill() ?? { finished: false },
-      this.link.connected(),
-      this.devices.grinderSearch(),
-    ),
+  protected readonly inModal = !!this.hostModal;
+  private readonly told = computed(() =>
+    this.standings.of(this.mill() ?? { finished: false }),
   );
+  protected readonly standing = computed(() => this.told().standing);
   /** Why it cannot be searched, in the words of the phone. */
-  private readonly blocked = computed(() => {
-    const standing = this.standing();
-    const search = this.devices.grinderSearch();
-    const problem =
-      standing === 'bluetooth-off' || standing === 'permission'
-        ? search && problemOf(search)
-        : undefined;
-    return problem && this.access.told(problem);
-  });
-  protected readonly word = computed(() => this.standingTexts().word);
-  private readonly standingTexts = computed(() => {
-    const standing = this.standing();
-    return standing === 'bluetooth-off' || standing === 'permission'
-      ? (this.blocked() ?? STANDING_TEXTS.away)
-      : STANDING_TEXTS[standing];
-  });
+  private readonly blocked = computed(() => this.told().blocked);
+  protected readonly word = computed(() => this.told().word);
   protected readonly showsSettings = computed(
     () => !!this.blocked()?.settingsToo && this.access.settingsReachable(),
   );
@@ -243,6 +235,11 @@ export class GrinderPage implements OnInit {
           this.text,
           this.language(),
           syncNotes(mill, this.settings().manage_parameters),
+        ).map((row) =>
+          // The template is another page, which would open behind a dialog.
+          this.inModal && row.target === 'template'
+            ? { ...row, target: undefined }
+            : row,
         )
       : [];
   });
@@ -251,7 +248,6 @@ export class GrinderPage implements OnInit {
     return mill && neutralNote(mill, this.connected()?.takesValues());
   });
 
-  protected readonly inModal = !!this.hostModal;
   protected readonly tips = [
     'GRINDER.TIP_ON',
     'GRINDER.TIP_OTHER_APP',
@@ -278,7 +274,7 @@ export class GrinderPage implements OnInit {
     closeWhenGone(this.device, () => this.leave());
     let before: string | undefined;
     effect(() => {
-      const { said } = this.standingTexts();
+      const { said } = this.told();
       if (before !== undefined && before !== said) {
         untracked(() => this.announcer.announce(this.text(said)));
       }
@@ -328,6 +324,18 @@ export class GrinderPage implements OnInit {
         return;
       case 'bring-back':
         void this.runner.unarchive({ uuid: mill.config.uuid, name: mill.name });
+    }
+  }
+
+  /** To where a value that takes no part can be made to; back from there is here again. */
+  protected async follow(focus: NoteTarget): Promise<void> {
+    const mill = this.mill();
+    if (focus === 'template') {
+      await this.navController.navigateForward(TEMPLATE_PATH);
+    } else if (this.inPane()) {
+      this.edit.emit(focus);
+    } else if (mill) {
+      await MillFormComponent.open(this.modalController, { mill, focus });
     }
   }
 

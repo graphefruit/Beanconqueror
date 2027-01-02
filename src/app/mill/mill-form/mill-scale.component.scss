@@ -45,7 +45,7 @@
   display: grid;
   grid-template-columns: repeat(
     auto-fit,
-    minmax(min(calc(var(--bq-space-1) * 23 + 3.625rem), 100%), 1fr)
+    minmax(min(calc(var(--bq-space-1) * 22.75 + 3.625rem), 100%), 1fr)
   );
   gap: var(--bq-space-4) var(--bq-field-gap);
 

@@ -81,13 +81,14 @@ export class MillGrindPreviewComponent {
     this.at(Math.floor(grindSteps(this.scale()) / 2)),
   );
   protected readonly shown = computed(() => this.show(this.value()));
-  /** Signs of the longest value, so that no step moves the keys. */
+  /** The digits of the longest value, so that no step moves the keys; a comma takes half of one. */
   protected readonly room = computed(() => {
     const last = grindSteps(this.scale());
     return Math.max(
-      ...[0, 1, last - 1, last].map(
-        (index) => this.show(this.at(index)).length,
-      ),
+      ...[0, 1, last - 1, last].map((index) => {
+        const text = this.show(this.at(index));
+        return text.length - (text.match(/[.,]/g)?.length ?? 0) / 2;
+      }),
     );
   });
   protected readonly finer = computed(() => this.sayStep(-1));

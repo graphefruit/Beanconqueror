@@ -55,6 +55,11 @@ export function storedGrinder(
   };
 }
 
+/** What the user calls a device, else what it calls itself. */
+export function grinderName(device: IConnectedMillDevice | undefined): string {
+  return device?.label || device?.bluetoothName || device?.bluetoothId || '';
+}
+
 /**
  * Whether `device` is the one of `mill`: by its id, or by its name, as each
  * iPhone gives a device an id of its own. Capitals make no difference.

@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
@@ -7,7 +7,7 @@ import { DeviceState } from '../stores/devices/device-state';
 import { FoundGrinder } from '../stores/mills/grinder-link-rules';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { GrinderConnection } from './coffeeBluetoothDevices/grinder-connection';
-import { SearchAccess } from './search-access.service';
+import { GrinderStandings } from './grinder-standings';
 
 /** A grinder the Bluetooth search found. */
 export interface NearbyGrinder {
@@ -25,18 +25,13 @@ export interface NearbyGrinder {
 export class GrinderLink {
   private readonly connection = inject(GrinderConnection);
   private readonly bluetooth = inject(CoffeeBluetoothDevicesService);
-  private readonly access = inject(SearchAccess);
+  private readonly standings = inject(GrinderStandings);
   private readonly state = inject(DeviceState);
 
   private mill = '';
 
   /** The grinder that is connected, whichever mill it belongs to. */
-  public readonly connected = computed(() => {
-    const device = this.state.grinder();
-    return device
-      ? { id: device.device_id, name: device.device_name }
-      : undefined;
-  });
+  public readonly connected = this.standings.connected;
 
   public constructor() {
     inject(DestroyRef).onDestroy(() => this.close());
@@ -75,8 +70,7 @@ export class GrinderLink {
 
   /** Connects the one that is stored, after asking for what the search needs. */
   public async connect(): Promise<void> {
-    await this.access.ask();
-    await this.connection.connect(this.mill);
+    await this.standings.connect(this.mill);
   }
 
   /** The user disconnects it; false, and he is told, where that failed. */

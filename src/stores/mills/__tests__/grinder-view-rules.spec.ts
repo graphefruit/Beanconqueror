@@ -1,9 +1,14 @@
+import { GrinderType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
+import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { brewFieldListed } from '../../brews/brew-field-summary-rules';
 import {
+  grinderOffer,
   grinderWizardSteps,
   MODEL_OF_GRINDER,
   neutralNote,
+  noteTarget,
   syncNotes,
 } from '../grinder-view-rules';
 import { modelPreset } from '../mill-models';
@@ -32,6 +37,68 @@ describe('grinder-view-rules', () => {
         'connect',
         'done',
       ]);
+    }
+  });
+
+  it('offers the settings of a grinder stored with a mill of any model', () => {
+    const connectedMillDevice = {
+      type: GrinderType.BOOKOO_MOTTO,
+      bluetoothId: 'AA',
+      bluetoothName: '',
+      label: '',
+      stayConnected: true,
+    };
+    for (const model of [undefined, 'comandante-c40', 'bookoo-motto-80']) {
+      for (const standing of ['away', 'searching', 'unreachable'] as const) {
+        expect(
+          grinderOffer(mill({ model, connectedMillDevice }), standing),
+        ).toEqual({
+          isTold: true,
+          key: MILL_ACTION.RECONNECT_GRINDER,
+          menu: [MILL_ACTION.RECONNECT_GRINDER, MILL_ACTION.GRINDER_SETTINGS],
+          row: 'device',
+        });
+      }
+    }
+  });
+
+  it('offers nothing for an archived mill without a grinder, also where its entry is damaged', () => {
+    for (const fields of [
+      {},
+      { model: 'bookoo-motto-80' },
+      { connectedMillDevice: 'AA' } as unknown as Partial<IMill>,
+    ]) {
+      expect(
+        grinderOffer(mill({ ...fields, finished: true }), 'never'),
+      ).toEqual({ isTold: false, menu: [] });
+    }
+  });
+
+  it('leads from a value that takes no part to where it can be made to', () => {
+    const { grind, speed, feed } = syncNotes(mill(), {});
+    expect([
+      noteTarget('grind', grind),
+      noteTarget('speed', speed),
+      noteTarget('feed', feed),
+      noteTarget('grind', 'GRINDER.OFF_IN_TEMPLATE'),
+      noteTarget('speed', 'GRINDER.GOES_THERE'),
+      noteTarget('grind', 'GRINDER.GRIND_BY_HAND'),
+    ]).toEqual(['scale', 'speed', 'feed', 'template', undefined, undefined]);
+  });
+
+  it('leads to the template only for a field that can be switched on there', () => {
+    for (const [field, key] of [
+      ['grind', 'grind_size'],
+      ['speed', 'mill_speed'],
+      ['feed', 'mill_feed'],
+    ] as const) {
+      expect(noteTarget(field, 'GRINDER.OFF_IN_TEMPLATE'))
+        .withContext(field)
+        .toBe(
+          brewFieldListed({ manage_parameters: {} }, key)
+            ? 'template'
+            : undefined,
+        );
     }
   });
 

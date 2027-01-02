@@ -229,6 +229,10 @@ export class StepperComponent {
   protected readonly spoken = computed(() =>
     this.isUnset() ? undefined : this.say(this.value()),
   );
+  /** The number pad has the decimal sign of its language, but no colon. */
+  protected readonly inputMode = computed(() =>
+    (this.notation()?.isNumber ?? !this.notation()) ? 'decimal' : 'text',
+  );
   protected readonly name = computed(() => this.said() ?? this.label());
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.name()}, ${this.spokenUnit()}` : this.name(),
