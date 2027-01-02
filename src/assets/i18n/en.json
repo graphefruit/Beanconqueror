@@ -3080,7 +3080,7 @@
     "WATER_TYPE_SHORT_THIRD_WAVE_WATER_COLD_BREW_PROFILE": "Cold Brew",
     "WATER_TYPE_SHORT_THIRD_WAVE_WATER_LOW_ACID_PROFILE": "Low Acid",
     "WATER_FORM_PROFILES_SAY": "{{group}}, {{count}} profiles",
-    "WATER_FORM_PROFILE_SCREEN_READER": "{{profileName}}, general hardness {{generalHardness}}, total alkalinity {{totalAlkalinity}}, total dissolved solids {{dissolvedSolids}}",
+    "WATER_FORM_PROFILE_SCREEN_READER": "{{profileName}}, General hardness {{generalHardness}}, Total alkalinity {{totalAlkalinity}}, Total dissolved solids {{dissolvedSolids}}",
     "WATER_FORM_PROFILES_SEARCH_COUNT": "Search {{count}} profiles",
     "WATER_FORM_PROFILES_NONE": "No profile matches “{{query}}”.",
     "WATER_FORM_UNIT_HARDNESS": "Unit of the hardness",

@@ -198,7 +198,7 @@ describe('WaterFormComponent', () => {
       WATER_FORM_UNIT_HARDNESS_CHOICE_SCREEN_READER:
         'Unit of the hardness, {{unitName}}',
       WATER_FORM_PROFILE_SCREEN_READER:
-        '{{profileName}}, general hardness {{generalHardness}}, total alkalinity {{totalAlkalinity}}, total dissolved solids {{dissolvedSolids}}',
+        '{{profileName}}, General hardness {{generalHardness}}, Total alkalinity {{totalAlkalinity}}, Total dissolved solids {{dissolvedSolids}}',
       WATER_UNIT_PPM_HINT: 'Parts per million, as calcium carbonate',
       WATER_MINERALS: 'Minerals',
       WATER_MINERALS_IN: 'Minerals in {{unit}}',
@@ -290,7 +290,7 @@ describe('WaterFormComponent', () => {
       expect(cold.querySelector('.preset-name')?.textContent).toBe('Cold Brew');
       // Its group names the maker.
       expect(cold.querySelector('.visually-hidden')?.textContent).toBe(
-        'Cold Brew, general hardness 180 milligrams per litre, total alkalinity 180 milligrams per litre, total dissolved solids 220 parts per million',
+        'Cold Brew, General hardness 180 milligrams per litre, Total alkalinity 180 milligrams per litre, Total dissolved solids 220 parts per million',
       );
 
       search('glac');

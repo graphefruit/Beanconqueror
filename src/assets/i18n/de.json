@@ -3080,7 +3080,7 @@
     "WATER_TYPE_SHORT_THIRD_WAVE_WATER_COLD_BREW_PROFILE": "Cold Brew",
     "WATER_TYPE_SHORT_THIRD_WAVE_WATER_LOW_ACID_PROFILE": "Low Acid",
     "WATER_FORM_PROFILES_SAY": "{{group}}, {{count}} Vorlagen",
-    "WATER_FORM_PROFILE_SCREEN_READER": "{{profileName}}, Gesamthärte {{generalHardness}}, Karbonathärte {{totalAlkalinity}}, gelöste Stoffe {{dissolvedSolids}}",
+    "WATER_FORM_PROFILE_SCREEN_READER": "{{profileName}}, Gesamthärte {{generalHardness}}, Karbonathärte {{totalAlkalinity}}, Gelöste Stoffe {{dissolvedSolids}}",
     "WATER_FORM_PROFILES_SEARCH_COUNT": "{{count}} Vorlagen durchsuchen",
     "WATER_FORM_PROFILES_NONE": "Keine Vorlage für „{{query}}“.",
     "WATER_FORM_UNIT_HARDNESS": "Einheit der Härte",
