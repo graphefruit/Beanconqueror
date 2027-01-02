@@ -8,6 +8,7 @@ import { Water } from '../../../../../classes/water/water';
 import { WATER_TYPES } from '../../../../../enums/water/waterTypes';
 import { WATER_UNIT } from '../../../../../enums/water/waterUnit';
 import { IWater } from '../../../../../interfaces/water/iWater';
+import { ThumbnailService } from '../../../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../../../services/uiFileHelper';
 import { BrewUsageStore } from '../../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
@@ -154,7 +155,7 @@ describe('WaterCardComponent', () => {
   /** The tile before the name: drawing, picture of the app and photo. */
   function tile(): { icon: string; image?: string; photo: boolean } {
     const thumb = element().querySelector('app-thumb');
-    const image = thumb.querySelector('img')?.getAttribute('src');
+    const image = thumb.querySelector('img.cover')?.getAttribute('src');
     return {
       icon: thumb.querySelector('ion-icon').getAttribute('name'),
       ...(image ? { image } : {}),
@@ -189,6 +190,10 @@ describe('WaterCardComponent', () => {
       photo: false,
     });
 
+    const thumbnails = spyOn(
+      TestBed.inject(ThumbnailService),
+      'getThumbnailSrc',
+    ).and.resolveTo('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=');
     await show(
       tap({
         type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL,
@@ -196,6 +201,20 @@ describe('WaterCardComponent', () => {
       }),
     );
     expect(tile()).toEqual({ icon: 'beanconqueror-nodo-droplet', photo: true });
+
+    // The file of the photo did not come along with an import.
+    thumbnails.and.resolveTo(undefined);
+    await show(
+      tap({
+        type: WATER_TYPES.EMPIRICAL_WATER_GLACIAL,
+        attachments: ['gone.jpg'],
+      }),
+    );
+    expect(tile()).toEqual({
+      icon: 'beanconqueror-nodo-droplet',
+      image: 'assets/img/water-presets/empirical-water-glacial.png',
+      photo: true,
+    });
   });
 
   it('shows only what is known, and says an archived water is archived', async () => {

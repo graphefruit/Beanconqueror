@@ -7,9 +7,9 @@ describe('listPicture', () => {
     image: 'assets/img/empirical_water_glacial.png',
   };
 
-  it('shows the first own photo, without the picture of the type beneath it', () => {
+  it('shows the first own photo, and has the picture of the type for one whose file is gone', () => {
     expect(listPicture(packing, { attachments: ['a.jpg', 'b.jpg'] })).toEqual({
-      icon: 'beanconqueror-nodo-droplet',
+      ...packing,
       photo: 'a.jpg',
     });
   });

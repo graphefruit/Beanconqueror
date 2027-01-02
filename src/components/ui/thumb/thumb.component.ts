@@ -5,6 +5,7 @@ import {
   computed,
   input,
   linkedSignal,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
@@ -16,7 +17,7 @@ import { drawingOf } from './drawn-areas';
  * The picture of an entry: a sand tile with the drawing (`icon`), a picture of
  * the app (`image`) shown whole over it, and the photo (`photo`) filling it when
  * there is one. The drawing lies below the photo, so it shows while the photo
- * loads or when it cannot be read. The tile is the same in both modes; the name
+ * loads; `image` is loaded in place of a photo that cannot be shown. The tile is the same in both modes; the name
  * beside it says what it shows, so screen readers skip it.
  *
  * Every drawing looks equally large, however much of its square it takes, a pale
@@ -44,7 +45,7 @@ import { drawingOf } from './drawn-areas';
       [class.glass]="drawnIcon()?.isGlass"
       [style]="drawnIcon()?.place"
     />
-    @if (image(); as src) {
+    @if (imageShown(); as src) {
       <img
         class="cover"
         alt=""
@@ -85,11 +86,19 @@ export class ThumbComponent {
   /** A frozen bean: its sign on the tile of ice. */
   public readonly frozen = input(false, { transform: booleanAttribute });
 
+  private readonly photoShown = viewChild(AsyncImageComponent);
+  /** With a photo only once that has turned out to be missing. */
+  protected readonly imageShown = computed(() =>
+    this.photo() && !this.photoShown()?.missing() ? undefined : this.image(),
+  );
+
   protected readonly stage = computed(() =>
     this.roast() > 0 ? Math.min(5, Math.ceil(this.roast())) : null,
   );
   protected readonly drawnIcon = computed(() => drawingOf(this.icon()));
-  protected readonly drawnImage = computed(() => drawingOf(this.image() ?? ''));
+  protected readonly drawnImage = computed(() =>
+    drawingOf(this.imageShown() ?? ''),
+  );
   /** What is seen is a drawing, no photo and no picture of a pack. */
   protected readonly isDrawn = computed(
     () =>
@@ -100,7 +109,7 @@ export class ThumbComponent {
   // A picture of the app may be cut out, as the photo of a machine: the
   // drawing would show through it once it is there.
   protected readonly imageLoaded = linkedSignal({
-    source: this.image,
+    source: this.imageShown,
     computation: () => false,
   });
 }
