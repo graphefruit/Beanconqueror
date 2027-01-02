@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "JSON をダウンロード",
     "NAV_BEAN_PARAMS": "豆のパラメータ",
     "BEAN_DATA_ROAST_NAME_TYPE": "焙煎種別",
-    "ENABLE_BEAN_SORT_INFORMATION": "品種情報を有効化",
     "BEAN_SORT_MIX": "豆のブレンド",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "豆情報の編集時に表示するパラメータを選択してください。",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "豆のリスト表示で表示するパラメータを設定します",

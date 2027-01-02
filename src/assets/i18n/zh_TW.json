@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "下載 JSON檔",
     "NAV_BEAN_PARAMS": "咖啡豆參數",
     "BEAN_DATA_ROAST_NAME_TYPE": "烘焙類型",
-    "ENABLE_BEAN_SORT_INFORMATION": "啟用品種資訊",
     "BEAN_SORT_MIX": "咖啡豆混合",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "編輯咖啡豆資訊時要顯示的參數。",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "決定在清單上顯示哪些咖啡豆參數。",

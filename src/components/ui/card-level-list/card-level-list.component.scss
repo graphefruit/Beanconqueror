@@ -117,8 +117,9 @@ ion-list.level-rows ion-item {
   gap: var(--bq-space-1);
   min-width: 0;
   min-height: var(--bq-row-height);
-  padding: var(--bq-space-3) var(--bq-space-2) var(--bq-space-3)
-    var(--bq-section-pad);
+  // No padding at its end, as in the switches: handle and arrow have room around
+  // them, so a long word gets it.
+  padding: var(--bq-space-3) 0 var(--bq-space-3) var(--bq-section-pad);
   border: 0;
   background: none;
   color: var(--bq-text-primary);
@@ -173,4 +174,9 @@ ion-reorder {
   margin: 0;
   padding-inline: calc((var(--bq-touch-target) - var(--bq-space-6)) / 2);
   color: var(--bq-text-secondary);
+}
+
+// An arrow is no target of its own: at large text the name has the room before it.
+:host(.bq-large) .opens {
+  padding-inline-start: 0;
 }

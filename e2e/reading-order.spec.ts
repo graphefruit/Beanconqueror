@@ -21,7 +21,7 @@ import {
   detailTerms,
 } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
-import { tabOrder } from './support/layout';
+import { tabOrder, top } from './support/layout';
 
 /**
  * Screen readers (VoiceOver, TalkBack) and the Tab key follow the markup,
@@ -39,12 +39,6 @@ test.describe.configure({ timeout: 60_000 });
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
 });
-
-async function top(locator: Locator): Promise<number> {
-  const box = await locator.boundingBox();
-  expect(box, 'element has a layout box').not.toBeNull();
-  return box!.y;
-}
 
 /**
  * Starts with "Brew Temperature" sorted above "Bean Type" in the global

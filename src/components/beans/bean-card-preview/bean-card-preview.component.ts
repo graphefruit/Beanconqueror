@@ -36,12 +36,12 @@ import { CardPreviewComponent } from '../../ui/card-preview/card-preview.compone
       [(level)]="level"
     >
       <app-bean-card
+        inert
         [bean]="bean()"
         [level]="level()"
-        [expanded]="expanded()"
+        [expanded]="false"
         [withActions]="false"
         [sample]="sample()"
-        (toggled)="expanded.set(!expanded())"
       />
     </app-card-preview>
   `,
@@ -53,7 +53,6 @@ export class BeanCardPreviewComponent {
   private readonly language = appLanguage();
 
   protected readonly level = signal<CardLevel>('standard');
-  protected readonly expanded = signal(false);
 
   private readonly chosen = computed(() =>
     previewBean(this.beans.entries(), this.usage.usage()),

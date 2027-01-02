@@ -16,6 +16,7 @@ import { IonBackButton, IonContent, IonHeader } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { leadUpWithHardwareBack } from '../../classes/angular/lead-one-level-up';
+import { BeanFieldsTab } from '../../components/beans/bean-fields-editor/bean-fields-editor.component';
 import { HeaderComponent } from '../../components/header/header.component';
 import { FieldsTab } from '../../components/parameter/brew-fields-editor/brew-fields-editor.component';
 import { FieldsPane } from '../../components/parameter/fields-bar/fields-pane';
@@ -36,10 +37,16 @@ import { BEAN_FIELD_PAGES } from '../../stores/beans/bean-field-rows-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { PreparationCustomParametersComponent } from '../preparation/preparation-custom-parameters/preparation-custom-parameters.component';
 import { focusControl } from '../settings/group/focus-setting';
-import { FieldsBeanCardPage } from './fields-bean-card.page';
-import { FieldsBeansPage } from './fields-beans.page';
+import { FieldsBeanPage } from './fields-bean.page';
 import { FieldsOverviewComponent } from './fields-overview.component';
 import { FieldsTemplatePage } from './fields-template.page';
+
+/** The row of the overview that opens each tab of the page of a bean. */
+const BEAN_ROWS: Readonly<Record<BeanFieldsTab, string>> = {
+  form: BEAN_FIELD_PAGES.bean_manage_parameters.path,
+  card: BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path,
+};
+const BEAN_TABS = Object.keys(BEAN_ROWS) as BeanFieldsTab[];
 
 let nextId = 0;
 
@@ -52,8 +59,7 @@ export const FIELDS_LIST_IMPORTS = [
   FieldsOverviewComponent,
   PreparationCustomParametersComponent,
   FieldsTemplatePage,
-  FieldsBeansPage,
-  FieldsBeanCardPage,
+  FieldsBeanPage,
   IonHeader,
   IonBackButton,
   IonContent,
@@ -89,7 +95,6 @@ export abstract class FieldsListPage {
   protected readonly paneTitle = `fields-pane-title-${nextId++}`;
   /** Counts how often this page was opened, also by coming back to it. */
   protected readonly opening = signal(0);
-  protected readonly beanPages = BEAN_FIELD_PAGES;
 
   /** The row chosen in the column: the template, a page of a bean, or the uuid of a method. */
   private readonly chosen = signal<string | undefined>(undefined);
@@ -100,12 +105,16 @@ export abstract class FieldsListPage {
       ({ config, finished }) => config.uuid === this.chosen() && !finished,
     ),
   );
+  /** The tab of the page of a bean, where one of its two rows is chosen. */
+  protected readonly beanTab = computed(() =>
+    BEAN_TABS.find((tab) => BEAN_ROWS[tab] === this.chosen()),
+  );
   /** What is chosen, unless it is a method that is no longer in the list. */
   protected readonly shown = computed(() => {
     const chosen = this.chosen();
     return this.methods().length > 0 ||
       chosen === 'template' ||
-      Object.values(BEAN_FIELD_PAGES).some(({ path }) => path === chosen)
+      this.beanTab() !== undefined
       ? chosen
       : undefined;
   });
@@ -179,6 +188,11 @@ export abstract class FieldsListPage {
   protected toTemplate(tab: FieldsTab): void {
     this.choose('template', tab);
     this.focusPane();
+  }
+
+  /** Another tab of the page of a bean: its row is the one shown. */
+  protected showBeanTab(tab: BeanFieldsTab): void {
+    this.chosen.set(BEAN_ROWS[tab]);
   }
 
   /** From what stands alone back to the overview, at the row that opened it. */

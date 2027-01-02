@@ -21,7 +21,7 @@ import { settledSheet } from './sheet';
 
 const APP: Targets = {
   title: 'ion-header [role="heading"]',
-  segment: '.segment ion-segment',
+  segment: 'app-detail-head app-segment',
   levelHead: 'app-card-level-list h2',
   levelDown: 'app-card-level-list button.down',
   levelNote: 'app-card-level-list .note',
@@ -56,8 +56,7 @@ const IN_FRAME: Targets = {
   card: '.av-pvc > *',
 };
 
-type State =
-  'karte' | 'ende' | 'blatt' | 'vorschau' | 'vorschau-leer' | 'tablet-200';
+type State = 'karte' | 'ende' | 'blatt' | 'vorschau' | 'vorschau-leer';
 
 /** The six values of the frame, the age in compact, and its detailed ones. */
 const CARD = [
@@ -135,19 +134,8 @@ async function start(page: Page, beans = true): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
   await showScreen(page, '/home/profile/fields/beans/card');
   await expect(
-    page.getByRole('heading', { name: 'Bohnenkarte', level: 1 }),
+    page.getByRole('heading', { name: 'Was zeigt die Karte?' }),
   ).toBeVisible();
-}
-
-/**
- * Chooses a tab by keyboard. Its host takes a tap, which Playwright reports
- * as covering the button inside it.
- */
-async function tab(page: Page, name: string): Promise<void> {
-  const chosen = page.getByRole('tab', { name, exact: true });
-  await chosen.focus();
-  await page.keyboard.press('Enter');
-  await expect(chosen).toHaveAttribute('aria-selected', 'true');
 }
 
 test('views of the bean card against the concept frame', async ({
@@ -160,21 +148,6 @@ test('views of the bean card against the concept frame', async ({
     dark ? /ion-palette-dark/ : /^(?!.*ion-palette-dark)/,
   );
   await check(page, testInfo, 'karte');
-  if (testInfo.project.name.startsWith('tablet')) {
-    // At 200 % text the preview goes below the list.
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '200%';
-    });
-    const columns = await page
-      .locator('app-fields-preview-split .side-by-side')
-      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns);
-    expect(columns.split(' ')).toHaveLength(1);
-    await check(page, testInfo, 'tablet-200');
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = '';
-    });
-  }
-
   await page
     .getByRole('heading', { name: /^Nicht auf der Karte,/ })
     .evaluate((element) => element.scrollIntoView({ block: 'start' }));
@@ -189,9 +162,9 @@ test('views of the bean card against the concept frame', async ({
     page.getByRole('heading', { name: 'Herkunftsland', level: 1 }),
   ).toBeHidden();
 
-  if (!testInfo.project.name.startsWith('tablet')) {
-    await tab(page, 'Vorschau');
-  }
+  await page
+    .getByRole('heading', { name: 'Was zeigt die Karte?' })
+    .scrollIntoViewIfNeeded();
   await check(page, testInfo, 'vorschau');
   if (!testInfo.project.name.startsWith('tablet')) {
     // As the frame: the card on the page gutter of 16, once, as in the list.
@@ -206,9 +179,6 @@ test('views of the bean card against the concept frame', async ({
 
 test('preview of the bean card without a bean', async ({ page }, testInfo) => {
   await start(page, false);
-  if (!testInfo.project.name.startsWith('tablet')) {
-    await tab(page, 'Vorschau');
-  }
   // Example values: said above the card, its edge dashed.
   await expect(
     page.getByText('Noch keine Bohne – die Vorschau zeigt Beispielwerte.'),

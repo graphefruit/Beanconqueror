@@ -893,7 +893,6 @@
     "DOWNLOAD_JSON": "Descargar JSON",
     "NAV_BEAN_PARAMS": "Parámetros de cafés",
     "BEAN_DATA_ROAST_NAME_TYPE": "Tipo de tueste",
-    "ENABLE_BEAN_SORT_INFORMATION": "Habilitar información adicional",
     "BEAN_SORT_MIX": "Tipo de café",
     "PAGE_MANAGE_BEAN_PARAMETERS_DESCRIPTION": "Selecciona los parámetros que quieres que se muestren al añadir o editar un café.",
     "PAGE_BEAN_LIST_VIEW_CUSTOM_PARAMETERS_DESCRIPTION": "Decide qué parámetros se muestran en el listado de cafés",

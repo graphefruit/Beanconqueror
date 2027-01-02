@@ -8,11 +8,13 @@ export const routes: Routes = [
   { path: 'template', loadComponent: () => import('./fields-template.page') },
   {
     path: BEAN_FIELD_PAGES.bean_manage_parameters.path,
-    loadComponent: () => import('./fields-beans.page'),
+    loadComponent: () => import('./fields-bean.page'),
+    data: { tab: 'form' },
   },
   {
     path: BEAN_FIELD_PAGES.bean_visible_list_view_parameters.path,
-    loadComponent: () => import('./fields-bean-card.page'),
+    loadComponent: () => import('./fields-bean.page'),
+    data: { tab: 'card' },
   },
 ];
 

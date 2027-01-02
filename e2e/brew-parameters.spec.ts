@@ -25,6 +25,7 @@ import {
 } from './support/brew-form';
 import { detailGroup, detailTerms } from './support/details';
 import { startWithFirstBrew } from './support/first-brew';
+import { top } from './support/layout';
 import { showScreen } from './support/navigation';
 import {
   leavePreparationDetail,
@@ -48,12 +49,6 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
   await startWithFirstBrew(page, BREW_TEST_START);
 });
-
-async function top(locator: Locator): Promise<number> {
-  const box = await locator.boundingBox();
-  expect(box, 'element has a layout box').not.toBeNull();
-  return box!.y;
-}
 
 /** Expects the elements to be laid out from top to bottom in this order. */
 async function expectVisualOrder(elements: Locator[]): Promise<void> {

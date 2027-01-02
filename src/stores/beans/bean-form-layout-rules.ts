@@ -182,6 +182,15 @@ const PLACES: readonly Place[] = [
   place('note', 'NOTES', 'tasting', 'other', (b) => filled(b.note)),
 ];
 
+/** Each field of the form that has a switch, with its section, in the order of the form. */
+export const BEAN_FORM_ORDER: readonly Readonly<{
+  key: keyof IBeanParameter;
+  section: BeanFormSection;
+}>[] = PLACES.map(({ key, section }) => ({
+  key: key as keyof IBeanParameter,
+  section,
+}));
+
 const GROUP_LABELS: Readonly<Record<BeanMoreGroup, string>> = {
   purchase: 'BEAN_FORM_GROUP_PURCHASE',
   roast: 'BEAN_PAGE_ROAST',

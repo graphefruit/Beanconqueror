@@ -26,6 +26,7 @@ import {
   pickMethod,
 } from './support/brew-methods';
 import { startWithFirstBrew } from './support/first-brew';
+import { top } from './support/layout';
 
 /**
  * Characterization of how the brew form follows the chosen preparation method as it works
@@ -60,12 +61,6 @@ async function shown(locator: Locator, visible: boolean): Promise<void> {
   } else {
     await expect(locator).toHaveCount(0);
   }
-}
-
-async function top(locator: Locator): Promise<number> {
-  const box = await locator.boundingBox();
-  expect(box, 'element has a layout box').not.toBeNull();
-  return box!.y;
 }
 
 /** One list of fields: none of the former section headings is left. */
