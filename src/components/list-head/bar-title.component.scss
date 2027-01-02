@@ -47,6 +47,20 @@ span {
   hyphens: auto;
 }
 
+// In the middle of the bar, where that has no button at the end as well.
+:host(.centred) {
+  h1 {
+    font-size: var(--bq-type-head-title);
+    line-height: var(--bq-leading-heading);
+    letter-spacing: normal;
+    text-align: center;
+  }
+
+  .title:last-child {
+    padding-inline-end: var(--bq-touch-target);
+  }
+}
+
 .measuring span {
   width: max-content;
   white-space: nowrap;

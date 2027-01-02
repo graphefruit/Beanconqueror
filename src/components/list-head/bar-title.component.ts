@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -45,6 +46,7 @@ import { ListSearchComponent } from './list-search.component';
   host: {
     '[class.bq-head-goes-on]':
       '!!list()?.searchable() && !rolled() && !searching()',
+    '[class.centred]': 'centred()',
     '[class.searching]': 'searching()',
   },
   template: `
@@ -56,7 +58,7 @@ import { ListSearchComponent } from './list-search.component';
         [id]="titleId()"
         [attr.aria-level]="inPane() ? 2 : null"
         [class.small]="small()"
-        [class.wraps]="!head?.searchable()"
+        [class.wraps]="centred() || !head?.searchable()"
       >
         <span>{{ title() }}</span>
       </h1>
@@ -116,6 +118,8 @@ export class BarTitleComponent {
   public readonly titleId = input.required<string>();
   /** Beside a list, whose title is the heading of the page. */
   public readonly inPane = input(false);
+  /** Small and in the middle, as on any page that "×" closes: a choice, not a list. */
+  public readonly centred = input(false, { transform: booleanAttribute });
 
   private readonly injector = inject(Injector);
   private readonly host =
@@ -134,6 +138,7 @@ export class BarTitleComponent {
   /** Beside a search the bar keeps its height, so the title gets smaller instead of wrapping. */
   protected readonly small = computed(
     () =>
+      !this.centred() &&
       !!this.list()?.searchable() &&
       (this.tooLong() || (this.rolled() && !this.large())),
   );
