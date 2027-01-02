@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -18,7 +19,6 @@ import {
   IonItem,
   IonLabel,
   IonList,
-  IonSearchbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
@@ -43,10 +43,14 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import { headBelowBar } from '../../components/header/rolling-heads';
 import { BarTitleComponent } from '../../components/list-head/bar-title.component';
+import { ListHeadComponent } from '../../components/list-head/list-head.component';
+import { largeTextOfApp } from '../../components/ui/cell-grid/large-text';
 import { SplitViewComponent } from '../../components/ui/split-view/split-view.component';
+import { StandingComponent } from '../../components/ui/standing/standing.component';
+import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
 import LINK_TRACKING from '../../data/tracking/linkTracking';
+import { PlainListDirective } from '../../directive/plain-list.directive';
 import { RowLinkDirective } from '../../directive/row-link.directive';
-import { SearchbarNameDirective } from '../../directive/searchbar-name.directive';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -62,17 +66,21 @@ import {
   baristaModeEntry,
   beansState,
   brewingState,
+  CountLine,
   countLine,
   devicesState,
   FIELDS,
   generalState,
   GROUP_ICONS,
   HUB_GROUPS,
+  HubEntry,
   infoState,
   insightEntries,
   isSettingsGroup,
   privacyState,
+  scaleConnection,
   StateLine,
+  StatePart,
 } from '../../stores/profile-hub-rules';
 import { RoastingMachineStore } from '../../stores/roasting-machines/roasting-machine.store';
 import { BackupCommands } from '../../stores/settings/backup-commands';
@@ -84,6 +92,7 @@ import {
   SETTINGS_PATH,
   SettingsGroup,
 } from '../../stores/settings/settings-registry';
+import { shownEntry } from '../../stores/settings/settings-search';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { vesselsSectionShown } from '../../stores/vessels/vessel-rules';
 import { VesselStore } from '../../stores/vessels/vessel.store';
@@ -96,6 +105,7 @@ import {
 } from '../settings/group/focus-setting';
 import { saveInputOnPause } from '../settings/group/save-input-on-pause';
 import { scrollLock } from '../settings/group/scroll-lock';
+import { SectionCardComponent } from '../settings/group/section-card.component';
 import { SettingsGroupComponent } from '../settings/group/settings-group.component';
 import { DeviceContentComponent } from './devices/device-content.component';
 import { DeviceHeadComponent } from './devices/device-head.component';
@@ -120,12 +130,24 @@ interface SocialLink {
   trackingAction: string;
 }
 
+/** An entry of the equipment: how many there are, or what it is for. */
+interface EquipmentRow {
+  link: string;
+  icon: string;
+  title: string;
+  state: StatePart;
+  /** There is none yet, and brewing needs one. */
+  isMissing?: boolean;
+}
+
 /** A settings group in the hub, with its state as a sentence. */
 interface GroupRow {
   group: SettingsGroup;
   icon: string;
   title: string;
   state: StateLine;
+  /** Devices: a dot beside the state while a scale is set up, full while connected. */
+  standing?: { on: boolean };
 }
 
 const SOCIAL_LINKS: SocialLink[] = [
@@ -165,7 +187,7 @@ const SOCIAL_LINKS: SocialLink[] = [
 @Component({
   selector: 'app-profile',
   templateUrl: './profile.page.html',
-  styleUrls: ['./profile.page.scss'],
+  styleUrls: ['../equipment/equipment-list.page.scss', './profile.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ProfilePane],
   // Hub and group side by side take the full width, not the reading column.
@@ -174,9 +196,9 @@ const SOCIAL_LINKS: SocialLink[] = [
     SplitViewComponent,
     NgTemplateOutlet,
     RouterLink,
+    PlainListDirective,
     RowLinkDirective,
     TranslatePipe,
-    SearchbarNameDirective,
     IonHeader,
     IonContent,
     IonList,
@@ -184,10 +206,13 @@ const SOCIAL_LINKS: SocialLink[] = [
     IonIcon,
     IonLabel,
     IonButton,
-    IonSearchbar,
     BarTitleComponent,
     HeaderComponent,
     HubSearchComponent,
+    ListHeadComponent,
+    SectionCardComponent,
+    StandingComponent,
+    ThumbComponent,
     SettingsGroupComponent,
     DeviceContentComponent,
     LogContentComponent,
@@ -232,7 +257,9 @@ export class ProfilePage {
     const page = this.panePage();
     return page === 'logs' ? undefined : page;
   });
-  /** The head of a device in the pane, whose dark ground takes the title in, too. */
+  protected readonly large = largeTextOfApp();
+  private readonly listHead = viewChild(ListHeadComponent);
+  /** The head of a device in the pane, which goes on below its bar. */
   protected readonly deviceHead = headBelowBar(DeviceHeadComponent);
   public readonly paneTitle = computed(() => {
     const page = this.panePage();
@@ -291,7 +318,6 @@ export class ProfilePage {
   public readonly baristaMode = computed(() =>
     baristaModeEntry(this.preparationEntries()),
   );
-  public readonly fields = FIELDS;
   public readonly insights = computed(() => insightEntries(this.settings()));
   public readonly socialLinks = SOCIAL_LINKS;
 
@@ -314,12 +340,74 @@ export class ProfilePage {
     countLine('PROFILE_WATERS', this.waterEntries(), this.settings().language),
   );
 
+  public readonly equipment = computed<EquipmentRow[]>(() => {
+    const row = (
+      link: string,
+      icon: string,
+      title: string,
+      count: CountLine | undefined,
+    ): EquipmentRow => ({
+      link: `/home/profile/${link}`,
+      icon: `beanconqueror-${icon}`,
+      title,
+      state: count ?? { key: 'PROFILE_NONE_ADDED_YET' },
+    });
+    const described = (entry: HubEntry): EquipmentRow => ({
+      ...entry,
+      state: { key: entry.description },
+    });
+    const preparations = this.preparations();
+    const mills = this.mills();
+    const barista = this.baristaMode();
+    return [
+      {
+        ...row(
+          'preparations',
+          'preparation-bialetti',
+          'PROFILE_PREPARATION_METHODS',
+          preparations,
+        ),
+        isMissing: preparations === undefined,
+      },
+      described(FIELDS),
+      {
+        ...row('mills', 'mill', 'NAV_MILL', mills),
+        isMissing: mills === undefined,
+      },
+      ...(this.waterSectionVisible()
+        ? [row('water', 'nodo-droplet', 'NAV_WATER_SECTION', this.waters())]
+        : []),
+      ...(this.vesselsVisible()
+        ? [row('vessels', 'nodo-water-jug', 'VESSEL.NAV', this.vessels())]
+        : []),
+      ...(this.roastingVisible()
+        ? [
+            row(
+              'green-beans',
+              'nodo-sack',
+              'PROFILE_HUB.GREEN_BEANS',
+              this.greenBeans(),
+            ),
+            row(
+              'roasting-machines',
+              'nodo-flame',
+              'NAV_ROASTING_MACHINE',
+              this.roastingMachines(),
+            ),
+          ]
+        : []),
+      ...(barista ? [described(barista)] : []),
+    ];
+  });
+
   public readonly groupRows = computed<GroupRow[]>(() => {
     const settings = this.settings();
+    const devices = devicesOverview(settings, (kind) =>
+      this.deviceState.connectedId(kind),
+    );
+    const scale = scaleConnection(devices);
     const states: Record<SettingsGroup, StateLine> = {
-      geraete: devicesState(
-        devicesOverview(settings, (kind) => this.deviceState.connectedId(kind)),
-      ),
+      geraete: devicesState(devices),
       bruehen: brewingState(settings),
       bohnen: beansState(settings),
       daten: backupState(
@@ -337,6 +425,10 @@ export class ProfilePage {
       icon: GROUP_ICONS[group],
       title: GROUP_LABEL_KEYS[group],
       state: states[group],
+      standing:
+        group === 'geraete' && scale !== 'none'
+          ? { on: scale === 'connected' }
+          : undefined,
     }));
   });
 
@@ -384,6 +476,12 @@ export class ProfilePage {
     this.query.set(value ?? '');
   }
 
+  /** "Reset search": its button goes, so the search takes the focus. */
+  protected clearSearch(): void {
+    this.search('');
+    this.listHead()?.focusSearch();
+  }
+
   /** On a wide tablet: shows `group` beside the hub. */
   public select(group: SettingsGroup): void {
     this.pane.close();
@@ -399,11 +497,12 @@ export class ProfilePage {
   }
 
   /**
-   * Opens the control of setting `id` in its group: beside the hub on a wide
+   * Opens the control of the setting `found` in its group: beside the hub on a wide
    * tablet, else as the group's page, where focus goes to it.
    */
-  public async openSetting(id: string): Promise<void> {
-    const entry = settingEntry(id);
+  public async openSetting(found: string): Promise<void> {
+    // A hit stays listed after the switch that shows its setting was turned off.
+    const entry = shownEntry(settingEntry(found), this.settings());
     if (entry === undefined) {
       return;
     }
@@ -411,6 +510,7 @@ export class ProfilePage {
       await this.router.navigate([settingPath(entry)]);
       return;
     }
+    const { id } = entry;
     const scale = scaleSettingTarget(id, this.settings());
     const path = scale ? `${DEVICES_PATH}/${scale.page}` : settingPath(entry);
     const focus = scale?.control ?? id;
@@ -438,7 +538,7 @@ export class ProfilePage {
       return;
     }
     if (id === undefined) {
-      const title = pane.querySelector<HTMLElement>('.pane-title');
+      const title = pane.querySelector<HTMLElement>('ion-header h2');
       if (title) {
         await whenShown(title);
         title.focus();

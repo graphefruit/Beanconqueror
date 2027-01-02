@@ -27,11 +27,7 @@ async function openComparison(page: Page, language: string): Promise<void> {
   await page.goto('/');
   /* eslint-disable playwright/no-raw-locators -- the way there by places, not by texts */
   await page.locator('ion-tab-button[tab=profile]').click();
-  await page
-    .locator('app-profile ion-item', {
-      has: page.locator('ion-icon[name="save-outline"]'),
-    })
-    .click();
+  await page.locator('app-profile [data-row="daten"]').click();
   const fileChooser = page.waitForEvent('filechooser');
   await page.locator('ion-item[id="data.import"]').click();
   /* eslint-enable playwright/no-raw-locators */

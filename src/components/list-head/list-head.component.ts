@@ -34,6 +34,9 @@ import {
   template: `
     @if (searchable()) {
       <div class="search-row bq-on-head" [hidden]="searchInBar()">
+        @if (lead()) {
+          <p class="lead" dir="auto">{{ lead() }}</p>
+        }
         <app-list-search [of]="this" />
         @if (filterLabel()) {
           <!-- One of the two buttons is there for all: this one or that of the bar. -->
@@ -60,6 +63,8 @@ export class ListHeadComponent implements SearchOfList {
   public readonly recent = input<readonly string[]>([]);
   /** Without entries there is nothing to search. */
   public readonly searchable = input(true);
+  /** A quiet line above the search, as what has no room in the bar at large text. */
+  public readonly lead = input('');
   /** Milliseconds the field waits after a keystroke before it reports the text. */
   public readonly debounce = input(0);
   /** Names the button to sort and filter with what is set; without it there is none. */

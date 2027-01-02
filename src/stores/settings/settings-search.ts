@@ -223,7 +223,7 @@ function wordMatches(
 }
 
 /** The entry itself, or the nearest switch that shows it while it is hidden. */
-function shownEntry(
+export function shownEntry(
   entry: SettingEntry | undefined,
   settings: DeepReadonly<ISettings>,
 ): SettingEntry | undefined {

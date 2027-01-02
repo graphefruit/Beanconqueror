@@ -1,26 +1,108 @@
-<ion-header>
-  <app-header>
-    <app-bar-title header-title [title]="'NAV_PROFILE' | translate" titleId="profile-title" />
-    @if (nickname()) {
-      <span header-slot="end" class="nickname">{{ nickname() }}</span>
-    }
-  </app-header>
-</ion-header>
-<ion-content [scrollEvents]="split()" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
-  @if (split()) {
-    <app-split-view labelledBy="profile-group-title">
-      <div bqList class="pane">
-        <ng-container [ngTemplateOutlet]="hub" />
+<app-split-view [show]="split() ? 'both' : 'list'" labelledBy="profile-group-title">
+  <div bqList class="column">
+    <ion-header>
+      <app-header>
+        <app-bar-title header-title [title]="'NAV_PROFILE' | translate" titleId="profile-title" />
+        <!-- At large text it stands below the title, over the whole width. -->
+        @if (nickname() && !large()) {
+          <span header-slot="end" class="nickname" dir="auto">{{ nickname() }}</span>
+        }
+      </app-header>
+    </ion-header>
+    <ion-content>
+      <app-list-head [searchName]="'PROFILE_HUB.SEARCH' | translate" [query]="query()"
+        [lead]="large() ? (nickname() ?? '') : ''" (searched)="search($event)" />
+      <div class="hub">
+        @if (searching()) {
+          <app-hub-search [query]="query()" (open)="openSetting($event)" (cleared)="clearSearch()" />
+        } @else {
+          <h2 class="bq-section-title">{{ "PROFILE_GROUP_EQUIPMENT" | translate }}</h2>
+          <app-section-card>
+            <ion-list class="bq-rows" inset>
+              @for (row of equipment(); track row.link) {
+                <ion-item [rowLink]="row.link" detail="true" [attr.data-row]="row.link">
+                  @if (!large()) {
+                    <app-thumb slot="start" [icon]="row.icon" />
+                  }
+                  <ion-label>
+                    {{ row.title | translate }}
+                    <p class="bq-state bq-state--value" [class.missing]="row.isMissing">
+                      @if (row.isMissing) {<span class="setup-dot" aria-hidden="true"></span>}<span>{{ row.state.key | translate: row.state.params }}</span>
+                    </p>
+                  </ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          </app-section-card>
+
+          <h2 class="bq-section-title">{{ "PROFILE_HUB.INSIGHTS" | translate }}</h2>
+          <app-section-card>
+            <ion-list class="bq-rows" inset>
+              @for (entry of insights(); track entry.link) {
+                <ion-item [rowLink]="entry.link" detail="true">
+                  @if (!large()) {
+                    <span class="sign" slot="start" aria-hidden="true"><ion-icon aria-hidden="true" [name]="entry.icon" /></span>
+                  }
+                  <ion-label>
+                    {{ entry.title | translate }}
+                    <p class="bq-state bq-state--value">{{ entry.description | translate }}</p>
+                  </ion-label>
+                </ion-item>
+              }
+            </ion-list>
+          </app-section-card>
+
+          <h2 class="bq-section-title">{{ "NAV_SETTINGS" | translate }}</h2>
+          <app-section-card>
+            <ion-list class="bq-rows" inset>
+              @for (row of groupRows(); track row.group) {
+                @if (split()) {
+                  <ion-item button detail="true"
+                    [attr.aria-current]="row.group === selected() ? 'true' : null" (click)="select(row.group)">
+                    <ng-container [ngTemplateOutlet]="groupRow"
+                      [ngTemplateOutletContext]="{ $implicit: row, current: row.group === selected() }" />
+                  </ion-item>
+                } @else {
+                  <ion-item [rowLink]="['/home/profile/settings', row.group]" detail="true" [attr.data-row]="row.group">
+                    <ng-container [ngTemplateOutlet]="groupRow" [ngTemplateOutletContext]="{ $implicit: row }" />
+                  </ion-item>
+                }
+              }
+            </ion-list>
+          </app-section-card>
+
+          <div class="hub-footer">
+            <div class="legal-links">
+              <ion-button fill="clear" [routerLink]="['/home/profile/info/impressum']">{{ "NAV_IMPRESSUM" | translate }}</ion-button>
+              <ion-button fill="clear" [routerLink]="['/home/profile/info/privacy']">{{ "NAV_PRIVACY" | translate }}</ion-button>
+            </div>
+            @for (link of socialLinks; track link.name) {
+              <ion-button class="social-link" fill="clear" [attr.aria-label]="link.name" (click)="openSocialLink(link)">
+                <ion-icon slot="icon-only" [name]="link.icon" aria-hidden="true" />
+              </ion-button>
+            }
+          </div>
+        }
       </div>
-      <div bqDetail class="pane group-pane">
-        <div class="pane-head" [class.bq-on-head]="deviceHead()">
+    </ion-content>
+  </div>
+  <!-- Projected content is built even where it is not shown: only with the column. -->
+  <div bqDetail class="column group-pane">
+    @if (split()) {
+      <ion-header noLandmark>
+        <app-header inPane [title]="paneTitle() | translate" titleId="profile-group-title"
+          [class.bq-head-goes-on]="deviceHead()?.rolled() === false" [rolled]="deviceHead()?.rolled()"
+          [runningName]="deviceHead()?.block?.name() ?? ''"
+          [runningState]="deviceHead()?.block?.isConnected() ? deviceHead()!.block.word() : ''"
+          (runningPressed)="paneContent.scrollToTop(300)">
           @if (panePage()) {
-            <ion-button fill="clear" class="pane-action" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
+            <ion-button header-slot="start" class="pane-back" fill="clear" [attr.aria-label]="'BACK' | translate" (click)="closePage()">
               <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
             </ion-button>
           }
-          <h2 id="profile-group-title" class="pane-title" tabindex="-1">{{ paneTitle() | translate }}</h2>
-        </div>
+        </app-header>
+      </ion-header>
+      <ion-content #paneContent noLandmark [scrollEvents]="true" (ionScrollStart)="scroll.start()" (ionScrollEnd)="scroll.end()">
         <!-- One level below the pane title: section titles are h3 here, h2 on a page of their own. -->
         <div class="pane-column" appSubordinateHeadings>
           @if (devicePage(); as page) {
@@ -31,176 +113,23 @@
             <app-settings-group [group]="selected()" [scrolling]="scroll.scrolling()" />
           }
         </div>
-      </div>
-    </app-split-view>
-  } @else {
-    <ng-container [ngTemplateOutlet]="hub" />
-  }
-</ion-content>
-
-<ng-template #hub>
-  <div class="hub">
-    <ion-searchbar class="bq-search" [searchName]="'PROFILE_HUB.SEARCH' | translate"
-      [placeholder]="'PROFILE_HUB.SEARCH' | translate" [value]="query()" debounce="0"
-      showCancelButton="never" (ionInput)="search($event.detail.value)" />
-
-    @if (searching()) {
-      <app-hub-search [query]="query()" (open)="openSetting($event)" />
-    } @else {
-      <h2 class="bq-section-title">{{ "PROFILE_GROUP_EQUIPMENT" | translate }}</h2>
-      <ion-list class="bq-rows" lines="full">
-        <ion-item rowLink="/home/profile/preparations" detail="true">
-          <span class="bq-iconcircle" slot="start" aria-hidden="true">
-            <ion-icon aria-hidden="true" name="beanconqueror-nodo-moka-pot" />
-          </span>
-          <ion-label>
-            {{ "PROFILE_PREPARATION_METHODS" | translate }}
-            @if (preparations(); as line) {
-              <p>{{ line.key | translate: line.params }}</p>
-            } @else {
-              <p class="setup-hint">
-                <span class="setup-dot" aria-hidden="true"></span>{{ "PROFILE_NONE_ADDED_YET" | translate }}
-              </p>
-            }
-          </ion-label>
-        </ion-item>
-        <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: fields }" />
-        <ion-item rowLink="/home/profile/mills" detail="true">
-          <span class="bq-iconcircle" slot="start" aria-hidden="true">
-            <ion-icon aria-hidden="true" name="beanconqueror-nodo-coffee-grinder" />
-          </span>
-          <ion-label>
-            {{ "NAV_MILL" | translate }}
-            @if (mills(); as line) {
-              <p>{{ line.key | translate: line.params }}</p>
-            } @else {
-              <p class="setup-hint">
-                <span class="setup-dot" aria-hidden="true"></span>{{ "PROFILE_NONE_ADDED_YET" | translate }}
-              </p>
-            }
-          </ion-label>
-        </ion-item>
-        @if (waterSectionVisible()) {
-          <ion-item rowLink="/home/profile/water" detail="true">
-            <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-nodo-droplet" />
-            </span>
-            <ion-label>
-              {{ "NAV_WATER_SECTION" | translate }}
-              @if (waters(); as line) {
-                <p>{{ line.key | translate: line.params }}</p>
-              } @else {
-                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
-              }
-            </ion-label>
-          </ion-item>
-        }
-        @if (vesselsVisible()) {
-          <ion-item rowLink="/home/profile/vessels" detail="true">
-            <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-nodo-water-jug" />
-            </span>
-            <ion-label>
-              {{ "VESSEL.NAV" | translate }}
-              @if (vessels(); as line) {
-                <p>{{ line.key | translate: line.params }}</p>
-              } @else {
-                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
-              }
-            </ion-label>
-          </ion-item>
-        }
-        @if (roastingVisible()) {
-          <ion-item rowLink="/home/profile/green-beans" detail="true">
-            <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-nodo-sack" />
-            </span>
-            <ion-label>
-              {{ "PROFILE_HUB.GREEN_BEANS" | translate }}
-              @if (greenBeans(); as line) {
-                <p>{{ line.key | translate: line.params }}</p>
-              } @else {
-                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
-              }
-            </ion-label>
-          </ion-item>
-          <ion-item rowLink="/home/profile/roasting-machines" detail="true">
-            <span class="bq-iconcircle" slot="start" aria-hidden="true">
-              <ion-icon aria-hidden="true" name="beanconqueror-nodo-flame" />
-            </span>
-            <ion-label>
-              {{ "NAV_ROASTING_MACHINE" | translate }}
-              @if (roastingMachines(); as line) {
-                <p>{{ line.key | translate: line.params }}</p>
-              } @else {
-                <p>{{ "PROFILE_NONE_ADDED_YET" | translate }}</p>
-              }
-            </ion-label>
-          </ion-item>
-        }
-        @if (baristaMode(); as entry) {
-          <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
-        }
-      </ion-list>
-
-      <h2 class="bq-section-title">{{ "PROFILE_HUB.INSIGHTS" | translate }}</h2>
-      <ion-list class="bq-rows" lines="full">
-        @for (entry of insights(); track entry.link) {
-          <ng-container [ngTemplateOutlet]="hubEntry" [ngTemplateOutletContext]="{ $implicit: entry }" />
-        }
-      </ion-list>
-
-      <h2 class="bq-section-title">{{ "NAV_SETTINGS" | translate }}</h2>
-      <ion-list class="bq-rows" lines="full">
-        @for (row of groupRows(); track row.group) {
-          @if (split()) {
-            <ion-item button detail="true"
-              [attr.aria-current]="row.group === selected() ? 'true' : null" (click)="select(row.group)">
-              <ng-container [ngTemplateOutlet]="groupRow"
-                [ngTemplateOutletContext]="{ $implicit: row, current: row.group === selected() }" />
-            </ion-item>
-          } @else {
-            <ion-item [rowLink]="['/home/profile/settings', row.group]" detail="true">
-              <ng-container [ngTemplateOutlet]="groupRow" [ngTemplateOutletContext]="{ $implicit: row }" />
-            </ion-item>
-          }
-        }
-      </ion-list>
-
-      <div class="hub-footer">
-        <div class="legal-links">
-          <ion-button fill="clear" [routerLink]="['/home/profile/info/impressum']">{{ "NAV_IMPRESSUM" | translate }}</ion-button>
-          <ion-button fill="clear" [routerLink]="['/home/profile/info/privacy']">{{ "NAV_PRIVACY" | translate }}</ion-button>
-        </div>
-        @for (link of socialLinks; track link.name) {
-          <ion-button class="social-link" fill="clear" [attr.aria-label]="link.name" (click)="openSocialLink(link)">
-            <ion-icon slot="icon-only" [name]="link.icon" aria-hidden="true" />
-          </ion-button>
-        }
-      </div>
+      </ion-content>
     }
   </div>
-</ng-template>
-
-<ng-template #hubEntry let-entry>
-  <ion-item [rowLink]="entry.link" detail="true">
-    <span class="bq-iconcircle" slot="start" aria-hidden="true">
-      <ion-icon aria-hidden="true" [name]="entry.icon" />
-    </span>
-    <ion-label>
-      {{ entry.title | translate }}
-      <p>{{ entry.description | translate }}</p>
-    </ion-label>
-  </ion-item>
-</ng-template>
+</app-split-view>
 
 <!-- Ionic does not pass aria-current on to the button of the row: "current" is said as text. -->
 <ng-template #groupRow let-row let-current="current">
-  <span class="bq-iconcircle" slot="start" aria-hidden="true">
-    <ion-icon aria-hidden="true" [name]="row.icon" />
-  </span>
+  @if (!large()) {
+    <span class="sign" slot="start" aria-hidden="true"><ion-icon aria-hidden="true" [name]="row.icon" /></span>
+  }
   <ion-label>
     {{ row.title | translate }}
-    <p>@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.ROW_CURRENT_A11Y" | translate }}</span>}</p>
+    @if (row.standing; as standing) {
+      <app-standing [on]="standing.on" [word]="row.state[0].key | translate: row.state[0].params" />
+      @if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.ROW_CURRENT_A11Y" | translate }}</span>}
+    } @else {
+      <p class="bq-state bq-state--value">@for (part of row.state; track $index) {@if (!$first) {<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>}<span>{{ part.key | translate: part.params }}</span>}@if (current) {<span class="visually-hidden">, {{ "PROFILE_HUB.ROW_CURRENT_A11Y" | translate }}</span>}</p>
+    }
   </ion-label>
 </ng-template>

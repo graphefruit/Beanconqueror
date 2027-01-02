@@ -15,15 +15,11 @@ import { IonToggle } from '@ionic/angular';
 import { largeTextOfApp } from '../cell-grid/large-text';
 import { EitherTextComponent } from '../either-text/either-text.component';
 
-type LoadedToggle = HTMLElement & {
-  componentOnReady?: () => Promise<unknown>;
-};
-
 /**
  * A row with a switch in the middle of its name, and what the switch does below both: the
  * switch stays where it is when that text changes, comes or goes. A screen reader hears it
  * with the switch, as its description, and not once more below it. A tap anywhere in the row
- * switches.
+ * switches. A place may bring the same name with a part of it marked (`bqName`).
  */
 @Component({
   selector: 'app-switch-row',
@@ -37,7 +33,9 @@ type LoadedToggle = HTMLElement & {
       [checked]="on()"
       [disabled]="busy()"
       (ionChange)="switched.emit($event.detail.checked)"
-      ><span class="name" [class.grey]="grey()">{{ name() }}</span></ion-toggle
+      ><span class="name" [class.grey]="grey()"
+        ><ng-content select="[bqName]">{{ name() }}</ng-content></span
+      ></ion-toggle
     >
     @if (hintOff()) {
       <app-either-text
@@ -95,6 +93,14 @@ type LoadedToggle = HTMLElement & {
       color: var(--bq-text-secondary);
     }
 
+    /* A word wider than the row breaks at a syllable, also one of ten letters. */
+    :host(.large) .name {
+      hyphens: auto;
+      hyphenate-limit-chars: auto;
+      -webkit-hyphenate-limit-before: 2;
+      -webkit-hyphenate-limit-after: 2;
+    }
+
     /* Large words need the width, and stand well below the switch. */
     :host(.large) .hint {
       padding-inline-end: 0;
@@ -116,7 +122,7 @@ export class SwitchRowComponent {
   protected readonly large = largeTextOfApp();
   private readonly toggle = viewChild.required<
     unknown,
-    ElementRef<LoadedToggle>
+    ElementRef<HTMLIonToggleElement>
   >('toggle', {
     read: ElementRef,
   });
@@ -125,21 +131,31 @@ export class SwitchRowComponent {
   );
 
   public constructor() {
-    afterRenderEffect(() => {
+    afterRenderEffect((onCleanup) => {
       const text = this.said();
       const toggle = this.toggle().nativeElement;
-      // Ionic takes what is set before it has loaded away from the switch.
-      void (toggle.componentOnReady?.() ?? Promise.resolve()).then(() => {
-        if (text === this.said()) {
+      // Ionic takes what is set before it has loaded away from the switch, and gives it to an
+      // input nobody hears. It marks the switch once it has loaded.
+      const describe = () => {
+        const isLoaded = toggle.classList.contains('hydrated');
+        if (isLoaded) {
           toggle.setAttribute('aria-description', text);
         }
-      });
+        return isLoaded;
+      };
+      if (!describe()) {
+        const loading = new MutationObserver(
+          () => describe() && loading.disconnect(),
+        );
+        loading.observe(toggle, { attributeFilter: ['class'] });
+        onCleanup(() => loading.disconnect());
+      }
     });
   }
 
   /** The change was not taken: `on` has not changed, so nothing else would set it back. */
   public restore(): void {
-    const toggle = this.toggle().nativeElement as HTMLIonToggleElement;
+    const toggle = this.toggle().nativeElement;
     toggle.checked = this.on();
   }
 

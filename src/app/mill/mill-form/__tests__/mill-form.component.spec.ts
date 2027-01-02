@@ -278,7 +278,7 @@ describe('MillFormComponent', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const title = element().querySelector('#mill-form-title');
 
-    expect(title?.getAttribute('aria-level')).toBe('2');
+    expect(title?.tagName).toBe('H2');
     expect(document.activeElement).toBe(title);
     expect(await fixture.componentInstance.confirmLeave()).toBeTrue();
   });

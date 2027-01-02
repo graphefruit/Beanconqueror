@@ -967,7 +967,7 @@ describe('WaterPage', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     const bar = element.querySelector('app-detail-bar');
-    expect(bar.querySelector('h1').textContent).toBe('BREW_DATA_WATER');
+    expect(bar.querySelector('h2').textContent).toBe('BREW_DATA_WATER');
     expect(bar.querySelector('.back')).toBeNull();
     expect(element.querySelector('app-list-head .badge')).toBeNull();
 
