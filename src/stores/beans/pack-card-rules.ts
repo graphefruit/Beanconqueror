@@ -10,9 +10,9 @@ import {
 } from './bean-card-rules';
 import type { BeanCardKey } from './bean-field-rows-rules';
 import { storedText } from './bean-page-rules';
-import { storedTime } from './bean-rules';
+import { isFrozen, storedTime } from './bean-rules';
 import type { BeanUsage } from './bean-usage.store';
-import { bagKey } from './pack-group-rules';
+import { bagKey, packsOf } from './pack-group-rules';
 
 /**
  * What the card of several bags of one coffee shows: which bag comes first,
@@ -99,6 +99,23 @@ export function orderedPacks<T extends PackBean>(
       );
     })
     .map(({ bean }) => bean);
+}
+
+/**
+ * The bag to brew with in place of the bean `uuid`, such as an archived one
+ * of a brew that is repeated: the first of its group in stock, never a frozen
+ * one. Undefined without a group or where none is in stock.
+ */
+export function openPackFor(
+  beans: readonly CardBean[],
+  uuid: string,
+  usageOf: UsageOf,
+): CardBean | undefined {
+  const bags = packsOf(beans, uuid)?.flat() ?? [];
+  return orderedPacks(
+    bags.filter((bean) => !bean.finished && !isFrozen(bean)),
+    usageOf,
+  )[0];
 }
 
 /** Bags and thawed portions, which are counted apart. */
