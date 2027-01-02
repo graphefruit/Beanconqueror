@@ -57,6 +57,8 @@ describe('BeanRestComponent', () => {
   beforeEach(async () => {
     fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
+    // Where a line breaks goes by the font, which comes after the first drawing.
+    await document.fonts.load('1rem Inter');
     await show();
   });
 

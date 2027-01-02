@@ -18,12 +18,14 @@ export interface ShownBeside<T> {
   readonly list: BesideList<T>;
 }
 
-/** The beans a card stands for: the portions of a bag, or the one bean. */
+/** The beans a card stands for: several bags, the portions of one, or the one bean. */
 function beansOf<T>(row: BeanRow<T>): readonly T[] {
-  return row.portions.length > 1 ? row.portions : [row.bean];
+  return (
+    row.packs?.beans ?? (row.portions.length > 1 ? row.portions : [row.bean])
+  );
 }
 
-/** Whether `row` is the card of the bean `uuid`, also as a portion of a bag. */
+/** Whether `row` is the card of the bean `uuid`, also as a portion of a bag or one of several bags. */
 export function rowHolds(
   row: BeanRow<Pick<StoredBean, 'config'>>,
   uuid: string,

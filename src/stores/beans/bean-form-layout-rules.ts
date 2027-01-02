@@ -180,15 +180,6 @@ const PLACES: readonly Place[] = [
     filled(b.rating),
   ),
   place('note', 'NOTES', 'tasting', 'other', (b) => filled(b.note)),
-  // Photos sit with the bag once there are some (they are mostly of it);
-  // without any they wait in "More fields", as rarely added in the form.
-  place(
-    'attachments',
-    'BREW_DATA_ATTACHMENTS',
-    'bean',
-    'other',
-    (b) => (b.attachments?.length ?? 0) > 0,
-  ),
 ];
 
 const GROUP_LABELS: Readonly<Record<BeanMoreGroup, string>> = {
@@ -211,8 +202,7 @@ function place(
 /**
  * The places of the fields of `bean` with the switches `set`: a field
  * switched on in its section, any other in its group of "More fields".
- * Photos, whose switch the form leaves aside, sit in the section once
- * there are some.
+ * Photos are in neither: they stand beside the name whatever their switch says.
  */
 export function beanFormLayout(
   set: Readonly<IBeanParameter>,
@@ -230,12 +220,8 @@ export function beanFormLayout(
   const toMore = (group: BeanMoreGroup, field: BeanFormField) =>
     more.set(group, [...(more.get(group) ?? []), field]);
 
-  for (const { key, label, section, group, filled } of PLACES) {
-    const on =
-      key === 'attachments'
-        ? filled(bean)
-        : fields[key as keyof IBeanParameter];
-    if (on) {
+  for (const { key, label, section, group } of PLACES) {
+    if (fields[key as keyof IBeanParameter]) {
       sections[section].push(key);
     } else {
       toMore(group, { key, label });
@@ -339,12 +325,6 @@ const GREEN_PLACES: readonly Readonly<{
     label: 'BEAN_DATA_EAN',
     section: 'bean',
     rare: (g) => filled(g.ean_article_number),
-  },
-  {
-    key: 'attachments',
-    label: 'BREW_DATA_ATTACHMENTS',
-    section: 'bean',
-    rare: (g) => (g.attachments?.length ?? 0) > 0,
   },
   {
     key: 'bean_information',
@@ -464,8 +444,22 @@ export interface CostCell {
 }
 
 /**
- * The cost of a bag with two decimals in the language of the app, all of
- * them where more are stored, beside the symbol of the currency of the
+ * An amount of money as a cell of the form holds it: two decimals in the language of the
+ * app, all of them where more are stored, '' for none.
+ */
+export function moneyCellText(value: unknown, language: string): string {
+  const number = positiveDecimal(value);
+  const rounded = Math.round(number * 100) / 100;
+  if (number === 0) {
+    return '';
+  }
+  return Math.abs(rounded - number) < 1e-9
+    ? numberText(number, language, { min: 2, max: 2, grouping: false })
+    : typedNumberText(number, language);
+}
+
+/**
+ * The cost of a bag beside the symbol of the currency of the
  * settings; the bean stores no currency.
  */
 export function costCell(
@@ -473,15 +467,8 @@ export function costCell(
   language: string,
   currency: string,
 ): CostCell {
-  const number = positiveDecimal(cost);
-  const rounded = Math.round(number * 100) / 100;
   return {
-    value:
-      number === 0
-        ? ''
-        : Math.abs(rounded - number) < 1e-9
-          ? numberText(number, language, { min: 2, max: 2, grouping: false })
-          : typedNumberText(number, language),
+    value: moneyCellText(cost, language),
     unit: currencySymbol(currency),
   };
 }

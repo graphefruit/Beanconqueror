@@ -464,6 +464,13 @@ writes:
   stores the beans of a file with one `addMany`: all of them or none, so no
   import is partly stored, and it shows its own message only when the
   collection stayed silent.
+- Bags of the same coffee are joined, separated and bought again through
+  `PackGroupCommands` (`src/stores/beans/pack-group-commands.ts`), each with
+  one `applyChanges` that writes `packGroupId` to all beans of a bag.
+  `undo()` puts back only fields that still hold the value of the command,
+  and keeps a bag bought again once it was brewed with or changed. Which
+  suggestions are declined is saved afterwards in the settings; when that
+  fails, the bags stay as they are and the failure is only logged.
 - `removeManyByUUID(uuids)` removes several entries with one save, one
   `DELETE` event and one journal write. `DeleteCommands`
   (`src/stores/delete-commands.ts`) deletes with it what takes other entries

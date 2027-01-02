@@ -38,6 +38,7 @@ let nextId = 0;
       class="track"
       role="radiogroup"
       [attr.aria-label]="label() | translate: labelParams()"
+      [attr.aria-describedby]="describedBy()"
     >
       @for (option of options(); track option.value) {
         <button
@@ -66,6 +67,8 @@ export class SegmentComponent<T> {
   public readonly label = input.required<string>();
   /** What that text asks for, e.g. the field whose unit is chosen. */
   public readonly labelParams = input<Readonly<Record<string, string>>>({});
+  /** Id of a text beside it that says more about the choice. */
+  public readonly describedBy = input<string | null>(null);
   /** Labels and hints are translation keys. */
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** null for no choice. */

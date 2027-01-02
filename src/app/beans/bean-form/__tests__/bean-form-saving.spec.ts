@@ -7,6 +7,7 @@ import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
+import { PackGroupCommands } from '../../../../stores/beans/pack-group-commands';
 import { GreenBeanCommands } from '../../../../stores/green-beans/green-bean-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BeanFormSaving } from '../bean-form-saving';
@@ -64,6 +65,7 @@ describe('BeanFormSaving', () => {
           },
         },
         { provide: BeanCommands, useValue: beans },
+        { provide: PackGroupCommands, useValue: {} },
         { provide: GreenBeanCommands, useValue: greenBeans },
         { provide: SettingsStore, useValue: { settings: signal(settings) } },
       ],

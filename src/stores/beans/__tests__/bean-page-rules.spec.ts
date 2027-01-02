@@ -1,5 +1,6 @@
 import { IBean } from '../../../interfaces/bean/iBean';
 import {
+  beanFormLine,
   dateShown,
   greenBeanStock,
   newBeanStart,
@@ -18,6 +19,29 @@ const t = (key: string, params?: object) =>
   params ? `${key} ${JSON.stringify(params)}` : key;
 
 describe('bean page rules', () => {
+  describe('beanFormLine', () => {
+    it('says where the bean was roasted, by whom and what for', () => {
+      const bean = {
+        roaster: ' Nord ',
+        bean_roasting_type: 'OMNI',
+        bean_roast_information: { bean_uuid: 'raw' },
+      } as unknown as IBean;
+
+      expect(beanFormLine(bean, t)).toEqual([
+        { text: 'A11Y.SELF_ROASTED', sign: 'selfRoasted' },
+        { text: 'Nord' },
+        { text: 'BEAN_ROASTING_TYPE_OMNI' },
+      ]);
+    });
+
+    it('leaves out what an older bean lacks or does not know', () => {
+      for (const bean_roasting_type of ['UNKNOWN', 'Unknown', 'CITY', null]) {
+        const bean = { roaster: null, bean_roasting_type } as unknown as IBean;
+        expect(beanFormLine(bean, t)).toEqual([]);
+      }
+    });
+  });
+
   describe('newBeanStart', () => {
     it('starts a bean of nothing with one empty origin', () => {
       expect(newBeanStart(undefined)).toEqual({

@@ -280,7 +280,7 @@ for (const language of ['en', 'de'] as const) {
           await details(
             page,
             startsWith(t('A11Y.OPTIONS_FOR', { name: '' })),
-            t('DETAIL'),
+            t('DETAIL_ALL'),
           );
         },
         // The name of the bean heads its groups.

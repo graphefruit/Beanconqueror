@@ -143,6 +143,7 @@ const MOST_LINES = 3;
   host: {
     '[class.list]': 'listed()',
     '[class.inline]': 'inline()',
+    '[class.wraps]': 'wraps()',
     '[class.places]': 'places() !== undefined && !listed()',
     '[class.below]': "places() !== undefined && labels() === 'below'",
     '[class.stackable]': 'stackable()',
@@ -221,6 +222,8 @@ export class CardValuesComponent {
   public readonly inline = input(false, { transform: booleanAttribute });
 
   public readonly values = input.required<readonly CardValue[]>();
+  /** Every value keeps its column, and a long label or value wraps in it. */
+  public readonly wraps = input(false, { transform: booleanAttribute });
   /**
    * Two or three fixed places, one for each of `values`: every card of a list has a value
    * in the same column. An empty one (`shown` is '') keeps its place free.
@@ -353,7 +356,7 @@ export class CardValuesComponent {
       const grid = this.grid().nativeElement;
       onCleanup(
         observeCardValuesGrid(grid, {
-          listed: () => this.listed(),
+          listed: () => this.listed() || this.wraps(),
           values: () => this.values(),
           onWidth: (width) => (this.observedWidth = width),
           apply: (cut) => this.apply(cut),
@@ -416,7 +419,7 @@ export class CardValuesComponent {
     values: readonly CardValue[],
     changed: boolean,
   ): FitPlan | undefined {
-    if (this.listed()) {
+    if (this.listed() || this.wraps()) {
       return { cut: NONE };
     }
     const grid = this.grid().nativeElement;

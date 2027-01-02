@@ -103,6 +103,11 @@ export class DrawnPart<H extends PageOfPart> {
     document.documentElement.style.fontSize = `${textSize}%`;
     this.host.width.set(width);
     await this.drawn();
+    // What follows its own size is told of it only with the next frame.
+    for (let frame = 0; frame < 2; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    await this.drawn();
   }
 
   public place(part: Element | string): Place {

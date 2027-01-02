@@ -1,42 +1,129 @@
-@use '../../../theme/field-label';
+@use '../../../theme/field-box';
 
-// The label over the quick buttons or the date, both at the text edge as in
-// the cells: every date row looks the same, whatever the length of its label
-// and the width of the screen. A sheet sets --date-row-edge to its own.
+// A box among others (`app-cell-grid`): never narrower than its date, which stays on one
+// line, so two that do not fit side by side take a row each.
 :host {
-  display: block;
-  padding: calc(var(--bq-space-1) * 1.5)
-    var(--date-row-edge, var(--bq-section-pad)) 0;
+  flex: 1 1 var(--bq-box-width, auto);
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+:host(.wide) {
+  flex-basis: 100%;
+}
+
+// A sign has the colour of the words it stands with.
+ion-icon {
+  color: inherit;
+}
+
+.box {
+  position: relative;
+  flex: 1;
+  display: grid;
+  @include field-box.box;
+}
+
+.parts {
+  // Date, × and calendar need this to stand side by side; else the calendar goes up beside
+  // the name. By percentages, as a container would no longer be as wide as its date.
+  --room: calc(9.5rem + var(--bq-space-3));
+  --on-middle: -1.25rem calc(var(--bq-space-1) * -1);
+  --sign: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
 }
 
 .label {
   display: flex;
-  align-items: center;
-  gap: var(--bq-space-1);
-  @include field-label.field-label;
-}
-
-// The buttons of 44 right below the label, so their focus ring stays off
-// its text; they end with the row.
-.quick,
-.chosen {
-  display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--bq-space-3);
+  align-items: center;
+  align-self: start;
+  column-gap: var(--bq-space-1);
+  color: var(--bq-text-secondary);
+  @include field-box.label-size;
+
+  > span {
+    min-width: 0;
+    @include field-box.label-breaks;
+  }
+
+  // Beside "recognised" it is as large as the room left, rather than taking a line, but never
+  // too small to be seen.
+  .above {
+    flex: 1 0 0;
+    width: 0;
+    min-width: clamp(0px, (var(--room) - 100%) * 999, 0.75rem);
+    max-width: clamp(0px, (var(--room) - 100%) * 999, 1rem);
+    height: 1rem;
+    margin-inline-end: auto;
+  }
+
+  // In a line of its own it keeps to the start, clear of the ×.
+  app-recognised-mark {
+    margin-inline-start: 0;
+  }
 }
 
-// A quick button wraps as a whole, never inside its word.
+.behind {
+  flex: none;
+  width: 0;
+  min-width: clamp(0px, (100% - var(--room)) * 999, var(--sign));
+  // As high as the ×, in the middle of which it is drawn.
+  height: var(--bq-touch-target);
+  margin-block: var(--on-middle);
+  color: var(--bq-text-secondary);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.5rem;
+}
+
 button {
-  min-height: var(--bq-touch-target);
-  white-space: nowrap;
-  padding: 0 calc(var(--bq-space-1) / 2);
+  padding: 0;
   border: 0;
-  border-radius: var(--bq-radius-pill);
-  background: transparent;
-  color: var(--bq-text-accent);
+  background: none;
+  color: inherit;
   font: inherit;
-  font-weight: 600;
   cursor: pointer;
+}
+
+.date {
+  align-self: end;
+  color: var(--bq-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  @include field-box.words;
+}
+
+// The whole box opens the calendar, but for the keys that lie on it.
+:is(.date, .pick) {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.box:has(> .parts :is(.date, .pick):focus-visible) {
+  @include field-box.focus;
+}
+
+:is(.remove, .quick :is(button, .key):not(.pick)) {
+  position: relative;
+  z-index: 1;
+  min-width: var(--bq-touch-target);
+  min-height: var(--bq-touch-target);
+  border-radius: var(--bq-radius-pill);
 
   &:focus-visible {
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
@@ -44,36 +131,106 @@ button {
   }
 }
 
-.pick {
-  min-width: var(--bq-touch-target);
+// Touched on 44 down to the edge of the box, which it makes no higher.
+.remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin-block: var(--on-middle);
+  margin-inline: auto
+    min(0rem, max(var(--bq-space-1) * -2.5, (100% - var(--room)) * 999));
+
+  ion-icon {
+    width: var(--sign);
+    height: var(--sign);
+  }
 }
 
-.pick svg {
-  width: 1.25em;
-  height: 1.25em;
-  vertical-align: middle;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
+.none {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  @include field-box.no-value;
+}
+
+// Unseen behind a date: as much room as the keys take.
+.room {
+  visibility: hidden;
+}
+
+.box:has(> .room) > .parts {
+  grid-area: 1 / 1;
+}
+
+// Beside name and dash, in the middle of the box.
+.quick {
+  grid-area: 1 / 2 / span 2;
+  display: flex;
+  align-items: center;
+  margin-block: calc(var(--bq-space-1) * -1);
+
+  :is(button, .key):not(.pick) {
+    padding: 0 calc(var(--bq-space-1) * 2.25);
+    color: var(--bq-text-accent);
+    font-size: var(--bq-type-group);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.pick {
+  display: grid;
+  margin-inline-start: calc(var(--bq-space-1) * 1.75);
+  color: var(--bq-text-secondary);
+
+  ion-icon {
+    width: var(--sign);
+    height: var(--sign);
+  }
+}
+
+// On a narrow phone and at large text the keys take a line of their own below the name.
+.box:has(> .unset) {
+  container-type: inline-size;
+}
+
+@container (max-width: 16.5em) {
+  .quick {
+    grid-area: 3 / 1;
+    flex-wrap: wrap;
+    margin-inline-start: calc(var(--bq-space-1) * -2.25);
+  }
+
+  .pick {
+    margin-inline-start: auto;
+  }
 }
 
 .note {
-  margin: 0;
-  padding-bottom: var(--bq-space-2);
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  color: var(--bq-text-secondary);
-}
-
-:host(.error) .note {
+  display: flex;
+  gap: var(--bq-space-1);
+  margin: var(--bq-space-1) 0 0;
   color: var(--bq-warn);
+  font-size: var(--bq-type-caption);
   font-weight: 600;
+  line-height: 1.35;
+
+  ion-icon {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+  }
 }
 
-// A chosen date is a value, as in the roast mask; a tap opens the calendar.
-.date {
-  display: block;
-  color: var(--bq-text-primary);
-  font-variant-numeric: tabular-nums;
+// It holds the saving up: red and as strong as 2, with a sign and words.
+:host(.error) {
+  .box {
+    border-color: var(--bq-text-accent);
+    box-shadow: inset 0 0 0 1px var(--bq-text-accent);
+  }
+
+  .note {
+    color: var(--bq-text-accent);
+    font-weight: 500;
+  }
 }

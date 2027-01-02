@@ -4,6 +4,7 @@ import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
+import { stepDecimals } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { ratingAsStars } from '../settings/rating-as-stars';
 
@@ -199,6 +200,8 @@ export interface BeanRatingControl {
   readonly value: number;
   readonly max: number;
   readonly step: number;
+  /** Of a rating finer than the steps, which is shown as it is. */
+  readonly decimals?: number;
   readonly stars: boolean;
   /** Of these half ones can be given, too. */
   readonly half?: boolean;
@@ -217,10 +220,12 @@ export function beanRatingControl(
   scale: number,
   step: number,
 ): BeanRatingControl {
+  const decimals = Math.max(stepDecimals(value), stepDecimals(stored));
   return {
     value,
     max: Math.max(scale, value),
     step,
+    ...(decimals > stepDecimals(step) && { decimals }),
     stars: scale === 5 && step === 1 && Number.isInteger(stored) && stored <= 5,
   };
 }

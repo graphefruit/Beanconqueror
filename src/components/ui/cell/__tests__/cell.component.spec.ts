@@ -395,7 +395,7 @@ describe('CellComponent', () => {
     expect(value.top).toBeLessThan(label.bottom);
   });
 
-  it('marks a value an import filled in with a tick, said as "recognised"', async () => {
+  it('marks a value an import filled in with the word "recognised"', async () => {
     host.recognised.set(true);
     await render();
 

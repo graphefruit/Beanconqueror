@@ -53,6 +53,12 @@
   }
 }
 
+// The word at its end goes below the name rather than break it.
+.label:has(app-recognised-mark) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
 .required {
   color: var(--bq-text-accent);
 }
@@ -324,6 +330,13 @@ textarea.value {
   .figure[data-text]:not(:focus-within) > input.value,
   .figure[data-text]:not(:focus-within) > .suggest input.value {
     opacity: 0;
+  }
+
+  .figure[data-room]::before {
+    content: attr(data-room);
+    grid-area: 1 / 1;
+    visibility: hidden;
+    white-space: pre-wrap;
   }
 
   .figure:has(textarea) {

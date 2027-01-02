@@ -6,7 +6,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { RecognisedMarkComponent } from '../recognised-mark.component';
 
 describe('RecognisedMarkComponent', () => {
-  it('shows a tick to the eye and says ", recognised"', async () => {
+  it('is a word that is said apart from the label before it', async () => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideTranslateService()],
     });
@@ -19,11 +19,7 @@ describe('RecognisedMarkComponent', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
-      'true',
-    );
-    expect(element.querySelector('.visually-hidden')?.textContent).toBe(
-      ', recognised',
-    );
+    expect(element.textContent).toBe(', recognised');
+    expect(element.querySelector('.visually-hidden')?.textContent).toBe(', ');
   });
 });

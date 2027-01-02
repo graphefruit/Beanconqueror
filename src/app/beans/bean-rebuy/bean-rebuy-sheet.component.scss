@@ -1,0 +1,102 @@
+@use '../../../theme/field-box';
+@use '../../../theme/hyphens';
+
+.body {
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
+}
+
+// Which coffee it is: its picture, and beside it the name over roaster and roast type.
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  margin-block-end: var(--bq-space-4);
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  span {
+    display: block;
+    overflow-wrap: break-word;
+    @include hyphens.long-words;
+  }
+}
+
+.name {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.line {
+  font-size: var(--bq-type-caption);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+}
+
+.who + app-cell-grid,
+#bean-rebuy-carried {
+  app-cell,
+  app-bean-date-row {
+    scroll-margin-block: var(--bq-space-4);
+  }
+}
+
+// As wide as the box beside it.
+#bean-rebuy-type {
+  flex-basis: var(--bq-box-width, auto);
+}
+
+// The parts below the fields, a line before each.
+.part {
+  margin-block-start: calc(var(--bq-space-1) * 2.5);
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+app-more-row {
+  --more-row-inset: 0;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+}
+
+app-switch-row {
+  --switch-row-weight: 600;
+  --switch-row-gap: 0px;
+  padding-inline: 0;
+}
+
+#bean-rebuy-carried + .part,
+app-more-row + .part {
+  margin-block-start: 0;
+}
+
+#bean-rebuy-carried {
+  padding-block: var(--bq-space-1) var(--bq-space-3);
+}
+
+// Its words at the edge of the boxes above it.
+app-roast-swatches {
+  --bq-section-pad: 0px;
+}
+
+// Values only to read, in the place of their boxes.
+.origins {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-inline: calc(var(--bq-space-1) * 2.5);
+
+  > span {
+    display: block;
+    color: var(--bq-text-secondary);
+    @include field-box.label-size;
+  }
+
+  > .origin {
+    color: var(--bq-text-primary);
+    overflow-wrap: break-word;
+    @include field-box.words;
+  }
+}

@@ -263,10 +263,13 @@ describe('StepListComponent', () => {
     host.width.set(220);
     host.steps.set([{ ...RUNNING, key: 'READ', details }]);
     await fixture.whenStable();
+    // Until they are there, the widths and so the lines are those of another font.
+    await document.fonts.ready;
     const before = row();
     for (const detail of details) {
       host.steps.set([{ ...DONE, detail, details }]);
       await fixture.whenStable();
+      await document.fonts.ready;
       expect(Math.abs(row() - before)).toBeLessThanOrEqual(1);
     }
   });

@@ -84,6 +84,18 @@
   }
 }
 
+// Long words wrap in their column; a card too narrow for two of them has one.
+:host(.wraps:not(.list)) .bq-card-value.bq-card-value.bq-card-value > * {
+  overflow: visible;
+  white-space: normal;
+}
+
+@container (width < 15em) {
+  :host(.wraps) .bq-card-value {
+    grid-column: 1 / -1;
+  }
+}
+
 // Fixed places: the value 22 over its label, a fine line before each but the first. A
 // value too long for its place wraps there.
 :host(.places) {

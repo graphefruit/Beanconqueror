@@ -95,11 +95,12 @@ test('a blend turned into a single origin bean keeps its first origin once that 
   await editBean(page, BEANS.blend);
 
   await chooseMix(page, 'Single Origin');
-  const question = page.getByRole('alertdialog', {
-    name: /^Remove 2 origins\?/,
-  });
-  await expect(question).toContainText('Brazil');
-  await question.getByRole('button', { name: 'Remove origin' }).click();
+  await expect(
+    page.getByRole('alertdialog', { name: /^Remove 2 origins\?/ }),
+  ).toBeVisible();
+  // Slotted into the dialog, so found on the page.
+  await expect(page.getByText(/^Brazil\s+Colombia$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Remove origin' }).click();
   // One origin is no list any more.
   await expect(page.getByRole('button', { name: /^Origin 1/ })).toHaveCount(0);
   await expect(suggestionField(page, 'Country')).toHaveCount(1);

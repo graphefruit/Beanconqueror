@@ -27,6 +27,11 @@ export function newFrozenId(random: () => number = Math.random): string {
   return random().toString(20).substring(2, 8);
 }
 
+/** A new bean as it is stored: with an id of its own once it is frozen. */
+export function withFrozenId(bean: IBean, newId: () => string): IBean {
+  return needsFrozenId(bean) ? { ...bean, frozenId: newId() } : bean;
+}
+
 type FrozenFields = Pick<
   IBean,
   'frozenId' | 'frozenGroupId' | 'frozenStorageType'
