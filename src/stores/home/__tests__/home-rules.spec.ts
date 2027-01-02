@@ -2,6 +2,7 @@ import moment from 'moment';
 
 import 'moment/locale/de';
 
+import { BeanUsage } from '../../beans/bean-usage.store';
 import {
   almostEmptyBeans,
   homeStock,
@@ -35,6 +36,14 @@ function bean(
 
 function brew(uuid: string, at: number, fields: Record<string, unknown> = {}) {
   return { config: { uuid, unix_timestamp: at }, ...fields };
+}
+
+/** Brews of these beans with the grams they used. */
+function used(grams: Record<string, number>) {
+  return (uuid: string): BeanUsage =>
+    uuid in grams
+      ? { brews: 1, grams: grams[uuid], lastBrewAt: 1 }
+      : { brews: 0, grams: 0, lastBrewAt: undefined };
 }
 
 describe('repeatRows', () => {
@@ -112,20 +121,47 @@ describe('almostEmptyBeans', () => {
       bean('frozen', 250, { frozenDate: '2026-12-01' }),
       bean('nothing', 0),
     ];
-    const usage = new Map([
-      ['half', { grams: 125 }],
-      ['quarter', { grams: 150 }],
-      ['few', { grams: 230 }],
-      ['few2', { grams: 980 }],
-      ['empty', { grams: 300 }],
-      ['archived', { grams: 240 }],
-      ['frozen', { grams: 240 }],
-      ['nothing', { grams: 10 }],
-    ]);
-
     expect(
-      almostEmptyBeans(beans, usage).map((entry) => entry.config.uuid),
+      almostEmptyBeans(
+        beans,
+        used({
+          half: 125,
+          quarter: 150,
+          few: 230,
+          few2: 980,
+          empty: 300,
+          archived: 240,
+          frozen: 240,
+          nothing: 10,
+        }),
+        new Map(),
+      ).map((entry) => entry.config.uuid),
     ).toEqual(['empty', 'few2', 'few', 'quarter']);
+  });
+
+  /** What is low of one almost empty bag and these others of the same coffee. */
+  function lowWith(...others: readonly ReturnType<typeof bean>[]) {
+    const beans = [bean('low', 250), ...others];
+    return almostEmptyBeans(
+      beans,
+      used({ low: 230, empty: 250, rest: 240 }),
+      new Map([['coffee', beans.map((one) => [one])]]),
+    ).map((entry) => entry.config.uuid);
+  }
+
+  it('says nothing of a bag while another of its coffee in stock has something left', () => {
+    expect(lowWith(bean('full', 250))).toEqual([]);
+    expect(lowWith(bean('rest', 250))).toEqual([]);
+    // Nobody knows what is left of it.
+    expect(lowWith(bean('unweighed', null))).toEqual([]);
+  });
+
+  it('names the bag to brew with alone once the others are empty, archived or frozen', () => {
+    expect(lowWith(bean('empty', 250))).toEqual(['low']);
+    expect(lowWith(bean('full', 250, { finished: true }))).toEqual(['low']);
+    expect(lowWith(bean('full', 250, { frozenDate: '2026-12-01' }))).toEqual([
+      'low',
+    ]);
   });
 });
 

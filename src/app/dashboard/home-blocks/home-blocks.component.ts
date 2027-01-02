@@ -33,8 +33,12 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIToast } from '../../../services/uiToast';
 import { UnwrappedService } from '../../../services/unwrapped/unwrapped.service';
 import { BeanRole } from '../../../stores/beans/bean-action-rules';
-import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
+import {
+  BeanUsageStore,
+  NO_USAGE,
+} from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { PackGroupStore } from '../../../stores/beans/pack-group.store';
 import {
   BrewOverviewStore,
   toLegacyBrew,
@@ -108,6 +112,7 @@ export class HomeBlocksComponent {
   private readonly overview = inject(BrewOverviewStore).overview;
   private readonly beans = inject(BeanStore).entries;
   private readonly usage = inject(BeanUsageStore).usage;
+  private readonly packGroups = inject(PackGroupStore);
   private readonly mills = inject(MillStore).entries;
   private readonly preparations = inject(PreparationStore).entries;
   private readonly clock = inject(AppClock);
@@ -203,9 +208,14 @@ export class HomeBlocksComponent {
       : '';
   });
 
-  private readonly lowAll = computed(() =>
-    almostEmptyBeans(this.beans(), this.usage()),
-  );
+  private readonly lowAll = computed(() => {
+    const usage = this.usage();
+    return almostEmptyBeans(
+      this.beans(),
+      (uuid) => usage.get(uuid) ?? NO_USAGE,
+      this.packGroups.groups(),
+    );
+  });
   protected readonly low = computed(() =>
     this.lowAll().slice(0, HOME_LOW_BEANS),
   );
