@@ -7,6 +7,7 @@ import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { ListSegment } from '../core/archive-list';
 import { archiveLists, isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
+import { decimalSign } from '../core/number-text';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { parseGrind } from './grind-scale';
@@ -265,9 +266,20 @@ export interface ScaleFit {
 }
 
 /**
+ * A grind size that does not fit the scale, as it is shown: a number with the decimal sign
+ * of `language`, and words or the setting of another scale ("2.4.7") as they are.
+ */
+export function unfitGrindText(text: string, language: string): string {
+  return /^\d+[.,]\d+$/.test(text)
+    ? text.replace(/[.,]/, decimalSign(language))
+    : text;
+}
+
+/**
  * Counts the grind sizes of `storedBrews` that fit `scale` and names the 3
- * most frequent that do not ("24 fein" 9×). Empty grind sizes count as
- * neither. Only reads: old texts stay as they are.
+ * most frequent that do not ("24 fein" 9×). "24.5" and "24,5" are the same
+ * number and count as one. Empty grind sizes count as neither. Only reads: old
+ * texts stay as they are.
  */
 export function scaleFit(
   storedBrews: readonly unknown[],
@@ -275,7 +287,7 @@ export function scaleFit(
 ): ScaleFit {
   let fitting = 0;
   let unfitting = 0;
-  const misses = new Map<string, number>();
+  const misses = new Map<string, { text: string; count: number }>();
   for (const brew of storedBrews) {
     const fits = grindFits(brew, scale);
     if (fits === true) {
@@ -283,11 +295,15 @@ export function scaleFit(
     } else if (fits === false) {
       unfitting++;
       const text = grindText(brew);
-      misses.set(text, (misses.get(text) ?? 0) + 1);
+      const key = unfitGrindText(text, 'en');
+      const miss = misses.get(key);
+      misses.set(key, {
+        text: miss?.text ?? text,
+        count: (miss?.count ?? 0) + 1,
+      });
     }
   }
-  const examples = [...misses]
-    .map(([text, count]) => ({ text, count }))
+  const examples = [...misses.values()]
     .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
     .slice(0, 3);
   return { fitting, unfitting, examples };

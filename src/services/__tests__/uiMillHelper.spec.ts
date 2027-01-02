@@ -2,9 +2,11 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { GrinderWay } from '../../app/mill/mill-connection/grinder-way';
 import { MillDetailPage } from '../../app/mill/mill-detail/mill-detail.page';
 import { MillFormComponent } from '../../app/mill/mill-form/mill-form.component';
 import { IMill } from '../../interfaces/mill/iMill';
+import { MillStore } from '../../stores/mills/mill.store';
 import { UIMillHelper } from '../uiMillHelper';
 
 describe('UIMillHelper', () => {
@@ -50,6 +52,38 @@ describe('UIMillHelper', () => {
         },
       ],
     ]);
+  });
+
+  describe('after a grinder was added', () => {
+    let openWizard: jasmine.Spy;
+
+    /** Adds a grinder of `model`, which the form stores as "new". */
+    async function add(model: string, isFirstSetUp?: boolean): Promise<void> {
+      openWizard = jasmine.createSpy('openWizard').and.resolveTo(false);
+      spyOn(MillFormComponent, 'open').and.resolveTo('new');
+      TestBed.overrideProvider(GrinderWay, { useValue: { openWizard } });
+      TestBed.overrideProvider(MillStore, {
+        useValue: {
+          entries: () => [{ name: 'New', model, config: { uuid: 'new' } }],
+        },
+      });
+      await TestBed.inject(UIMillHelper).addMill(isFirstSetUp);
+    }
+
+    it('goes on to connect it where its model can be connected', async () => {
+      await add('bookoo-motto-80');
+      expect(openWizard).toHaveBeenCalledOnceWith('new', true);
+    });
+
+    it('is done with any other', async () => {
+      await add('comandante-c40');
+      expect(openWizard).not.toHaveBeenCalled();
+    });
+
+    it('leaves the first set-up to go on by itself', async () => {
+      await add('bookoo-motto-80', true);
+      expect(openWizard).not.toHaveBeenCalled();
+    });
   });
 
   it('opens the details of a grinder over a brew', async () => {

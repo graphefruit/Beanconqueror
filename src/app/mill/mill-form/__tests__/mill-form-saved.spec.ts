@@ -208,6 +208,19 @@ describe('The form of a grinder, tapped and saved', () => {
     });
   });
 
+  it('stores that the bean feed can be set, and leaves an old grinder without it alone', async () => {
+    await show(MILL);
+    await form().save();
+    expect(edit).toHaveBeenCalledOnceWith('c40', {});
+
+    await switchOn('Adjustable bean feed');
+    await form().save();
+    expect(edit.calls.mostRecent().args).toEqual([
+      'c40',
+      { has_adjustable_feed: true },
+    ]);
+  });
+
   it('stores burrs that were added, and of those so far only what they are called', async () => {
     brews = [{ mill: 'c40', config: { uuid: 'b', unix_timestamp: 5 } }];
     await show(MILL);
@@ -337,6 +350,7 @@ describe('The form of a grinder, tapped and saved', () => {
 
   for (const [focus, id] of [
     ['speed', 'mill-form-speed'],
+    ['feed', 'mill-form-feed'],
     ['burr:c40', 'mill-burr-c40'],
   ] as const) {
     it(`puts the focus on ${id} where the detail leads there`, async () => {

@@ -18,8 +18,13 @@ import { DetailBarComponent } from '../../../components/ui/detail/detail-bar.com
 import MILL_TRACKING from '../../../data/tracking/millTracking';
 import { IMill } from '../../../interfaces/mill/iMill';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import {
+  GrinderAction,
+  isGrinderAction,
+} from '../../../stores/mills/grinder-view-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { EquipmentDetailPage } from '../../equipment/equipment-detail-page';
+import { GrinderWay } from '../mill-connection/grinder-way';
 import {
   MillFormComponent,
   MillFormFocus,
@@ -63,6 +68,7 @@ import { MillDetailComponent } from './mill-detail.component';
         <app-mill-detail
           [mill]="shown"
           (edit)="edit($event)"
+          (grinder)="toGrinder(shown, $event)"
           (changeBurrs)="menu.changeBurrs(shown)"
         />
       }
@@ -72,6 +78,7 @@ import { MillDetailComponent } from './mill-detail.component';
 export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
   private readonly modalController = inject(ModalController);
   protected readonly menu = inject(MillMenu);
+  private readonly way = inject(GrinderWay);
   // Not `modal`: Ionic reserves that name on a component shown in a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
 
@@ -108,11 +115,26 @@ export class MillDetailPage extends EquipmentDetailPage<DeepReadonly<IMill>> {
     role: string | undefined,
     gone: () => void,
   ): Promise<void> {
+    if (isGrinderAction(role)) {
+      return this.toGrinder(mill, role);
+    }
     return this.menu.run(mill, role, gone, (target) => {
       // A page of the main grinder, unless it is the one shown.
       if (!this.hostModal && target !== mill.config.uuid) {
         void this.navController.navigateForward([this.listRoute, target]);
       }
+    });
+  }
+
+  protected toGrinder(
+    mill: DeepReadonly<IMill>,
+    action: GrinderAction,
+  ): Promise<void> {
+    return this.way.go(mill.config.uuid, action, {
+      from: 'mill',
+      pageOverBrew: this.hostModal
+        ? () => import('../mill-connection/grinder.page')
+        : undefined,
     });
   }
 

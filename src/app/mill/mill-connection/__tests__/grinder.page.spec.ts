@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
 import { IMill } from '../../../../interfaces/mill/iMill';
+import { MillFormComponent } from '../../mill-form/mill-form.component';
 import { GrinderPage } from '../grinder.page';
 import {
   grinderDevice,
@@ -206,6 +207,67 @@ describe('GrinderPage', () => {
       expect(screen.hints).toEqual(
         Array.from({ length: 3 }, () => 'GRINDER.OFF_IN_TEMPLATE'),
       );
+    });
+
+    it('leads to the field of the form, and nowhere where there is nothing to do', async () => {
+      const opened = spyOn(MillFormComponent, 'open').and.resolveTo(undefined);
+      await open({
+        grind_scale: { kind: 'text' },
+        has_adjustable_speed: false,
+        has_adjustable_feed: false,
+      });
+      const rows = screen.element.querySelectorAll<HTMLElement>('.leads');
+      rows.forEach((row) => row.click());
+      await screen.go();
+      expect(
+        opened.calls.allArgs().map(([, { mill, focus }]) => [mill.name, focus]),
+      ).toEqual([
+        ['Kitchen', 'scale'],
+        ['Kitchen', 'speed'],
+        ['Kitchen', 'feed'],
+      ]);
+      expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe(
+        'MILL_SPEED GRINDER.REPORTED_NOTHING_SCREEN_READER– GRINDER.OFF_AT_MILL',
+      );
+
+      screen.close();
+    });
+
+    it('has no way where every value takes part', async () => {
+      await open();
+      expect(screen.element.querySelector('.leads')).toBeNull();
+    });
+
+    it('asks the list beside it for the form', async () => {
+      await open(
+        { has_adjustable_feed: false },
+        {},
+        {
+          uuid: MOTTO,
+          inPane: true,
+        },
+      );
+      const asked: string[] = [];
+      screen.page<GrinderPage>().edit.subscribe((field) => asked.push(field));
+      screen.element.querySelector<HTMLElement>('.leads').click();
+      expect(asked).toEqual(['feed']);
+    });
+
+    it('leads to the template, but not out of a dialog', async () => {
+      screen.parameters.set({ grind_size: true, mill_feed: true });
+      await open();
+      screen.element.querySelector<HTMLElement>('.leads').click();
+      await screen.go();
+      expect(screen.navigateForward).toHaveBeenCalledOnceWith(
+        '/home/profile/fields/template',
+      );
+    });
+
+    it('does not lead out of a dialog to the template', async () => {
+      screen.parameters.set({ grind_size: true, mill_feed: true });
+      await open({}, { inModal: true });
+      expect(screen.hints[1]).toBe('GRINDER.OFF_IN_TEMPLATE');
+      expect(screen.element.querySelector('.leads')).toBeNull();
     });
 
     it('is heard with a unit in words, and with nothing where nothing is told', async () => {

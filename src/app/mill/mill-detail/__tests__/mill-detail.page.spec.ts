@@ -14,10 +14,12 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { Mill } from '../../../../classes/mill/mill';
 import { DetailBarComponent } from '../../../../components/ui/detail/detail-bar.component';
 import MILL_TRACKING from '../../../../data/tracking/millTracking';
+import { MILL_ACTION } from '../../../../enums/mills/millActions';
 import { IMill } from '../../../../interfaces/mill/iMill';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { MillStore } from '../../../../stores/mills/mill.store';
+import { GrinderWay } from '../../mill-connection/grinder-way';
 import { MillFormComponent } from '../../mill-form/mill-form.component';
 import { MillMenu } from '../../mill-menu';
 import { MillDetailComponent } from '../mill-detail.component';
@@ -127,6 +129,17 @@ describe('MillDetailPage', () => {
       ]);
     });
 
+    it('leads from its sheet to its Bluetooth grinder, back to where it was', async () => {
+      const go = spyOn(TestBed.inject(GrinderWay), 'go').and.resolveTo();
+      const fixture = TestBed.createComponent(MillDetailPage);
+      menu.pick.and.resolveTo('GRINDER_SETTINGS');
+      await view(fixture.componentInstance).more(new MouseEvent('click'));
+      expect(go).toHaveBeenCalledOnceWith('b', MILL_ACTION.GRINDER_SETTINGS, {
+        from: 'mill',
+        pageOverBrew: undefined,
+      });
+    });
+
     it('goes back to the list once the grinder has left it', async () => {
       const fixture = TestBed.createComponent(MillDetailPage);
       await view(fixture.componentInstance).more(new MouseEvent('click'));
@@ -173,6 +186,19 @@ describe('MillDetailPage', () => {
       await view(fixture.componentInstance).leave();
       expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
       expect(navigateBack).not.toHaveBeenCalled();
+    });
+
+    it('lays the page of its Bluetooth grinder over the brew as well', async () => {
+      const go = spyOn(TestBed.inject(GrinderWay), 'go').and.resolveTo();
+      const fixture = TestBed.createComponent(MillDetailPage);
+      fixture.componentRef.setInput('uuid', 'a');
+      menu.pick.and.resolveTo('RECONNECT_GRINDER');
+      await view(fixture.componentInstance).more(new MouseEvent('click'));
+      const [uuid, , { pageOverBrew }] = go.calls.mostRecent().args;
+      expect(uuid).toBe('a');
+      expect((await pageOverBrew()).GrinderPage.COMPONENT_ID).toBe(
+        'grinder-page',
+      );
     });
 
     it('closes the modal by Back of its bar', async () => {

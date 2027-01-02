@@ -323,6 +323,7 @@ describe('settings registry', () => {
     );
     expect(path('logs.bluetooth')).toBe('/home/profile/info/logs');
     expect(settingEntry('logs.bluetooth')?.group).toBe('info');
+    expect(path('mills.connect')).toBe('/home/profile/mills');
     for (const id of ['webhook.active', 'webhook.bearerToken']) {
       expect(path(id))
         .withContext(id)

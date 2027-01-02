@@ -7,7 +7,7 @@ import {
   IMillBurr,
   ISpeedRange,
 } from '../../interfaces/mill/iMill';
-import { decimalSign, numberText, stepDecimals } from '../core/number-text';
+import { numberText, stepDecimals } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 import { TranslatedText } from '../delete-rules';
@@ -235,16 +235,6 @@ export function scaleExample(
         example,
       }
     : undefined;
-}
-
-/**
- * A grind size that does not fit the scale, as it is shown: a number with the decimal sign
- * of `language`, and words or the setting of another scale ("2.4.7") as they are.
- */
-export function unfitGrindText(text: string, language: string): string {
-  return /^\d+[.,]\d+$/.test(text)
-    ? text.replace(/[.,]/, decimalSign(language))
-    : text;
 }
 
 /** The scale in short, e.g. "Clicks 0 to 40", for the model sheet and rows. */

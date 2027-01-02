@@ -41,7 +41,7 @@
         </button>
       </div>
       @if (modelTaken()) {
-        <p class="taken" id="mill-form-model-taken">{{ 'MILL_MODEL_TAKEN' | translate }}</p>
+        <p class="taken" id="mill-form-model-taken">{{ takenText() | translate }}</p>
       }
       <app-cell
         id="mill-form-name"
@@ -110,6 +110,11 @@
             </div>
           </ion-item>
         }
+        <ion-item>
+          <ion-toggle class="bq-form-toggle" id="mill-form-feed" justify="space-between" [formField]="millForm.has_adjustable_feed">{{
+            'MILL_FEED_ADJUSTABLE' | translate
+          }}</ion-toggle>
+        </ion-item>
         <ion-item>
           <ion-toggle class="bq-form-toggle" id="mill-form-timer" justify="space-between" [formField]="millForm.has_timer">{{
             'MILL_TIMER' | translate

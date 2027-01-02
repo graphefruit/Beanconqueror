@@ -110,10 +110,11 @@ describe('MillCommands', () => {
     mill.has_timer = false;
     const writes = db.writes('MILL');
 
-    expect(await commands.add(mill)).toBeTrue();
+    const uuid = await commands.add(mill);
 
     expect(db.writes('MILL')).toBe(writes + 1);
     const added = stored()[4];
+    expect(uuid).toBe(added.config.uuid);
     expect(added.name).toBe('New');
     expect(added.has_timer).toBeFalse();
     expect(added.config.uuid).toMatch(/.+/);
@@ -130,7 +131,7 @@ describe('MillCommands', () => {
         has_timer: true,
         attachments: ['p.jpg'],
       }),
-    ).toBeTrue();
+    ).toBeDefined();
 
     const added = stored()[4];
     expect([added.name, added.has_timer, added.attachments]).toEqual([
@@ -186,7 +187,7 @@ describe('MillCommands', () => {
 
     expect(await commands.archive('a')).toBeFalse();
     expect(await commands.edit('a', { name: 'Lost' })).toBeFalse();
-    expect(await commands.add(new Mill())).toBeFalse();
+    expect(await commands.add(new Mill())).toBeUndefined();
 
     expect(storage.getByUUID('a').finished).toBeFalse();
     expect(storage.getByUUID('a').name).toBe('Hand');

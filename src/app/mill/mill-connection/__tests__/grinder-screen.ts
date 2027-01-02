@@ -101,6 +101,9 @@ export class GrinderScreen {
   public readonly navigateBack = jasmine
     .createSpy('navigateBack')
     .and.resolveTo(true);
+  public readonly navigateForward = jasmine
+    .createSpy('navigateForward')
+    .and.resolveTo(true);
   /** What the user answers in the next sheet. */
   public answer: { role: string; data?: unknown } = { role: 'cancel' };
   public readonly openSheet = jasmine.createSpy('create').and.callFake(() =>
@@ -226,7 +229,10 @@ export class GrinderScreen {
       { provide: ModalController, useValue: { create: this.openSheet } },
       {
         provide: NavController,
-        useValue: { navigateBack: this.navigateBack },
+        useValue: {
+          navigateBack: this.navigateBack,
+          navigateForward: this.navigateForward,
+        },
       },
       {
         provide: MillActionRunner,
@@ -264,6 +270,11 @@ export class GrinderScreen {
     fixture.detectChanges();
     await this.go();
     return fixture.componentInstance;
+  }
+
+  /** The screen that is shown. */
+  public page<T>(): T {
+    return this.fixture.componentInstance as T;
   }
 
   public async go(ms = 0): Promise<void> {

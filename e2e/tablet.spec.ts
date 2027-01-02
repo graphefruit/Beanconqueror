@@ -375,10 +375,9 @@ test('waters: the detail and the form stand in the right column, beside the list
 
   await detail.getByRole('button', { name: 'Edit water' }).click();
   const form = page.getByRole('region', { name: 'Edit water' });
-  const title = form.getByRole('heading', { name: 'Edit water' });
+  const title = form.getByRole('heading', { level: 2, name: 'Edit water' });
   await expect(title).toBeFocused();
   // Below the title of the list; the headings of the form are a level lower again.
-  await expect(title).toHaveAttribute('aria-level', '2');
   await expect(
     form.getByRole('heading', { name: /^Minerals/ }),
   ).toHaveAttribute('aria-level', '3');

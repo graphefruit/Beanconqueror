@@ -1,4 +1,5 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
@@ -128,6 +129,38 @@ describe('The form of a grinder, as it is drawn', () => {
     });
   }
 
+  it('puts the focus on the scale beside the list once that is shown', async () => {
+    const fixture = TestBed.createComponent(MillFormComponent);
+    fixture.componentRef.setInput('mill', MILL);
+    fixture.componentRef.setInput('focus', 'scale');
+    const form = fixture.nativeElement as HTMLElement;
+    // As Ionic does with what it has not drawn yet.
+    form.style.visibility = 'hidden';
+    fixture.detectChanges();
+    const frames = async (count: number) => {
+      for (let frame = 0; frame < count; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    };
+    await frames(3);
+    form.style.visibility = '';
+    await frames(10);
+    expect(document.activeElement?.closest('app-mill-scale')).not.toBeNull();
+  });
+
+  it('breaks the name of the bean feed rather than set it under its switch', async () => {
+    await page.resize(320, 200);
+    refreshTextScale(document);
+    await page.drawn();
+    const toggle = page.find<HTMLIonToggleElement>('#mill-form-feed');
+    const words = document.createRange();
+    words.selectNodeContents(toggle);
+    const track = toggle.shadowRoot.querySelector('.native-wrapper');
+    expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(
+      track.getBoundingClientRect().left,
+    );
+  });
+
   it('sets the ends of the scale side by side on a phone, and below each other where it is narrow', async () => {
     await page.resize(390);
     const places = () =>
@@ -135,6 +168,11 @@ describe('The form of a grinder, as it is drawn', () => {
     const [finest, coarsest] = places();
     expect(finest.top).toBe(coarsest.top);
     expect(coarsest.from - finest.to).toBe(12);
+
+    // The width of many iPhones.
+    await page.resize(375);
+    const [left, right] = places();
+    expect(left.top).toBe(right.top);
 
     await page.resize(320);
     const [above, below] = places();
@@ -162,7 +200,7 @@ describe('The form of a grinder, as it is drawn', () => {
       [{ kind: 'number', step: 0.25, min: 0, max: 1999.75 }, '1999,75'],
     ] as const) {
       await open({ grind_scale });
-      for (const width of [320, 390]) {
+      for (const width of [320, 375, 390]) {
         for (const size of [100, 130, 150, 200]) {
           await page.resize(width, size);
           const field = page.all<HTMLInputElement>('.parts input')[1];
@@ -198,6 +236,32 @@ describe('The form of a grinder, as it is drawn', () => {
         expect(minus.top).toBeLessThan(value.bottom);
         expect(plus.top).toBe(minus.top);
       }
+    }
+  });
+
+  it('names the preview in two lines on a phone', async () => {
+    const turns = { kind: 'turns', turns: 3, numbers: 10, ticks: 10 } as const;
+    for (const [grind_scale, longest] of [
+      [MILL.grind_scale, '89,75'],
+      [MICRONS, '2000'],
+      [turns, '2.9.9'],
+    ] as const) {
+      await open({ grind_scale });
+      await page.resize(390);
+      const label = page.find('.preview .label');
+      const { top, bottom } = page.place(label);
+      const line = parseFloat(getComputedStyle(label).lineHeight);
+      expect(Math.round((bottom - top) / line))
+        .withContext(grind_scale.kind)
+        .toBe(2);
+
+      // The room it keeps is that of its longest number, so a step moves nothing.
+      const value = page.find('.preview .value');
+      const room = value.clientWidth;
+      value.style.minWidth = '0';
+      const digits = value.querySelector('span');
+      digits.textContent = longest;
+      expect(value.clientWidth).toBeLessThanOrEqual(room);
     }
   });
 
