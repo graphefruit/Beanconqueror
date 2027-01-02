@@ -56,3 +56,14 @@ beforeEach(() => window.scrollTo(0, 0));
 
 // Runs before the teardown above.
 afterEach(() => muteScrollOnceRemoved());
+
+// In the app a chooser loads with the first tap, and no case is to wait for that.
+beforeAll(() =>
+  Promise.all([
+    import('./app/mill/mill-modal-select/mill-modal-select.component'),
+    import('./app/preparation/preparation-modal-select/preparation-modal-select.component'),
+    import('./app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component'),
+    import('./app/water-section/water/water-modal-select/water-modal-select.component'),
+    import('./app/vessel/vessel-chooser/vessel-chooser.component'),
+  ]),
+);

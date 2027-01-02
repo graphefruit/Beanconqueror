@@ -12,7 +12,6 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
 import type { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { appText } from '../../../services/i18n/app-language';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { lastUseOf } from '../../../stores/brews/brew-usage-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { addedBy } from '../../../stores/core/added-entry';
@@ -54,13 +53,14 @@ export class PreparationModalSelectComponent {
   private readonly usage = inject(BrewUsageStore).byPreparation;
   private readonly settings = inject(SettingsStore).settings;
   private readonly today = inject(AppClock).today;
-  private readonly helper = inject(UIPreparationHelper);
   private readonly t = appText();
 
   public static readonly COMPONENT_ID = 'preparation-modal-select';
 
   public readonly selectedValues = input<readonly string[]>([]);
   public readonly showFinished = input(false);
+  /** Opens the form of a new one. */
+  public readonly add = input.required<() => Promise<void>>();
 
   protected readonly view = computed((): PickView => {
     const methods = this.methods();
@@ -90,9 +90,7 @@ export class PreparationModalSelectComponent {
   });
 
   protected readonly addNew = async (): Promise<string | undefined> => {
-    const added = await addedBy(this.methods, () =>
-      this.helper.addPreparation(),
-    );
+    const added = await addedBy(this.methods, this.add());
     return added?.config.uuid;
   };
 

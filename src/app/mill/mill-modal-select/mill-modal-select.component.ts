@@ -10,7 +10,6 @@ import moment from 'moment';
 
 import type { IMill } from '../../../interfaces/mill/iMill';
 import type { EntityChoice } from '../../../services/entity-chooser';
-import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { grindUnitOf } from '../../../stores/brews/field-view-rules';
 import { addedBy } from '../../../stores/core/added-entry';
@@ -90,13 +89,14 @@ export class MillModalSelectComponent {
   private readonly usage = inject(BrewUsageStore);
   private readonly settings = inject(SettingsStore).settings;
   private readonly today = inject(AppClock).today;
-  private readonly helper = inject(UIMillHelper);
   private readonly words = inject(EquipmentWording);
 
   public static readonly COMPONENT_ID = 'mill-modal-select';
 
   public readonly selectedValues = input<readonly string[]>([]);
   public readonly showFinished = input(false);
+  /** Opens the form of a new one. */
+  public readonly add = input.required<() => Promise<void>>();
   /** The brew form: a grinder with two active burrs or more is a row per burrs. */
   public readonly withBurrs = input(false);
   public readonly selectedBurr = input<string | undefined>(undefined);
@@ -145,7 +145,7 @@ export class MillModalSelectComponent {
   });
 
   protected readonly addNew = async (): Promise<string | undefined> => {
-    const added = await addedBy(this.mills, () => this.helper.addMill());
+    const added = await addedBy(this.mills, this.add());
     return added && millKeyOf(added.config.uuid);
   };
 

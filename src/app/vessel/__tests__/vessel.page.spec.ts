@@ -362,7 +362,7 @@ describe('VesselPage', () => {
 
   it('says "preparation" in English, not "method"', () => {
     expect(en.VESSEL.PREPARATIONS).toBe('Preparations');
-    expect(en.VESSEL.RECENT).not.toMatch(/method/i);
+    expect(en.PREPARATION_FORM_TOOLS_RECENT).not.toMatch(/method/i);
   });
 
   it('heads the right column with the bar of the details, and counts the filter set', async () => {

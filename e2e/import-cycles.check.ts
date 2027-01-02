@@ -20,7 +20,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
  * all such groups. The app had 62 and 114 when the check came; the rest is
  * room for the branches that were open then.
  */
-const LARGEST_KNOT = 70;
+const LARGEST_KNOT = 69;
 const IN_KNOTS = 119;
 
 type Imports = ReadonlyMap<string, readonly string[]>;

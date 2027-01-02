@@ -12,7 +12,6 @@ import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIMillHelper } from '../../../../services/uiMillHelper';
 import {
   BrewUsageStore,
   buildEquipmentUsage,
@@ -89,7 +88,6 @@ describe('MillModalSelectComponent', () => {
         },
         { provide: SettingsStore, useValue: { settings } },
         { provide: Announcer, useValue: { announce } },
-        { provide: UIMillHelper, useValue: { addMill } },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
@@ -103,7 +101,10 @@ describe('MillModalSelectComponent', () => {
   afterEach(() => chooser.remove());
 
   const open = async (inputs: Record<string, unknown> = {}) => {
-    chooser = await DrawnChooser.open(MillModalSelectComponent, inputs);
+    chooser = await DrawnChooser.open(MillModalSelectComponent, {
+      add: addMill,
+      ...inputs,
+    });
   };
 
   it('tells of a grinder without burrs its last grind size, its speed and its last use', async () => {
@@ -163,13 +164,13 @@ describe('MillModalSelectComponent', () => {
 
   it('passes over the last brew where that has no grind size, and survives damaged ones', async () => {
     brews.set([
-      brewed('hand', 5, { grind_size: 12 }),
+      brewed('hand', 5, { grind_size: '12' }),
       brewed('hand', 9, { grind_size: null, mill_speed: 'fast' }),
       { mill: 'hand' },
     ]);
     await open();
 
-    expect(chooser.texts('.value').length).toBeLessThanOrEqual(1);
+    expect(chooser.texts('.value')).toEqual(['12']);
     expect(chooser.names).toEqual(['Hand', 'Zassenhaus']);
   });
 

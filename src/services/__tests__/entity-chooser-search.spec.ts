@@ -21,7 +21,6 @@ import { VesselStore } from '../../stores/vessels/vessel.store';
 import { nextModal } from '../../test-utils/next-modal';
 import { Announcer } from '../a11y/announcer.service';
 import { ChooserInputs, ChooserKind, EntityChooser } from '../entity-chooser';
-import { UIMillHelper } from '../uiMillHelper';
 
 /** A phone of 390 by 700, with the tokens and blocks of the app. */
 @Component({
@@ -130,7 +129,6 @@ describe('the sheet of a chooser with a search', () => {
           useValue: { settings: signal(new Settings()) },
         },
         { provide: Announcer, useValue: { announce: () => undefined } },
-        { provide: UIMillHelper, useValue: {} },
       ],
     });
     phone = TestBed.createComponent(PhoneComponent);

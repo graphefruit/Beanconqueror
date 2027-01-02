@@ -1,4 +1,4 @@
-import { inject, Service, Type } from '@angular/core';
+import { inject, Injector, Service, Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -7,6 +7,7 @@ import { SelectResult } from '../app/equipment/selection-state';
 import type { SheetKey } from '../components/ui/sheet-keys/sheet-keys.component';
 import { openSheet } from '../components/ui/sheet/open-sheet';
 import type { Sentence } from '../interfaces/i18n/sentence';
+import { BrewSetup } from './brew-setup.service';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
 
@@ -129,6 +130,8 @@ function choiceOf(answer?: Answer): EntityChoice | undefined {
 @Service()
 export class EntityChooser {
   private readonly modalController = inject(ModalController);
+  // What sets up a brew is made only once somebody adds something.
+  private readonly injector = inject(Injector);
   private readonly loader = inject(ScreenLoader);
   private readonly tablet = inject(TabletLayoutService).tablet;
 
@@ -155,7 +158,12 @@ export class EntityChooser {
       if (!chooser) {
         return undefined;
       }
-      return await this.askInSheet(chooser, inputs, above, end);
+      return await this.askInSheet(
+        chooser,
+        { ...inputs, ...this.adding(kind) },
+        above,
+        end,
+      );
     } finally {
       this.isChoosing = false;
     }
@@ -177,15 +185,22 @@ export class EntityChooser {
     return choiceOf(data);
   }
 
+  /** The form of a new one for the choosers that do not open it themselves. */
+  private adding(kind: ChooserKind): { readonly add?: () => Promise<void> } {
+    return kind === 'mill' || kind === 'preparation'
+      ? { add: () => this.injector.get(BrewSetup).add(kind) }
+      : {};
+  }
+
   private async askInSheet(
     chooser: Type<unknown> & Partial<ClosesById>,
-    inputs: ChooserInputs[ChooserKind],
+    props: Record<string, unknown>,
     above?: HTMLElement,
     end?: AbortSignal,
   ): Promise<EntityChoice | undefined> {
     const { data } = await openSheet<Answer>(this.modalController, {
       component: chooser,
-      props: { ...inputs },
+      props,
       id: chooser.COMPONENT_ID,
       tablet: this.tablet(),
       above,

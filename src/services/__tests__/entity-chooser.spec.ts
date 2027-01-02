@@ -10,6 +10,7 @@ import { PreparationModalSelectComponent } from '../../app/preparation/preparati
 import { PreparationToolModalSelectComponent } from '../../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
 import { VesselChooserComponent } from '../../app/vessel/vessel-chooser/vessel-chooser.component';
 import { WaterModalSelectComponent } from '../../app/water-section/water/water-modal-select/water-modal-select.component';
+import { BrewSetup } from '../brew-setup.service';
 import { ChooserKind, EntityChooser } from '../entity-chooser';
 import { ScreenLoader } from '../screenLoader/screen-loader.service';
 import { TabletLayoutService } from '../tabletLayout/tablet-layout.service';
@@ -20,6 +21,7 @@ describe('EntityChooser', () => {
   let making: () => Promise<void>;
   let answer: unknown;
   let dismiss: jasmine.Spy;
+  let add: jasmine.Spy;
   let loads: jasmine.Spy<ScreenLoader['load']>;
   let chooser: EntityChooser;
   const tablet = signal(false);
@@ -32,6 +34,7 @@ describe('EntityChooser', () => {
       .createSpy<ScreenLoader['load']>('load')
       .and.callFake((load) => load());
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    add = jasmine.createSpy('add').and.resolveTo();
     tablet.set(false);
     TestBed.configureTestingModule({
       providers: [
@@ -51,6 +54,7 @@ describe('EntityChooser', () => {
             },
           },
         },
+        { provide: BrewSetup, useValue: { add } },
         { provide: ScreenLoader, useValue: { load: loads } },
         { provide: TabletLayoutService, useValue: { tablet } },
       ],
@@ -80,7 +84,7 @@ describe('EntityChooser', () => {
     await chooser.choose('mill', inputs);
 
     const [sheet] = opened;
-    expect(sheet.componentProps).toEqual(inputs);
+    expect(sheet.componentProps).toEqual(jasmine.objectContaining(inputs));
     expect(sheet.id).toBe(MillModalSelectComponent.COMPONENT_ID);
     expect(sheet.cssClass).toContain('bq-sheet');
     expect(sheet.initialBreakpoint).toBe(1);
@@ -100,6 +104,14 @@ describe('EntityChooser', () => {
     );
 
     expect(opened[0].cssClass).toContain('bq-sheet--above');
+  });
+
+  it('opens the form of a new grinder or method for its chooser', async () => {
+    for (const kind of ['mill', 'preparation'] as const) {
+      await chooser.choose(kind, { selectedValues: [] });
+      await (opened.at(-1).componentProps.add as () => Promise<void>)();
+      expect(add).toHaveBeenCalledWith(kind);
+    }
   });
 
   it('closes once there is nothing to choose any more', async () => {

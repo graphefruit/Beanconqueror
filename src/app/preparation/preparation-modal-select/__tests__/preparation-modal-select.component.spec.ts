@@ -12,7 +12,6 @@ import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparati
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -70,7 +69,6 @@ describe('PreparationModalSelectComponent', () => {
         { provide: PreparationStore, useValue: { entries } },
         { provide: BrewUsageStore, useValue: { byPreparation } },
         { provide: SettingsStore, useValue: { settings } },
-        { provide: UIPreparationHelper, useValue: { addPreparation } },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
@@ -84,7 +82,10 @@ describe('PreparationModalSelectComponent', () => {
   afterEach(() => chooser.remove());
 
   const open = async (inputs: Record<string, unknown> = {}) => {
-    chooser = await DrawnChooser.open(PreparationModalSelectComponent, inputs);
+    chooser = await DrawnChooser.open(PreparationModalSelectComponent, {
+      add: addPreparation,
+      ...inputs,
+    });
   };
 
   it('lists the current methods in the order of their list, and follows its sort', async () => {

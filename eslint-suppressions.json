@@ -226,7 +226,7 @@
   },
   "e2e/preparation-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/preparation-tools.spec.ts": {
@@ -410,7 +410,7 @@
   },
   "e2e/water-select.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 2
+      "count": 1
     }
   },
   "e2e/webview-unsupported.spec.ts": {
