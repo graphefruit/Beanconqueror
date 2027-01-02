@@ -26,7 +26,6 @@
 
 // Without a device the card keeps off the head as the first one of a list.
 .known-empty {
-  --empty-note-size: var(--bq-type-caption);
   margin-block-start: var(--bq-space-3);
 }
 

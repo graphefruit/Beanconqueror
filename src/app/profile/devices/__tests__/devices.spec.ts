@@ -2358,6 +2358,12 @@ describe('devices group', () => {
       await show(KnownDevicesAllComponent);
 
       expect(harness.element.textContent).toContain('No devices saved.');
+      // Where the list stays is said below the button and with it.
+      const key = harness.element.querySelector('ion-button');
+      const note = harness.element.querySelector('app-button-hint');
+      expect(
+        key.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
   });
 

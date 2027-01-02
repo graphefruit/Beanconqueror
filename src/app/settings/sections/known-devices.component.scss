@@ -17,3 +17,8 @@
   color: var(--bq-text-secondary);
   font-variant-numeric: tabular-nums;
 }
+
+// Only a connected device stands out, not one that is set up or from another phone.
+.bq-state-word.resting {
+  font-weight: inherit;
+}
