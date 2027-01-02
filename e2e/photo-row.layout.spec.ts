@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
 import { BEAN_TEST_NOW } from './support/beans';
 import { createMillDataSet, MILLS } from './support/mills';
 import { seedDatabase } from './support/seed';
@@ -61,6 +62,8 @@ async function openFormWithPhotos(
       timeout: 3000,
     });
   }).toPass({ timeout: 20_000 });
+  // Measured once the form has come in.
+  await settle(page);
   return row;
 }
 
