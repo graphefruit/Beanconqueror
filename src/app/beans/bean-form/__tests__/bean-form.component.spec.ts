@@ -4,6 +4,7 @@ import { BeanManageParameter } from '../../../../classes/parameter/beanManagePar
 import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { IGreenBean } from '../../../../interfaces/green-bean/iGreenBean';
+import { UIImage } from '../../../../services/uiImage';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { ingestBean } from '../../../../stores/beans/bean.store';
 import { AppClock } from '../../../../stores/core/app-clock';
@@ -419,17 +420,21 @@ describe('BeanFormComponent', () => {
         .click();
       await render();
       element.style.setProperty('--bq-type-form-head', '17px');
-      element.style.setProperty('--bq-section-pad', '16px');
-      element.style.setProperty('--bq-space-6', '24px');
-      element.style.setProperty('--bq-group-after', '10px');
+      element.style.setProperty('--bq-field-gap', '12px');
+      element.style.setProperty('--bq-space-3', '12px');
+      element.style.setProperty('--bq-space-1', '4px');
 
       const headings = element.querySelectorAll('#bean-form-more h3');
       expect(headings.length).toBeGreaterThan(1);
-      const shown = getComputedStyle(headings[0]);
+      const shown = getComputedStyle(headings[1]);
       expect(shown.fontSize).toBe('17px');
       expect(shown.fontWeight).toBe('700');
-      expect(shown.paddingTop).toBe('24px');
-      expect(shown.paddingBottom).toBe('10px');
+      // 24 below the fields before it, and 10 above its own.
+      const { top, bottom } = headings[1].getBoundingClientRect();
+      const before = headings[1].previousElementSibling;
+      const after = headings[1].nextElementSibling;
+      expect(top - before.getBoundingClientRect().bottom).toBeCloseTo(24, 1);
+      expect(after.getBoundingClientRect().top - bottom).toBeCloseTo(10, 1);
     });
 
     it('offers no switch to archive; the menu of the bean archives it', async () => {
@@ -444,7 +449,7 @@ describe('BeanFormComponent', () => {
     it('names a new bean, an edited one and a green bean with the titles of the concept', async () => {
       const title = async (inputs: Record<string, unknown>) =>
         (await harness.open(inputs)).element
-          .querySelector('[role="heading"]')
+          .querySelector('#bean-form-title')
           ?.textContent?.trim();
 
       expect(await title({})).toBe('Add bean');
@@ -669,7 +674,7 @@ describe('BeanFormComponent', () => {
       } as IBean;
       const { element } = await harness.open({ template, recognised: true });
 
-      expect(element.querySelector('p.recognised')?.textContent).toContain(
+      expect(element.querySelector('app-note-card')?.textContent).toContain(
         'Recognised: 5 fields',
       );
       expect(
@@ -912,7 +917,7 @@ describe('BeanFormComponent', () => {
       photoCount: 2,
     });
 
-    expect(element.querySelector('p.recognised')?.textContent).toContain(
+    expect(element.querySelector('app-note-card')?.textContent).toContain(
       'From 2 photos recognised: 2 fields',
     );
   });
@@ -933,7 +938,7 @@ describe('BeanFormComponent', () => {
       });
 
       expect(
-        Array.from(element.querySelectorAll('p.recognised'), (line) =>
+        Array.from(element.querySelectorAll('app-note-card'), (line) =>
           line.textContent?.trim(),
         ),
       ).toContain(said);
@@ -1035,13 +1040,165 @@ describe('BeanFormComponent', () => {
     });
   });
 
+  describe('the head', () => {
+    const picture = (element: HTMLElement) => {
+      const thumb = element.querySelector('app-detail-head app-thumb');
+      return {
+        photo: !!thumb?.querySelector('async-image'),
+        roast: thumb?.getAttribute('data-roast') ?? null,
+      };
+    };
+    const line = (element: HTMLElement) =>
+      element
+        .querySelector('app-detail-head .lines')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+
+    it('shows the cover photo, else the degree of roast, half a one rounded up, else plain sand', async () => {
+      const open = async (bean: Partial<IBean>) =>
+        picture(
+          (await harness.open({ bean: { ...fullBean(), ...bean } })).element,
+        );
+
+      expect((await open({})).photo).toBeTrue();
+      expect(await open({ attachments: [], roast_range: 3.5 })).toEqual({
+        photo: false,
+        roast: '4',
+      });
+      expect(await open({ attachments: [], roast_range: 0 })).toEqual({
+        photo: false,
+        roast: null,
+      });
+    });
+
+    it('says what is typed: the name, or quietly that there is none, and the line below it', async () => {
+      const { page, element, render } = await harness.open({});
+      const name = () =>
+        element.querySelector('app-detail-head .name')?.textContent?.trim();
+      expect(name()).toBe('unnamed');
+      expect(
+        element.querySelector('app-detail-head')?.classList.contains('quiet'),
+      ).toBeTrue();
+
+      page.draft.update((draft) => ({
+        ...draft,
+        name: ' Kiambu AA ',
+        roaster: 'Nord',
+        bean_roasting_type: 'FILTER' as IBean['bean_roasting_type'],
+      }));
+      await render();
+      expect([name(), line(element)]).toEqual(['Kiambu AA', 'Nord ·, Filter']);
+    });
+
+    it('begins the line of a bean roasted here with that', async () => {
+      const { element } = await harness.open({
+        bean: { ...fullBean(), roaster: '' },
+      });
+
+      expect(line(element)).toBe('Self-roasted ·, Filter');
+    });
+
+    it('follows the photos of a template that are copied later, and a photo added in the form', async () => {
+      const repeated = await harness.open({
+        template: { name: 'Repeated', attachments: ['a.jpg'] },
+      });
+      expect(picture(repeated.element).photo).toBeTrue();
+
+      const { element, render } = await harness.open({});
+      expect(picture(element).photo).toBeFalse();
+      spyOn(TestBed.inject(UIImage), 'pickPhotos').and.resolveTo(['new.jpg']);
+      element.querySelector<HTMLButtonElement>('photo-add .add')?.click();
+      await render();
+      expect(picture(element).photo).toBeTrue();
+    });
+
+    it('offers only the scan where the import from photos is not offered', async () => {
+      const keys = async (aiImport: boolean) =>
+        [
+          ...(
+            await harness.open({ quickStart: true, aiImport })
+          ).element.querySelectorAll('app-bean-quick-start button'),
+        ].map((key) => key.textContent?.trim());
+
+      expect(await keys(false)).toEqual(['Scan']);
+      expect(await keys(true)).toEqual(['Scan', 'AI import']);
+    });
+
+    it('has none for a new green bean', async () => {
+      const { element } = await harness.open({ kind: 'green' });
+
+      expect(element.querySelector('app-detail-head')).toBeNull();
+      expect(element.querySelector('#bean-form-title')?.textContent).toBe(
+        'Add green bean',
+      );
+    });
+  });
+
+  for (const key of [
+    'roastingDate',
+    'buyDate',
+    'openDate',
+    'bestDate',
+    'frozenDate',
+    'unfrozenDate',
+  ] as const) {
+    it(`removes the date ${key} with its ×, and stores it empty`, async () => {
+      withSwitches(true, true);
+      const { page, element, render } = await openStored({
+        bean: ingestBean(JSON.stringify(fullBean())),
+      });
+
+      element
+        .querySelector<HTMLButtonElement>(`#bean-form-${key} .remove`)
+        ?.click();
+      await render();
+      expect(document.activeElement).toBe(
+        element.querySelector(`#bean-form-${key} .quick button`),
+      );
+      await page.save();
+
+      expect(harness.db.entry<IBean>('BEANS', 'full')[key]).toBe('');
+    });
+  }
+
+  it('removes the buy date of a green bean with its ×, and stores it empty', async () => {
+    const { page, element, render } = await openStored({
+      kind: 'green',
+      greenBean: ingestGreenBean(JSON.stringify(fullGreenBean())),
+    });
+
+    element
+      .querySelector<HTMLButtonElement>('#bean-form-date .remove')
+      ?.click();
+    await render();
+    await page.save();
+
+    expect(harness.db.entry<IGreenBean>('GREEN_BEANS', 'green-1').date).toBe(
+      '',
+    );
+  });
+
+  it('leaves the switch of the photos as it is stored', async () => {
+    withSwitches(false, false);
+    const { page } = await openStored({
+      bean: ingestBean(JSON.stringify({ ...fullBean(), attachments: [] })),
+    });
+    page.draft.update((draft) => ({ ...draft, name: 'Kiambu AB' }));
+    await page.save();
+
+    expect(harness.form.updateSettings).not.toHaveBeenCalled();
+    expect(
+      harness.form.settings().bean_manage_parameters.attachments,
+    ).toBeFalse();
+  });
+
   it('breaks words only between them, without hyphens, also in its titles', async () => {
     // The rule of the app's pages (theme/_bq-blocks.scss), which unit tests do not load.
     const pages = document.createElement('style');
     pages.textContent = ':root :where(.bq-page):is(html *) { hyphens: auto; }';
     document.head.append(pages);
     const { element } = await harness.open({});
-    const title = element.querySelector<HTMLElement>('.bq-form-group-title');
+    const title = element.querySelector<HTMLElement>('.bq-form-section-head');
 
     expect(getComputedStyle(element).hyphens).toBe('manual');
     expect(getComputedStyle(title).hyphens).toBe('manual');
@@ -1085,7 +1242,7 @@ describe('BeanFormComponent', () => {
     expect(field('note').value).toBe('Sweet\nlong');
   });
 
-  it('gives every label over a control one size, dates, rows and swatches alike', async () => {
+  it('gives every label over a choice one size, and one beside a control that of a switch', async () => {
     // The tokens of the app are not loaded here.
     const root = document.documentElement.style;
     root.setProperty('--bq-type-caption', '13px');
@@ -1100,12 +1257,10 @@ describe('BeanFormComponent', () => {
     };
 
     expect([
-      size('#bean-form-roastingDate .label'),
-      size('#bean-form-openDate .label'),
       size('#bean-form-bean_roasting_type .amount-label'),
-      size('#bean-form-rating .amount-label'),
       size('#bean-form-roast_range .head'),
-    ]).toEqual(['13px', '13px', '13px', '13px', '13px']);
+      size('#bean-form-rating .amount-label'),
+    ]).toEqual(['13px', '13px', '17px']);
     root.removeProperty('--bq-type-caption');
     root.removeProperty('--bq-type-body');
   });

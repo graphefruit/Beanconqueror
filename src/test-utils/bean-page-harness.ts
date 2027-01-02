@@ -1,3 +1,4 @@
+import { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, ModalOptions } from '@ionic/angular';
@@ -34,42 +35,7 @@ export class BeanPageHarness {
     .and.resolveTo(false);
 
   public async setUp(values: Record<string, unknown[]>): Promise<void> {
-    TestBed.configureTestingModule({
-      providers: [
-        ...this.db.providers(),
-        ...this.form.providers(),
-        provideTranslateService(),
-        {
-          provide: Announcer,
-          useValue: {
-            announce: this.announce,
-            startProgress: () => ({
-              update: () => undefined,
-              end: () => undefined,
-            }),
-          },
-        },
-        { provide: TabletLayoutService, useValue: { tablet: () => false } },
-        { provide: RoastOpener, useValue: { edit: this.roastEdit } },
-        // Provided by the page; here also for its parts on their own.
-        OriginSuggestions,
-        {
-          provide: ModalController,
-          useValue: {
-            create: this.create,
-            dismiss: () => Promise.resolve(true),
-          },
-        },
-        {
-          provide: UIToast,
-          useValue: {
-            showInfoToast: () => Promise.resolve(),
-            showUndoToast: this.undo,
-            announceUndone: () => undefined,
-          },
-        },
-      ],
-    });
+    TestBed.configureTestingModule({ providers: this.providers() });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
@@ -79,6 +45,44 @@ export class BeanPageHarness {
     await TestBed.inject(UIBeanStorage).initializeStorage();
     await TestBed.inject(UIGreenBeanStorage).initializeStorage();
     await TestBed.inject(UIRoastingMachineStorage).initializeStorage();
+  }
+
+  /** What the page stands on, for a test that sets it up with parts of its own. */
+  public providers(): (Provider | EnvironmentProviders)[] {
+    return [
+      ...this.db.providers(),
+      ...this.form.providers(),
+      provideTranslateService(),
+      {
+        provide: Announcer,
+        useValue: {
+          announce: this.announce,
+          startProgress: () => ({
+            update: () => undefined,
+            end: () => undefined,
+          }),
+        },
+      },
+      { provide: TabletLayoutService, useValue: { tablet: () => false } },
+      { provide: RoastOpener, useValue: { edit: this.roastEdit } },
+      // Provided by the page; here also for its parts on their own.
+      OriginSuggestions,
+      {
+        provide: ModalController,
+        useValue: {
+          create: this.create,
+          dismiss: () => Promise.resolve(true),
+        },
+      },
+      {
+        provide: UIToast,
+        useValue: {
+          showInfoToast: () => Promise.resolve(),
+          showUndoToast: this.undo,
+          announceUndone: () => undefined,
+        },
+      },
+    ];
   }
 
   /** The page with `inputs`, rendered and entered as Ionic does. */

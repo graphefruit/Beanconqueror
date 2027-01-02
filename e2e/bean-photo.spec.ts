@@ -11,7 +11,6 @@ import {
   closeBeanPage,
   dialogsClosed,
   findBean,
-  openMoreFields,
   saveBean,
   startWithBeans,
   storedBean,
@@ -42,8 +41,6 @@ test('a user is told when the camera refuses to take a bean photo', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
-  // A new bean has its photos in "More fields".
-  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('menuitem', { name: 'Take photo' }).click();
 
@@ -80,8 +77,6 @@ test('closing the camera without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
-  // A new bean has its photos in "More fields".
-  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('menuitem', { name: 'Take photo' }).click();
   await expect
@@ -111,8 +106,6 @@ test('closing the photo picker without a photo shows no error', async ({
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
-  // A new bean has its photos in "More fields".
-  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('menuitem', { name: 'Choose', exact: true }).click();
   await expect
@@ -142,8 +135,6 @@ test('a user is told when the photo picker fails', async ({ page, native }) => {
 
   await page.getByRole('tab', { name: 'Beans' }).click();
   await page.getByRole('button', { name: 'Add bean' }).click();
-  // A new bean has its photos in "More fields".
-  await openMoreFields(page);
   await page.getByRole('button', { name: 'Add Photo' }).click();
   await page.getByRole('menuitem', { name: 'Choose', exact: true }).click();
 
@@ -467,7 +458,6 @@ test.describe('with the largest text on the smallest phone', () => {
     await startWithSkippedFirstRun(page);
     await page.getByRole('tab', { name: 'Beans' }).click();
     await page.getByRole('button', { name: 'Add bean' }).click();
-    await openMoreFields(page);
     await page.getByRole('button', { name: 'Add Photo' }).click();
     await page.getByRole('menuitem', { name: 'Take photo' }).click();
     const denied = dialogTitled(page, 'No access to camera and photos');

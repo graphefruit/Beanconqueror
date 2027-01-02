@@ -12,11 +12,12 @@
   @if (offerBlend(); as offer) {
     <div class="offer">
       <span>{{ offer }}</span>
-      <button type="button" class="text-button" (click)="chooseMix('BLEND')">
+      <button type="button" class="bq-outline-pill bq-outline-pill-key" (click)="chooseMix('BLEND')">
         {{ 'BEAN_PAGE_KEEP_AS_BLEND' | translate }}
       </button>
     </div>
   }
+  <div [class.list]="listed()">
   @for (origin of views(); track origin.index) {
     @if (listed()) {
       <button
@@ -27,6 +28,7 @@
         [attr.aria-controls]="origin.open ? origin.id : null"
         (click)="toggle(origin.index)"
       >
+        <span class="words">
         <span class="share">{{ origin.head }}</span>
         @if (!origin.open) {
           @if (origin.pieces.length > 0) {
@@ -35,6 +37,7 @@
             <span class="summary">{{ 'A11Y.CELL_EMPTY' | translate }}</span>
           }
         }
+        </span>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           @if (origin.open) {
             <path d="M6 15l6-6 6 6" />
@@ -51,14 +54,13 @@
         [attr.role]="listed() ? 'group' : null"
         [attr.aria-labelledby]="listed() ? origin.id + '-head' : null"
       >
-        <app-cell-grid>
+        <app-cell-grid [maxColumns]="2">
           @if (origin.share; as share) {
             <app-cell
               [id]="origin.id + '-percentage'"
               [label]="share.label"
               kind="decimal"
               [wide]="true"
-              [beside]="true"
               unit="%"
               [unitSaid]="'BEAN_PAGE_PERCENT_SAID' | translate"
               [value]="share.value"
@@ -72,6 +74,7 @@
               [kind]="cell.kind"
               [unit]="cell.unit"
               [value]="cell.value"
+              [wide]="cell.key === 'certification'"
               [recognised]="cell.recognised"
               [suggest]="suggest[cell.key]"
               (suggestionCount)="announceCount($event)"
@@ -91,7 +94,7 @@
           <div class="actions">
             <button
               type="button"
-              class="text-button"
+              class="bq-outline-pill bq-outline-pill-key"
               [attr.aria-describedby]="origin.id + '-head'"
               (click)="copy(origin.index)"
             >
@@ -99,7 +102,7 @@
             </button>
             <button
               type="button"
-              class="text-button remove"
+              class="bq-outline-pill bq-outline-pill-key remove"
               [attr.aria-describedby]="origin.id + '-head'"
               (click)="remove(origin.index)"
             >
@@ -111,7 +114,7 @@
     }
   }
   @if (shares(); as shares) {
-    <p class="shares" role="status" [class.off]="sharesOff()"><app-pieces [pieces]="shares" /></p>
+    <p class="shares" role="status" [class.off]="sharesOff()"><app-pieces [lead]="shares.sum" [pieces]="shares.rest" /></p>
   }
   @if (blend()) {
     <button type="button" class="add" [id]="uid + '-add'" (click)="add()">
@@ -121,9 +124,10 @@
       {{ 'BEAN_PAGE_ORIGIN_ADD' | translate }}
     </button>
   }
+  </div>
 }
 @for (origin of fieldCells(); track origin.index) {
-  <app-cell-grid>
+  <app-cell-grid [maxColumns]="2">
     @for (cell of origin.cells; track cell.key) {
       <app-cell
         [id]="uid + '-' + origin.index + '-' + cell.key"
@@ -131,6 +135,7 @@
         [kind]="cell.kind"
         [unit]="cell.unit"
         [value]="cell.value"
+        [wide]="cell.key === 'certification'"
         [suggest]="suggest[cell.key]"
         (suggestionCount)="announceCount($event)"
         (valueChange)="setValue(origin.index, cell.key, $event)"

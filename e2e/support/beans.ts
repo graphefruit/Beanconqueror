@@ -431,11 +431,6 @@ export async function closeBeanPage(page: Page): Promise<void> {
     .click();
 }
 
-/** Opens "More fields" of the bean page, where the fields switched off wait. */
-export async function openMoreFields(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^More fields/ }).click();
-}
-
 /** Saves the bean dialog and waits until it is closed. */
 export async function saveBean(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click();

@@ -144,7 +144,7 @@ import { BeanCardComponent } from './bean-card/bean-card.component';
 import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
-} from './bean-form/bean-form.component';
+} from './bean-form/bean-quick-start.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanScanComponent,

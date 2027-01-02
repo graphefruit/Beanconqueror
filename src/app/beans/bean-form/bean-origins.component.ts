@@ -201,9 +201,13 @@ export class BeanOriginsComponent {
   protected readonly offerBlend = computed(() =>
     offerBlendText(this.mix(), this.origins(), this.language(), this.text),
   );
-  protected readonly shares = computed(() =>
-    originShares(this.mix(), this.origins(), this.language(), this.text),
-  );
+  /** "Shares 90 %", which leads, and "10 % missing". */
+  protected readonly shares = computed(() => {
+    const [sum, ...rest] =
+      originShares(this.mix(), this.origins(), this.language(), this.text) ??
+      [];
+    return sum ? { sum, rest } : undefined;
+  });
   protected readonly sharesOff = computed(() =>
     sharesOff(this.mix(), this.origins()),
   );

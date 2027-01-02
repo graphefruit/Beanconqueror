@@ -104,7 +104,8 @@ for (const dark of [false, true]) {
       .getByRole('button', { name: 'Add another origin' })
       .evaluate((button) => ({
         icon: getComputedStyle(button.querySelector('svg')!).stroke,
-        fill: getComputedStyle(button.closest('.bq-card')!).backgroundColor,
+        fill: getComputedStyle(button.closest('.bq-form-section')!)
+          .backgroundColor,
       }));
     expect(
       contrast(firstColour(colours.icon), firstColour(colours.fill)),

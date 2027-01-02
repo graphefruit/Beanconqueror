@@ -115,6 +115,7 @@ export class BeanFormHarness {
         useValue: {
           deleteAddedPhotos: this.deleteAddedPhotos,
           photoAdded: this.photoAdded,
+          pickPhotos: () => Promise.resolve([]),
           deleteRemovedPhotos: () => {
             log('delete removed photos');
             return Promise.resolve();

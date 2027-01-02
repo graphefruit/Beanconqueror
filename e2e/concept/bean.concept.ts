@@ -28,14 +28,14 @@ test.use({ appLanguage: 'de' });
 
 const APP: Targets = {
   ...FORM_APP,
-  quick: 'ion-content > .quick button',
-  recognised: '.recognised',
-  groupTitle: 'h2.bq-form-group-title',
+  quick: 'app-bean-quick-start button',
+  recognised: 'app-note-card',
+  groupTitle: 'h2.bq-form-section-head',
   dateRow: 'app-bean-date-row',
   dateQuick: 'app-bean-date-row .quick button',
   dateValue: 'app-bean-date-row button.date',
   selfRoasted: '#bean-form-from',
-  selfRoastedName: '#bean-form-from .bq-pick-value',
+  selfRoastedName: '#bean-form-from .row-name',
   roastEdit: '#bean-form-roast-edit',
   roastType: '#bean-form-roast',
   roastTypeValue: '#bean-form-roast .bq-pick-value',
