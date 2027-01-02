@@ -188,7 +188,15 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
     // They are no routes here, so Android back would leave the whole list.
     leadUpWithHardwareBack(
       () => !!this.atGrinder(),
-      () => this.grinderClosed(),
+      () => {
+        // A form opened from its page lies over it.
+        const form = this.paneForm();
+        if (form) {
+          void form.close();
+        } else {
+          this.grinderClosed();
+        }
+      },
     );
   }
 
@@ -239,7 +247,7 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   private focusColumn(): void {
     focusAfterRender(this.injector, () =>
       this.host.nativeElement.querySelector<HTMLElement>(
-        '.pane-bar h1, #grinder-page-title',
+        '.pane-bar h2, #grinder-page-title',
       ),
     );
   }
@@ -266,11 +274,23 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   }
 
   public override formClosed(saved: boolean): void {
-    const isNew = saved && this.pane().kind === 'new';
+    const pane = this.pane();
     super.formClosed(saved);
-    const mill = this.selected();
-    if (isNew && mill && hasGrinderModel(mill)) {
-      this.toShow.set({ uuid: mill.config.uuid, isWizard: true, isNew });
+    const added =
+      saved && pane.kind === 'new'
+        ? this.kind
+            .entries()
+            .find(({ config }) => !pane.before.has(config.uuid))
+        : undefined;
+    if (!added || !hasGrinderModel(added)) {
+      return;
+    }
+    const { uuid } = added.config;
+    // No column once the tablet was turned, nor for one that the search leaves out.
+    if (this.split() && this.selected()?.config.uuid === uuid) {
+      this.toShow.set({ uuid, isWizard: true, isNew: true });
+    } else {
+      void this.way.openWizard(uuid, true);
     }
   }
 

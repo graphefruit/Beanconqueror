@@ -27,6 +27,7 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { hardwareBack } from '../../../test-utils/hardware-back';
 import { GrinderWay } from '../mill-connection/grinder-way';
 import { GrinderWizardComponent } from '../mill-connection/grinder-wizard.component';
 import { GrinderPage } from '../mill-connection/grinder.page';
@@ -369,6 +370,7 @@ describe('MillPage', () => {
       let openPage: jasmine.Spy;
       let fixture: ComponentFixture<MillPage>;
       let shown: MillPage;
+      let back: ReturnType<typeof hardwareBack>;
 
       beforeEach(async () => {
         // The form, the detail, the wizard and the page have their own specs.
@@ -384,6 +386,7 @@ describe('MillPage', () => {
           add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         entries.set([mill('A'), MOTTO]);
+        back = hardwareBack();
         fixture = TestBed.createComponent(MillPage);
         shown = withForm(fixture.componentInstance);
         connect = spyOn(
@@ -452,7 +455,7 @@ describe('MillPage', () => {
             ) {
               await new Promise((next) => requestAnimationFrame(next));
             }
-            expect(document.activeElement?.closest('.pane-bar h1'))
+            expect(document.activeElement?.closest('.pane-bar h2'))
               .withContext(role)
               .not.toBeNull();
             (document.activeElement as HTMLElement).blur();
@@ -513,6 +516,59 @@ describe('MillPage', () => {
         shown.edit({ ...mill('New'), model: 'bookoo-motto-80' });
         shown.formClosed(true);
         expect(await column()).toBe('mill-detail');
+      });
+
+      it('connects one that was just added over the list where it has no place beside it', async () => {
+        const openWizard = spyOn(
+          TestBed.inject(GrinderWay),
+          'openWizard',
+        ).and.resolveTo(false);
+        const added = (name: string) =>
+          entries.set([
+            ...entries(),
+            { ...mill(name), model: 'bookoo-motto-80' },
+          ]);
+        // The tablet is turned while the form is open.
+        await shown.add();
+        await column();
+        split.set(false);
+        await column();
+        added('Turned');
+        shown.formClosed(true);
+        await column();
+        expect(openWizard.calls.allArgs()).toEqual([['Turned', true]]);
+
+        // The search shows another grinder.
+        split.set(true);
+        shown.query.set('B');
+        await shown.add();
+        added('Left out');
+        shown.formClosed(true);
+        expect(await column()).toBe('mill-detail');
+        expect(openWizard.calls.mostRecent().args).toEqual(['Left out', true]);
+      });
+
+      it('leads back from the form to the page by Android back, past its question', async () => {
+        await pick('GRINDER_SETTINGS');
+        await column();
+        part('app-grinder-page').triggerEventHandler('edit', 'feed');
+        await column();
+        const close = jasmine
+          .createSpy('close')
+          .and.callFake(() => Promise.resolve(shown.formClosed(false)));
+        (shown as unknown as { paneForm: () => unknown }).paneForm = () =>
+          shown.paneForming() ? { confirmLeave, close } : undefined;
+        document.body.append(fixture.nativeElement as HTMLElement);
+        try {
+          expect(back.press()).toBe('taken');
+          expect(close).toHaveBeenCalledTimes(1);
+          expect(await column()).toBe('grinder-page');
+          expect(back.press()).toBe('taken');
+          expect(await column()).toBe('mill-detail');
+          expect(back.press()).toBe('passed on');
+        } finally {
+          (fixture.nativeElement as HTMLElement).remove();
+        }
       });
 
       it('goes on with the page alone once the tablet is turned', async () => {
