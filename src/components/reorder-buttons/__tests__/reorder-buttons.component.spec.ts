@@ -109,6 +109,9 @@ describe('ReorderButtonsComponent', () => {
       buttons(1)[0].querySelector('ion-icon'),
     );
     expect([fontSize, color]).toEqual(['24px', 'rgb(74, 56, 44)']);
+    // One right beside the other, which leaves the name its room.
+    const [up, down] = buttons(1).map((one) => one.getBoundingClientRect());
+    expect(down.left - up.right).toBe(0);
   });
 
   it('moves the entry, says where it is now and keeps the focus on it', async () => {

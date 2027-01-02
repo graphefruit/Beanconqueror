@@ -80,6 +80,10 @@ export interface ReorderMove {
       color: var(--bq-text-secondary);
     }
 
+    :host(:not(.labelled)) ion-button {
+      margin-inline: 0;
+    }
+
     :host(.labelled) {
       gap: var(--bq-space-2);
       flex-wrap: wrap;
