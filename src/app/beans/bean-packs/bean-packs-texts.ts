@@ -35,6 +35,7 @@ import {
   packName,
   PackTextContext,
 } from '../bean-card/pack-card-texts';
+import type { PackRow } from '../bean-pack-rows/bean-pack-rows.component';
 
 /** How the page of several bags writes what is the own of one, and how they were ground. */
 
@@ -47,6 +48,17 @@ export interface PacksPageContext extends PackTextContext {
   readonly translate: TranslateService;
   readonly mills: ReadonlyMap<string, DeepReadonly<IMill>>;
   readonly preparations: ReadonlyMap<string, { readonly name: string }>;
+}
+
+/** The bags of one list: a split bag under a line of its own. */
+export interface RowList {
+  readonly key: string;
+  /** "Geröstet 19. Dez." and "160 g in 2 Portionen" above its portions. */
+  readonly head?: { readonly name: string; readonly amount: string };
+  readonly said: string;
+  /** What its portions have in common and the other bags do not. */
+  readonly shared?: ValueText;
+  readonly rows: readonly PackRow[];
 }
 
 /** What all bags can share; a cupping, a cost or a day is that of one, and the head has the roast category. */

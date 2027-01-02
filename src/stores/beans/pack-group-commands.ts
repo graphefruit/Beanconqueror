@@ -22,6 +22,7 @@ import {
   declinedAfter,
   declinedBagEntry,
   DeclinedChange,
+  declinedNameEntry,
   declinedOfBags,
 } from './pack-suggestion-rules';
 
@@ -92,18 +93,33 @@ export class PackGroupCommands {
 
   /**
    * Puts the bags of these beans on one card with the one of `from`, or with
-   * each other, together with the bags they were joined with before.
+   * each other, together with the bags they were joined with before. The bags of `leftOut`
+   * are not suggested for it again.
    */
   public join(
     uuids: readonly string[],
     from?: string,
+    leftOut: readonly string[] = [],
   ): Promise<PacksDone | undefined> {
     return this.write(
       (entries) => joined(entries, uuids, from, newGroup),
       (entries, changes) => ({
         lift: packsOf(entries, changes[0].uuid)?.flat() ?? [],
+        decline: leftOut.flatMap((uuid) => bagOf(entries, uuid)),
       }),
     );
+  }
+
+  /**
+   * Suggests the bags of the coffee `key` (`coffeeKey`) no longer, or `again`. Resolves
+   * whether that was saved.
+   */
+  public async declineName(key: string, again = false): Promise<boolean> {
+    const entries = [declinedNameEntry(key)];
+    const { added, removed } = await this.changeDeclined(() =>
+      again ? { added: [], removed: entries } : { added: entries, removed: [] },
+    );
+    return added.length + removed.length > 0;
   }
 
   /** Takes the bag of this bean off the card of its group. */

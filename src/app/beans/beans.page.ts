@@ -133,6 +133,7 @@ import {
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { PackJoinStore } from '../../stores/beans/pack-join.store';
 import { PackPart } from '../../stores/beans/pack-page-rules';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
@@ -159,6 +160,8 @@ import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
 } from './bean-form/bean-quick-start.component';
+import { BeanJoinFlow } from './bean-join/bean-join-flow';
+import { BeanSameHintComponent } from './bean-join/bean-same-hint.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanPacksComponent,
@@ -234,6 +237,7 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
     VirtualListComponent,
     VirtualRowDirective,
     BeanCardComponent,
+    BeanSameHintComponent,
     TranslatePipe,
     HeaderComponent,
     HeaderButtonComponent,
@@ -256,6 +260,8 @@ export class BeansPage {
   private readonly uiLog = inject(UILog);
   private readonly beanStore = inject(BeanStore);
   private readonly packGroups = inject(PackGroupStore);
+  private readonly packJoin = inject(PackJoinStore);
+  private readonly joinFlow = inject(BeanJoinFlow);
   private readonly usageStore = inject(BeanUsageStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
@@ -453,6 +459,13 @@ export class BeansPage {
   );
   public readonly narrowed = computed(
     () => this.filters() > 0 || this.query().trim() !== '',
+  );
+
+  /** How many coffees are there more than once, while that is suggested: 0 among hits and filters. */
+  public readonly sameNamed = computed(() =>
+    this.packJoin.suggests() && !this.narrowed()
+      ? this.packJoin.suggestions().length
+      : 0,
   );
 
   /** "4 of 312 beans". */
@@ -864,6 +877,32 @@ export class BeansPage {
     }
   }
 
+  /** The first of the bags with the same name, to join them or never to be asked again. */
+  public async answerSuggestion(): Promise<void> {
+    const [suggestion] = this.packJoin.suggestions();
+    if (!suggestion || !(await this.mayLeave())) {
+      return;
+    }
+    this.forms.set([]);
+    await this.joinFlow.answer(suggestion, {
+      show: (uuid) => this.showJoined(uuid),
+      declined: () => this.focusSuggestion(),
+      undone: this.undoneInList,
+    });
+  }
+
+  public putSuggestionsAside(): void {
+    this.packJoin.putSuggestionsAside();
+    this.focusSuggestion();
+  }
+
+  /** The next suggestion, else the title. */
+  private focusSuggestion(): void {
+    this.focusOn(
+      this.sameNamed() > 0 ? 'app-bean-same-hint .open' : '#bean-list-title',
+    );
+  }
+
   /** All bags of the coffee of `bean`, or all portions of its bag: in the column, else over the list. */
   public async showPacks(bean: BeanEntry, part?: PackPart): Promise<void> {
     if (!(await this.mayLeave())) {
@@ -930,6 +969,10 @@ export class BeansPage {
       },
       (shown, isBought) => {
         moved = true;
+        if (role === 'JOIN') {
+          this.showJoined(shown);
+          return undefined;
+        }
         this.chosen.set(shown);
         return isBought
           ? this.showBought(shown, uuid, next)
@@ -1219,21 +1262,68 @@ export class BeansPage {
     return undefined;
   }
 
-  /** The row lights up once it can be seen. */
-  private async focusBought(uuid: string, { key, packs }: Row): Promise<void> {
-    const root = this.host.nativeElement;
-    const inCard = `[id="portion-${CSS.escape(uuid)}"]`;
-    const find = () =>
-      packs
-        ? root.querySelector(inCard)?.closest('li')
-        : root.querySelector(`[data-bean="${CSS.escape(uuid)}"]`);
+  /**
+   * Opens the card that the bag `uuid` shares with others now and focuses it, in view above
+   * the message. Where the list hides that bag, as one in the archive, the others lead to it.
+   */
+  private showJoined(uuid: string): void {
+    const bags = this.packGroups
+      .together(this.beanStore.byUuid().get(uuid))
+      .map(({ config }) => config.uuid);
+    const row =
+      this.rowOf(uuid) ??
+      this.rows().rows.find((one) => bags.some((bag) => rowHolds(one, bag)));
+    if (!row) {
+      this.showInList(uuid);
+      return;
+    }
+    this.chosen.set(rowHolds(row, uuid) ? uuid : row.bean.config.uuid);
+    this.bought.set(undefined);
+    this.kept.set(undefined);
+    this.open.set(row.key);
+    afterNextRender(() => void this.focusOpened(row), {
+      injector: this.injector,
+    });
+  }
+
+  private async focusOpened(row: Row): Promise<void> {
+    if (await this.bringOpened(row.key, () => this.cardOf(row))) {
+      this.focusCard(row.key);
+    }
+  }
+
+  private cardOf({ bean }: Row): Element | null {
+    return this.host.nativeElement.querySelector(
+      `[data-bean="${CSS.escape(bean.config.uuid)}"]`,
+    );
+  }
+
+  /** Brings what `find` finds of the opened card `key` into view; false once that was closed or taken back. */
+  private async bringOpened(
+    key: string,
+    find: () => Element | null | undefined,
+  ): Promise<boolean> {
     await bringIntoView(this.content(), find, () => {
       if (!this.destroyRef.destroyed) {
         this.list()?.scrollToKey(key);
       }
     });
-    // Closed or taken back meanwhile.
-    if (this.destroyRef.destroyed || this.open() !== key || !this.rowOf(uuid)) {
+    return (
+      !this.destroyRef.destroyed &&
+      this.open() === key &&
+      this.rows().rows.some((row) => row.key === key)
+    );
+  }
+
+  /** The row lights up once it can be seen. */
+  private async focusBought(uuid: string, row: Row): Promise<void> {
+    const { key, packs } = row;
+    const inCard = `[id="portion-${CSS.escape(uuid)}"]`;
+    const find = () =>
+      packs
+        ? this.host.nativeElement.querySelector(inCard)?.closest('li')
+        : this.cardOf(row);
+    if (!(await this.bringOpened(key, find)) || !this.rowOf(uuid)) {
       return;
     }
     this.bought.set(uuid);

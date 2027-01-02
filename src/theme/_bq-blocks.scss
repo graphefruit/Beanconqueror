@@ -1992,6 +1992,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       --max-height: 90%;
     }
 
+    // A list to tick from, no higher than it needs (`steady`).
+    &.bq-sheet--steady:has(ion-content) {
+      --height: 100%;
+      --max-height: min(92%, 40rem);
+    }
+
     // A slider as on a page, in a row or without one.
     ion-range {
       @include slider.slider;
@@ -2127,6 +2133,10 @@ $bq-page: ':where(.bq-page):is(html *)';
     --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
     --max-height: calc(100% - 2 * var(--bq-space-6));
     --backdrop-opacity: var(--ion-backdrop-opacity);
+
+    &.bq-sheet--steady {
+      --max-height: min(calc(100% - 2 * var(--bq-space-6)), 40rem);
+    }
 
     // Not the edge of a tablet page (the reading column of app.scss leaves sheets
     // out), so its title and content start at the same edge.

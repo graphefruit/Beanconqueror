@@ -12,6 +12,9 @@
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows().rows;
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="estimate()">
+        @if (sameNamed(); as count) {
+          <app-bean-same-hint [count]="count" (opened)="answerSuggestion()" (putAside)="putSuggestionsAside()" />
+        }
         @if (narrowed() && searchable()) {
           <app-active-chips [chips]="chips()" [status]="status()" [resetElsewhere]="emptyResetsFilters()" (removed)="removeChip($event)" (cleared)="resetFilters()" />
         }

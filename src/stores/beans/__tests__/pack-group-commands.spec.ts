@@ -10,6 +10,7 @@ import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
+import { SettingsCommands } from '../../settings/settings-commands';
 import { BeanCommands } from '../bean-commands';
 import { BeanFreezeCommands } from '../bean-freeze-commands';
 import { BeanUsage, BeanUsageStore } from '../bean-usage.store';
@@ -78,6 +79,30 @@ describe('PackGroupCommands', () => {
     });
   });
 
+  describe('declineName', () => {
+    it('writes the name to the settings, never the beans, and takes it out again', async () => {
+      await start([storedBean('a'), storedBean('b')], ['bag:a', 'bag:gone']);
+
+      const writes = await writesOf(async () =>
+        expect(await commands.declineName('kiambu aa|nord')).toBeTrue(),
+      );
+
+      expect(writes).toBe(0);
+      // What names a bean that is gone falls away with the same write.
+      expect(declined()).toEqual(['bag:a', 'name:kiambu aa|nord']);
+      expect(await commands.declineName('kiambu aa|nord', true)).toBeTrue();
+      expect(declined()).toEqual(['bag:a']);
+    });
+
+    it('tells that it was not saved', async () => {
+      await start([storedBean('a')]);
+      spyOn(TestBed.inject(SettingsCommands), 'change').and.resolveTo(false);
+
+      expect(await commands.declineName('kiambu aa|nord')).toBeFalse();
+      expect(declined()).toEqual([]);
+    });
+  });
+
   describe('join', () => {
     it('joins two bags with one save, and a third one to them', async () => {
       await start([storedBean('a'), storedBean('b'), storedBean('c')]);
@@ -104,6 +129,17 @@ describe('PackGroupCommands', () => {
       await commands.join(['a'], 'c');
 
       expect(groups('a', 'b', 'c', 'd')).toEqual(['two', 'two', 'two', 'two']);
+    });
+
+    it('no longer suggests what was left out, until that is taken back', async () => {
+      await start([storedBean('a'), storedBean('b'), storedBean('c')]);
+
+      const done = await commands.join(['b'], 'a', ['c']);
+
+      expect(declined()).toEqual(['bag:c']);
+      await commands.undo(done);
+      expect(groups('a', 'b')).toEqual(['', '']);
+      expect(declined()).toEqual([]);
     });
 
     it('takes a bag with all its portions', async () => {

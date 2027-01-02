@@ -65,6 +65,7 @@ import { isFrozen } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { PackJoinStore } from '../../stores/beans/pack-join.store';
 import { AppClock } from '../../stores/core/app-clock';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -83,7 +84,8 @@ import { BeanArchiveFlow } from './bean-archive/bean-archive-flow';
 import { packName } from './bean-card/pack-card-texts';
 import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
 import { BeanThawFlow } from './bean-freeze/bean-thaw-flow';
-import { BeanPartFlow } from './bean-part-flow';
+import { BeanJoinFlow } from './bean-join/bean-join-flow';
+import { BeanPackFlow } from './bean-pack-flow';
 import { BeanRebuyFlow } from './bean-rebuy/bean-rebuy-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
@@ -119,8 +121,10 @@ export class BeanMenu {
   private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly thawFlow = inject(BeanThawFlow);
   private readonly rebuyFlow = inject(BeanRebuyFlow);
-  private readonly partFlow = inject(BeanPartFlow);
+  private readonly packFlow = inject(BeanPackFlow);
+  private readonly joinFlow = inject(BeanJoinFlow);
   private readonly packGroups = inject(PackGroupStore);
+  private readonly packJoin = inject(PackJoinStore);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
   private readonly modalController = inject(ModalController);
@@ -193,6 +197,10 @@ export class BeanMenu {
       brews,
       portion,
       packed: this.packGroups.groupOf().has(uuid),
+      // One of several goes with them, whose page has a way of its own.
+      joinable:
+        this.packGroups.keyOf(uuid) === undefined &&
+        this.packJoin.canJoin(uuid),
       inDetail,
     };
     const favourite = this.packGroups.isFavourite(shown);
@@ -232,7 +240,15 @@ export class BeanMenu {
     return (await ActionSheetComponent.pick(this.modalController, {
       id: 'bean-actions',
       title: this.stored(bean).name,
-      groups: signal(sheetGroupsOf(packsMenu(context), String)),
+      groups: signal(
+        sheetGroupsOf(
+          packsMenu({
+            ...context,
+            joinable: this.packJoin.canJoin(bean.config.uuid),
+          }),
+          String,
+        ),
+      ),
       tablet: this.tabletLayout.tablet(),
     })) as BeanRole | undefined;
   }
@@ -327,15 +343,17 @@ export class BeanMenu {
     [BEAN_ACTION.COPY_FROZEN_ID]: async (bean) => {
       await this.uiHelper.copyToClipboard(bean.frozenId);
     },
+    JOIN: (bean, _gone, show, undone) =>
+      this.joinFlow.joinByHand(bean.config.uuid, show, undone),
     TAKE_OUT: (bean, _gone, show, undone) =>
-      this.partFlow.takeOut(bean.config.uuid, show, undone),
+      this.packFlow.takeOut(bean.config.uuid, show, undone),
     PACK_BREWS: (bean) =>
       this.uiBrewHelper.showAssociatedBrews(
         this.packGroups.together(bean).map(({ config }) => config.uuid),
         'bean',
       ),
     SEPARATE: (bean, _gone, show, undone) =>
-      this.partFlow.separate(bean.config.uuid, show, undone),
+      this.packFlow.separate(bean.config.uuid, show, undone),
   };
 
   /**

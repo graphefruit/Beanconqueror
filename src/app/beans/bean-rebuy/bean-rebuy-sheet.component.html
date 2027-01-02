@@ -2,18 +2,7 @@
 <ion-content>
   <app-sheet-edge />
   <div class="body">
-    <div class="who">
-      <!-- Large words need the width. -->
-      @if (!large()) {
-        <app-thumb size="row" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" [roast]="photo() ? 0 : degree()" />
-      }
-      <p>
-        <span class="name">{{ rebuy().start.name }}</span>
-        @if (line()) {
-          <span class="line">{{ line() }}</span>
-        }
-      </p>
-    </div>
+    <app-bean-who [bean]="rebuy().start" [photo]="photo()" [degree]="degree()" />
     <app-cell-grid>
       <app-bean-date-row
         [wide]="true"

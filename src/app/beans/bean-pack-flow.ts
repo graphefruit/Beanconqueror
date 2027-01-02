@@ -12,28 +12,51 @@ import { PackGroupStore } from '../../stores/beans/pack-group.store';
 import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 
+/** The message after a write, and the numbers in it. */
+interface PackMessage {
+  readonly key: string;
+  readonly params: Record<string, string>;
+}
+
 /**
- * Taking one of the bags of a coffee off their shared card, or separating all
- * of them. `show` is called once they have cards of their own, `undone` once
- * that was taken back.
+ * Putting bags of one coffee on one card, taking one of them off it, or
+ * separating all of them. `show` is called once their cards have changed,
+ * `undone` once that was taken back.
  */
 @Service()
-export class BeanPartFlow {
+export class BeanPackFlow {
   private readonly packs = inject(PackGroupCommands);
   private readonly packGroups = inject(PackGroupStore);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
   private readonly language = appLanguage();
 
+  /** Joins the bags of `uuids`, and no longer suggests to join those of `leftOut` with them. */
+  public join(
+    uuids: readonly string[],
+    leftOut: readonly string[],
+    show: (uuid: string) => void,
+    undone: () => void,
+  ): Promise<void> {
+    const [first, ...others] = uuids;
+    return this.change(
+      first,
+      () => this.packs.join(others, first, leftOut),
+      () => this.counted('BEAN_PACK_JOINED', this.bagsWith(first)),
+      show,
+      undone,
+    );
+  }
+
   public takeOut(
     uuid: string,
     show: (uuid: string) => void,
     undone: () => void,
   ): Promise<void> {
-    return this.part(
+    return this.change(
       uuid,
       () => this.packs.takeOut(uuid),
-      'BEAN_PACK_TAKEN_OUT',
+      () => ({ key: 'BEAN_PACK_TAKEN_OUT', params: {} }),
       show,
       undone,
     );
@@ -45,25 +68,36 @@ export class BeanPartFlow {
     undone: () => void,
   ): Promise<void> {
     const group = this.packGroups.groupOf().get(uuid);
-    const count = this.packGroups.groups().get(group)?.length ?? 0;
-    return this.part(
+    const message = this.counted('BEAN_PACK_SEPARATED', this.bagsWith(uuid));
+    return this.change(
       uuid,
       () => this.packs.separate(group),
-      countKey('BEAN_PACK_SEPARATED', count, this.language()).key,
+      () => message,
       show,
       undone,
-      { count: numberText(count, this.language(), { max: 0 }) },
     );
   }
 
-  /** Gives bags of one coffee cards of their own, with Undo in the message after it. */
-  private async part(
+  /** How many bags are on the card of this bean. */
+  private bagsWith(uuid: string): number {
+    const group = this.packGroups.groupOf().get(uuid);
+    return this.packGroups.groups().get(group)?.length ?? 0;
+  }
+
+  private counted(prefix: string, count: number): PackMessage {
+    return {
+      key: countKey(prefix, count, this.language()).key,
+      params: { count: numberText(count, this.language(), { max: 0 }) },
+    };
+  }
+
+  /** Changes what shares a card, with Undo in the message after it. */
+  private async change(
     uuid: string,
     write: () => Promise<PacksDone | undefined>,
-    message: string,
+    message: () => PackMessage,
     show: (uuid: string) => void,
     undone: () => void,
-    params: Record<string, string> = {},
   ): Promise<void> {
     let done: PacksDone | undefined;
     const isStored = await storedOrReported(this.uiAlert, async () => {
@@ -74,17 +108,16 @@ export class BeanPartFlow {
       return;
     }
     show(uuid);
-    void this.offerUndo(message, params, done, undone);
+    void this.offerUndo(message(), done, undone);
   }
 
   private async offerUndo(
-    message: string,
-    params: Record<string, string>,
+    { key, params }: PackMessage,
     done: PacksDone,
     undone: () => void,
   ): Promise<void> {
     if (
-      (await this.uiToast.showUndoToast(message, params)) &&
+      (await this.uiToast.showUndoToast(key, params)) &&
       (await storedOrReported(
         this.uiAlert,
         async () => (await this.packs.undo(done)) === 'undone',

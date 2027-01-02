@@ -36,6 +36,11 @@ export function searchKey(text: string): string {
   return foldings(text.trim())[0];
 }
 
+/** The same with "ä" as "ae", so that Mahlkönig and Mahlkoenig are one. */
+export function spelledKey(text: string): string {
+  return foldings(text.normalize('NFC').trim()).at(-1);
+}
+
 /**
  * Whether a word of `name` starts with `query`, ignoring case and accents
  * ("mahlkoenig" finds Mahlkönig); an empty query matches every name.

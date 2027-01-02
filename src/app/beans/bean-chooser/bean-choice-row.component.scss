@@ -1,3 +1,5 @@
+@use '../../../theme/tick-box';
+
 // As the rows of the other sheets of a brew: the words at the edge of the title, the line, the
 // pressed ground and the ring 10 beyond them.
 :host {
@@ -62,30 +64,17 @@
 }
 
 .mark.box {
-  display: grid;
-  place-items: center;
-  border-radius: calc(var(--bq-space-1) * 1.5);
-  color: var(--bq-action-primary-contrast);
-
-  ion-icon {
-    width: 16px;
-    height: 16px;
-    color: inherit;
-  }
+  @include tick-box.box;
 }
 
 :host([aria-checked='true']) .mark.box {
-  background: var(--bq-action-primary);
+  @include tick-box.ticked;
 }
 
 // High contrast takes the red away: the mark keeps a fill that the system knows.
 @media (forced-colors: active) {
-  :host([aria-checked='true']) .mark {
+  :host([aria-checked='true']) .mark:not(.box) {
     background: CanvasText;
-  }
-
-  .mark.box {
-    color: Canvas;
   }
 }
 

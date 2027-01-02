@@ -77,6 +77,7 @@ import { packGrinds } from '../../../stores/beans/pack-brew-rules';
 import { bagCostsDiffer, packSum } from '../../../stores/beans/pack-card-rules';
 import { bagKey } from '../../../stores/beans/pack-group-rules';
 import { PackGroupStore } from '../../../stores/beans/pack-group.store';
+import { PackJoinStore } from '../../../stores/beans/pack-join.store';
 import {
   packPageFoot,
   PackPart,
@@ -122,6 +123,7 @@ import {
   ownValues,
   packHistory,
   PacksPageContext,
+  RowList,
   SHARED_KEYS,
 } from './bean-packs-texts';
 
@@ -129,17 +131,6 @@ type BeanEntry = DeepReadonly<IBean>;
 
 /** Before the uuid in the id of a row; the card of the bags may stand beside it. */
 const ROW_ID = 'pack-';
-
-/** The bags of one list: a split bag under a line of its own. */
-interface RowList {
-  readonly key: string;
-  /** "Geröstet 19. Dez." and "160 g in 2 Portionen" above its portions. */
-  readonly head?: { readonly name: string; readonly amount: string };
-  readonly said: string;
-  /** What its portions have in common and the other bags do not. */
-  readonly shared?: ValueText;
-  readonly rows: readonly PackRow[];
-}
 
 function byUuid<T extends { readonly config: { readonly uuid: string } }>(
   entries: Signal<readonly T[]>,
@@ -196,6 +187,7 @@ export class BeanPacksComponent {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly beanStore = inject(BeanStore);
   private readonly packGroups = inject(PackGroupStore);
+  private readonly packJoin = inject(PackJoinStore);
   private readonly usageStore = inject(BeanUsageStore);
   private readonly brewUsage = inject(BrewUsageStore);
   private readonly mills = byUuid(inject(MillStore).entries);
@@ -299,6 +291,9 @@ export class BeanPacksComponent {
     () => this.parameters(),
   );
 
+  protected readonly canJoin = computed(() =>
+    this.packJoin.canJoin(this.head.first().config.uuid),
+  );
   protected readonly isFavourite = computed(() =>
     this.packGroups.isFavourite(this.head.first()),
   );
@@ -628,7 +623,7 @@ export class BeanPacksComponent {
       bean,
       role,
       () => this.here() && this.focusFirst(),
-      this.show,
+      role === 'JOIN' ? () => void this.focusFirst() : this.show,
       this.undone,
     );
   }

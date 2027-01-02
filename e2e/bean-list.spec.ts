@@ -561,6 +561,7 @@ test('an opened card ends with all details, buying again, Brew, Edit and "…"; 
     'Buy again',
     'Brews of this bean, 2',
     'Cupping',
+    'Combine with another bag',
     'Share …',
     'Archive',
     'Delete',
