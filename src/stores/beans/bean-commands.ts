@@ -13,6 +13,7 @@ import {
 } from './bean-form-rules';
 import { refreshFromQrCode } from './bean-rules';
 import { BeanStore, toLegacyBean } from './bean.store';
+import { heartSet } from './pack-group-rules';
 
 /**
  * The writes of the bean card and of the bean forms. Each resolves whether it
@@ -23,10 +24,18 @@ import { BeanStore, toLegacyBean } from './bean.store';
 export class BeanCommands {
   private readonly beans = inject(BeanStore);
 
-  public setFavourite(uuid: string, favourite: boolean): Promise<boolean> {
-    return this.beans.update(uuid, (bean) => {
-      bean.favourite = favourite;
+  /** One heart for all bags of the coffee of this bean, with one save; see `heartSet`. */
+  public async setFavourite(
+    uuid: string,
+    favourite: boolean,
+  ): Promise<boolean> {
+    let found = false;
+    const saved = await this.beans.replace((stored) => {
+      const changed = heartSet(stored, uuid, favourite);
+      found = changed !== undefined;
+      return changed ?? [];
     });
+    return found && saved;
   }
 
   /** With the rating and note the user gave when asked. */

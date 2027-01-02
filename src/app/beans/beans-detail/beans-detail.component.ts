@@ -176,6 +176,9 @@ export class BeansDetailComponent {
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
   );
+  protected readonly isFavourite = computed(() =>
+    this.packGroups.isFavourite(this.shown()),
+  );
   private readonly usageStore = inject(BeanUsageStore);
   private readonly t = appText();
   private readonly language = appLanguage();

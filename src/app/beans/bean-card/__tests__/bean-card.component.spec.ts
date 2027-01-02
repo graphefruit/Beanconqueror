@@ -20,6 +20,7 @@ import {
   BeanUsage,
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { AppClock } from '../../../../stores/core/app-clock';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -49,6 +50,7 @@ function stored(fields: Partial<IBean> = {}): IBean {
 }
 
 describe('BeanCardComponent', () => {
+  const entries = signal<readonly IBean[]>([]);
   const usage = signal(new Map<string, BeanUsage>());
   const settings = signal<DeepReadonly<ISettings>>(
     toPlainData<ISettings>(new Settings()),
@@ -127,6 +129,7 @@ describe('BeanCardComponent', () => {
   }
 
   beforeEach(() => {
+    entries.set([]);
     // The last use is named as of now.
     spyOn(Date, 'now').and.returnValue(NOW);
     usage.set(
@@ -141,6 +144,7 @@ describe('BeanCardComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
+        { provide: BeanStore, useValue: { entries } },
         { provide: BeanUsageStore, useValue: { usage } },
         { provide: SettingsStore, useValue: { settings } },
       ],
@@ -221,6 +225,24 @@ describe('BeanCardComponent', () => {
     }
     expect(tapped).toBe(2);
     expect(toggled).toBe(0);
+  });
+
+  it('shares its heart with the other bags of the coffee, the archived ones aside', async () => {
+    const shown = stored({ favourite: false, packGroupId: 'kiambu' });
+    const other = stored({ favourite: true, packGroupId: 'kiambu' });
+    other.config.uuid = 'other';
+    const pressed = () =>
+      element().querySelector('button.heart').getAttribute('aria-pressed');
+
+    entries.set([shown, other]);
+    await show(shown);
+    expect(pressed()).toBe('true');
+    expect(said()).toContain('Favorit');
+
+    entries.set([shown, { ...other, finished: true }]);
+    await show(shown);
+    expect(pressed()).toBe('false');
+    expect(said()).not.toContain('Favorit');
   });
 
   it('keeps the mark of a favourite where the card does not act, with no heart to tap', async () => {

@@ -1,5 +1,11 @@
 import { IBean } from '../../../interfaces/bean/iBean';
-import { bagKey, packGroupKey, packGroups } from '../pack-group-rules';
+import {
+  bagKey,
+  hasHeart,
+  heartSet,
+  packGroupKey,
+  packGroups,
+} from '../pack-group-rules';
 
 type PackBean = Pick<IBean, 'config' | 'frozenGroupId' | 'packGroupId'>;
 
@@ -60,6 +66,57 @@ describe('pack-group-rules', () => {
         'first',
         'first',
       ]);
+    });
+  });
+
+  describe('the one heart of all bags', () => {
+    const marked = (
+      uuid: string,
+      fields: Partial<IBean>,
+      frozenGroupId?: string,
+    ) => ({ ...bean(uuid, 'group', frozenGroupId), ...fields }) as IBean;
+    const set = (
+      beans: readonly IBean[],
+      uuid: string,
+      favourite: boolean,
+    ): string[] | undefined =>
+      heartSet(beans, uuid, favourite)?.map(
+        ({ config, favourite: now }) => `${config.uuid} ${now}`,
+      );
+
+    it('is full with one favourite in stock, and with an archived one only once all are archived', () => {
+      const archived = marked('old', { finished: true, favourite: true });
+      const plain = marked('plain', {});
+
+      expect(hasHeart([plain, marked('a', { favourite: true })])).toBeTrue();
+      expect(hasHeart([plain, archived])).toBeFalse();
+      expect(hasHeart([marked('b', { finished: true }), archived])).toBeTrue();
+    });
+
+    it('goes to all bags and portions in stock and leaves the archived as they are', () => {
+      const beans = [
+        marked('a', { favourite: true }),
+        marked('b', {}),
+        marked('p1', {}, 'bag'),
+        marked('p2', {}, 'bag'),
+        marked('old', { finished: true, favourite: true }),
+        { ...marked('else', {}), packGroupId: '' },
+      ];
+
+      expect(set(beans, 'old', true)).toEqual(['b true', 'p1 true', 'p2 true']);
+      expect(set(beans, 'p1', false)).toEqual(['a false']);
+    });
+
+    it('goes to every portion of a bag without a group, to all where all are archived, to the bean alone else', () => {
+      const portions = ['p1', 'p2'].map((uuid) => ({
+        ...marked(uuid, { finished: true }, 'bag'),
+        packGroupId: '',
+      }));
+      const alone = { ...marked('alone', {}), packGroupId: null };
+
+      expect(set(portions, 'p2', true)).toEqual(['p1 true', 'p2 true']);
+      expect(set([...portions, alone], 'alone', true)).toEqual(['alone true']);
+      expect(set(portions, 'gone', true)).toBeUndefined();
     });
   });
 

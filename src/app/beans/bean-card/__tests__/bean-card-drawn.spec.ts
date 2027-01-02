@@ -15,6 +15,7 @@ import {
   BeanUsage,
   BeanUsageStore,
 } from '../../../../stores/beans/bean-usage.store';
+import { BeanStore } from '../../../../stores/beans/bean.store';
 import { CardLevel } from '../../../../stores/core/card-level-rules';
 import { DeepReadonly, toPlainData } from '../../../../stores/core/read-only';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -190,6 +191,7 @@ describe('BeanCardComponent as it is drawn', () => {
       freeze_coffee_beans: true,
     });
     await part.open(HostComponent, [
+      { provide: BeanStore, useValue: { entries: signal([]) } },
       { provide: BeanUsageStore, useValue: { usage } },
       { provide: SettingsStore, useValue: { settings } },
       { provide: LongPressTime, useValue: { ms: () => 1 } },

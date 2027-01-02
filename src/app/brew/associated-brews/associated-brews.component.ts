@@ -91,7 +91,8 @@ export class AssociatedBrewsComponent {
 
   public static readonly COMPONENT_ID = 'associated-brews';
 
-  public readonly uuid = input.required<string>();
+  /** Of several bags of one coffee those of all of them. */
+  public readonly uuid = input.required<string | readonly string[]>();
   /** Whose brews: `bean`, `mill`, `preparation`, `water` or `vessel`. */
   public readonly type = input.required<string>();
 

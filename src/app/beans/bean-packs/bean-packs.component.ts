@@ -26,7 +26,11 @@ import {
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { archiveOutline, unlinkOutline } from 'ionicons/icons';
+import {
+  archiveOutline,
+  chevronForwardOutline,
+  unlinkOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
@@ -55,11 +59,7 @@ import {
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import type { UIBeanHelper } from '../../../services/uiBeanHelper';
-import {
-  BeanActionEntry,
-  BeanRole,
-  ShowBean,
-} from '../../../stores/beans/bean-action-rules';
+import { BeanRole, ShowBean } from '../../../stores/beans/bean-action-rules';
 import {
   PortionLine,
   portionLines,
@@ -86,6 +86,7 @@ import {
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
+import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   costValue,
@@ -298,6 +299,10 @@ export class BeanPacksComponent {
     () => this.parameters(),
   );
 
+  protected readonly isFavourite = computed(() =>
+    this.packGroups.isFavourite(this.head.first()),
+  );
+
   /** Whether the bags shown cost differently, each with all its portions; one bag has no other. */
   private readonly costsDiffer = computed(() => {
     const { packs, frozen, archived } = this.sections();
@@ -392,15 +397,33 @@ export class BeanPacksComponent {
     };
   });
 
+  private readonly brewsOfAll = computed(() => [
+    ...new Set(
+      this.place().beans.flatMap(({ config }) =>
+        this.brewUsage.storedBrewsOf('bean', config.uuid),
+      ),
+    ),
+  ]);
+  /** "Brühungen aller Packungen 12", a brew with two of the bags once as in their list; none without brews. */
+  protected readonly brews = computed(() => {
+    const count = this.brewsOfAll().length;
+    return count > 0
+      ? {
+          count: numberText(count, this.language(), { max: 0 }),
+          said: this.t('BEAN_PACK_ALL_BREWS_SCREEN_READER', {
+            brewCount: count,
+          }),
+        }
+      : undefined;
+  });
+
   protected readonly grinds = computed((): GrindLine[] => {
     const { group, beans } = this.place();
     if (group === undefined) {
       return [];
     }
     return packGrinds(
-      beans.flatMap(({ config }) =>
-        this.brewUsage.storedBrewsOf('bean', config.uuid),
-      ),
+      this.brewsOfAll(),
       beans,
       this.mills(),
       this.preparations(),
@@ -426,7 +449,7 @@ export class BeanPacksComponent {
   );
 
   public constructor() {
-    addIcons({ archiveOutline, unlinkOutline });
+    addIcons({ archiveOutline, chevronForwardOutline, unlinkOutline });
     closeWhenGone(
       () => this.here(),
       // Beside the list the bean chosen there follows.
@@ -608,10 +631,6 @@ export class BeanPacksComponent {
       this.show,
       this.undone,
     );
-  }
-
-  protected choose({ role }: BeanActionEntry): void {
-    void this.run(role);
   }
 
   protected async showPhotos({ currentTarget }: Event): Promise<void> {

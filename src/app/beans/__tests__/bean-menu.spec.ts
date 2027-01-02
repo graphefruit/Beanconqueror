@@ -687,6 +687,47 @@ describe('BeanMenu', () => {
       ]);
     });
 
+    it('give all bags of a coffee one heart, from the sheet of a portion as well', async () => {
+      const coffee = { packGroupId: 'coffee' };
+      beans.change([
+        storedBean('alpha', { ...alpha, ...coffee, frozenGroupId: 'bag' }),
+        storedBean('p2', { ...coffee, frozenGroupId: 'bag' }),
+        storedBean('beta', { ...coffee, favourite: true }),
+        storedBean('old', { ...coffee, finished: true, favourite: true }),
+      ]);
+      choose(BEAN_ACTION.TOGGLE_FAVOURITE);
+
+      const role = await beanMenu.pick(alpha, { portion: true });
+      expect(
+        opened
+          .groups()
+          .flatMap((group) => group.actions.map((entry) => entry.icon)),
+      ).toContain('heart');
+
+      // Full by another bag, so the tap takes it away.
+      await beanMenu.run(alpha, role);
+      const hearts = () =>
+        (beans.entries as IBean[]).map((bean) => bean.favourite);
+      expect(hearts()).toEqual([false, false, false, true]);
+      await beanMenu.run(alpha, role);
+      expect(hearts()).toEqual([true, true, true, true]);
+      expect(beanWrites).toHaveBeenCalledTimes(2);
+    });
+
+    it('show the brews of all bags of a coffee', async () => {
+      beans.change([
+        storedBean('alpha', { ...alpha, packGroupId: 'coffee' }),
+        storedBean('beta', { packGroupId: 'coffee', finished: true }),
+        storedBean('else'),
+      ]);
+      await beanMenu.run(alpha, 'PACK_BREWS');
+
+      expect(brewHelper.showAssociatedBrews).toHaveBeenCalledOnceWith(
+        ['alpha', 'beta'],
+        'bean',
+      );
+    });
+
     it('lets an archived or taken back bean leave the list only once it is stored', async () => {
       beans.change([storedBean('alpha', { ...alpha, finished: true })]);
       choose(BEAN_ACTION.UNARCHIVE);

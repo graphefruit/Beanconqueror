@@ -1028,7 +1028,7 @@ describe('BeansDetailComponent', () => {
         Object.assign(new Settings(), settings, { show_archived_beans: true }),
       );
       const fixture = await open(first);
-      expect(readable(way(fixture))).toBe('All bags3');
+      expect(readable(way(fixture))).toBe('All bags 3');
       expect(way(fixture).getAttribute('aria-label')).toBe('All bags, 3');
 
       way(fixture).click();
@@ -1039,7 +1039,7 @@ describe('BeansDetailComponent', () => {
         Object.assign(new Settings(), settings, { show_archived_beans: false }),
       );
       await fixture.whenStable();
-      expect(readable(way(fixture))).toBe('All bags2');
+      expect(readable(way(fixture))).toBe('All bags 2');
     });
 
     it('only closes where it lies over them, so that no windows pile up', async () => {

@@ -650,6 +650,27 @@ describe('rowsOf', () => {
     expect(uuids(rowsOf(rows, 'water', 'w'))).toEqual(['old']);
     expect(rowsOf(rows, 'water', 'none')).toEqual([]);
   });
+
+  it('gives the brews of several bags together, one with two of them once', () => {
+    const shared = toListRows([
+      stored('first', { at: 1 }),
+      stored('both', {
+        at: 3,
+        bean_parts: [
+          { bean: 'bean', grind_weight: 9 },
+          { bean: 'other', grind_weight: 9 },
+        ],
+      }),
+      stored('second', { at: 2, bean: 'other' }),
+      stored('else', { at: 4, bean: 'else' }),
+    ]);
+
+    expect(uuids(rowsOf(shared, 'bean', ['bean', 'other']))).toEqual([
+      'both',
+      'second',
+      'first',
+    ]);
+  });
 });
 
 describe('narrowRows', () => {

@@ -33,7 +33,7 @@
       }
       <app-card-heart
         bqMarks
-        [on]="!!shown().favourite"
+        [on]="isFavourite()"
         [label]="'CARD_FAVOURITE' | translate: { name: shown().name }"
         (toggled)="toggleFavourite()"
       />
@@ -77,7 +77,7 @@
     <div class="bq-section-card ways" [class.bq-large]="large()">
       @if (bags(); as all) {
         <button type="button" class="way" [attr.aria-label]="all.said" (click)="run('PACKS')">
-          <span class="name">{{ 'BEAN_PACKS_ALL' | translate }}</span>
+          <span class="name">{{ 'BEAN_PACKS_ALL' | translate }}</span>&ngsp;
           <span class="bq-figure">{{ all.count }}</span>
           <ion-icon name="chevron-forward-outline" aria-hidden="true" />
         </button>

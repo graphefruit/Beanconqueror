@@ -116,3 +116,28 @@ test('the bags are separated from the sheet of the card and put back', async ({
   await expect(beanCard(page, COFFEE)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Beans' })).toBeFocused();
 });
+
+test('one heart goes to all bags of a coffee in stock and leaves the archived ones as they are', async ({
+  page,
+}) => {
+  await startWithPacks(page, { more: true });
+  const hearts = async () =>
+    (await storedBeansNamed(page, COFFEE)).map(({ finished, favourite }) => ({
+      archived: finished,
+      favourite,
+    }));
+  const before = await hearts();
+  const heart = beanCard(page, COFFEE).getByRole('button', {
+    name: `Favourite, ${COFFEE}`,
+  });
+  const isFull = (await heart.first().getAttribute('aria-pressed')) === 'true';
+
+  await heart.first().click();
+  await expect.poll(hearts).toEqual(
+    before.map(({ archived, favourite }) => ({
+      archived,
+      favourite: archived ? favourite : !isFull,
+    })),
+  );
+  await expect(heart.first()).toHaveAttribute('aria-pressed', String(!isFull));
+});

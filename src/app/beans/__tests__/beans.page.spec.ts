@@ -833,6 +833,29 @@ describe('BeansPage', () => {
     ).toBe('BEAN_LIST_COUNT_ONE');
   });
 
+  it('keeps to the bags of a coffee that are favourites, all of them once their heart was tapped', async () => {
+    const bag = (uuid: string, favourite: boolean, finished = false) =>
+      storedBean(uuid, {
+        name: 'Kiambu',
+        packGroupId: 'kiambu',
+        favourite,
+        finished,
+      });
+    entries.set([bag('K1', true), bag('K2', false), bag('K3', false, true)]);
+    sheet((state) => ({ ...state, only: ['favourite'] }));
+    await page().openFilter();
+    const shown = () =>
+      page()
+        .rows()
+        .rows.map((row) =>
+          (row.packs?.beans ?? [row.bean]).map(({ config }) => config.uuid),
+        );
+    expect(shown()).toEqual([['K1']]);
+
+    entries.set([bag('K1', true), bag('K2', true), bag('K3', false, true)]);
+    expect(shown()).toEqual([['K1', 'K2']]);
+  });
+
   it('offers "Only self-roasted" only while roasting is switched on', async () => {
     settings.update((value) => ({ ...value, show_roasting_section: false }));
     const opened = sheet(() => undefined);

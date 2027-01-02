@@ -1,8 +1,10 @@
 import { computed, inject, Service } from '@angular/core';
 
+import { IBean } from '../../interfaces/bean/iBean';
 import { groupedBy } from '../core/grouped-by';
+import { DeepReadonly } from '../core/read-only';
 import { BeanStore } from './bean.store';
-import { bagKey, groupOfBag, packGroups } from './pack-group-rules';
+import { bagKey, groupOfBag, hasHeart, packGroups } from './pack-group-rules';
 import type { PackPlace } from './pack-page-rules';
 
 /**
@@ -56,5 +58,16 @@ export class PackGroupStore {
     const group = this.groups().has(key) ? key : groupOfBag(bag ?? []);
     const bags = this.groups().get(group);
     return bags ? { group, beans: bags.flat() } : bag && { beans: bag };
+  }
+
+  /** This bean with the other bags of its coffee, else with the other portions of its bag. */
+  public together(bean: DeepReadonly<IBean>): readonly DeepReadonly<IBean>[] {
+    const key = this.groupOf().get(bean.config.uuid) ?? bagKey(bean);
+    return this.place(key)?.beans ?? [bean];
+  }
+
+  /** Whether the heart of this bean is full, which it shares with these. */
+  public isFavourite(bean: DeepReadonly<IBean>): boolean {
+    return hasHeart(this.together(bean));
   }
 }

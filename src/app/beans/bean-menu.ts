@@ -195,9 +195,10 @@ export class BeanMenu {
       packed: this.packGroups.groupOf().has(uuid),
       inDetail,
     };
+    const favourite = this.packGroups.isFavourite(shown);
     const language = this.language();
     const groups = computed(() =>
-      sheetGroupsOf(beanMenu(shown, context), (count) =>
+      sheetGroupsOf(beanMenu({ ...shown, favourite }, context), (count) =>
         numberText(count, language, { max: 0 }),
       ),
     );
@@ -328,6 +329,11 @@ export class BeanMenu {
     },
     TAKE_OUT: (bean, _gone, show, undone) =>
       this.partFlow.takeOut(bean.config.uuid, show, undone),
+    PACK_BREWS: (bean) =>
+      this.uiBrewHelper.showAssociatedBrews(
+        this.packGroups.together(bean).map(({ config }) => config.uuid),
+        'bean',
+      ),
     SEPARATE: (bean, _gone, show, undone) =>
       this.partFlow.separate(bean.config.uuid, show, undone),
   };
@@ -463,7 +469,7 @@ export class BeanMenu {
   }
 
   private async toggleFavourite(bean: Bean): Promise<void> {
-    const favourite = !bean.favourite;
+    const favourite = !this.packGroups.isFavourite(bean);
     this.uiAnalytics.trackEvent(
       BEAN_TRACKING.TITLE,
       favourite
