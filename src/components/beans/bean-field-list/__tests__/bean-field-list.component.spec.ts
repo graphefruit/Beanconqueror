@@ -253,17 +253,38 @@ describe('BeanFieldListComponent', () => {
     await render();
     const hint = () =>
       words(row('openDate')?.querySelector('.hint span:not(.unseen)'));
-    const said = () =>
-      row('openDate')?.querySelector('.open')?.getAttribute('aria-label');
+    const said = (key: BeanFieldKey = 'openDate') =>
+      row(key)?.querySelector('.open')?.getAttribute('aria-label');
     expect(hint()).toBe(de.FIELDS_OPEN_DATE_OFF);
-    expect(said()).toBe(`Geöffnet am, ${de.FIELDS_OPEN_DATE_OFF}`);
+    expect(said()).toBe('Geöffnet am: eingeschaltet setzt es sich selbst.');
 
     await press('openDate', true);
     expect(hint()).toBe(de.FIELDS_OPEN_DATE_ON);
-    expect(said()).toBe(`Geöffnet am, ${de.FIELDS_OPEN_DATE_ON}`);
+    expect(said()).toBe(
+      'Geöffnet am: setzt sich mit der ersten Brühung selbst.',
+    );
     expect(words(row('bean_information')?.querySelector('.hint'))).toBe(
       de.FIELDS_BEAN_ORIGIN_HINT,
     );
+    expect(said('bean_information')).toBe(
+      'Sorteninformation: Land, Region, Varietät und weitere.',
+    );
+    expect(said('cost')).toBe('Kosten');
+  });
+
+  it('draws the sign of a section as large as its text', async () => {
+    await render();
+    const sign = () =>
+      element().querySelector('h2 ion-icon').getBoundingClientRect().width;
+    document.body.append(element());
+    try {
+      expect(sign()).toBe(24);
+      document.documentElement.style.fontSize = '200%';
+      expect(sign()).toBe(48);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      element().remove();
+    }
   });
 
   it('finds fields in every section and keeps the hits while one is switched', async () => {

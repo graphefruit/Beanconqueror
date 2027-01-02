@@ -16,8 +16,9 @@ h2 {
 
   ion-icon {
     flex: none;
-    width: var(--bq-space-6);
-    height: var(--bq-space-6);
+    // Grows with the heading, as the same sign in the overview.
+    width: 1.5rem;
+    height: 1.5rem;
     color: inherit;
   }
 }

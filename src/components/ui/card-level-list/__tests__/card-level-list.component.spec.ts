@@ -305,6 +305,33 @@ describe('CardLevelListComponent', () => {
     root.removeProperty('--bq-touch-target');
   });
 
+  it('gives a name at large text the room up to its arrow', async () => {
+    const root = document.documentElement.style;
+    root.setProperty('--bq-touch-target', '44px');
+    root.setProperty('--bq-space-6', '24px');
+    root.setProperty('--bq-space-2', '8px');
+    element.style.width = '288px';
+    const before = () =>
+      element.querySelector('#level-c .opens').getBoundingClientRect().right -
+      element.querySelector('#level-c .name').getBoundingClientRect().right;
+    const frames = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await fixture.whenStable();
+    };
+    await frames();
+    expect(before()).toBeCloseTo(44, 0);
+
+    applyAndroidTextZoom(document, 200);
+    await frames();
+    // The arrow of 24 and what is after it, as much as before.
+    expect(before()).toBeCloseTo(34, 0);
+    for (const name of ['touch-target', 'space-6', 'space-2']) {
+      root.removeProperty(`--bq-${name}`);
+    }
+  });
+
   it('gives only values that can change places a handle, the others an arrow', async () => {
     const handle = (key: Key) =>
       element.querySelector(`#level-${key} ion-reorder`) !== null;

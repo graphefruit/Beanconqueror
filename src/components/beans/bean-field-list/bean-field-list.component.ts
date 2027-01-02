@@ -75,6 +75,20 @@ const HEADS: Readonly<
   more: { title: 'FIELDS_BEAN_MORE' },
 };
 
+/** What a row says where its name does not say it all. */
+function rowSaid({ key, on }: BeanFieldRow): string | undefined {
+  switch (key) {
+    case 'bean_information':
+      return 'FIELDS_BEAN_ROW_ORIGIN_SCREEN_READER';
+    case 'openDate':
+      return on
+        ? 'FIELDS_BEAN_ROW_OPEN_DATE_ON_SCREEN_READER'
+        : 'FIELDS_BEAN_ROW_OPEN_DATE_OFF_SCREEN_READER';
+    default:
+      return undefined;
+  }
+}
+
 let nextId = 0;
 
 /**
@@ -256,12 +270,12 @@ export class BeanFieldListComponent implements BeanFieldSheetHost {
   private shownRow(row: BeanFieldRow): ToggleListRow {
     const name = this.t(row.label);
     const hints = this.hintsOf(row.key);
-    const hint = row.on ? hints.hint : (hints.hintOff ?? hints.hint);
+    const said = rowSaid(row);
     return {
       key: row.key,
       name,
       ...hints,
-      say: hint ? `${name}, ${hint}` : name,
+      say: said ? this.t(said, { fieldName: name }) : name,
       on: row.on,
       ...(row.fixed ? { state: this.t(row.fixed) } : {}),
       grey: !row.on,
