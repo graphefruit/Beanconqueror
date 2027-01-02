@@ -200,19 +200,15 @@ describe('MachineLink', () => {
   });
 
   describe('readValues', () => {
-    it('reads pressure and temperature of a Sanremo YOU', async () => {
+    it('reads the temperature of a Sanremo YOU', async () => {
       device = fake(SanremoYOUDevice, {
         fetchRuntimeData: (done: () => void) => {
           done();
           return Promise.resolve();
         },
-        getPressure: () => 0,
         getTemperature: () => 93,
       });
-      expect(await link.readValues(method())).toEqual({
-        pressure: 0,
-        temperature: 93,
-      });
+      expect(await link.readValues(method())).toEqual({ temperature: 93 });
     });
 
     it('has none when the machine answers without its values', async () => {
@@ -221,25 +217,21 @@ describe('MachineLink', () => {
           done();
           return Promise.resolve();
         },
-        getPressure: () => undefined,
         getTemperature: () => undefined,
       });
       expect(await link.readValues(method())).toBeUndefined();
     });
 
-    it('reads a Xenia', async () => {
+    it('reads a Xenia, also where it answers without its pressure', async () => {
       device = fake(XeniaDevice, {
         fetchPressureAndTemperature: (done: () => void) => {
           done();
           return Promise.resolve();
         },
-        getPressure: () => 1.5,
+        getPressure: () => undefined,
         getTemperature: () => 92,
       });
-      expect(await link.readValues(method())).toEqual({
-        pressure: 1.5,
-        temperature: 92,
-      });
+      expect(await link.readValues(method())).toEqual({ temperature: 92 });
     });
 
     it(

@@ -58,8 +58,11 @@ describe('MillMenu', () => {
   let ask: jasmine.Spy<typeof QuestionSheetComponent.ask>;
   let instant: jasmine.Spy;
   let toast: jasmine.SpyObj<UIToast>;
+  /** The burrs of each brew of the grinder "df64". */
+  let brewed: string[];
 
   beforeEach(() => {
+    brewed = ['ssp', 'mp', 'mp'];
     entries.set([DF64, SSP, NICHE, OLD]);
     byMill.set(new Map());
     created = [];
@@ -85,9 +88,12 @@ describe('MillMenu', () => {
           provide: BrewUsageStore,
           useValue: {
             byMill,
-            storedBrewsOf: () => [
-              { config: { uuid: 'b1' }, mill: 'df64', mill_burr: 'ssp' },
-            ],
+            storedBrewsOf: () =>
+              brewed.map((mill_burr, at) => ({
+                config: { uuid: `b${at}` },
+                mill: 'df64',
+                mill_burr,
+              })),
           },
         },
         { provide: UIBrewHelper, useValue: {} },
@@ -323,6 +329,27 @@ describe('MillMenu', () => {
     await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
     expect(ask.calls.count()).toBe(2);
     expect(runner.split.calls.count()).toBe(0);
+  });
+
+  it('asks with a sentence of its own for burrs without brews', async () => {
+    brewed = [];
+
+    await menu.run(SSP, MILL_ACTION.SPLIT, () => undefined);
+    expect(ask.calls.mostRecent().args[1].text).toBe(
+      'MILL_SPLIT_TEXT_BACK_NO_BREWS',
+    );
+
+    answers.push({ data: 'mp', role: CHOSEN_ROLE });
+    await menu.run(DF64, MILL_ACTION.SPLIT, () => undefined);
+    expect(ask.calls.mostRecent().args[1].text).toBe(
+      'MILL_SPLIT_TEXT_NEW_NO_BREWS',
+    );
+    expect(instant).toHaveBeenCalledWith('MILL_SPLIT_TEXT_NEW_NO_BREWS', {
+      count: 0,
+      burr: 'MP',
+      name: 'MP',
+      target: 'df64',
+    });
   });
 
   it('splits nothing when no burrs are chosen', async () => {

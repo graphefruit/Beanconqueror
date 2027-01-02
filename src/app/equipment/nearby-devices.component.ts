@@ -70,7 +70,8 @@ export interface NearbyTexts {
   readonly connecting: string;
   readonly connectingAside?: string;
   readonly failed: NearbyFailure;
-  readonly silent: NearbyFailure;
+  /** For a kind that counts as connected with its first value only. */
+  readonly silent?: NearbyFailure;
   /** Search for another one; without it only a new search helps and stands alone. */
   readonly other?: string;
   /** How many were found. */

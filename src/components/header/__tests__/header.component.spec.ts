@@ -22,6 +22,18 @@ describe('HeaderComponent', () => {
     expect(headings[0].textContent.trim()).toBe('Beans');
   });
 
+  it('shows the title beside a list one level lower, as a real heading of that level', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('title', 'Grinder');
+    fixture.componentRef.setInput('titleId', 'pane-title');
+    fixture.componentRef.setInput('inPane', true);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')).toBeNull();
+    expect(element.querySelector('h2#pane-title').textContent).toBe('Grinder');
+  });
+
   it('leaves the place of the title to that of a list', () => {
     const fixture = TestBed.createComponent(ListHostComponent);
     fixture.detectChanges();

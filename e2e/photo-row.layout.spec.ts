@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
 import { BEAN_TEST_NOW } from './support/beans';
 import { createMillDataSet, MILLS } from './support/mills';
 import { seedDatabase } from './support/seed';
@@ -44,9 +45,7 @@ async function openFormWithPhotos(
   );
   /* eslint-disable playwright/no-raw-locators -- the way there by places, not by texts */
   await page.locator('ion-tab-button[tab=profile]').click();
-  await page
-    .locator('app-profile ion-item[rowLink="/home/profile/mills"]')
-    .click();
+  await page.locator('app-profile [data-row="/home/profile/mills"]').click();
   const card = page.locator(`app-mill-card[data-mill="${mill.config.uuid}"]`);
   await card.getByRole('button').first().click();
   const edit = card.locator('app-card-actions button.pill').first();
@@ -63,6 +62,8 @@ async function openFormWithPhotos(
       timeout: 3000,
     });
   }).toPass({ timeout: 20_000 });
+  // Measured once the form has come in.
+  await settle(page);
   return row;
 }
 

@@ -634,6 +634,17 @@ describe('MillCommands', () => {
       expect(placed()).toEqual([['b1', uuid, '']]);
     });
 
+    it('says that no brew went along with burrs that have none', async () => {
+      await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
+      db.values.set('BREWS', []);
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+
+      expect(await commands.split('a', 'c')).toEqual({
+        name: storedOne('c').name,
+        withoutBrews: true,
+      });
+    });
+
     it('installs the burrs asked for and names those installed once they are split off', async () => {
       await commands.merge('a', [{ uuid: 'c', name: 'SSP' }], 'Original');
       const writes = db.writes('BREWS');

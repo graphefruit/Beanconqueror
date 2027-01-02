@@ -346,6 +346,24 @@ describe('MillActionRunner', () => {
       ]);
     });
 
+    it('names no brews once burrs without any are split off', async () => {
+      commands.split.and.resolveTo({ name: 'DF64 SSP', withoutBrews: true });
+      await runner.split('df64', 'ssp');
+      commands.split.and.resolveTo({
+        name: 'DF64 SSP',
+        withoutBrews: true,
+        installed: 'Original',
+      });
+      await runner.split('df64', 'ssp');
+
+      expect(steps).toEqual([
+        'backup',
+        'toast MILL_SPLIT_DONE_NO_BREWS DF64 SSP',
+        'backup',
+        'toast MILL_SPLIT_DONE_INSTALLED_NO_BREWS DF64 SSP',
+      ]);
+    });
+
     it('installs burrs and installs those before again on "Undo"', async () => {
       undo = true;
       expect(

@@ -8,7 +8,11 @@ import {
 
 import { IonIcon, IonToggle } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { optionsOutline, settingsOutline } from 'ionicons/icons';
+import {
+  bluetoothOutline,
+  optionsOutline,
+  settingsOutline,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -35,6 +39,13 @@ export interface FirmwareQuestion {
   readonly isDetected?: boolean;
   readonly isAsking: boolean;
   readonly standardLine: string;
+}
+
+/** What may stand in the cards while the step is open: the highest has its room from the start. */
+export interface DoneRooms {
+  readonly said: readonly ConnectedText[];
+  readonly report: readonly ReportRow[];
+  readonly note: string;
 }
 
 const SETTINGS: readonly {
@@ -71,14 +82,38 @@ const SETTINGS: readonly {
   ],
   styleUrl: './machine-done.component.scss',
   template: `
-    <app-connected-card [said]="said()" />
+    @let room = rooms();
+    <div class="places">
+      <app-connected-card [said]="said()" />
+      @for (text of room?.said; track $index) {
+        <app-connected-card class="room" aria-hidden="true" [said]="text" />
+      }
+    </div>
     @if (report(); as rows) {
-      <app-reported-values
-        [rows]="rows"
-        [note]="note()"
-        [isLost]="isLost()"
-        (retried)="retried.emit()"
-      />
+      <div class="places">
+        <app-reported-values
+          [rows]="rows"
+          [icon]="
+            rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
+          "
+          [heading]="
+            rows.length
+              ? 'MACHINE_CONNECT.TELLS_NOW'
+              : 'PREPARATION_MACHINE_CONNECTION'
+          "
+          [note]="note()"
+          [isLost]="isLost()"
+          (retried)="retried.emit()"
+        />
+        @if (room) {
+          <app-reported-values
+            class="room"
+            aria-hidden="true"
+            [rows]="room.report"
+            [note]="room.note"
+          />
+        }
+      </div>
     }
     @if (firmware(); as asked) {
       <app-detail-group
@@ -142,10 +177,15 @@ const SETTINGS: readonly {
 })
 export class MachineDoneComponent {
   public readonly said = input.required<ConnectedText>();
-  /** What the machine reports; none where it has not answered at all. */
+  /**
+   * What the machine reports; empty where it is connected without that, none
+   * where it has not answered at all.
+   */
   public readonly report = input<readonly ReportRow[]>();
   /** The key of a sentence below what it reports. */
   public readonly note = input('');
+  /** Of a machine whose connection goes on while the step is open. */
+  public readonly rooms = input<DoneRooms>();
   public readonly isLost = input(false);
   /** Of a Sanremo YOU only. */
   public readonly firmware = input<FirmwareQuestion>();
@@ -171,6 +211,7 @@ export class MachineDoneComponent {
 
   public constructor() {
     addIcons({
+      bluetoothOutline,
       optionsOutline,
       settingsOutline,
     });

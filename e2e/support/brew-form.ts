@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { settle } from './axe';
 import { FORM_NAMES } from './brew-form-names';
 import { brewCards, openCardSheet } from './brew-list';
 import { mainNavItem, openTab } from './navigation';
@@ -400,6 +401,8 @@ export async function showFieldsTab(
   const tab = page
     .getByRole('radiogroup', { name: 'Edit', exact: true })
     .getByRole('radio', { name, exact: true });
+  // A tap while the page still comes in does not reach it.
+  await settle(page);
   await tab.click();
   await expect(tab).toBeChecked();
 }
