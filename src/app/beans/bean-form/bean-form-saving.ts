@@ -9,10 +9,22 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIToast } from '../../../services/uiToast';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
+import {
+  PackGroupCommands,
+  PacksDone,
+} from '../../../stores/beans/pack-group-commands';
 import { GreenBeanCommands } from '../../../stores/green-beans/green-bean-commands';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 
 type Fields = Partial<IBean> & Partial<IGreenBean>;
+
+/** A bag bought again: of the coffee `from`, on one card with it where `join` is set. */
+export interface RebuyTarget {
+  readonly from: string;
+  readonly join: boolean;
+  /** The template was already changed, so the page asks before it is lost. */
+  readonly changed: boolean;
+}
 
 /**
  * What the bean page does around its fields: the writes through the
@@ -21,6 +33,7 @@ type Fields = Partial<IBean> & Partial<IGreenBean>;
  */
 export class BeanFormSaving {
   private readonly beanCommands = inject(BeanCommands);
+  private readonly packCommands = inject(PackGroupCommands);
   private readonly greenBeanCommands = inject(GreenBeanCommands);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiFileHelper = inject(UIFileHelper);
@@ -74,6 +87,19 @@ export class BeanFormSaving {
     return uuid
       ? this.beanCommands.saveEdit(uuid, fields)
       : this.beanCommands.add({ ...start, ...fields } as IBean);
+  }
+
+  /** Stores the bag bought again; undefined when it was not saved. */
+  public rebuy(
+    { from, join }: RebuyTarget,
+    start: Fields,
+    fields: Fields,
+  ): Promise<PacksDone | undefined> {
+    return this.packCommands.buyAgain(
+      from,
+      { ...start, ...fields } as IBean,
+      join,
+    );
   }
 
   /** The toast and tracking once an entry is saved. */

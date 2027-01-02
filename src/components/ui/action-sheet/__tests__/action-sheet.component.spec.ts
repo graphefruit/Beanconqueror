@@ -76,6 +76,29 @@ describe('ActionSheetComponent', () => {
     }
   });
 
+  it('breaks a word of its second line that is too long for it, with a hyphen', async () => {
+    element.style.cssText =
+      'position: fixed; inset: 0 auto auto 0; width: 320px';
+    document.body.append(element);
+    try {
+      fixture.componentRef.setInput('subtitle', [
+        'Spezialitätenkaffeerösterei'.repeat(2),
+        '238 g',
+      ]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const line = element.querySelector('.subtitle').getBoundingClientRect();
+      const [name] = element.querySelectorAll<HTMLElement>('.part');
+      expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+        line.right,
+      );
+      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+      expect(getComputedStyle(name).hyphens).toBe('auto');
+    } finally {
+      element.remove();
+    }
+  });
+
   function entries(): HTMLButtonElement[] {
     return [
       ...element.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),

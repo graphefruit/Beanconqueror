@@ -835,6 +835,43 @@ describe('Importing a backup', () => {
     }
   });
 
+  for (const { title, beans, settings } of [
+    {
+      title: 'with joined bags and declined suggestions',
+      beans: [{ packGroupId: 'packs' }, { packGroupId: 'packs' }, {}],
+      settings: { bean_pack_suggestions_declined: ['bag:own-bean-2'] },
+    },
+    { title: 'from before bags could be joined', beans: [{}], settings: {} },
+  ]) {
+    it(`keeps the beans and settings of a backup ${title}`, async () => {
+      const own = storedData('own');
+      const before = {
+        ...own,
+        BEANS: imported(
+          entries('own-bean', beans.length).map((bean, i) => ({
+            ...bean,
+            ...beans[i],
+          })),
+        ),
+        SETTINGS: [
+          { ...own.SETTINGS[0], welcome_page_showed: true, ...settings },
+        ],
+      };
+      const file = await backupFileOf(before);
+      const device = await startDevice(storedData('other'));
+
+      await device.helper.importBackup(
+        await device.helper.getJSONFromZIPArrayBufferContent(
+          file.slice().buffer,
+        ),
+        'import',
+      );
+
+      expect(device.data.get('BEANS')).toEqual(before.BEANS);
+      expect(device.data.get('SETTINGS')).toEqual(before.SETTINGS);
+    });
+  }
+
   it('imports in the browser without a backup file and without an error', async () => {
     const device = await startDevice(storedData('own'), { fileSystem: false });
 

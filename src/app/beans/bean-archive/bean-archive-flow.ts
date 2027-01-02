@@ -3,11 +3,13 @@ import { inject, Service } from '@angular/core';
 import { ModalController } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import { ASKED_EMPTY_STORAGE_KEY } from '../../../classes/changeTracking/localStorageKeys';
 import { storedOrReported } from '../../../classes/storedOrReported';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { IBean } from '../../../interfaces/bean/iBean';
+import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -27,16 +29,20 @@ import {
   EmptiedBag,
 } from '../../../stores/beans/bean-archive-rules';
 import { BeanCommands } from '../../../stores/beans/bean-commands';
+import { storedTime } from '../../../stores/beans/bean-rules';
 import {
   beanRatingControl,
   beanRatingInHalves,
   suggestedBeanRating,
 } from '../../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { PackGroupStore } from '../../../stores/beans/pack-group.store';
+import { AppClock } from '../../../stores/core/app-clock';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { listText } from '../../../stores/core/list-text';
 import { positiveDecimal } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { dateFormatsOf, dayText } from '../../../stores/core/value-text';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
   BeanArchiveSheetComponent,
@@ -76,15 +82,22 @@ export class BeanArchiveFlow {
   private readonly log = inject(UILog);
   private readonly storage = inject(UIStorage);
   private readonly beans = inject(BeanStore);
+  private readonly packGroups = inject(PackGroupStore);
+  private readonly today = inject(AppClock).today;
+  private readonly t = appText();
 
-  /** Resolves whether the bean went to the archive. */
+  /**
+   * Resolves whether the bean went to the archive; `undone` is called once one
+   * of several bags of a coffee was taken back.
+   */
   public async archive(
     bean: BeanEntry,
     cause: ArchiveCause = {},
+    undone?: () => void,
   ): Promise<boolean> {
     const archived = await this.askAndArchive(bean, cause);
     if (archived) {
-      this.offerBack([archived]);
+      this.offerBack([archived], undone);
     }
     return archived !== undefined;
   }
@@ -180,8 +193,11 @@ export class BeanArchiveFlow {
     return now;
   }
 
-  /** Takes an archived bean back; resolves whether it is in stock again. */
-  public async unarchive(bean: BeanEntry): Promise<boolean> {
+  /** Takes an archived bean back; resolves whether it is in stock again. `undone` as for `archive`. */
+  public async unarchive(
+    bean: BeanEntry,
+    undone?: () => void,
+  ): Promise<boolean> {
     this.analytics.trackEvent(
       BEAN_TRACKING.TITLE,
       BEAN_TRACKING.ACTIONS.UNARCHIVE,
@@ -190,9 +206,13 @@ export class BeanArchiveFlow {
     if (!(await this.stored(() => this.commands.unarchive(uuid)))) {
       return false;
     }
-    void this.offerUndo('BEAN_UNARCHIVED_UNDO', { name: bean.name }, () =>
-      this.commands.finish(uuid),
-    );
+    const pack = this.packMessage(uuid, 'BEAN_PACK_UNARCHIVED');
+    const undo = () => this.commands.finish(uuid);
+    if (pack) {
+      void this.offerUndo(pack.key, pack.params, undo, undone);
+    } else {
+      void this.offerUndo('BEAN_UNARCHIVED_UNDO', { name: bean.name }, undo);
+    }
     return true;
   }
 
@@ -263,10 +283,18 @@ export class BeanArchiveFlow {
   }
 
   /** Offers to take back all of these at once. */
-  private offerBack(archived: readonly ArchivedBean[]): void {
+  private offerBack(
+    archived: readonly ArchivedBean[],
+    undone?: () => void,
+  ): void {
     const undo = () => this.commands.undoArchive(archived);
     if (archived.length === 1) {
-      const [{ name }] = archived;
+      const [{ uuid, name }] = archived;
+      const pack = this.packMessage(uuid, 'BEAN_PACK_ARCHIVED');
+      if (pack) {
+        void this.offerUndo(pack.key, pack.params, undo, undone);
+        return;
+      }
       void this.offerUndo('BEAN_ARCHIVED_UNDO', { name }, undo);
       return;
     }
@@ -281,17 +309,45 @@ export class BeanArchiveFlow {
     );
   }
 
+  /**
+   * The message for one of several bags of a coffee by its roast date, as the
+   * name alone would sound like all of them; undefined for any other bean.
+   */
+  private packMessage(
+    uuid: string,
+    prefix: string,
+  ): { key: string; params: Record<string, string> } | undefined {
+    if (!this.packGroups.groupOf().has(uuid)) {
+      return undefined;
+    }
+    const roasted = storedTime(this.beans.byUuid().get(uuid)?.roastingDate);
+    return roasted === undefined
+      ? { key: `${prefix}_UNDATED`, params: {} }
+      : {
+          key: `${prefix}_UNDO`,
+          params: {
+            date: dayText(
+              roasted / 1000,
+              dateFormatsOf(this.t),
+              moment(this.today()),
+            ).shown,
+          },
+        };
+  }
+
   /** Offers Undo; chosen, `undo` reverts the change and says so. */
   private async offerUndo(
     message: string,
     names: Record<string, string>,
     undo: () => Promise<boolean>,
+    undone: () => void = () => undefined,
   ): Promise<void> {
     if (
       (await this.toast.showUndoToast(message, names)) &&
       (await this.stored(undo))
     ) {
       this.toast.announceUndone();
+      undone();
     }
   }
 

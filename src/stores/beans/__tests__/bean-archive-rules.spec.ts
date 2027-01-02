@@ -89,6 +89,14 @@ describe('bean archive rules', () => {
     });
   });
 
+  describe('a rating finer than the steps', () => {
+    it('keeps its decimals, also once it is stepped to a whole one', () => {
+      expect(beanRatingControl(4.5, 4.5, 5, 1).decimals).toBe(1);
+      expect(beanRatingControl(5, 4.5, 5, 1).decimals).toBe(1);
+      expect(beanRatingControl(4.5, 4.5, 5, 0.5).decimals).toBeUndefined();
+    });
+  });
+
   describe('beanRatingInHalves', () => {
     const starsOf = (stored: number, scale: number, step: number) => {
       const { stars, half } = beanRatingInHalves(stored, stored, scale, step);

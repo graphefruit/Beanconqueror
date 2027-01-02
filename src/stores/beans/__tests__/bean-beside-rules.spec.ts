@@ -1,4 +1,4 @@
-import { beanBeside, BesideList } from '../bean-beside-rules';
+import { beanBeside, BesideList, rowHolds } from '../bean-beside-rules';
 import { BeanRow } from '../bean-list-rules';
 
 interface TestBean {
@@ -25,6 +25,30 @@ function list(
         portions: beans.length > 1 ? beans : [],
       };
     }),
+    stored: byUuid,
+  };
+}
+
+/** The cards of `groups`, several beans on one being bags of one coffee. */
+function packList(
+  groups: readonly string[][],
+  stored: readonly TestBean[],
+): BesideList<TestBean> {
+  const { rows, stored: byUuid } = list(groups, stored);
+  return {
+    rows: rows.map(({ portions, ...row }) => ({
+      ...row,
+      portions: [],
+      ...(portions.length
+        ? {
+            packs: {
+              group: 'packs',
+              beans: portions,
+              total: { packs: portions.length, portions: 0 },
+            },
+          }
+        : {}),
+    })),
     stored: byUuid,
   };
 }
@@ -86,5 +110,19 @@ describe('the bean beside the list', () => {
     const old = [bean('a', true), bean('b', true)];
     const before = { uuid: 'a', list: list([['a'], ['b']], old) };
     expect(beanBeside(list([['b']], [bean('a'), old[1]]), before)).toBe('a');
+  });
+
+  it('finds each of several bags on their card, and goes on to the next of them', () => {
+    const before = packList([['a', 'b', 'c'], ['d']], [...all, bean('d')]);
+    expect(rowHolds(before.rows[0], 'b')).toBeTrue();
+    expect(rowHolds(before.rows[1], 'b')).toBeFalse();
+
+    const archived = [bean('a'), bean('b', true), bean('c'), bean('d')];
+    expect(
+      beanBeside(packList([['a', 'c'], ['d']], archived), {
+        uuid: 'b',
+        list: before,
+      }),
+    ).toBe('c');
   });
 });

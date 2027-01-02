@@ -22,15 +22,5 @@ p {
 }
 
 app-bean-date-row {
-  --date-row-edge: 0px;
-
-  // At large text a day and the key that removes it take a line each, the keys in their place
-  // only one: with room for both from the start, the sheet does not grow under the finger.
-  @container (max-width: 15em) {
-    box-sizing: border-box;
-    min-height: calc(
-      var(--bq-space-1) * 1.5 + var(--bq-type-caption) *
-        var(--bq-leading-caption) + 2 * var(--bq-touch-target)
-    );
-  }
+  margin-block-start: var(--bq-field-gap);
 }

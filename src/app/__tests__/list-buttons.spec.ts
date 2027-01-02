@@ -27,6 +27,7 @@ import { UIMillHelper } from '../../services/uiMillHelper';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { brewReferences } from '../../stores/brews/brew-list-rules';
 import { BrewListStore } from '../../stores/brews/brew-list.store';
@@ -141,6 +142,7 @@ function providers() {
     { provide: VesselStore, useValue: { entries: signal([]) } },
     { provide: WaterActionRunner, useValue: { hidden: signal(new Set()) } },
     { provide: SettingsStore, useValue: { settings: signal(settings) } },
+    { provide: BeanUsageStore, useValue: { usage: signal(new Map()) } },
     {
       provide: BeanStore,
       useValue: {

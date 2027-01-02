@@ -64,13 +64,13 @@ describe('BeanFormComponent with the price of an origin in "More fields"', () =>
 
   it('shows the price stored for each origin once another one is removed', async () => {
     await open([{ country: 'Brazil' }, { country: 'Kenya' }]);
-    await type(0, '5.20');
-    await type(1, '3.10');
-    expect(prices()).toEqual(['5.20', '3.10', undefined]);
+    await type(0, '5.2');
+    await type(1, '3.1');
+    expect(prices()).toEqual(['5.2', '3.1', undefined]);
 
     await press('Remove origin');
     expect(stored()).toEqual([3.1]);
-    expect(prices()).toEqual(['3.1', undefined, undefined]);
+    expect(prices()).toEqual(['3.10', undefined, undefined]);
 
     // Without its last origin the bean shows an empty one, with no price.
     await press('Remove origin');
@@ -80,12 +80,12 @@ describe('BeanFormComponent with the price of an origin in "More fields"', () =>
 
   it('shows the price stored for each origin once one is copied', async () => {
     await open([{ country: 'Brazil' }, { country: 'Kenya' }]);
-    await type(0, '5.20');
-    await type(1, '3.10');
+    await type(0, '5.2');
+    await type(1, '3.1');
 
     await press('Copy origin');
     expect(stored()).toEqual([5.2, 5.2, 3.1]);
-    expect(prices()).toEqual(['5.20', '5.2', '3.1']);
+    expect(prices()).toEqual(['5.2', '5.20', '3.10']);
   });
 
   it('keeps a price as it is typed, also for a bean stored without origins', async () => {

@@ -60,6 +60,8 @@ export interface ActionSheetOptions {
   readonly id: string;
   /** The name of the object: the title and the name of the dialog. */
   readonly title: string;
+  /** The title as said, where it is said other than it is shown. */
+  readonly titleSaid?: string;
   /** A line below the title, its parts apart at large text: "238 g · 312 brews". */
   readonly subtitle?: readonly string[];
   /** The line as said, which describes the dialog. */
@@ -112,6 +114,7 @@ export function moveInMenu(event: KeyboardEvent): void {
   template: `
     <app-sheet-head
       [title]="title()"
+      [titleSaid]="titleSaid()"
       [backName]="back() ? ('BACK' | translate) : undefined"
       (closed)="close($event, 'cancel')"
       (back)="close($event, backRole)"
@@ -143,7 +146,7 @@ export function moveInMenu(event: KeyboardEvent): void {
       class="menu"
       role="menu"
       tabindex="-1"
-      [attr.aria-label]="title()"
+      [attr.aria-label]="titleSaid() || title()"
       (keydown)="move($event)"
     >
       <app-sheet-edge />
@@ -187,6 +190,7 @@ export function moveInMenu(event: KeyboardEvent): void {
 })
 export class ActionSheetComponent {
   public readonly title = input.required<string>();
+  public readonly titleSaid = input('');
   public readonly subtitle = input<readonly string[]>([]);
   public readonly subtitleSaid = input('');
   /** A signal, so a state that arrives while the sheet is open shows. */
@@ -212,6 +216,7 @@ export class ActionSheetComponent {
       component: ActionSheetComponent,
       componentProps: {
         title: options.title,
+        ...(options.titleSaid ? { titleSaid: options.titleSaid } : {}),
         groups: options.groups,
         ...(options.back ? { back: true } : {}),
         ...(described
@@ -220,7 +225,7 @@ export class ActionSheetComponent {
       },
       id: options.id,
       cssClass: ['bq-sheet', 'bq-action-sheet'],
-      htmlAttributes: { 'aria-label': options.title },
+      htmlAttributes: { 'aria-label': options.titleSaid ?? options.title },
       ...sheetFrame(options.tablet),
     });
     await modal.present();

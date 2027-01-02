@@ -55,6 +55,7 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
+import { BEAN_ROASTING_TYPES } from '../../../stores/beans/bean-field-rows-rules';
 import { gramsText } from '../../../stores/beans/bean-page-rules';
 import { weightLoss } from '../../../stores/beans/bean-rules';
 import { BeanStore } from '../../../stores/beans/bean.store';
@@ -66,6 +67,7 @@ import {
 } from '../../../stores/core/number-text';
 import { pluralKey } from '../../../stores/core/plural-key';
 import { DeviceState } from '../../../stores/devices/device-state';
+import { scaleGrams } from '../../../stores/devices/scale-grams';
 import { roastUse } from '../../../stores/green-beans/green-bean-rules';
 import { GreenBeanStore } from '../../../stores/green-beans/green-bean.store';
 import {
@@ -112,11 +114,7 @@ import { RoastCopySheetComponent } from './roast-copy-sheet.component';
 type DraftText = Exclude<keyof RoastDraft, 'roast_range'>;
 type Weighed = 'green_bean_weight' | 'weight';
 
-const CATEGORIES: readonly ChoiceOption<string>[] = [
-  { value: 'FILTER', label: 'BEAN_ROASTING_TYPE_FILTER' },
-  { value: 'ESPRESSO', label: 'BEAN_ROASTING_TYPE_ESPRESSO' },
-  { value: 'OMNI', label: 'BEAN_ROASTING_TYPE_OMNI' },
-];
+const CATEGORIES: readonly ChoiceOption<string>[] = BEAN_ROASTING_TYPES;
 
 /** "Unknown" first and "Custom" last, as the app has always listed them. */
 const ROAST_TYPES: readonly ChoiceOption<string>[] = Object.keys(
@@ -540,8 +538,7 @@ export class RoastFormComponent {
   }
 
   protected weigh(field: Weighed): void {
-    const grams =
-      Math.round((this.deviceState.scale()?.getWeight() ?? 0) * 10) / 10;
+    const grams = scaleGrams(this.deviceState.scale());
     this.set(field, grams > 0 ? typedNumberText(grams, this.language()) : '');
     this.fromScale.update((from) => ({ ...from, [field]: grams > 0 }));
   }

@@ -92,12 +92,14 @@ export async function chooseRoast(
           label="A11Y.ROAST_DATE_FROM"
           [value]="chosen().from"
           [format]="format()"
+          [steady]="true"
           (valueChange)="change({ from: $event })"
         />
         <app-bean-date-row
           label="A11Y.ROAST_DATE_TO"
           [value]="chosen().to"
           [format]="format()"
+          [steady]="true"
           (valueChange)="change({ to: $event })"
         />
       </div>

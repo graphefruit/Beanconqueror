@@ -54,11 +54,20 @@ export async function toastRunsOut(page: Page, message: string): Promise<void> {
 
 /** The lower edge of the toast showing `message`: one without a key is lower in height. */
 export async function toastEdge(page: Page, message: string): Promise<number> {
+  return (await toastBox(page, message)).bottom;
+}
+
+/** Where the toast showing `message` lies, its edge included. */
+export function toastBox(
+  page: Page,
+  message: string,
+): Promise<{ readonly top: number; readonly bottom: number }> {
   // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
   const shown = page.locator('ion-toast').filter({ hasText: message });
-  return shown.evaluate(
-    (toast) =>
-      toast.shadowRoot!.querySelector('.toast-wrapper')!.getBoundingClientRect()
-        .bottom,
-  );
+  return shown.evaluate((toast) => {
+    const { top, bottom } = toast
+      .shadowRoot!.querySelector('.toast-wrapper')!
+      .getBoundingClientRect();
+    return { top, bottom };
+  });
 }

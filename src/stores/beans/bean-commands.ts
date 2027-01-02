@@ -8,8 +8,8 @@ import { ArchivedBean, unarchivedValues } from './bean-archive-rules';
 import {
   frozenFieldsOnEdit,
   leftAloneInFrozenGroup,
-  needsFrozenId,
   newFrozenId,
+  withFrozenId,
 } from './bean-form-rules';
 import { refreshFromQrCode } from './bean-rules';
 import { BeanStore, toLegacyBean } from './bean.store';
@@ -123,10 +123,9 @@ export class BeanCommands {
 
   /** Stores the bean of the add form as a new bean; `bean` stays as it is. */
   public async add(bean: IBean): Promise<boolean> {
-    const stored = needsFrozenId(bean)
-      ? { ...bean, frozenId: newFrozenId() }
-      : bean;
-    return (await this.beans.add(stored)) !== undefined;
+    return (
+      (await this.beans.add(withFrozenId(bean, newFrozenId))) !== undefined
+    );
   }
 
   /**

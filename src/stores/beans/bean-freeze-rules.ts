@@ -2,6 +2,7 @@ import { BEAN_FREEZING_STORAGE_ENUM } from '../../enums/beans/beanFreezingStorag
 import { IBean } from '../../interfaces/bean/iBean';
 import { DeepReadonly } from '../core/read-only';
 import { splitBean } from './bean-split-rules';
+import { groupOfBag } from './pack-group-rules';
 
 /**
  * Rules of freezing a bean, whole or in portions, and of taking that back,
@@ -285,8 +286,9 @@ export interface FreezeUndo {
  * Takes a freezing back: the portions go, and the bean gets back what the
  * freezing changed, only where it still has the value of the freezing, so a
  * change made since stays. A bag that went comes back as it was, with its
- * uuid. Undefined when a portion has been brewed with since: its
- * brews would lose their bean.
+ * uuid, but joined with other bags and marked as its portions are by now.
+ * Undefined when a portion has been brewed with since: its brews would lose
+ * their bean.
  */
 export function undoFreezeChanges(
   done: FreezeDone,
@@ -300,7 +302,13 @@ export function undoFreezeChanges(
   const remove = done.portions.filter((uuid) => storedUuids.has(uuid));
   const after = done.after;
   if (!after) {
-    return { remove, restore: copyOf(done.before) };
+    const restore = copyOf(done.before);
+    const portions = stored.filter((bean) => remove.includes(bean.config.uuid));
+    if (portions.length) {
+      restore.packGroupId = groupOfBag(portions);
+      restore.favourite = portions.some((bean) => bean.favourite);
+    }
+    return { remove, restore };
   }
   const current = stored.find((bean) => bean.config.uuid === after.config.uuid);
   if (!current) {

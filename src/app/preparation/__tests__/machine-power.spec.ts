@@ -50,6 +50,9 @@ describe('the state of a machine on all its screens', () => {
   let link: jasmine.SpyObj<MachineLink>;
 
   beforeEach(() => {
+    // Each tap comes long after what the page showed before.
+    let now = 0;
+    spyOn(performance, 'now').and.callFake(() => (now += 1000));
     entries = signal([
       storedPreparation('sanremo', {
         connectedPreparationDevice: {

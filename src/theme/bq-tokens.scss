@@ -306,6 +306,8 @@ $bq-on-action-primary: #ffffff;
   // Between cards; leaves room for the focus ring. The compact view of a list
   // keeps 8 (app-list-row).
   --bq-card-gap: var(--bq-space-3);
+  // Between the head of a form and its first card.
+  --bq-form-before: 14px;
   // A section is a card of its own: its edge at the sides, the room above its
   // heading and below its content. The heading keeps --bq-space-3 off it.
   --bq-section-pad: var(--bq-space-4);

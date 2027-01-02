@@ -112,6 +112,9 @@ function keeps({ address, stop }: MachinePageSections): string {
     : 'MACHINE_PAGE.KEEPS_ADDRESS';
 }
 
+/** As long as it takes to see that a button does something else now. */
+const ACTION_READ_MS = 700;
+
 /**
  * The machine of a method. Its head says how it stands and switches it, or when the app talks
  * to it; below are its connection, what belongs to this machine, and that it applies on this
@@ -232,6 +235,11 @@ export class MachinePage implements OnInit {
       isHeld: this.isHeld(),
     }),
   );
+  private readonly action = computed(() =>
+    this.preparation() ? this.stand().button?.action : undefined,
+  );
+  /** When the button took on what it does now. */
+  private actionSince = performance.now();
   private readonly meticulous = viewChild(MachineMeticulousSectionComponent);
   // A machine that does not answer may have a new address in the Wi-Fi.
   protected readonly lost = computed(
@@ -258,6 +266,10 @@ export class MachinePage implements OnInit {
       () => this.type() !== PreparationDeviceType.NONE,
       () => this.leave(),
     );
+    effect(() => {
+      this.action();
+      this.actionSince = performance.now();
+    });
     // Also once a Xenia is set to the API that tells how it stands.
     effect(() => {
       this.isSwitchable();
@@ -307,11 +319,19 @@ export class MachinePage implements OnInit {
     }
   }
 
-  /** The button of the head: switch, or ask again. */
+  /**
+   * The button of the head: switch, or ask again. A machine that comes back by itself turns
+   * "Connect again" into "Standby" under the finger, and such a tap must not switch it.
+   */
   protected async act(): Promise<void> {
     const preparation = this.preparation();
-    const action = this.stand().button?.action;
-    if (!preparation || !action) {
+    const action = this.action();
+    if (
+      !preparation ||
+      !action ||
+      (action !== 'retry' &&
+        performance.now() - this.actionSince < ACTION_READ_MS)
+    ) {
       return;
     }
     if (action !== 'retry') {

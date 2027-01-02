@@ -385,6 +385,15 @@ describe('UIBeanHelper', () => {
         },
       ],
       [
+        'all fields of a bag bought again',
+        async () => void (await helper.rebuyInForm({ template: bean })),
+        {
+          component: BeanFormComponent,
+          id: 'bean-form',
+          componentProps: { template: bean, hideToastMessage: true },
+        },
+      ],
+      [
         'a list of beans',
         () => helper.showBeans([bean]),
         {

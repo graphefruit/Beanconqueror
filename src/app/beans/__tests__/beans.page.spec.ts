@@ -166,7 +166,11 @@ describe('BeansPage', () => {
         settings.set(draft);
         return Promise.resolve(true);
       });
-    menu = jasmine.createSpyObj<BeanMenu>('BeanMenu', ['pick', 'run']);
+    menu = jasmine.createSpyObj<BeanMenu>('BeanMenu', [
+      'pick',
+      'pickPacks',
+      'run',
+    ]);
     menu.pick.and.resolveTo(BEAN_ACTION.BEANS_CONSUMED);
     menu.run.and.callFake((_bean, _role, gone) => {
       gone?.();
@@ -1212,6 +1216,7 @@ describe('BeansPage', () => {
         BEAN_ACTION.BEANS_CONSUMED,
         jasmine.any(Function),
         jasmine.any(Function),
+        jasmine.any(Function),
       ],
     ]);
     // Gone from the list: the card closes.
@@ -1236,7 +1241,13 @@ describe('BeansPage', () => {
     await page().act(beta, 'BREW');
 
     expect(menu.run.calls.allArgs()).toEqual([
-      [beta, 'BREW', jasmine.any(Function), jasmine.any(Function)],
+      [
+        beta,
+        'BREW',
+        jasmine.any(Function),
+        jasmine.any(Function),
+        jasmine.any(Function),
+      ],
     ]);
   });
 
@@ -1442,6 +1453,59 @@ describe('BeansPage', () => {
       expect(page().open()).toBe('Beta');
       await page().tap(row('Beta'));
       expect(page().open()).toBeNull();
+    });
+
+    describe('with several bags of one coffee', () => {
+      const KEY = 'packs-kiambu-open';
+      const bags = ['K1', 'K2', 'K3'].map((uuid) =>
+        storedBean(uuid, { name: `Kiambu ${uuid}`, packGroupId: 'kiambu' }),
+      );
+
+      beforeEach(async () => {
+        entries.set([...BEANS, ...bags]);
+        await page().tap(row(KEY));
+        await fixture.whenStable();
+      });
+
+      it('shows the first of them, opens their card with a second tap, and each of them from its sheet', async () => {
+        expect(detailName()).toBe('Kiambu K1');
+        expect(page().currentKey()).toBe(KEY);
+        expect(page().open()).toBeNull();
+
+        await page().tap(row(KEY));
+        expect(page().open()).toBe(KEY);
+
+        menu.pick.and.resolveTo(BEAN_ACTION.DETAIL);
+        await page().more(bags[1], false, true);
+        await fixture.whenStable();
+        expect(detailName()).toBe('Kiambu K2');
+        expect(page().currentKey()).toBe(KEY);
+        expect(page().open()).toBe(KEY);
+
+        await page().more(bags[1], false, true);
+        expect(menu.pick.calls.mostRecent().args[1]).toEqual({
+          portion: false,
+          pack: true,
+          inDetail: true,
+        });
+      });
+
+      it('leaves the focus in the column when one of them is archived there', async () => {
+        const inside = document.createElement('button');
+        root.querySelector('.bq-split-detail').append(inside);
+        inside.focus();
+        menu.run.and.callFake((_bean, _role, gone) => {
+          change('K1', { finished: true });
+          gone();
+          return Promise.resolve();
+        });
+
+        await page().act(bags[0], BEAN_ACTION.BEANS_CONSUMED);
+        await fixture.whenStable();
+
+        expect(detailName()).toBe('Kiambu K2');
+        expect(document.activeElement).toBe(inside);
+      });
     });
 
     it('builds no column where there is room for the list only', async () => {
@@ -1851,6 +1915,170 @@ describe('BeansPage', () => {
       await expectAsync(
         scanEnding({ kind: 'scanned', link: LINK }),
       ).toBeResolved();
+    });
+  });
+
+  describe('with several bags of one coffee', () => {
+    const bags = ['K1', 'K2', 'K3'].map((uuid) =>
+      storedBean(uuid, { name: 'Kiambu', packGroupId: 'kiambu' }),
+    );
+    const KEY = 'packs-kiambu-open';
+    let focused: jasmine.Spy;
+
+    beforeEach(() => {
+      for (const bag of bags) {
+        bag.name = 'Kiambu';
+      }
+      entries.set([...BEANS, ...bags]);
+      focused = spyOn(
+        page() as unknown as { focusOn: (selector: string) => void },
+        'focusOn',
+      );
+    });
+    const change = (uuid: string, fields: Partial<IBean>) =>
+      entries.update((all) =>
+        all.map((bean) =>
+          bean.config.uuid === uuid ? { ...bean, ...fields } : bean,
+        ),
+      );
+
+    it('has one card for them, and counts beans as before', () => {
+      expect(keys()).toEqual(['Alpha', 'Beta', KEY]);
+      expect(page().rows().shown).toBe(5);
+    });
+
+    it('says with a search which of them match', () => {
+      change('K3', { note: 'sweet' });
+      change('K2', { note: 'sweet' });
+      page().search('sweet');
+
+      const [row] = page().rows().rows;
+      expect(row.packs.beans.length).toBe(2);
+      expect(row.packs.total.packs).toBe(3);
+    });
+
+    it('opens the sheet of one named as its row', async () => {
+      await page().more(bags[0], false, true);
+
+      expect(menu.pick.calls.mostRecent().args).toEqual([
+        bags[0],
+        { portion: false, pack: true },
+      ]);
+    });
+
+    it('opens the sheet of all and carries out what was picked', async () => {
+      menu.pickPacks.and.resolveTo('SEPARATE');
+
+      await page().morePacks(bags[0]);
+
+      expect(menu.run.calls.mostRecent().args.slice(0, 2)).toEqual([
+        bags[0],
+        'SEPARATE',
+      ]);
+      expect(page().menuFor()).toBeNull();
+    });
+
+    it('keeps the card open and focuses it once one of its bags was archived', async () => {
+      page().open.set(KEY);
+      menu.run.and.callFake((_bean, _role, gone) => {
+        change('K1', { finished: true });
+        gone();
+        return Promise.resolve();
+      });
+
+      await page().act(bags[0], BEAN_ACTION.BEANS_CONSUMED);
+      await fixture.whenStable();
+
+      expect(page().open()).toBe(KEY);
+      expect(focused).toHaveBeenCalledOnceWith('[data-bean="K2"] button.head');
+    });
+
+    describe('bought again', () => {
+      const bought = storedBean('K4', {
+        name: 'Kiambu',
+        packGroupId: 'kiambu',
+      });
+      let showHidden: (() => void) | undefined;
+
+      beforeEach(() =>
+        menu.run.and.callFake((_bean, _role, _gone, show) => {
+          entries.update((all) => [...all, bought]);
+          showHidden = show('K4', true) ?? undefined;
+          return Promise.resolve();
+        }),
+      );
+
+      /** The row is lit once it stands still in view. */
+      const shown = async () => {
+        for (let i = 0; i < 60 && page().bought() === undefined; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await fixture.whenStable();
+      };
+
+      it('opens the shared card and focuses the row of the new bag', async () => {
+        await page().act(bags[0], BEAN_ACTION.REPEAT);
+        await fixture.whenStable();
+        await shown();
+
+        expect(page().open()).toBe(KEY);
+        expect(page().bought()).toBe('K4');
+        expect(focused.calls.allArgs()).toEqual([['[id="portion-K4"]']]);
+        expect(showHidden).toBeUndefined();
+
+        page().toggle(page().rows().rows[0]);
+        expect(page().bought()).toBeUndefined();
+      });
+
+      it('opens the card of its own where it was not joined', async () => {
+        menu.run.and.callFake((_bean, _role, _gone, show) => {
+          entries.update((all) => [...all, { ...bought, packGroupId: '' }]);
+          show('K4', true);
+          return Promise.resolve();
+        });
+        await page().act(bags[0], BEAN_ACTION.REPEAT);
+        await fixture.whenStable();
+        await shown();
+
+        expect(page().open()).toBe('K4');
+        expect(focused.calls.allArgs()).toEqual([
+          ['[data-bean="K4"] button.head'],
+        ]);
+      });
+
+      it('leaves search and filters alone until the new bag is to be shown', async () => {
+        change('K1', { note: 'sweet' });
+        page().search('sweet');
+        await page().act(bags[0], BEAN_ACTION.REPEAT);
+        await fixture.whenStable();
+
+        expect(page().query()).toBe('sweet');
+        expect(page().open()).toBeNull();
+
+        showHidden();
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(page().query()).toBe('');
+        expect(page().open()).toBe(KEY);
+      });
+    });
+
+    it('focuses the card of the bag taken off, and the title after Undo', async () => {
+      menu.run.and.callFake((_bean, _role, _gone, show, undone) => {
+        change('K2', { packGroupId: '' });
+        show('K2');
+        undone();
+        return Promise.resolve();
+      });
+
+      await page().act(bags[1], 'TAKE_OUT');
+      await fixture.whenStable();
+
+      expect(keys()).toEqual(['Alpha', 'Beta', KEY, 'K2']);
+      expect(focused.calls.allArgs()).toEqual([
+        ['#bean-list-title'],
+        ['[data-bean="K2"] button.head'],
+      ]);
     });
   });
 });

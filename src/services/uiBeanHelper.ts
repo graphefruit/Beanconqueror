@@ -25,9 +25,11 @@ import { BeanProto } from '../generated/src/classes/bean/bean';
 import { BeanMapper } from '../mapper/bean/beanMapper';
 import { ServerBean } from '../models/bean/serverBean';
 import { QrCodeScannerPopoverComponent } from '../popover/qr-code-scanner-popover/qr-code-scanner-popover.component';
+import { ShowBean } from '../stores/beans/bean-action-rules';
 import { newFrozenId } from '../stores/beans/bean-form-rules';
 import { rebuyTemplate } from '../stores/beans/bean-page-rules';
 import { BeanUsageStore } from '../stores/beans/bean-usage.store';
+import { PacksDone } from '../stores/beans/pack-group-commands';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
@@ -171,6 +173,26 @@ export class UIBeanHelper {
   public async openBeanForm(
     props: Record<string, unknown> = {},
   ): Promise<string | undefined> {
+    return (await this.beanFormClosed(props))?.role;
+  }
+
+  /**
+   * The bean page for a bag bought again; resolves what was stored, or
+   * undefined when it was closed without saving. The caller says so.
+   */
+  public async rebuyInForm(
+    props: Record<string, unknown>,
+  ): Promise<PacksDone | undefined> {
+    const closed = await this.beanFormClosed<PacksDone>({
+      ...props,
+      hideToastMessage: true,
+    });
+    return closed?.data;
+  }
+
+  private async beanFormClosed<T>(
+    props: Record<string, unknown>,
+  ): Promise<{ data?: T; role?: string } | undefined> {
     // Loaded when first opened, so the start bundle leaves it out.
     const loaded = await this.screens.load(
       () => import('../app/beans/bean-form/bean-form.component'),
@@ -178,12 +200,11 @@ export class UIBeanHelper {
     if (!loaded) {
       return undefined;
     }
-    const closed = await openFormModal(
+    return openFormModal<T>(
       this.modalController,
       loaded.BeanFormComponent,
       props,
     );
-    return closed?.role;
   }
 
   public async generateQRCode(_bean: Bean) {
@@ -411,7 +432,15 @@ export class UIBeanHelper {
     }
   }
 
-  public async detailBean(_bean: Bean) {
+  /**
+   * `showInList`: shows a bag bought from the details in the list they close
+   * to; `undoneInList` is called once what closed them was taken back.
+   */
+  public async detailBean(
+    _bean: Bean,
+    showInList?: ShowBean,
+    undoneInList?: () => void,
+  ) {
     const loaded = await this.screens.load(
       () => import('../app/beans/beans-detail/beans-detail.component'),
     );
@@ -423,7 +452,11 @@ export class UIBeanHelper {
       component: BeansDetailComponent,
       id: BeansDetailComponent.COMPONENT_ID,
       cssClass: 'bq-detail-modal',
-      componentProps: { bean: _bean },
+      componentProps: {
+        bean: _bean,
+        ...(showInList ? { showInList } : {}),
+        ...(undoneInList ? { undoneInList } : {}),
+      },
     });
     await modal.present();
     await modal.onWillDismiss();

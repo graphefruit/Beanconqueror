@@ -207,6 +207,12 @@ export function beanList(page: Page): Locator {
   return page.locator(`beans ${VIRTUAL_LIST}`).filter({ visible: true });
 }
 
+/** What of the list is on the screen, below the bar and beside the details. */
+export function beanListView(page: Page): Locator {
+  // eslint-disable-next-line playwright/no-raw-locators -- tag locators live in the support files (R14)
+  return page.locator('beans ion-content').filter({ visible: true }).first();
+}
+
 /** The cards of the bean list on screen; the list renders the cards near the screen only. */
 export function beanCards(page: Page): Locator {
   return page.locator('app-bean-card').filter({ visible: true });
@@ -429,11 +435,6 @@ export async function closeBeanPage(page: Page): Promise<void> {
     })
     .getByRole('button', { name: 'Close' })
     .click();
-}
-
-/** Opens "More fields" of the bean page, where the fields switched off wait. */
-export async function openMoreFields(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^More fields/ }).click();
 }
 
 /** Saves the bean dialog and waits until it is closed. */

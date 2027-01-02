@@ -3,6 +3,7 @@ import moment from 'moment';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
+import { AppText } from '../../interfaces/i18n/appText';
 import { clockText } from '../core/clock-text';
 import { numberText, positiveDecimal } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
@@ -12,7 +13,8 @@ import {
   RoastUse,
   greenBeanStock as stockLeft,
 } from '../green-beans/green-bean-rules';
-import { weightLoss } from './bean-rules';
+import { categoryPart, SELF_ROASTED_KEY } from './bean-card-rules';
+import { isSelfRoasted, weightLoss } from './bean-rules';
 
 /**
  * The rules of the one page that adds and edits beans and green beans: what
@@ -219,6 +221,36 @@ export function dateShown(value: unknown, format: string): string {
   return typeof value === 'string' && value !== ''
     ? moment(value).format(format)
     : '';
+}
+
+/** A part of the line below the name in the head of the form. */
+interface BeanLinePart {
+  readonly text: string;
+  readonly sign?: 'selfRoasted';
+}
+
+/**
+ * The line below the name in the head of the form: that the bean was roasted here, its
+ * roaster, and what it is roasted for.
+ */
+export function beanFormLine(
+  bean: Partial<
+    Pick<
+      DeepReadonly<IBean>,
+      'bean_roast_information' | 'roaster' | 'bean_roasting_type'
+    >
+  >,
+  t: AppText,
+): BeanLinePart[] {
+  const roaster = storedText(bean.roaster).trim();
+  const category = categoryPart(bean);
+  return [
+    ...(isSelfRoasted(bean)
+      ? [{ text: t(SELF_ROASTED_KEY), sign: 'selfRoasted' as const }]
+      : []),
+    ...(roaster ? [{ text: roaster }] : []),
+    ...(category ? [{ text: t(category.key) }] : []),
+  ];
 }
 
 /** A roast length of seconds as "9:40", with hours "1:02:05"; '' for none. */
