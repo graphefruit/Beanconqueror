@@ -20,6 +20,7 @@ import {
   checkmark,
   chevronDownOutline,
   chevronForwardOutline,
+  remove,
 } from 'ionicons/icons';
 
 import { appTextScale } from '../../../classes/angular/text-scale';
@@ -129,6 +130,7 @@ export interface SublineGroup {
         class="head"
         [attr.role]="checked() === undefined ? null : 'checkbox'"
         [attr.aria-checked]="checked() ?? null"
+        [attr.aria-label]="name() || null"
         [attr.aria-expanded]="expands() ? expanded() : null"
         [attr.aria-current]="current() ? 'true' : null"
         [attr.aria-controls]="
@@ -196,7 +198,9 @@ export interface SublineGroup {
               aria-hidden="true"
             >
               @if (checked()) {
-                <ion-icon name="checkmark" />
+                <ion-icon
+                  [name]="checked() === 'mixed' ? 'remove' : 'checkmark'"
+                />
               }
             </span>
           } @else if (current() === undefined || folds()) {
@@ -242,6 +246,8 @@ export class ListRowComponent {
   public readonly side = input('');
   /** What an entry is told by, large at the end of the line below the title: a weight. */
   public readonly amount = input<ValueFigure | undefined>(undefined);
+  /** The whole name of the button, in place of the title and `said`; begins with the title. */
+  public readonly name = input('');
   /** Said after the title, starting with ', '. */
   public readonly said = input('');
   public readonly expanded = input(false);
@@ -249,8 +255,11 @@ export class ListRowComponent {
   public readonly current = input<boolean | undefined>(undefined);
   /** Beside a detail, a tap on the entry shown there opens and closes its card. */
   public readonly folds = input(false, { transform: booleanAttribute });
-  /** Ticking instead of opening, one of several: whether this entry is ticked. */
-  public readonly checked = input<boolean | undefined>(undefined);
+  /**
+   * Ticking instead of opening, one of several: whether this entry is ticked; `mixed` for
+   * one that stands for several of which only some are.
+   */
+  public readonly checked = input<boolean | 'mixed' | undefined>(undefined);
   /**
    * The card of a brew or a bean: the title in bold, at its end what
    * `[bqMarks]` projects (trophy, heart) before the arrow, the rating
@@ -332,7 +341,12 @@ export class ListRowComponent {
   });
 
   public constructor() {
-    addIcons({ checkmark, chevronDownOutline, chevronForwardOutline });
+    addIcons({
+      checkmark,
+      chevronDownOutline,
+      chevronForwardOutline,
+      remove,
+    });
     afterRenderEffect({
       earlyRead: () => {
         this.parts();

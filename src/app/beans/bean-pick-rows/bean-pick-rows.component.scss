@@ -23,6 +23,13 @@ app-group-head + app-list-row::before {
   content: none;
 }
 
+// The bags of one coffee stand in from the box for all of them, as its portions from a bag.
+:host app-list-row.packed {
+  margin-inline-start: calc(
+    var(--bq-gutter) - var(--row-reach) + var(--bq-space-4)
+  );
+}
+
 // As the line of the page of values that says a search found nothing.
 .none {
   margin: 0;

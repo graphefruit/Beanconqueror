@@ -31,6 +31,7 @@ import {
   NO_USAGE,
 } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { PackGroupStore } from '../../../stores/beans/pack-group.store';
 import { AppClock } from '../../../stores/core/app-clock';
 import { countKey } from '../../../stores/core/count-key';
 import { stateHeadWords } from '../../../stores/core/list-states';
@@ -48,6 +49,15 @@ interface PickCell {
   readonly spoken: string;
 }
 
+/** Whether all, some or none of `uuids` are ticked. */
+function tickOf(
+  uuids: readonly string[],
+  picked: ReadonlySet<string>,
+): boolean | 'mixed' {
+  const count = uuids.filter((uuid) => picked.has(uuid)).length;
+  return count > 0 && count < uuids.length ? 'mixed' : count > 0;
+}
+
 /**
  * The beans of the page "Bean type" of the brew filter: every bean a row
  * with its name, below it the roaster, a frozen or thawed bean's freezing,
@@ -56,7 +66,8 @@ interface PickCell {
  * line up from row to row; narrow or at large text they stack. In stock,
  * frozen and archived each under a head with its count, the pinned first,
  * then by name, found by what the bean list searches. Each row is a box to
- * tick, named in the order shown.
+ * tick, named in the order shown. The bags of one coffee stand below a box
+ * that ticks all of them; the filter still keeps each bean by itself.
  */
 @Component({
   selector: 'app-bean-pick-rows',
@@ -88,9 +99,23 @@ interface PickCell {
             [say]="words.say"
           />
         }
+        @if (row.all; as all) {
+          <app-list-row
+            class="all"
+            objectCard
+            [line]="false"
+            [title]="all.title"
+            [name]="all.name"
+            [checked]="all.chosen"
+            [panelId]="'bean-pick-all-' + row.key"
+            (toggled)="toggleAll(all)"
+          />
+        }
         <app-list-row
           objectCard
+          [class.packed]="row.packed"
           [line]="false"
+          [side]="row.side"
           [title]="row.title"
           [subtitle]="row.roaster"
           [said]="row.said"
@@ -124,6 +149,7 @@ interface PickCell {
 })
 export class BeanPickRowsComponent {
   private readonly beanStore = inject(BeanStore);
+  private readonly packGroups = inject(PackGroupStore);
   private readonly usage = inject(BeanUsageStore).usage;
   private readonly today = inject(AppClock).today;
   private readonly t = appText();
@@ -140,7 +166,12 @@ export class BeanPickRowsComponent {
   protected readonly estimate = (): number => ROW_ESTIMATE;
 
   private readonly found = computed(() =>
-    beanPickRows(this.beanStore.entries(), this.query(), this.pinned()),
+    beanPickRows(
+      this.beanStore.entries(),
+      this.query(),
+      this.pinned(),
+      this.packGroups.groups(),
+    ),
   );
   /** The rows with their words, apart from the ticks, which change more often. */
   private readonly worded = computed(() => {
@@ -158,14 +189,19 @@ export class BeanPickRowsComponent {
         : '';
       const frozen = this.frozenText(pick, day);
       const cells = this.cells(pick, day);
+      const title = String(row.bean.name);
+      const side = row.archived ? this.t('ARCHIVED') : '';
       return {
         ...row,
-        title: String(row.bean.name),
+        title,
+        side,
+        all: row.all && { ...row.all, ...this.allTexts(row.all.bags, title) },
         roaster: roaster ? [roaster] : [],
         frozen: frozen?.shown ?? '',
         snow: pick.frozen?.key === 'FROZEN_BEANS',
         cells,
         said: [
+          side,
           roaster,
           frozen?.spoken ?? '',
           ...cells.map((cell) => `${cell.label}: ${cell.spoken}`),
@@ -182,6 +218,7 @@ export class BeanPickRowsComponent {
     return this.worded().map((row) => ({
       ...row,
       chosen: picked.has(row.key),
+      all: row.all && { ...row.all, chosen: tickOf(row.all.uuids, picked) },
     }));
   });
   /** A stored day as shown and said, the year only outside this one. */
@@ -212,6 +249,28 @@ export class BeanPickRowsComponent {
       ? this.t('LIST_FILTER_SEARCH_NONE', { query })
       : '';
   });
+
+  /** "All bags · 3", said with the coffee, which stands below it. */
+  private allTexts(bags: number, beanName: string) {
+    const bagCount = numberText(bags, this.language(), { max: 0 });
+    return {
+      title: `${this.t('BEAN_PACKS_ALL')} · ${bagCount}`,
+      name: this.t('BEAN_PICK_ALL_BAGS_SCREEN_READER', { bagCount, beanName }),
+    };
+  }
+
+  /** Ticks all of them, or none where all are ticked. */
+  protected toggleAll(all: {
+    readonly uuids: readonly string[];
+    readonly chosen: boolean | 'mixed';
+  }): void {
+    const picked = new Set(this.picked());
+    for (const uuid of all.uuids) {
+      if (picked.has(uuid) === (all.chosen === true)) {
+        this.toggle()(uuid);
+      }
+    }
+  }
 
   /** "Frozen · K01 · since 12 Aug", "Thawed · K01". */
   private frozenText(

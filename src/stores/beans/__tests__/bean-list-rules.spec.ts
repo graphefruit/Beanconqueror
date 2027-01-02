@@ -18,6 +18,7 @@ import {
   segmentOf,
   withoutBeanFilterValue,
 } from '../bean-list-rules';
+import { packGroups } from '../pack-group-rules';
 
 const FROZEN_AT = '2026-01-10T10:00:00.000Z';
 const THAWED_AT = '2026-02-10T10:00:00.000Z';
@@ -667,6 +668,43 @@ describe('bean pick rows', () => {
       'b2',
       '[archive] b1',
     ]);
+  });
+
+  it('puts the bags of one coffee together, with one box for all where none is left out', () => {
+    const bag = (uuid: string, fields: Partial<IBean>) => {
+      const bean = entry('Kiambu', { packGroupId: 'kiambu', ...fields });
+      bean.config.uuid = uuid;
+      return bean;
+    };
+    const coffee = [
+      bag('old', { finished: true }),
+      bag('ice', { frozenDate: FROZEN_AT, frozenId: 'K07' }),
+      bag('new', {}),
+    ];
+    const other = bag('other', { packGroupId: '', frozenDate: FROZEN_AT });
+    const all = [...coffee, other];
+    const shownOf = (query: string, pinned: readonly string[] = []) =>
+      beanPickRows(all, query, pinned, packGroups(all)).map((row) =>
+        [
+          row.head && `[${row.head.state} ${row.head.count}]`,
+          row.all && `(${row.all.bags}: ${row.all.uuids.join()})`,
+          row.key,
+          row.packed && 'packed',
+          row.archived && 'archived',
+        ]
+          .filter((part) => part)
+          .join(' '),
+      );
+
+    expect(shownOf('')).toEqual([
+      '[open 1] (3: new,ice,old) new packed',
+      'ice packed',
+      'old packed archived',
+      '[frozen 2] other',
+    ]);
+    expect(shownOf('', ['old'])).toEqual(shownOf(''));
+    // Only one of them has the frozen id.
+    expect(shownOf('k07')).toEqual(['ice packed']);
   });
 
   it('finds by name or roaster, the heads counting the hits', () => {

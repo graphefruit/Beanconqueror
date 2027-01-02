@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { expectNoAxeViolations } from './support/axe';
 import { BEANS } from './support/bean-data';
 import { dialogsClosed } from './support/beans';
 import {
@@ -360,6 +361,40 @@ test('the bean filter is a page of the sheet that lists every bean with its fact
     `Bean Type, ${BEANS.alpha}, ${BEANS.archived}`,
   );
   await expect(brewPropertyRow(page, 'Bean Type')).toBeFocused();
+});
+
+test('the bean filter ticks all bags of a coffee with one box and keeps each by itself', async ({
+  page,
+}) => {
+  const data = createBrewListDataSet();
+  const bags = data.BEANS.filter((bean) =>
+    [BEANS.alpha, BEANS.archived].includes(bean.name as never),
+  );
+  for (const bag of bags) {
+    Object.assign(bag, { packGroupId: 'coffee' });
+  }
+  await startWithBrews(page, data);
+  await openBrewProperty(page, 'Bean Type');
+  const chooser = brewPropertySheet(page, 'Bean Type');
+  const all = chooser.getByRole('checkbox', {
+    name: `All bags, 2, of ${BEANS.alpha}`,
+  });
+  const archived = chooser.getByRole('checkbox', {
+    name: new RegExp(`^${BEANS.archived} ?, Archived, `),
+  });
+
+  await archived.click();
+  await expect(all).toHaveAttribute('aria-checked', 'mixed');
+  await all.click();
+  await expect(all).toHaveAttribute('aria-checked', 'true');
+  await expectNoAxeViolations(page);
+  await chooser.getByRole('button', { name: /^Show / }).click();
+  await dialogsClosed(page);
+  await expect
+    .poll(async () =>
+      [...(await storedSettings(page)).brew_filter.OPEN.bean].sort(),
+    )
+    .toEqual(bags.map((bag) => bag.config.uuid).sort());
 });
 
 test.describe('with the largest text 320 wide', () => {
