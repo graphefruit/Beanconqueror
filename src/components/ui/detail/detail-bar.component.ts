@@ -51,15 +51,17 @@ import { DetailHeadComponent } from './detail-head.component';
           />
         </ion-button>
       }
-      <ion-button
-        header-slot="end"
-        fill="clear"
-        class="edit"
-        [attr.aria-label]="editLabel() | translate"
-        (click)="edit.emit()"
-      >
-        <ion-icon slot="icon-only" name="create-outline" aria-hidden="true" />
-      </ion-button>
+      @if (editLabel() !== undefined) {
+        <ion-button
+          header-slot="end"
+          fill="clear"
+          class="edit"
+          [attr.aria-label]="editLabel() | translate"
+          (click)="edit.emit()"
+        >
+          <ion-icon slot="icon-only" name="create-outline" aria-hidden="true" />
+        </ion-button>
+      }
       <ion-button
         header-slot="end"
         fill="clear"
@@ -86,8 +88,8 @@ export class DetailBarComponent {
   public readonly menuOpen = input(false);
   /** In the right column beside its list: no Back. */
   public readonly inPane = input(false, { transform: booleanAttribute });
-  /** Edit named with its object: "Edit brew". */
-  public readonly editLabel = input.required<string>();
+  /** Edit named with its object: "Edit brew"; none where nothing is edited. */
+  public readonly editLabel = input<string>();
   public readonly back = output<void>();
   public readonly edit = output<void>();
   public readonly more = output<void>();

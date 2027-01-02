@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { BeanInternalShareCodeGeneratorComponent } from '../app/beans/bean-internal-share-code-generator/bean-internal-share-code-generator.component';
+import type { BeanMenu } from '../app/beans/bean-menu';
 import { BeanPopoverListComponent } from '../app/beans/bean-popover-list/bean-popover-list.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import { openFormModal } from '../app/equipment/equipment-form';
@@ -30,6 +31,7 @@ import { newFrozenId } from '../stores/beans/bean-form-rules';
 import { rebuyTemplate } from '../stores/beans/bean-page-rules';
 import { BeanUsageStore } from '../stores/beans/bean-usage.store';
 import { PacksDone } from '../stores/beans/pack-group-commands';
+import { PackPart } from '../stores/beans/pack-page-rules';
 import { BrewUsageStore } from '../stores/brews/brew-usage.store';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
@@ -64,6 +66,8 @@ export class UIBeanHelper {
   private readonly uiLog = inject(UILog);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly http = inject(HttpClient);
+  /** Counted for the ids of pages that can lie over another of their kind. */
+  private windows = 0;
 
   private static instance: UIBeanHelper;
 
@@ -435,11 +439,13 @@ export class UIBeanHelper {
   /**
    * `showInList`: shows a bag bought from the details in the list they close
    * to; `undoneInList` is called once what closed them was taken back.
+   * `fromPacks`: opened from the page of all its bags, to which it leads back.
    */
   public async detailBean(
     _bean: Bean,
     showInList?: ShowBean,
     undoneInList?: () => void,
+    fromPacks = false,
   ) {
     const loaded = await this.screens.load(
       () => import('../app/beans/beans-detail/beans-detail.component'),
@@ -448,14 +454,59 @@ export class UIBeanHelper {
       return;
     }
     const { BeansDetailComponent } = loaded;
+    // The details of another bean, or of this one, may lie below the page of the bags.
+    const modalId = fromPacks
+      ? `${BeansDetailComponent.COMPONENT_ID}-${++this.windows}`
+      : BeansDetailComponent.COMPONENT_ID;
     const modal = await this.modalController.create({
       component: BeansDetailComponent,
-      id: BeansDetailComponent.COMPONENT_ID,
+      id: modalId,
       cssClass: 'bq-detail-modal',
       componentProps: {
         bean: _bean,
+        ...(fromPacks ? { fromPacks, modalId } : {}),
         ...(showInList ? { showInList } : {}),
         ...(undoneInList ? { undoneInList } : {}),
+      },
+    });
+    await modal.present();
+    await modal.onWillDismiss();
+  }
+
+  /**
+   * The page of the bags of one coffee or of the portions of one bag (`PackGroupStore.keyOf`);
+   * `part` leads to its frozen or archived bags, the others are as in `detailBean`.
+   */
+  public async showPacks(
+    packs: string,
+    menu: BeanMenu,
+    {
+      part,
+      show,
+      undone,
+    }: { part?: PackPart; show?: ShowBean; undone?: () => void } = {},
+  ): Promise<void> {
+    const loaded = await this.screens.load(
+      () => import('../app/beans/bean-packs/bean-packs.component'),
+    );
+    if (!loaded) {
+      return;
+    }
+    const { BeanPacksComponent } = loaded;
+    const modalId = `${BeanPacksComponent.COMPONENT_ID}-${++this.windows}`;
+    const modal = await this.modalController.create({
+      component: BeanPacksComponent,
+      id: modalId,
+      cssClass: 'bq-detail-modal',
+      componentProps: {
+        packs,
+        modalId,
+        menu,
+        details: (...args: Parameters<UIBeanHelper['detailBean']>) =>
+          this.detailBean(...args),
+        ...(part ? { target: { part } } : {}),
+        ...(show ? { showInList: show } : {}),
+        ...(undone ? { undoneInList: undone } : {}),
       },
     });
     await modal.present();

@@ -1,0 +1,211 @@
+<ion-header>
+  <app-detail-bar
+    [title]="'BEAN_DETAIL_TITLE' | translate"
+    [name]="head.first().name"
+    [menuOpen]="menuOpen()"
+    [inPane]="inPane()"
+    (back)="dismiss()"
+    (more)="more()"
+  />
+</ion-header>
+<ion-content>
+  @let parts = sections();
+  <app-detail-head [titleId]="titleId()" [level]="inPane() ? 3 : 2" [name]="head.first().name" [lines]="head.lines()">
+    @if (head.photo()) {
+      <button bqLead type="button" class="photo" [attr.aria-label]="head.photosSaid()" (click)="showPhotos($event)">
+        <app-thumb size="head" icon="beanconqueror-nodo-coffee-bean" [photo]="head.photo()" />
+      </button>
+      <button bqBare type="button" class="photos" [attr.aria-label]="head.photosSaid()" (click)="showPhotos($event)">{{ 'DETAIL_PHOTOS_VIEW' | translate }}</button>
+    } @else {
+      <app-thumb
+        bqLead
+        size="head"
+        [icon]="head.frozen() ? 'beanconqueror-nodo-snowflake' : 'beanconqueror-nodo-coffee-bean'"
+        [frozen]="head.frozen()"
+        [roast]="head.frozen() ? 0 : head.degree()"
+      />
+    }
+    @if (head.rating() || head.counted()) {
+      <div bqRating class="counted">
+        @if (head.rating(); as shown) {
+          <app-card-rating [rating]="shown" />
+        }
+        @if (head.counted(); as line) {
+          <!-- prettier-ignore -->
+          <p class="packs"><ion-icon name="beanconqueror-nodo-layers" aria-hidden="true" /><span aria-hidden="true">{{ line.shown }}</span><span class="visually-hidden">{{ line.spoken }}</span></p>
+        }
+      </div>
+    }
+    <app-card-heart
+      bqMarks
+      [on]="!!head.first().favourite"
+      [label]="'CARD_FAVOURITE' | translate: { name: head.first().name }"
+      (toggled)="run(actions.TOGGLE_FAVOURITE)"
+    />
+    @if (head.instead(); as line) {
+      <p bqBelow class="instead">
+        <span [attr.aria-hidden]="line.spoken ? 'true' : null">{{ line.shown }}</span>
+        @if (line.spoken) {
+          <span class="visually-hidden">{{ line.spoken }}</span>
+        }
+      </p>
+    } @else if (head.rest(); as line) {
+      <div bqBelow class="rest">
+        <app-bean-rest large aria-hidden="true" [rest]="line" />
+        <p class="visually-hidden">{{ line.spoken }}</p>
+        @if (head.restSide(); as side) {
+          <p class="visually-hidden">{{ side.spoken }}</p>
+        }
+      </div>
+    }
+  </app-detail-head>
+  <div class="detail">
+    @if (parts.packs.length > 0) {
+      <app-detail-group rows data-group="packs" icon="beanconqueror-nodo-layers" [heading]="'BEAN_PACKS' | translate">
+        <app-bean-pack-rows
+          class="listed"
+          [idPrefix]="rowId"
+          listId="bean-packs-stock"
+          [label]="'BEAN_PACKS' | translate"
+          [rows]="packRows()"
+          [fresh]="fresh()"
+          (opened)="openRow($event)"
+        />
+        @if (parts.frozen.length === 0) {
+          <ng-container [ngTemplateOutlet]="archive" [ngTemplateOutletContext]="{ level: 4 }" />
+        }
+      </app-detail-group>
+    }
+    @if (parts.frozen.length > 0) {
+      <app-detail-group
+        rows
+        class="frozen-bags"
+        data-group="frozen"
+        tone="frozen"
+        icon="beanconqueror-nodo-snowflake"
+        [heading]="'FROZEN_BEANS' | translate"
+        [said]="frozenHead().said"
+      >
+        @if (frozenHead().count > 0) {
+          <span bqTag class="count" aria-hidden="true">· {{ frozenHead().count }}</span>
+        }
+        @for (bag of frozenLists(); track bag.key) {
+          @if (bag.head; as split) {
+            <p class="bag" aria-hidden="true">
+              <span class="bag-name">{{ split.name }}</span>
+              <span class="amount">{{ split.amount }}</span>
+            </p>
+          }
+          <app-bean-pack-rows
+            class="listed"
+            [class.portions]="!!bag.head"
+            [class.next]="!$first"
+            [idPrefix]="rowId"
+            [listId]="'bean-packs-' + bag.key"
+            [label]="grouped() ? bag.said : ('FROZEN_BEANS' | translate)"
+            [rows]="bag.rows"
+            [fresh]="fresh()"
+            [allFresh]="freshFrozen()"
+            (opened)="openRow($event)"
+          />
+        }
+        @if (parts.packs.length === 0) {
+          <ng-container [ngTemplateOutlet]="archive" [ngTemplateOutletContext]="{ level: 4 }" />
+        }
+      </app-detail-group>
+    }
+    @if (parts.packs.length > 0 && parts.frozen.length > 0 && parts.archived.length > 0) {
+      <div class="bq-section-card alone">
+        <ng-container [ngTemplateOutlet]="archive" [ngTemplateOutletContext]="{ level: 3 }" />
+      </div>
+    }
+    @if (parts.thawed.length > 0) {
+      <app-detail-group rows data-group="thawed" icon="beanconqueror-iconoven-thaw" [heading]="'BEAN_CARD_THAWED' | translate">
+        <app-bean-pack-rows
+          class="listed"
+          [idPrefix]="rowId"
+          listId="bean-packs-thawed"
+          [label]="'BEAN_CARD_THAWED' | translate"
+          [rows]="thawedRows()"
+          [fresh]="fresh()"
+          (opened)="openRow($event)"
+        />
+      </app-detail-group>
+    }
+    <div class="values">
+      @if (grinds().length > 0) {
+        <app-detail-group data-group="grind" icon="beanconqueror-nodo-coffee-grinder" [heading]="'BREW_DATA_GRIND_SIZE' | translate">
+          <ul class="grinds" [class.large]="large()">
+            @for (grind of grinds(); track grind.key) {
+              <li>
+                <!-- prettier-ignore -->
+                <span class="with">@for (part of grind.name; track $index; let last = $last) {{{ part }}@if (!last) {<span aria-hidden="true">&#160;· </span><span class="visually-hidden">, </span>}}</span>
+                <!-- prettier-ignore -->
+                <span class="grind" aria-hidden="true">@if (grind.value.figure; as figure) {<span class="bq-figure">{{ figure.number }}@if (figure.unit) {<small>&#160;{{ figure.unit }}</small>}</span>} @else {{{ grind.value.shown }}}</span>
+                <span class="visually-hidden">{{ grind.value.spoken }}</span>
+                @for (line of grind.lines; track $index) {
+                  <span class="line" aria-hidden="true">{{ line.shown }}</span>
+                  <span class="visually-hidden">{{ line.spoken }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </app-detail-group>
+      }
+      @for (group of groups(); track group.id) {
+        <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [single]="group.single" [attr.data-group]="group.id">
+          @if (group.values.length > 0) {
+            <app-card-values [values]="group.values" [inline]="group.single" (opened)="values.open($event)" />
+          }
+        </app-detail-group>
+      }
+    </div>
+    @if (grouped()) {
+      <div class="bq-section-card ways" [class.bq-large]="large()">
+        <button type="button" class="way danger" (click)="run('SEPARATE')">
+          <span class="name">{{ 'BEAN_PACK_SEPARATE' | translate }}</span>
+          <ion-icon name="unlink-outline" aria-hidden="true" />
+        </button>
+      </div>
+    }
+  </div>
+</ion-content>
+<ion-footer class="ion-no-border">
+  @let keys = foot();
+  <app-save-line
+    detail
+    [quiet]="!grouped()"
+    [label]="keys.main.translationKey"
+    [icon]="keys.beside ? undefined : keys.main.icon"
+    [beside]="keys.beside?.translationKey"
+    [besideIcon]="keys.beside?.icon"
+    (save)="run(keys.main.role)"
+    (besideChosen)="run(keys.beside.role)"
+  />
+</ion-footer>
+
+<ng-template #archive let-level="level">
+  @if (parts.archived.length > 0) {
+    <app-fold-section
+      class="archive"
+      form="row"
+      icon="archive-outline"
+      [headingLevel]="level"
+      [heading]="'LIST_IN_ARCHIVE_HEAD' | translate"
+      [count]="archiveHead().count"
+      [said]="archiveHead().said"
+      [(expanded)]="archiveOpen"
+    >
+      @if (archiveOpen()) {
+        <app-bean-pack-rows
+          class="listed opened"
+          [idPrefix]="rowId"
+          listId="bean-packs-archive"
+          [label]="'LIST_IN_ARCHIVE_HEAD' | translate"
+          [rows]="archivedRows()"
+          (opened)="openRow($event)"
+        />
+      }
+    </app-fold-section>
+  }
+</ng-template>

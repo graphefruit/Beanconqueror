@@ -36,6 +36,7 @@
             [bean]="row.bean"
             [portions]="row.portions"
             [packs]="row.packs"
+            [kept]="kept()"
             [fresh]="bought()"
             [portionNumbers]="portionNumbers()"
             [level]="cardLevel.level()"
@@ -44,7 +45,8 @@
             [expanded]="open() === row.key"
             [menuOpen]="menuFor() === row.bean.config.uuid"
             (toggled)="tap(row)"
-            (action)="act(row.bean, $event)"
+            (action)="$event === 'PACKS' ? showPacks(row.bean, partOf(row)) : act(row.bean, $event)"
+            (allPacks)="showPacks(row.bean, $event)"
             (more)="row.packs ? morePacks(row.bean) : more(row.bean, row.portions.length > 1)"
             (portion)="more($event, !row.packs || !!$event.frozenGroupId, !!row.packs)"
             (portionAction)="act($event.portion, $event.role)"
@@ -71,17 +73,33 @@
             (startedFrom)="handOver($event)"
           />
         } @empty {
-          @for (bean of beside(); track bean.config.uuid) {
-            <app-beans-detail
+          @for (packs of packsBeside(); track packs) {
+            <app-bean-packs
               appSubordinateHeadings
               class="ion-page"
               inPane
               titleId="bean-pane-title"
-              [bean]="bean"
-              [sheetOpen]="menuFor() === bean.config.uuid"
-              (acted)="act(bean, $event)"
-              (moreAsked)="more(bean)"
+              [packs]="packs"
+              [menu]="menu"
+              [target]="packTarget()"
+              [showInList]="showInList"
+              [undoneInList]="undoneInList"
+              (acted)="act($event.bean, $event.role)"
+              (leads)="chosen.set($event)"
             />
+          } @empty {
+            @for (bean of beside(); track bean.config.uuid) {
+              <app-beans-detail
+                appSubordinateHeadings
+                class="ion-page"
+                inPane
+                titleId="bean-pane-title"
+                [bean]="bean"
+                [sheetOpen]="menuFor() === bean.config.uuid"
+                (acted)="act(bean, $event)"
+                (moreAsked)="more(bean)"
+              />
+            }
           }
         }
       }

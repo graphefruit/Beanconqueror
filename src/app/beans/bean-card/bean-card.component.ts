@@ -46,7 +46,6 @@ import {
   beanLevelKeys,
   beanLine,
   beanRemaining,
-  freezerLines,
   gramsLeft,
   Part,
   perKgBasis,
@@ -83,6 +82,7 @@ import {
   packState,
   packSum,
 } from '../../../stores/beans/pack-card-rules';
+import { PackPart } from '../../../stores/beans/pack-page-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
 import { countKey } from '../../../stores/core/count-key';
@@ -92,7 +92,6 @@ import { DeepReadonly } from '../../../stores/core/read-only';
 import {
   asShown,
   costPerKgText,
-  costValue,
   countFigure,
   dateFormatsOf,
   dayText,
@@ -112,6 +111,10 @@ import {
   PackRow,
 } from '../bean-pack-rows/bean-pack-rows.component';
 import {
+  BeanPackWaysComponent,
+  PackWay,
+} from '../bean-pack-rows/bean-pack-ways.component';
+import {
   BeanCardLineComponent,
   BeanLinePart,
 } from './bean-card-line.component';
@@ -125,15 +128,20 @@ import { BeanQuietValuesComponent } from './bean-quiet-values.component';
 import { BeanRestComponent } from './bean-rest.component';
 import { BeanValueGroupsComponent } from './bean-value-groups.component';
 import {
+  cardValueText,
+  freezerTexts,
+  labelled,
   packAction,
   packLine,
   packRows,
   PackTextContext,
+  packWays,
+  portionRow,
+  wordsOf,
 } from './pack-card-texts';
 
 type BeanEntry = DeepReadonly<IBean>;
 
-const NONE: ReadonlySet<BeanCardKey> = new Set();
 /** Values with a long text, over the full width of the card. */
 const WIDE: readonly BeanCardKey[] = ['aromatics', 'cupped_flavor', 'url'];
 
@@ -170,6 +178,7 @@ export interface PortionAction {
     TranslatePipe,
     BeanCardLineComponent,
     BeanPackRowsComponent,
+    BeanPackWaysComponent,
     BeanQuietValuesComponent,
     BeanRestComponent,
     BeanValueGroupsComponent,
@@ -313,12 +322,19 @@ export interface PortionAction {
         <app-bean-pack-rows
           bqExtra
           class="bag"
-          [rows]="packRows()"
+          [rows]="visiblePacks()"
           [fresh]="fresh()"
           [label]="'A11Y.BEANS_OF_GROUP' | translate: { name: bean().name }"
           [listId]="portionsId()"
           (opened)="portion.emit(portionOf($event))"
           (acted)="act($event)"
+        />
+      }
+      @if (expanded() && ways().length > 0) {
+        <app-bean-pack-ways
+          bqExtra
+          [ways]="ways()"
+          (chosen)="allPacks.emit($event)"
         />
       }
       @if (expanded() && withActions()) {
@@ -354,6 +370,8 @@ export class BeanCardComponent {
   );
   /** Several bags of one coffee in one state, the bean the first of them. */
   public readonly packs = input<PackCards<BeanEntry> | undefined>();
+  /** The uuid of one of them that has a row even where not all do. */
+  public readonly kept = input<string>();
   /** The uuid of one of them just bought. */
   public readonly fresh = input<string>();
   /** The view of the list: which values show closed and opened. */
@@ -377,6 +395,8 @@ export class BeanCardComponent {
   public readonly portion = output<BeanEntry>();
   /** The main action of a portion of the bag: thawing it, or a brew with it. */
   public readonly portionAction = output<PortionAction>();
+  /** To the page of all bags, or to its frozen or archived ones. */
+  public readonly allPacks = output<PackPart | undefined>();
   /** The heart of the card was tapped. */
   public readonly favourite = output<void>();
 
@@ -496,7 +516,7 @@ export class BeanCardComponent {
   );
   protected readonly bar = computed(() => {
     const packs = this.packs()?.beans;
-    return packs
+    const keys = packs
       ? packKeys(
           packs.every(
             (bean) =>
@@ -504,6 +524,10 @@ export class BeanCardComponent {
           ),
         )
       : beanKeys(this.bean(), this.freezing(), this.portions().length > 1);
+    // Beside the details, which show them all already.
+    return this.current() === undefined
+      ? keys
+      : keys.filter(({ id }) => id !== 'PACKS');
   });
 
   private readonly dateFormats = computed(() => dateFormatsOf(this.t));
@@ -768,7 +792,6 @@ export class BeanCardComponent {
    * brews and last use follow with their names as a quiet line, which is said after the row.
    */
   protected readonly rows = computed((): PackRow[] => {
-    const idLabel = this.t('BEAN_DATA_FROZEN_ID');
     const differing = [...this.differing()];
     const usage = this.usageStore.usage();
     const shared = sharedFreezerLines(this.portions());
@@ -782,20 +805,12 @@ export class BeanCardComponent {
       this.portions(),
       this.portionNumbers(),
       this.usedOf(),
-    ).map(({ portion, number, grams }, _index, lines) => {
-      const name = this.t('BEAN_CARD_PORTION', { number });
-      const weight = this.portionWeight(grams, lines);
-      const id = portion.frozenId;
+    ).map((line, _index, lines) => {
+      const { portion } = line;
+      const row = portionRow(line, lines, this.packTexts());
       const main = mainAction(portion, this.freezing());
-      const [state] = beanLine(portion, NONE, true).state;
       return {
-        uuid: portion.config.uuid,
-        name,
-        end: id,
-        line: [
-          ...(state ? [{ text: this.part(state), sign: signOf(state) }] : []),
-          ...(weight ? [{ text: weight }] : []),
-        ],
+        ...row,
         description: joined(
           [
             ...differing.map((key) => this.portionValue(portion, key)?.shown),
@@ -810,11 +825,10 @@ export class BeanCardComponent {
           ],
           ' · ',
         ),
-        said: joined([name, weight, id ? `${idLabel} ${id}` : ''], ', '),
         action: this.t(main.translationKey),
         actionSaid: this.t('PREPARATION_MACHINE_ACTION_FOR', {
           action: this.t(main.translationKey),
-          name: spokenName([name, id]),
+          name: spokenName([row.name, portion.frozenId]),
         }),
       };
     });
@@ -853,32 +867,43 @@ export class BeanCardComponent {
     return packRows(beans, ownValues, this.packTexts());
   });
 
+  /** Five at most, among them the one just bought; the page of the bags has them all. */
+  protected readonly visiblePacks = computed(() => {
+    const rows = this.packRows();
+    const first = rows.slice(0, VISIBLE_PORTIONS);
+    const kept = rows.find(({ uuid }) => uuid === this.kept());
+    return !kept || first.includes(kept)
+      ? first
+      : [...first.slice(0, -1), kept];
+  });
+
+  /** The quiet rows below the bags: to all of them, to the frozen and to the archived ones. */
+  protected readonly ways = computed((): PackWay[] => {
+    const packs = this.packs();
+    return packs && this.withActions()
+      ? packWays(
+          packs,
+          this.settings().show_archived_beans === true,
+          this.packTexts(),
+        )
+      : [];
+  });
+
   /** Container and note of the freezer of a portion where the others have others. */
   private unshared(
     portion: BeanEntry,
     shared: ReturnType<typeof sharedFreezerLines>,
   ): (string | undefined)[] {
-    const { container, note } = this.freezerTexts(portion);
+    const { container, note } = freezerTexts(portion, this.t);
     return [
       shared.container === undefined ? container?.shown : undefined,
       shared.note === undefined ? note?.shown : undefined,
     ];
   }
 
-  private freezerTexts(bean: BeanEntry) {
-    const { container, note } = freezerLines(bean);
-    return {
-      container: this.labelled(
-        'BEAN_DATA_FROZEN_STORAGE_TYPE',
-        container ? asShown(this.t(container)) : undefined,
-      ),
-      note: this.labelled('BEAN_DATA_FROZEN_NOTE', asShown(note)),
-    };
-  }
-
   /** Container and note of the freezer of a bag, and the day a portion was thawed. */
   private freezerValues(bean: BeanEntry): (ValueText | undefined)[] {
-    const { container, note } = this.freezerTexts(bean);
+    const { container, note } = freezerTexts(bean, this.t);
     const isThawedPortion = !!bean.frozenGroupId && !!bean.unfrozenDate;
     return [
       isThawedPortion && !this.compact()
@@ -892,31 +917,11 @@ export class BeanCardComponent {
     ];
   }
 
-  /** "Behälter: Rohr": a value with its name; undefined without one. */
   private labelled(
     label: string,
     value: ValueText | undefined,
   ): ValueText | undefined {
-    return value?.shown
-      ? {
-          shown: `${this.t(label)}: ${value.shown}`,
-          spoken: `${this.t(label)}: ${value.spoken}`,
-        }
-      : undefined;
-  }
-
-  /** "60 g", or that its weight is missing where another of the portions has one. */
-  private portionWeight(
-    grams: number | undefined,
-    lines: readonly { readonly grams: number | undefined }[],
-  ): string {
-    if (grams === undefined) {
-      return lines.some((line) => line.grams !== undefined)
-        ? this.t('BEAN_CARD_NO_WEIGHT')
-        : '';
-    }
-    const number = numberText(grams, this.language(), { max: 1 });
-    return figureText(number, 'g').shown;
+    return labelled(label, value, this.t);
   }
 
   protected readonly visibleRows = computed(() =>
@@ -1130,19 +1135,14 @@ export class BeanCardComponent {
   }
 
   private part(part: Part): string {
-    return 'key' in part ? this.t(part.key) : part.text;
+    return wordsOf(part, this.t);
   }
 
   private value(value: BeanCardValue): ValueText | undefined {
-    if ('date' in value) {
-      return this.day(moment(value.date).unix());
-    }
-    if ('flavors' in value) {
-      return undefined;
-    }
-    return 'cost' in value
-      ? costValue(value.cost, this.language(), this.currency())
-      : asShown(this.part(value));
+    return cardValueText(value, {
+      ...this.packTexts(),
+      currency: this.currency(),
+    });
   }
 
   private day(at: number): ValueText {

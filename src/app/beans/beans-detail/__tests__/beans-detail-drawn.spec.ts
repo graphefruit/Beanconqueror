@@ -69,7 +69,10 @@ describe('BeansDetailComponent as it is drawn', () => {
         useValue: { index: computed(() => roastIndex([])) },
       },
       { provide: AppClock, useValue: { today: signal(0) } },
-      { provide: BeanStore, useValue: { byUuid: signal(new Map()) } },
+      {
+        provide: BeanStore,
+        useValue: { entries: signal([]), byUuid: signal(new Map()) },
+      },
       {
         provide: BeanUsageStore,
         useValue: { usage: signal(new Map([['kiambu', usage]])) },
