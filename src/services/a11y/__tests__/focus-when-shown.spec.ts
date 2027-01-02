@@ -129,7 +129,7 @@ describe('keepInPlace', () => {
   let above: HTMLElement;
   let tapped: HTMLElement;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     scroller = document.createElement('div');
     scroller.style.cssText = 'height:200px;overflow:auto';
     above = document.createElement('div');
@@ -141,13 +141,14 @@ describe('keepInPlace', () => {
     page.append(above, tapped, below);
     scroller.append(page);
     content = document.createElement('ion-content');
-    // What other tests leave in the page does not move it.
-    content.style.cssText = 'position:fixed;top:0;left:0';
     Object.assign(content, {
       getScrollElement: () => Promise.resolve(scroller),
     });
     content.append(scroller);
     document.body.append(content);
+    // Where other tests have loaded Ionic, it draws its own frame around the page first.
+    await (content as Partial<HTMLIonContentElement>).componentOnReady?.();
+    await frames(2);
   });
   afterEach(() => content.remove());
 

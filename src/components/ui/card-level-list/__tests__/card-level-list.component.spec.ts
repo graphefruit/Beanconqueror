@@ -310,23 +310,21 @@ describe('CardLevelListComponent', () => {
     root.setProperty('--bq-touch-target', '44px');
     root.setProperty('--bq-space-6', '24px');
     root.setProperty('--bq-space-2', '8px');
-    element.style.width = '288px';
-    const before = () =>
-      element.querySelector('#level-c .opens').getBoundingClientRect().right -
-      element.querySelector('#level-c .name').getBoundingClientRect().right;
-    const frames = async () => {
-      for (let frame = 0; frame < 3; frame++) {
-        await new Promise(requestAnimationFrame);
-      }
-      await fixture.whenStable();
-    };
-    await frames();
-    expect(before()).toBeCloseTo(44, 0);
+    /** What the name leaves at its end, and how wide the place of the arrow is. */
+    const taken = () => [
+      getComputedStyle(element.querySelector('#level-c .open'))
+        .paddingInlineEnd,
+      element.querySelector('#level-c .opens').getBoundingClientRect().width,
+    ];
+    expect(taken()).toEqual(['0px', 44]);
 
     applyAndroidTextZoom(document, 200);
-    await frames();
-    // The arrow of 24 and what is after it, as much as before.
-    expect(before()).toBeCloseTo(34, 0);
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise(requestAnimationFrame);
+    }
+    await fixture.whenStable();
+    // The arrow of 24 and what is after it.
+    expect(taken()).toEqual(['0px', 34]);
     for (const name of ['touch-target', 'space-6', 'space-2']) {
       root.removeProperty(`--bq-${name}`);
     }
