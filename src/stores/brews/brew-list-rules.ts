@@ -519,19 +519,19 @@ export type BrewRowRef =
   'bean' | 'mill' | 'method_of_preparation' | 'water' | 'vessel';
 
 /**
- * The brews of one bean, grinder, preparation method or water, the newest
- * first; brews of the same time keep their stored order. A brew of several
- * beans is one of each of them.
+ * The brews of one or several beans, grinders, preparation methods or waters,
+ * the newest first; brews of the same time keep their stored order. A brew of
+ * several beans is one of each of them, and once in the brews of both.
  */
 export function rowsOf(
   rows: readonly BrewListRow[],
   ref: BrewRowRef,
-  uuid: string,
+  uuid: string | readonly string[],
 ): BrewListRow[] {
-  const beans = [uuid];
+  const uuids = typeof uuid === 'string' ? [uuid] : uuid;
   return rows
     .filter((row) =>
-      ref === 'bean' ? hasBeanIn(row, beans) : row[ref] === uuid,
+      ref === 'bean' ? hasBeanIn(row, uuids) : includes(uuids, row[ref]),
     )
     .sort((a, b) => {
       // Compared as the brew instances compared them, whatever was stored.

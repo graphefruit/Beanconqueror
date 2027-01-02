@@ -8,6 +8,7 @@ import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { roastIndex } from '../../roasts/roast-history-rules';
 import { BeanCommands } from '../bean-commands';
 import { BeanFreezeCommands } from '../bean-freeze-commands';
+import { BeanStore } from '../bean.store';
 
 const NOW = Date.parse('2026-04-01T09:00:00.000Z');
 
@@ -34,6 +35,7 @@ describe('BeanCommands', () => {
     db.values.set('BEANS', [
       storedBean('a', { name: 'Alpha', rating: 2, note: 'old' }),
       storedBean('b', { name: 'Beta', favourite: true, finished: true }),
+      storedBean('c', { name: 'Gamma' }),
     ]);
     storage = TestBed.inject(UIBeanStorage);
     await storage.initializeStorage();
@@ -67,6 +69,26 @@ describe('BeanCommands', () => {
     expect(config.rev).toBe(rev + 1);
     expect(config.created_at).toBe(legacyConfig.created_at);
     expect(config.updated_at).toBe(NOW);
+  });
+
+  it('gives all bags of a coffee one heart with one save, the archived ones none', async () => {
+    for (const uuid of ['a', 'b', 'c']) {
+      await TestBed.inject(BeanStore).update(uuid, (bean) => {
+        bean.packGroupId = 'coffee';
+        bean.favourite = uuid === 'b';
+        bean.finished = uuid === 'c';
+      });
+    }
+    const writes = db.writes('BEANS');
+
+    expect(await commands.setFavourite('c', true)).toBeTrue();
+
+    expect(db.writes('BEANS')).toBe(writes + 1);
+    expect(['a', 'b', 'c'].map((uuid) => stored(uuid).favourite)).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 
   it('takes a favourite away', async () => {
@@ -235,7 +257,7 @@ describe('BeanCommands', () => {
 
       expect(await commands.add(new Bean())).toBeFalse();
 
-      expect(storage.getAllEntries().length).toBe(2);
+      expect(storage.getAllEntries().length).toBe(3);
     });
   });
 

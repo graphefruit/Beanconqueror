@@ -5,6 +5,7 @@ import { beanListRows, BeanListView } from '../bean-list-rules';
 import { BeanUsage, NO_USAGE } from '../bean-usage.store';
 import {
   bagCostsDiffer,
+  openPackFor,
   orderedPacks,
   packCount,
   packsAsOne,
@@ -60,6 +61,27 @@ describe('pack-card-rules', () => {
       'undated',
       'empty',
     ]);
+  });
+
+  it('finds the bag to brew with in place of an archived one', () => {
+    const past = bag('past', { finished: true });
+    const beans = [
+      past,
+      bag('frozen', { frozenDate: FROZEN, roastingDate: '2026-01-01' }),
+      bag('full', { roastingDate: '2026-02-01' }),
+      bag('opened'),
+      bag('else', { packGroupId: '' }),
+    ];
+    const open = (from: readonly IBean[], uuid = 'past') =>
+      openPackFor(from, uuid, used({ opened: [2, 36, 50] }))?.config.uuid;
+
+    expect(open(beans)).toBe('opened');
+    expect(open(beans.filter((bean) => bean.config.uuid !== 'opened'))).toBe(
+      'full',
+    );
+    expect(open(beans.slice(0, 2))).toBeUndefined();
+    expect(open(beans, 'else')).toBeUndefined();
+    expect(open(beans, 'gone')).toBeUndefined();
   });
 
   it('puts the archived bag roasted last first', () => {

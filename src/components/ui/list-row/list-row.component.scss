@@ -907,6 +907,8 @@
 // no room for one. The whole row still takes the tap.
 :host(.object.ticks) {
   --row-reach: calc(var(--bq-space-1) * 2.5);
+  // The size of the box, which the line keeps off.
+  --chevron-size: min(1.25rem, var(--bq-space-8));
 
   margin-block: 0;
   margin-inline: calc(var(--bq-gutter) - var(--row-reach));

@@ -145,13 +145,41 @@ function ungrouped(beans: readonly StoredBean[]): IBean[] {
   return rewritten(beans, (_bean, now) => ({ ...now, packGroupId: '' }));
 }
 
+/** Those of `beans` their one heart stands for: not archived, or all once all of them are. */
+function heartScope<T extends Pick<StoredBean, 'finished'>>(
+  beans: readonly T[],
+): readonly T[] {
+  const inStock = beans.filter((bean) => !bean.finished);
+  return inStock.length ? inStock : beans;
+}
+
 /**
  * Whether the heart of one card for these beans is full: one in stock is a
  * favourite, or one of all when none is in stock.
  */
-function hasHeart(beans: readonly StoredBean[]): boolean {
-  const inStock = beans.filter((bean) => !bean.finished);
-  return (inStock.length ? inStock : beans).some((bean) => bean.favourite);
+export function hasHeart(
+  beans: readonly Pick<StoredBean, 'finished' | 'favourite'>[],
+): boolean {
+  return heartScope(beans).some((bean) => bean.favourite);
+}
+
+/**
+ * The beans that change when the heart of the bean `uuid` is set or taken
+ * away: one heart for all bags of its group, else for all portions of its
+ * bag. Undefined when it is gone.
+ */
+export function heartSet(
+  beans: readonly StoredBean[],
+  uuid: string,
+  favourite: boolean,
+): readonly IBean[] | undefined {
+  const bag = bagOf(beans, uuid);
+  return bag.length
+    ? rewritten(
+        heartScope(packsOf(beans, uuid)?.flat() ?? bag),
+        (_bean, now) => ({ ...now, favourite }),
+      )
+    : undefined;
 }
 
 /**

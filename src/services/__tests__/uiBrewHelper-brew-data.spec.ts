@@ -1407,11 +1407,11 @@ describe('UIBrewHelper brew data', () => {
     beforeEach(() => {
       instant = spyOn(TestBed.inject(TranslateService), 'instant').and.callFake(
         ((key: string, params: { name: string }) =>
-          `${key}: ${params.name}`) as never,
+          `${key}: ${Object.values(params).join()}`) as never,
       );
     });
 
-    const nameOf = async (uuid: string, type: string) => {
+    const nameOf = async (uuid: string | string[], type: string) => {
       await helper.showAssociatedBrews(uuid, type);
       return modalController.opened.at(-1).htmlAttributes?.['aria-label'];
     };
@@ -1430,6 +1430,18 @@ describe('UIBrewHelper brew data', () => {
       expect(modalController.opened.at(-1).componentProps).toEqual({
         uuid: 'water-1',
         type: 'water',
+      });
+    });
+
+    it('names the brews of several bags as those of all bags of the coffee', async () => {
+      bean.name = 'Kenya';
+
+      expect(await nameOf(['bean-1', 'bean-2'], 'bean')).toBe(
+        'BEAN_PACK_ALL_BREWS_DIALOG_SCREEN_READER: Kenya',
+      );
+      expect(modalController.opened.at(-1).componentProps).toEqual({
+        uuid: ['bean-1', 'bean-2'],
+        type: 'bean',
       });
     });
 

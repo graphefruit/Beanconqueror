@@ -252,19 +252,63 @@ export function beanSearchTexts(bean: SearchedBean): string[] {
     .map(String);
 }
 
+/** A card of the bean chooser of a filter. */
+export interface BeanPickItem<T> extends BeanRow<T> {
+  /** One of several bags of a coffee. */
+  readonly packed?: boolean;
+  /** Above the first of them: one box for all their beans. */
+  readonly all?: { readonly bags: number; readonly uuids: readonly string[] };
+  /** Archived, under the head of another state beside the bags it belongs to. */
+  readonly archived?: boolean;
+}
+
+/** The found beans of one coffee under the head of the first of them, those in stock first. */
+function addTogether<T extends ListBean>(
+  states: Record<BeanSegment, BeanPickItem<T>[]>,
+  found: readonly T[],
+  bags: readonly (readonly unknown[])[],
+): void {
+  const sorted = BEAN_STATES.flatMap((state) =>
+    found.filter((bean) => segmentOf(bean) === state),
+  );
+  const state = segmentOf(sorted[0]);
+  const all =
+    bags.flat().length === sorted.length
+      ? { bags: bags.length, uuids: sorted.map(({ config }) => config.uuid) }
+      : undefined;
+  sorted.forEach((bean, at) =>
+    states[state].push({
+      key: bean.config.uuid,
+      bean,
+      portions: [],
+      packed: true,
+      ...(all && at === 0 ? { all } : {}),
+      ...(bean.finished && state !== 'archive' ? { archived: true } : {}),
+    }),
+  );
+}
+
 /**
  * The cards of the bean chooser of a filter: every bean, also each frozen
  * portion on its own, as each is a bean of its brews; found by a word of
  * the texts the bean list searches, by name under the head of its state,
- * counted by the hits. The `pinned` lead their state, so a tick does not
- * move a card while the chooser is open.
+ * which counts the hits below it. The `pinned` lead their state, so a tick does not
+ * move a card while the chooser is open. The bags of one coffee (`packs`)
+ * stand together in the state of the first of them; where the search leaves
+ * none of them out, the first carries a box for all.
  */
 export function beanPickRows<T extends ListBean & SearchedBean>(
   beans: readonly T[],
   query: string,
   pinned: readonly string[] = [],
-): BeanRow<T>[] {
-  const groups = perSegment((): BeanRow<T>[] => []);
+  packs: PackGroups = new Map(),
+): BeanPickItem<T>[] {
+  const states = perSegment((): BeanPickItem<T>[] => []);
+  const groupOf = new Map(
+    [...packs].flatMap(([group, bags]) =>
+      bags.flat().map(({ config }) => [config.uuid, group] as const),
+    ),
+  );
   const all = query.trim() === '';
   const first = new Set(pinned);
   const named = beansByName(beans);
@@ -272,16 +316,28 @@ export function beanPickRows<T extends ListBean & SearchedBean>(
     ...named.filter((bean) => first.has(bean.config.uuid)),
     ...named.filter((bean) => !first.has(bean.config.uuid)),
   ];
-  for (const bean of ordered) {
-    if (all || beanSearchTexts(bean).some((text) => nameMatches(text, query))) {
-      groups[segmentOf(bean)].push({
+  const found = ordered.filter(
+    (bean) =>
+      all || beanSearchTexts(bean).some((text) => nameMatches(text, query)),
+  );
+  const members = groupedBy(
+    found,
+    ({ config }) => groupOf.get(config.uuid) ?? '',
+  );
+  for (const bean of found) {
+    const group = groupOf.get(bean.config.uuid);
+    const coffee = members.get(group);
+    if (!coffee) {
+      states[segmentOf(bean)].push({
         key: bean.config.uuid,
         bean,
         portions: [],
       });
+    } else if (coffee[0] === bean) {
+      addTogether(states, coffee, packs.get(group));
     }
   }
-  return underStateHeads(groups, BEAN_STATES);
+  return underStateHeads(states, BEAN_STATES);
 }
 
 /** What the boxes and chips of the sheet count among the beans shown. */

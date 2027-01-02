@@ -8,7 +8,6 @@ import {
   sameValue,
 } from '../../../stores/beans/bean-card-rules';
 import {
-  BeanDetailGroupId,
   BeanDetailKey,
   VARIETY,
 } from '../../../stores/beans/bean-detail-rules';
@@ -50,14 +49,6 @@ export interface PacksPageContext extends PackTextContext {
   readonly preparations: ReadonlyMap<string, { readonly name: string }>;
 }
 
-/** The groups of values the bags share, in their order here. */
-export const GROUPS: readonly BeanDetailGroupId[] = [
-  'freshness',
-  'roast',
-  'tasting',
-  'origin',
-  'purchase',
-];
 /** What all bags can share; a cupping, a cost or a day is that of one, and the head has the roast category. */
 export const SHARED_KEYS: ReadonlySet<BeanDetailKey> = new Set<BeanDetailKey>([
   'roast_range',

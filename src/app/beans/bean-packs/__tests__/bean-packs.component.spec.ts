@@ -21,6 +21,7 @@ import {
   buildBeanUsage,
 } from '../../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../../stores/beans/bean.store';
+import { rowsOf, toListRows } from '../../../../stores/brews/brew-list-rules';
 import {
   BrewUsageStore,
   buildBrewsByRef,
@@ -482,7 +483,7 @@ describe('BeanPacksComponent', () => {
     );
     brewing.click();
     rebuy.click();
-    root().querySelector<HTMLElement>('.ways .way').click();
+    root().querySelector<HTMLElement>('.ways .danger').click();
     await fixture.whenStable();
     expect(
       menu.run.calls.allArgs().map(([bean, role]) => [bean.config.uuid, role]),
@@ -491,6 +492,44 @@ describe('BeanPacksComponent', () => {
       ['opened', BEAN_ACTION.REPEAT],
       ['opened', 'SEPARATE'],
     ]);
+  });
+
+  it('counts the brews of all bags as their list does, one with two of them once, and opens it', async () => {
+    const both = brew('opened', '2026-12-20', {
+      bean_parts: [
+        { bean: 'opened', grind_weight: 9 },
+        { bean: 'full', grind_weight: 9 },
+      ],
+    });
+    brews.update((all) => [...all, both]);
+    await open([OPENED, FULL, PAST]);
+    const list = rowsOf(toListRows(brews()), 'bean', [
+      'opened',
+      'full',
+      'past',
+    ]);
+
+    const way = root().querySelector<HTMLElement>('.ways .way');
+    expect(list.length).toBe(4);
+    expect(clean(way.textContent)).toBe('Brühungen aller Packungen 4');
+    expect(way.getAttribute('aria-label')).toBe('Brühungen aller Packungen, 4');
+    way.click();
+    expect(menu.run.calls.mostRecent().args[1]).toBe('PACK_BREWS');
+
+    brews.set([]);
+    await fixture.whenStable();
+    expect(all('.ways .way')).toEqual(['Packungen trennen']);
+  });
+
+  it('fills its heart with any bag in stock that is a favourite', async () => {
+    await open([OPENED, { ...FULL, favourite: true }]);
+    const pressed = () =>
+      root().querySelector('.heart').getAttribute('aria-pressed');
+    expect(pressed()).toBe('true');
+
+    entries.set([OPENED, FULL, { ...PAST, favourite: true }]);
+    await fixture.whenStable();
+    expect(pressed()).toBe('false');
   });
 
   it('opens the sheet of a bag from its row, and its details over the page with the way back to it', async () => {
@@ -659,7 +698,7 @@ describe('BeanPacksComponent', () => {
         show('opened');
         return Promise.resolve();
       });
-      root().querySelector<HTMLElement>('.ways .way').click();
+      root().querySelector<HTMLElement>('.ways .danger').click();
       await fixture.whenStable();
 
       expect(dismiss).toHaveBeenCalledOnceWith(

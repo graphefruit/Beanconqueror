@@ -491,11 +491,9 @@ export class UIBrewHelper {
     }
   }
   private findBeanByInternalShareCode(internalBeanShareCode: string) {
-    const allEntries = this.uiBeanStorage.getAllEntries();
-    const bean = allEntries.find(
-      (b) => b.internal_share_code === internalBeanShareCode,
-    );
-    return bean;
+    return this.uiBeanStorage
+      .getAllEntries()
+      .find((b) => b.internal_share_code === internalBeanShareCode);
   }
   public async startBrewForBeanByInternalShareCode(
     internalBeanShareCode: string,
@@ -587,14 +585,10 @@ export class UIBrewHelper {
       this.brewFormOpen = false;
     }
     if (chosen?.preparation) {
-      const compProps = {
+      await this.openBrewForm({
         loadSpecificLastPreparation: chosen.preparation,
-      };
-
-      if (_presetBean) {
-        compProps['bean_preset'] = _presetBean;
-      }
-      await this.openBrewForm(compProps);
+        ...(_presetBean ? { bean_preset: _presetBean } : {}),
+      });
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
@@ -666,22 +660,19 @@ export class UIBrewHelper {
   }
 
   /**
-   *
-   * @param _uuid - the uuid of the bean, preparation or mill
-   * @param type - bean, preparation, mill
-   */
-  /**
-   * The brews of a bean, grinder, method or water; those of a grinder may
+   * The brews of a bean, grinder, method or water, or of all bags of one
+   * coffee, given by their uuids; those of a grinder may
    * be narrowed to a bean, preparation and burrs, named by `label` on the
    * chip that removes the narrowing.
    */
   public async showAssociatedBrews(
-    _uuid: string,
+    _uuid: string | readonly string[],
     _type: string,
     narrowed?: { narrowing: BrewNarrowing; label: string },
   ) {
+    const [first, ...others] = [_uuid].flat();
     const name = this.entriesOf(_type)().find(
-      (entry) => entry.config.uuid === _uuid,
+      ({ config }) => config.uuid === first,
     )?.name;
     const modal = await this.modalController.create({
       component: AssociatedBrewsComponent,
@@ -694,12 +685,16 @@ export class UIBrewHelper {
           : {}),
       },
       // The title only says "Brews"; a screen reader tells whose they are.
-      htmlAttributes:
-        typeof name === 'string' && name !== ''
-          ? {
-              'aria-label': this.translate.instant('A11Y.BREWS_OF', { name }),
-            }
-          : undefined,
+      htmlAttributes: name
+        ? {
+            'aria-label': others.length
+              ? this.translate.instant(
+                  'BEAN_PACK_ALL_BREWS_DIALOG_SCREEN_READER',
+                  { beanName: name },
+                )
+              : this.translate.instant('A11Y.BREWS_OF', { name }),
+          }
+        : undefined,
     });
     await modal.present();
     await modal.onWillDismiss();

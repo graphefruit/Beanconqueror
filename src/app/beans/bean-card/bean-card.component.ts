@@ -82,6 +82,7 @@ import {
   packState,
   packSum,
 } from '../../../stores/beans/pack-card-rules';
+import { PackGroupStore } from '../../../stores/beans/pack-group.store';
 import { PackPart } from '../../../stores/beans/pack-page-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { CardLevel } from '../../../stores/core/card-level-rules';
@@ -228,11 +229,11 @@ export interface PortionAction {
       @if (withActions()) {
         <app-card-heart
           bqMarks
-          [on]="!!bean().favourite"
+          [on]="isFavourite()"
           [label]="'CARD_FAVOURITE' | translate: { name: bean().name }"
           (toggled)="favourite.emit()"
         />
-      } @else if (bean().favourite) {
+      } @else if (isFavourite()) {
         <app-card-favourite-mark bqMarks />
       }
       @if (!compact() && (line().length > 0 || view().rating)) {
@@ -355,6 +356,7 @@ export interface PortionAction {
 export class BeanCardComponent {
   private readonly translate = inject(TranslateService);
   private readonly usageStore = inject(BeanUsageStore);
+  private readonly packGroups = inject(PackGroupStore);
   private readonly today = inject(AppClock).today;
   private readonly settings = inject(SettingsStore).settings;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -413,6 +415,10 @@ export class BeanCardComponent {
   /** One card for several beans, listed in rows once it is opened. */
   protected readonly isGroup = computed(
     () => this.portions().length > 1 || !!this.packs(),
+  );
+  /** One heart for all bags of the coffee, also those without a place on this card. */
+  protected readonly isFavourite = computed(() =>
+    this.packGroups.isFavourite(this.bean()),
   );
   private readonly usageOf = computed(() => {
     const usage = this.usageStore.usage();
@@ -1005,7 +1011,7 @@ export class BeanCardComponent {
       // A missing weight is only shown, as what else was not recorded is not said.
       this.rest()?.strong || this.packs() ? this.rest()?.spoken : undefined,
       this.age()?.spoken,
-      this.bean().favourite ? this.t('CARD_IS_FAVOURITE') : undefined,
+      this.isFavourite() ? this.t('CARD_IS_FAVOURITE') : undefined,
       // Also under its head: a card reached on its own still says it.
       this.archived(),
     ]);

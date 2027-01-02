@@ -87,6 +87,17 @@
     font-size: var(--bq-type-lead);
   }
 
+  // At large text the name has the line to itself, the count and the arrow the one below.
+  .bq-large .way:has(.bq-figure) {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--bq-space-2);
+
+    .name {
+      flex-basis: 100%;
+    }
+  }
+
   .photo,
   .photos,
   .way {

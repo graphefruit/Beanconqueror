@@ -41,7 +41,7 @@
     }
     <app-card-heart
       bqMarks
-      [on]="!!head.first().favourite"
+      [on]="isFavourite()"
       [label]="'CARD_FAVOURITE' | translate: { name: head.first().name }"
       (toggled)="run(actions.TOGGLE_FAVOURITE)"
     />
@@ -161,7 +161,7 @@
           </ul>
         </app-detail-group>
       }
-      @for (group of groups(); track group.id) {
+      @for (group of values.groups(); track group.id) {
         <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [single]="group.single" [attr.data-group]="group.id">
           @if (group.values.length > 0) {
             <app-card-values [values]="group.values" [inline]="group.single" (opened)="values.open($event)" />
@@ -171,6 +171,13 @@
     </div>
     @if (grouped()) {
       <div class="bq-section-card ways" [class.bq-large]="large()">
+        @if (brews(); as all) {
+          <button type="button" class="way" [attr.aria-label]="all.said" (click)="run('PACK_BREWS')">
+            <span class="name">{{ 'BEAN_PACK_ALL_BREWS' | translate }}</span>&ngsp;
+            <span class="bq-figure">{{ all.count }}</span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true" />
+          </button>
+        }
         <button type="button" class="way danger" (click)="run('SEPARATE')">
           <span class="name">{{ 'BEAN_PACK_SEPARATE' | translate }}</span>
           <ion-icon name="unlink-outline" aria-hidden="true" />

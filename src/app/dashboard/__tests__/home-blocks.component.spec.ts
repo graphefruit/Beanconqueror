@@ -468,6 +468,23 @@ describe('HomeBlocksComponent', () => {
     t.element.remove();
   });
 
+  it('counts the bags of a coffee together before it is almost empty', async () => {
+    const t = setUp();
+    withMethods(t);
+    const coffee = ['low', 'full'].map((uuid) => ({
+      ...bean(uuid, 200),
+      packGroupId: 'coffee',
+    }));
+    t.beans.set(coffee);
+    t.usage.set(new Map([['low', { ...NO_USAGE, brews: 9, grams: 190 }]]));
+    await t.render();
+    expect(t.element.querySelector('[data-block="home.low"]')).toBeNull();
+
+    t.beans.set([coffee[0], { ...coffee[1], finished: true }]);
+    await t.render();
+    expect(t.element.querySelectorAll('app-bean-card').length).toBe(1);
+  });
+
   it('acts on a bean almost empty through its menu', async () => {
     const t = setUp();
     withMethods(t);

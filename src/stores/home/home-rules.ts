@@ -4,6 +4,9 @@ import { IBean } from '../../interfaces/bean/iBean';
 import { beanRemaining } from '../beans/bean-card-rules';
 import { isActiveBean } from '../beans/bean-list-rules';
 import { isFrozen } from '../beans/bean-rules';
+import type { BeanUsage } from '../beans/bean-usage.store';
+import { orderedPacks } from '../beans/pack-card-rules';
+import type { PackGroups } from '../beans/pack-group-rules';
 import { beanUuidsOfBrew } from '../brews/brew-bean-rules';
 import { brewTime, StoredBrew } from '../brews/brew-overview-rules';
 import { languageTag } from '../core/number-text';
@@ -92,18 +95,30 @@ type LowBean = HomeBean &
 /**
  * The open beans with a quarter of their bag or less left, the least grams
  * first as the bean list sorts by the weight left; of equal rests by name.
- * Frozen beans and beans without a weight are not among them.
+ * Frozen beans and beans without a weight are not among them. Of the bags of
+ * one coffee (`groups`) only the one to brew with first is, and only once
+ * all in stock are that low: one without a weight may still be full.
  */
 export function almostEmptyBeans<B extends LowBean>(
   beans: readonly B[],
-  usage: ReadonlyMap<string, { readonly grams: number }>,
+  usageOf: (uuid: string) => BeanUsage,
+  groups: PackGroups<LowBean>,
 ): B[] {
+  const isLow = (bean: LowBean) =>
+    beanRemaining(bean, usageOf(bean.config.uuid)).low;
+  const covered = new Set<string>();
+  for (const bags of groups.values()) {
+    const packs = orderedPacks(bags.flat().filter(isActiveBean), usageOf);
+    for (const { config } of packs.every(isLow) ? packs.slice(1) : packs) {
+      covered.add(config.uuid);
+    }
+  }
   const low: { bean: B; grams: number }[] = [];
   for (const bean of beans) {
-    if (!isActiveBean(bean)) {
+    if (!isActiveBean(bean) || covered.has(bean.config.uuid)) {
       continue;
     }
-    const rest = beanRemaining(bean, usage.get(bean.config.uuid) ?? NO_GRAMS);
+    const rest = beanRemaining(bean, usageOf(bean.config.uuid));
     if (rest.level !== undefined && rest.low) {
       low.push({ bean, grams: rest.grams });
     }
@@ -112,8 +127,6 @@ export function almostEmptyBeans<B extends LowBean>(
     .sort((a, b) => a.grams - b.grams || a.bean.name.localeCompare(b.bean.name))
     .map((entry) => entry.bean);
 }
-
-const NO_GRAMS = { grams: 0 };
 
 /** The stock of the statistics card of Home. */
 export interface HomeStock {

@@ -90,7 +90,7 @@ describe('AssociatedBrewsComponent', () => {
     fixture = TestBed.createComponent(AssociatedBrewsComponent);
   });
 
-  function shown(uuid: string, type: string): string[] {
+  function shown(uuid: string | string[], type: string): string[] {
     fixture.componentRef.setInput('uuid', uuid);
     fixture.componentRef.setInput('type', type);
     const rows = (
@@ -106,6 +106,10 @@ describe('AssociatedBrewsComponent', () => {
     expect(shown('m', 'mill')).toEqual(['ssp', 'other', 'old']);
     expect(shown('p', 'preparation')).toEqual(['ssp', 'old']);
     expect(shown('w', 'water')).toEqual(['new']);
+  });
+
+  it('shows the brews of all bags of a coffee together', () => {
+    expect(shown(['b', 'x'], 'bean')).toEqual(['ssp', 'new', 'other', 'old']);
   });
 
   it('follows the brews, so a card action shows its change at once', () => {

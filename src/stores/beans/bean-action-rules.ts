@@ -5,9 +5,15 @@ import { DeepReadonly } from '../core/read-only';
 import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** Brewing with a bean, the choice "Share …", the page of the bags and what parts them have no role of the old menu. */
+/** Brewing with a bean, the choice "Share …", the page of the bags, their brews and what parts them have no role of the old menu. */
 export type BeanRole =
-  BEAN_ACTION | 'BREW' | 'SHARE_CHOICE' | 'TAKE_OUT' | 'SEPARATE' | 'PACKS';
+  | BEAN_ACTION
+  | 'BREW'
+  | 'SHARE_CHOICE'
+  | 'TAKE_OUT'
+  | 'SEPARATE'
+  | 'PACKS'
+  | 'PACK_BREWS';
 
 /** An action of a bean card or of its sheet "More actions". */
 export interface BeanActionEntry {
@@ -37,7 +43,7 @@ export interface BeanMenuContext {
   /** Whether the bean has a brew that can be repeated. */
   readonly hasActiveBrews: boolean;
   readonly brews: number;
-  /** Opened for a portion of a bag, whose row has no heart of its own. */
+  /** Opened for a portion of a bag, whose row has no heart: it sets that of its bag. */
   readonly portion?: boolean;
   /** One of several bags of a coffee that share a card. */
   readonly packed?: boolean;

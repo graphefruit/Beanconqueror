@@ -607,6 +607,7 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
   await startWithBeans(page);
   await showBeanSegment(page, 'Frozen');
 
+  // The entry in the sheet of one portion sets the heart of its whole bag.
   await beanAction(page, BEANS.portion, 'Favourite');
   await dialogsClosed(page);
   await expect
@@ -615,7 +616,7 @@ test('the card of a frozen bag lists its portions, each with its own sheet', asy
         (bean) => bean.favourite,
       ),
     )
-    .toEqual([true, false, false]);
+    .toEqual([true, true, true]);
   const bag = beanCard(page, BEANS.portion).first();
   // Compact names the day of freezing below the name, and what is left of all portions.
   await expect(beanCardHead(page, BEANS.portion)).toHaveAccessibleName(

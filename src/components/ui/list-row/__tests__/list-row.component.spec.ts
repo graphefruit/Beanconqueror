@@ -18,6 +18,7 @@ import { clearSublineWidthCache } from '../subline-measure';
     [current]="current()"
     [checked]="checked()"
     [objectCard]="object()"
+    [name]="name()"
     [folds]="folds()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
@@ -35,7 +36,8 @@ class HostComponent {
   public readonly open = signal(false);
   public readonly side = signal('');
   public readonly current = signal<boolean | undefined>(undefined);
-  public readonly checked = signal<boolean | undefined>(undefined);
+  public readonly checked = signal<boolean | 'mixed' | undefined>(undefined);
+  public readonly name = signal('');
   public readonly object = signal(false);
   public readonly folds = signal(false);
   public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
@@ -231,6 +233,22 @@ describe('ListRowComponent', () => {
     expect(
       element().querySelector('app-list-row').classList.contains('current'),
     ).toBeTrue();
+  });
+
+  it('is ticked in part where only some of those it stands for are, under a name of its own', async () => {
+    fixture.componentInstance.object.set(true);
+    fixture.componentInstance.checked.set('mixed');
+    fixture.componentInstance.name.set('All bags, 3, of Kiambu');
+    await settle();
+
+    expect(head().getAttribute('aria-checked')).toBe('mixed');
+    expect(head().getAttribute('aria-label')).toBe('All bags, 3, of Kiambu');
+    expect(element().querySelector('.tick ion-icon').getAttribute('name')).toBe(
+      'remove',
+    );
+    expect(
+      element().querySelector('app-list-row').classList.contains('current'),
+    ).toBeFalse();
   });
 
   it('is flat as the other rows of a sheet where it is ticked, not a card', async () => {

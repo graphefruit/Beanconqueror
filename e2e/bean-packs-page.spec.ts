@@ -9,6 +9,7 @@ import {
   startWithPacks,
 } from './support/bean-packs';
 import { beanCard, dialogsClosed, storedBeansNamed } from './support/beans';
+import { associatedBrewCards } from './support/brew-list';
 import { detailName, details } from './support/details';
 import { toast, toastButton } from './support/toast';
 
@@ -143,4 +144,26 @@ test('stays with the focus on the first bag once one of three is taken off', asy
   await expect(
     bags.getByRole('button', { name: /^Roasted .*, 10 days old/ }),
   ).toBeFocused();
+});
+
+test('leads to the brews of all bags together, as many as it says', async ({
+  page,
+}) => {
+  // High enough for the list to draw all of them.
+  await page.setViewportSize({ width: 390, height: 2400 });
+  await startWithPacks(page);
+  const bags = await openBagsPage(page);
+  const way = bags.getByRole('button', { name: /^Brews from all bags, \d+$/ });
+  const count = /\d+$/.exec((await way.getAttribute('aria-label')) ?? '')?.[0];
+
+  await way.click();
+  const brews = page.getByRole('dialog', {
+    name: `Brews from all bags of ${COFFEE}`,
+  });
+  await expect(brews).toBeVisible();
+  await expect(associatedBrewCards(page)).toHaveCount(Number(count));
+  // What lies in a window is no child of it here, so it is found from the page.
+  await page.getByRole('button', { name: 'Back' }).last().click();
+  await expect(brews).toHaveCount(0);
+  await expect(way).toBeVisible();
 });

@@ -189,6 +189,106 @@ describe('BeanPickRowsComponent', () => {
     ]);
   });
 
+  it('ticks all bags of a coffee with one box above them, and each alone still', async () => {
+    const coffee = { packGroupId: 'kiambu' };
+    entries.set([
+      stored('past', 'Kiambu', { ...coffee, finished: true }),
+      stored('new', 'Kiambu', coffee),
+      stored('other', 'Zulu'),
+    ]);
+    // As the page of the filter does with each tap.
+    const picked = new Set<string>();
+    fixture.componentRef.setInput('toggle', (uuid: string) => {
+      if (!picked.delete(uuid)) {
+        picked.add(uuid);
+      }
+    });
+    const tap = async (at: number) => {
+      element().querySelectorAll<HTMLElement>('[role="checkbox"]')[at].click();
+      fixture.componentRef.setInput('picked', [...picked]);
+      await settle();
+    };
+    fixture.componentRef.setInput('picked', []);
+    await settle();
+    const boxes = () =>
+      [...element().querySelectorAll('[role="checkbox"]')].map((box) =>
+        box.getAttribute('aria-checked'),
+      );
+
+    const all = element().querySelector('.all [role="checkbox"]');
+    expect(all.getAttribute('aria-label')).toBe(
+      'Alle Packungen, 2, von Kiambu',
+    );
+    expect(all.querySelector('.title .first').textContent).toBe('Alle');
+    expect(
+      [...element().querySelectorAll('app-list-row')].map((row) => [
+        row.classList.contains('packed'),
+        row.querySelector('.side')?.textContent,
+      ]),
+    ).toEqual([
+      [false, undefined],
+      [true, undefined],
+      [true, 'Archiviert'],
+      [false, undefined],
+    ]);
+
+    await tap(1);
+    expect(boxes()).toEqual(['mixed', 'true', 'false', 'false']);
+    await tap(0);
+    expect(boxes()).toEqual(['true', 'true', 'true', 'false']);
+    expect([...picked]).toEqual(['new', 'past']);
+    await tap(0);
+    expect(boxes()).toEqual(['false', 'false', 'false', 'false']);
+    expect(picked.size).toBe(0);
+  });
+
+  it('keeps the columns of the bags of a coffee as long as those of the beans around them', async () => {
+    const coffee = { packGroupId: 'kiambu' };
+    entries.set([
+      stored('past', 'Kiambu', { ...coffee, finished: true }),
+      stored('new', 'Kiambu', coffee),
+      stored('other', 'Zulu'),
+    ]);
+    // As the tokens of the app say (bq-tokens.scss).
+    for (const [name, value] of [
+      ['space-1', '4px'],
+      ['space-2', '8px'],
+      ['space-3', '12px'],
+      ['space-4', '16px'],
+      ['space-6', '24px'],
+      ['space-8', '32px'],
+      ['gutter', '16px'],
+    ]) {
+      scroller.style.setProperty(`--bq-${name}`, value);
+    }
+    const columns = async (width: number) => {
+      // The page around the rows has the gutter that they take back.
+      scroller.style.width = `${width - 32}px`;
+      scroller.style.marginInline = '16px';
+      await settle();
+      return [...element().querySelectorAll('app-list-row')]
+        .filter((row) => !row.classList.contains('all'))
+        .map(
+          (row) =>
+            getComputedStyle(
+              row.querySelector('.cells'),
+            ).gridTemplateColumns.split(' ').length,
+        );
+    };
+    expect(await columns(320)).toEqual([3, 3, 3]);
+    expect(await columns(318)).toEqual([1, 1, 1]);
+
+    // The words of the line of the name, "Archived" too, end 8 before the box.
+    await columns(390);
+    const line = element().querySelector('.packed .line');
+    const box = element().querySelector('.packed .tick');
+    expect(
+      box.getBoundingClientRect().left -
+        line.getBoundingClientRect().right +
+        parseFloat(getComputedStyle(line).paddingInlineEnd),
+    ).toBeCloseTo(8, 1);
+  });
+
   it('finds by name, roaster and what else the bean list searches, and says when none matches', async () => {
     search('barn');
     await settle();

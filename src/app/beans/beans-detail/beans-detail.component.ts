@@ -97,8 +97,8 @@ import { BeanDetailValues, partText } from './bean-detail-values';
  * The details of a bean, over the list it was opened from: the head as the
  * card of the bean (photo, name, facts and roaster, rating, heart) with the
  * rest of the bag, then its values in topical groups (`beanDetailGroups`):
- * freshness, roast, the roast log of a bean the user roasted, origin (a
- * line per variety of a blend), purchase, tasting, note and photos; at the
+ * freshness, roast, the roast log of a bean the user roasted, tasting, origin (a
+ * line per variety of a blend), purchase, note and photos; at the
  * end its brews, which open their list, and sharing it as a picture. A tap
  * on the photo opens the gallery. The bar edits and opens the sheet "More
  * actions"; the foot brews, thaws or takes an archived bean back, with
@@ -175,6 +175,9 @@ export class BeansDetailComponent {
 
   protected readonly shown = computed(
     () => this.beanStore.byUuid().get(this.bean().config.uuid) ?? this.bean(),
+  );
+  protected readonly isFavourite = computed(() =>
+    this.packGroups.isFavourite(this.shown()),
   );
   private readonly usageStore = inject(BeanUsageStore);
   private readonly t = appText();

@@ -92,7 +92,10 @@ test('a search finds frozen beans, too, and folds them again', async ({
   await page.getByRole('searchbox', { name: 'Search beans' }).fill('frost');
   await expect(row(page, BEANS.frozen)).toBeVisible();
   await expect(row(page, BEANS.alpha)).toHaveCount(0);
-  await expect(page.getByText(/^1 of \d+ beans$/)).toBeVisible();
+  // In the sheet: the live region beside it says the same for a while.
+  await expect(
+    page.locator(BEAN_CHOOSER).getByText(/^1 of \d+ beans$/),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(row(page, BEANS.alpha)).toBeVisible();

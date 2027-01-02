@@ -222,6 +222,21 @@ describe('BeanPacksComponent as it is drawn', () => {
     expect(getComputedStyle(part.find('.bag-name')).lineHeight).toBe('44.8px');
   });
 
+  it('gives the name of the way to the brews its line alone at large text, the count and the arrow the one below', async () => {
+    const row = (selector = '') =>
+      part.place(`.way:has(.bq-figure) ${selector}`.trim());
+    await sized(390, 100);
+    expect(row('.bq-figure').top).toBeLessThan(row('.name').bottom);
+
+    await sized(320, 200);
+    expect(row('.name').from).toBe(row().from + 14);
+    expect(row('.name').to).toBe(row().to - 14);
+    expect(row('.bq-figure').top).toBeGreaterThanOrEqual(row('.name').bottom);
+    expect(row('.bq-figure').from).toBe(row('.name').from);
+    expect(row('ion-icon').to).toBe(row('.name').to);
+    expect(row('ion-icon').top).toBeGreaterThanOrEqual(row('.name').bottom);
+  });
+
   it('draws the frame of the focus around the words of a row', async () => {
     await sized(390, 100);
     const row = part.find('button.open');
