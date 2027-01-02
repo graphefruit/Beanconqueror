@@ -252,3 +252,11 @@ export function noBeanFilter(ratingMax: number): IBeanPageFilter {
     roastingDateEnd: '',
   } as IBeanPageFilter;
 }
+
+/** Whether two ranges of a filter reach from the same value to the same one. */
+export function isSameRange(
+  a: Partial<IBeanPageFilter['rating']> | undefined,
+  b: IBeanPageFilter['rating'],
+): boolean {
+  return a?.lower === b.lower && a?.upper === b.upper;
+}

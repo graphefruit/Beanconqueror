@@ -19,7 +19,6 @@ import {
   beanFilterOnly,
   beanFilterSaid,
   BeanListing,
-  storedBeanFilter,
 } from '../../../stores/beans/bean-filter-sheet-rules';
 import {
   BEAN_STATES,
@@ -78,7 +77,7 @@ export class BeanChoiceFilter {
   ]);
 
   public readonly listing = computed((): BeanListing => ({
-    filter: storedBeanFilter(this.storedFilter()?.OPEN, this.parts.none()),
+    filter: this.parts.read(this.storedFilter()?.OPEN),
     sort: this.storedSort()?.OPEN ?? {
       sort_after: BEAN_SORT_AFTER.UNKOWN,
       sort_order: BEAN_SORT_ORDER.UNKOWN,

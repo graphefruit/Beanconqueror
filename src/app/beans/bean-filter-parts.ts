@@ -7,6 +7,7 @@ import type {
   FilterState,
 } from '../../components/ui/filter-sheet/filter-sheet.component';
 import type { IBean } from '../../interfaces/bean/iBean';
+import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import {
@@ -20,6 +21,7 @@ import {
   roastOf,
   roastText,
   roastValues,
+  storedBeanFilter,
 } from '../../stores/beans/bean-filter-sheet-rules';
 import { dateShown } from '../../stores/beans/bean-page-rules';
 import {
@@ -27,7 +29,7 @@ import {
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
 import { BeanStore } from '../../stores/beans/bean.store';
-import { numberText, rangePin } from '../../stores/core/number-text';
+import { numberText } from '../../stores/core/number-text';
 import type { DeepReadonly } from '../../stores/core/read-only';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { chooseRoast } from './bean-chooser/roast-filter-sheet.component';
@@ -88,6 +90,13 @@ export class BeanFilterParts {
     };
   });
 
+  /** A filter as it is stored, by any version of the app. */
+  public read(
+    filter: DeepReadonly<IBeanPageFilter> | undefined,
+  ): IBeanPageFilter {
+    return storedBeanFilter(filter, this.none(), this.topRating());
+  }
+
   /** For `beans`, which `before` narrows as the sheet opens. */
   public of(
     beans: readonly DeepReadonly<IBean>[],
@@ -129,7 +138,6 @@ export class BeanFilterParts {
       max,
       step: this.settings().bean_rating_steps,
       text: ({ lower, upper }) => `${number(lower)}–${number(upper)}`,
-      pin: rangePin,
     };
   }
 

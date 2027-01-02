@@ -139,6 +139,13 @@ describe('BeanSortFilterHelperService - the list of beans in stock', () => {
       expect(shown(beans, { rating: { lower: 2, upper: 5 } })).toEqual([
         'In scale',
       ]);
+      // Also where it is the top that is chosen below such a bean.
+      for (const rating of [
+        { lower: 0, upper: 7 },
+        { lower: -1, upper: 5 },
+      ]) {
+        expect(shown(beans, { rating })).toEqual(['Unrated', 'In scale']);
+      }
     });
 
     it('always keeps only the beans inside the roast degree range, its ends included', () => {

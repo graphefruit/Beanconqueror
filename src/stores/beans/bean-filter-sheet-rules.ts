@@ -19,7 +19,11 @@ import {
   type BeanSheetCounts,
 } from './bean-list-rules';
 import { roastingTypeOf } from './bean-rules';
-import { filterRoasters, type BeanSortChoice } from './bean-sheet-rules';
+import {
+  filterRoasters,
+  isSameRange,
+  type BeanSortChoice,
+} from './bean-sheet-rules';
 
 /**
  * What the sheet "Sort and filter" makes of the filter and the sort that are stored for a list of
@@ -78,13 +82,17 @@ const isReversed = (sort: IBeanPageSort): boolean =>
 /**
  * A stored filter, whatever app has stored it: what it lacks leaves nothing out. Nor does an empty
  * list of roasters. The sheet of before kept one where the last of them was unticked, and no bean
- * would pass it.
+ * would pass it. A rating up to `topRating`, the best one of all beans, is none either.
  */
 export function storedBeanFilter(
   stored: DeepReadonly<Partial<IBeanPageFilter>> | undefined,
   none: IBeanPageFilter,
+  topRating = none.rating.upper,
 ): IBeanPageFilter {
   const filter = { ...none, ...omitBy(stored, isNil) };
+  if (isWhole(filter.rating, { ...none.rating, upper: topRating })) {
+    filter.rating = none.rating;
+  }
   return filter.bean_roaster?.length
     ? filter
     : (omit(filter, 'bean_roaster') as IBeanPageFilter);
@@ -274,7 +282,7 @@ export function beanFilterRanges(
   return {
     rating: {
       lower: Math.max(rating.lower, none.rating.lower),
-      upper: isWhole(rating, none.rating)
+      upper: isSameRange(rating, none.rating)
         ? topRating
         : Math.min(rating.upper, topRating),
     },
@@ -287,6 +295,10 @@ export function beanFilterRanges(
   };
 }
 
+/**
+ * To be stored. From 0 to the top of the scale is stored with -1 below where a bean is rated above
+ * it, or it would be the same as nothing chosen, which lets that bean pass.
+ */
 export function chosenBeanRanges(
   { rating, roast: { lower, upper, from, to } }: BeanFilterRanges,
   none: IBeanPageFilter,
@@ -299,7 +311,10 @@ export function chosenBeanRanges(
   return {
     rating: isWhole(rating, top)
       ? none.rating
-      : { lower: rating.lower, upper: rating.upper },
+      : {
+          lower: isSameRange(rating, none.rating) ? -1 : rating.lower,
+          upper: rating.upper,
+        },
     roast_range: { lower, upper },
     roastingDateStart: from,
     roastingDateEnd: to,

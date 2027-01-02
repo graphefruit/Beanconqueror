@@ -102,7 +102,6 @@ import {
   beanFilterCounts,
   beanFilterOnly,
   beanFilterSaid,
-  storedBeanFilter,
 } from '../../stores/beans/bean-filter-sheet-rules';
 import {
   BEAN_STATE_NAMES,
@@ -305,7 +304,7 @@ export class BeansPage {
   private readonly none = this.filterParts.none;
   /** As the beans in stock stored it before the states became filters. */
   private readonly filter = computed((): IBeanPageFilter =>
-    storedBeanFilter(this.settings().bean_filter?.OPEN, this.none()),
+    this.filterParts.read(this.settings().bean_filter?.OPEN),
   );
   private readonly sort = computed(
     (): IBeanPageSort =>

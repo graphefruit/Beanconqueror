@@ -29,7 +29,7 @@ import {
   FilterValue,
   ratingRangeText,
 } from '../../../stores/core/filter-value';
-import { numberText, rangePin } from '../../../stores/core/number-text';
+import { numberText } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
@@ -142,7 +142,6 @@ export class BrewFilterParts {
         step: this.settings().brew_rating_steps,
         text: ({ lower, upper }) =>
           `${this.rating(lower)}–${this.rating(upper)}`,
-        pin: rangePin,
       },
       openFacet: (facet, chosen) =>
         pickFacetValues(

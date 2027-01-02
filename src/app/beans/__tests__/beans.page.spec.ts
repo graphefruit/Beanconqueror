@@ -618,6 +618,41 @@ describe('BeansPage', () => {
       expect(page().chips()[0].label).toBe('LIST_CHIP_RATING_RANGE');
     });
 
+    for (const upper of [7, 5]) {
+      it(`leaves out a bean rated above 0 to ${upper}, and opens again with that`, async () => {
+        entries.update((beans) => [...beans, storedBean('Ten', { rating: 9 })]);
+        const range = { lower: 0, upper };
+        const opened = sheet((state) => ({ ...state, range }));
+
+        await page().openFilter();
+        expect(keys()).toEqual(Object.keys(ROASTED));
+        expect(
+          page()
+            .chips()
+            .map(({ label }) => label),
+        ).toEqual(['LIST_CHIP_RATING_RANGE']);
+        expect(page().filters()).toBe(1);
+
+        await page().openFilter();
+        expect(opened().state.range).toEqual(range);
+        expect(keys()).toEqual(Object.keys(ROASTED));
+      });
+    }
+
+    it('has no chip for a stored rating that leaves no bean out', () => {
+      entries.update((beans) => [...beans, storedBean('Ten', { rating: 9 })]);
+      settings.update((value) => ({
+        ...value,
+        bean_filter: {
+          ...value.bean_filter,
+          OPEN: { ...value.bean_filter.OPEN, rating: { lower: 0, upper: 9 } },
+        },
+      }));
+
+      expect(keys()).toContain('Ten');
+      expect(page().chips()).toEqual([]);
+    });
+
     it('opens with a filter that 8.8.2 has stored, and leaves it as it was', async () => {
       const stored = {
         favourite: false,

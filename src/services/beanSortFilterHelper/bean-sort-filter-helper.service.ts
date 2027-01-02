@@ -20,6 +20,7 @@ import {
   roastingTypeOf,
   storedTime,
 } from '../../stores/beans/bean-rules';
+import { isSameRange, noBeanFilter } from '../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore } from '../../stores/beans/bean-usage.store';
 import { AppClock } from '../../stores/core/app-clock';
 import type { DeepReadonly } from '../../stores/core/read-only';
@@ -407,11 +408,10 @@ export class BeanSortFilterHelperService {
     if (!filter.rating) {
       return filterBeans;
     }
-    // Full-scale range leaves beans rated above the scale visible.
+    // Nothing chosen leaves beans rated above the scale visible.
     if (
       maxRating !== undefined &&
-      filter.rating.lower <= 0 &&
-      filter.rating.upper >= maxRating
+      isSameRange(filter.rating, noBeanFilter(maxRating).rating)
     ) {
       return filterBeans;
     }

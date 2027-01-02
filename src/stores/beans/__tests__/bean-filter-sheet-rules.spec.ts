@@ -151,6 +151,14 @@ describe('sort and filter of the beans in their sheet', () => {
         favourite: true,
       });
     });
+
+    it('keep to no rating where that leaves out no bean, up to the best one', () => {
+      const rated = (upper: number) =>
+        storedBeanFilter({ rating: { lower: 0, upper } }, NONE, 8).rating;
+
+      expect(rated(8)).toEqual(NONE.rating);
+      expect(rated(7)).toEqual({ lower: 0, upper: 7 });
+    });
   });
 
   it('offer the roasting types, and the roasters of the beans once each', () => {
@@ -305,12 +313,17 @@ describe('sort and filter of the beans in their sheet', () => {
       expect(from(3, 8)).toEqual({ lower: 3, upper: 8 });
       expect(from(3, 5)).toEqual({ lower: 3, upper: 5 });
 
+      expect(from(0, 7)).toEqual({ lower: 0, upper: 7 });
+
       const { roast: whole } = beanFilterRanges(NONE, NONE);
-      const chosen = (lower: number) =>
-        chosenBeanRanges({ rating: { lower, upper: 8 }, roast: whole }, NONE, 8)
+      const chosen = (lower: number, upper = 8) =>
+        chosenBeanRanges({ rating: { lower, upper }, roast: whole }, NONE, 8)
           .rating;
       expect(chosen(0)).toEqual(NONE.rating);
       expect(chosen(3)).toEqual({ lower: 3, upper: 8 });
+      // As far as the scale, but not as far as that bean: not the same as nothing chosen.
+      expect(chosen(0, 5)).not.toEqual(NONE.rating);
+      expect(from(chosen(0, 5).lower, 5)).toEqual({ lower: 0, upper: 5 });
     });
 
     it('come back as they were chosen', () => {
