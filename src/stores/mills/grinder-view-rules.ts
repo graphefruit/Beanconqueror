@@ -1,7 +1,8 @@
 import { GrinderType } from '../../classes/devices/types';
 import { MILL_ACTION } from '../../enums/mills/millActions';
 import { IMill } from '../../interfaces/mill/iMill';
-import { switchedOn } from '../brews/brew-field-summary-rules';
+import { BrewOrderField } from '../brews/brew-field-order-rules';
+import { brewFieldListed, switchedOn } from '../brews/brew-field-summary-rules';
 import { isArchived } from '../core/archive-rules';
 import { DeepReadonly } from '../core/read-only';
 import { grindScaleOf } from './grind-scale';
@@ -115,13 +116,21 @@ const OFF_IN_TEMPLATE = 'GRINDER.OFF_IN_TEMPLATE';
 /** Where a value that takes no part can be made to: a field of the form, or the template. */
 export type NoteTarget = 'scale' | 'speed' | 'feed' | 'template';
 
-/** Undefined for a note that leaves nothing to do. */
+const TEMPLATE_FIELD: Readonly<Record<keyof SyncNotes, BrewOrderField>> = {
+  grind: 'grind_size',
+  speed: 'mill_speed',
+  feed: 'mill_feed',
+};
+
+/** Undefined for a note that leaves nothing to do, or nothing that can be done yet. */
 export function noteTarget(
   field: keyof SyncNotes,
   note: string,
 ): NoteTarget | undefined {
   if (note === OFF_IN_TEMPLATE) {
-    return 'template';
+    return brewFieldListed({ manage_parameters: {} }, TEMPLATE_FIELD[field])
+      ? 'template'
+      : undefined;
   }
   if (note !== OFF_AT_MILL && note !== SCALE_NOT_MICRON) {
     return undefined;

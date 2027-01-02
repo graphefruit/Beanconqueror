@@ -2,6 +2,7 @@ import { GrinderType } from '../../../classes/devices/types';
 import { Mill } from '../../../classes/mill/mill';
 import { MILL_ACTION } from '../../../enums/mills/millActions';
 import { IMill } from '../../../interfaces/mill/iMill';
+import { brewFieldListed } from '../../brews/brew-field-summary-rules';
 import {
   grinderOffer,
   grinderWizardSteps,
@@ -79,10 +80,26 @@ describe('grinder-view-rules', () => {
       noteTarget('grind', grind),
       noteTarget('speed', speed),
       noteTarget('feed', feed),
-      noteTarget('feed', 'GRINDER.OFF_IN_TEMPLATE'),
+      noteTarget('grind', 'GRINDER.OFF_IN_TEMPLATE'),
       noteTarget('speed', 'GRINDER.GOES_THERE'),
       noteTarget('grind', 'GRINDER.GRIND_BY_HAND'),
     ]).toEqual(['scale', 'speed', 'feed', 'template', undefined, undefined]);
+  });
+
+  it('leads to the template only for a field that can be switched on there', () => {
+    for (const [field, key] of [
+      ['grind', 'grind_size'],
+      ['speed', 'mill_speed'],
+      ['feed', 'mill_feed'],
+    ] as const) {
+      expect(noteTarget(field, 'GRINDER.OFF_IN_TEMPLATE'))
+        .withContext(field)
+        .toBe(
+          brewFieldListed({ manage_parameters: {} }, key)
+            ? 'template'
+            : undefined,
+        );
+    }
   });
 
   it('takes the first reason why a value is not synced', () => {
