@@ -25,7 +25,10 @@ import {
   SplitViewComponent,
 } from '../../components/ui/split-view/split-view.component';
 import PREPARATION_TRACKING from '../../data/tracking/preparationTracking';
-import { focusAfterRender } from '../../services/a11y/focus-when-shown';
+import {
+  focusAfterRender,
+  revealAfterRender,
+} from '../../services/a11y/focus-when-shown';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../services/uiPreparationHelper';
@@ -140,6 +143,10 @@ export abstract class FieldsListPage {
       ) {
         this.focusPane();
       }
+      // The list comes back with less of it rolled away than before.
+      if (before === 'detail' && layout === 'both') {
+        revealAfterRender(this.injector, () => this.shownRow());
+      }
       before = layout;
     });
   }
@@ -179,14 +186,19 @@ export abstract class FieldsListPage {
     this.opened.set(false);
     afterNextRender(
       () => {
-        const row = this.host.nativeElement.querySelector<HTMLElement>(
-          `[data-fields="${CSS.escape(this.shown() ?? '')}"]`,
-        );
+        const row = this.shownRow();
         if (row) {
           void focusControl(row);
         }
       },
       { injector: this.injector },
+    );
+  }
+
+  /** The row of what is shown, in the overview. */
+  private shownRow(): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `[data-fields="${CSS.escape(this.shown() ?? '')}"]`,
     );
   }
 
