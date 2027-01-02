@@ -8,7 +8,7 @@ import { IBean } from '../../../interfaces/bean/iBean';
 import { appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIBeanHelper } from '../../../services/uiBeanHelper';
+import type { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIToast } from '../../../services/uiToast';
 import { Rebuy, rebuyOf } from '../../../stores/beans/bean-rebuy-rules';
 import { isSelfRoasted } from '../../../stores/beans/bean-rules';
@@ -27,6 +27,9 @@ import {
   RebuyDraft,
 } from './bean-rebuy-sheet.component';
 
+/** The bean form, handed over by the menu: this flow would else lead back to itself. */
+type BeanForms = Pick<UIBeanHelper, 'repeatBean' | 'rebuyInForm'>;
+
 /**
  * "Buy again": the sheet, on request the bean form with what it holds, and
  * then the message with "Undo". A bean roasted by the user is copied in the
@@ -39,7 +42,6 @@ export class BeanRebuyFlow {
   private readonly beanStore = inject(BeanStore);
   private readonly packs = inject(PackGroupCommands);
   private readonly photoCopies = inject(BeanPhotoCopies);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
   private readonly uiToast = inject(UIToast);
   private readonly uiAlert = inject(UIAlert);
   private readonly t = appText();
@@ -51,21 +53,25 @@ export class BeanRebuyFlow {
    */
   public async rebuy(
     bean: DeepReadonly<IBean>,
+    forms: BeanForms,
     show: (uuid: string) => (() => void) | undefined,
     undone: () => void,
   ): Promise<void> {
     if (isSelfRoasted(bean)) {
-      await this.uiBeanHelper.repeatBean(toLegacyBean(bean));
+      await forms.repeatBean(toLegacyBean(bean));
       return;
     }
     const rebuy = rebuyOf(this.beanStore.entries(), bean.config.uuid);
-    const done = rebuy && (await this.ask(rebuy));
+    const done = rebuy && (await this.ask(rebuy, forms));
     if (done?.bought) {
       void this.offerUndo(done, show(done.bought.config.uuid), undone);
     }
   }
 
-  private async ask(rebuy: Rebuy): Promise<PacksDone | undefined> {
+  private async ask(
+    rebuy: Rebuy,
+    forms: BeanForms,
+  ): Promise<PacksDone | undefined> {
     const { data, role } = await openSheet<PacksDone | RebuyDraft>(
       this.modalController,
       {
@@ -82,7 +88,7 @@ export class BeanRebuyFlow {
       return undefined;
     }
     const { bean, join, changed } = data as RebuyDraft;
-    return this.uiBeanHelper.rebuyInForm({
+    return forms.rebuyInForm({
       template: { ...bean, attachments: rebuy.photos },
       buyDate: bean.buyDate,
       rebuy: { from: rebuy.from, join, changed },

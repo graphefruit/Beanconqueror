@@ -10,7 +10,7 @@ import { Bean } from '../../../../classes/bean/bean';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
+import type { UIBeanHelper } from '../../../../services/uiBeanHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { PackGroupCommands } from '../../../../stores/beans/pack-group-commands';
@@ -31,7 +31,7 @@ describe('BeanRebuyFlow', () => {
   let packs: Record<string, jasmine.Spy>;
   let photos: Record<string, jasmine.Spy>;
   let alert: Record<string, jasmine.Spy>;
-  let helper: Record<string, jasmine.Spy>;
+  let helper: jasmine.SpyObj<Pick<UIBeanHelper, 'repeatBean' | 'rebuyInForm'>>;
   let create: jasmine.Spy;
   let show: jasmine.Spy;
   let undone: jasmine.Spy;
@@ -77,7 +77,6 @@ describe('BeanRebuyFlow', () => {
         { provide: BeanStore, useValue: { entries: signal([stored('a')]) } },
         { provide: PackGroupCommands, useValue: packs },
         { provide: BeanPhotoCopies, useValue: photos },
-        { provide: UIBeanHelper, useValue: helper },
         { provide: UIToast, useValue: toast },
         { provide: UIAlert, useValue: alert },
       ],
@@ -89,7 +88,7 @@ describe('BeanRebuyFlow', () => {
   });
 
   async function rebuy(bean = stored('a')): Promise<void> {
-    await flow.rebuy(bean, show, undone);
+    await flow.rebuy(bean, helper, show, undone);
     await new Promise((resolve) => setTimeout(resolve));
   }
 

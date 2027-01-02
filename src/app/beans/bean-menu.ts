@@ -272,6 +272,7 @@ export class BeanMenu {
       );
       await this.rebuyFlow.rebuy(
         this.stored(bean),
+        this.uiBeanHelper,
         (uuid) => show(uuid, true),
         undone,
       );
