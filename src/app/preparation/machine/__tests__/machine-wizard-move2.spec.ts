@@ -226,6 +226,25 @@ describe('MachineWizardComponent with a Move 2', () => {
     });
   }
 
+  for (const width of [320, 390]) {
+    it(`leaves no empty room in the card of one that is lost, at ${width} and 200 %`, async () => {
+      await connectedIn(width, 200);
+      move2.reportTemperature(93);
+      await go(250);
+      move2.ble.goOutOfReach();
+      await go(250);
+      const card = element
+        .querySelector('app-reported-values')
+        .closest('.places');
+      const key = card.querySelector('button');
+      expect(key.textContent.trim()).toBe('Erneut versuchen');
+      expect(
+        card.getBoundingClientRect().bottom -
+          key.getBoundingClientRect().bottom,
+      ).toBeLessThan(40);
+    });
+  }
+
   it('lets go of it before it is stored, and has sent it nothing', async () => {
     await connected();
     connection.and.callFake(() => {

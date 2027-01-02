@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,6 +18,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { BusyMarkComponent } from '../../../components/ui/busy-mark/busy-mark.component';
+import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { DetailGroupComponent } from '../../../components/ui/detail/detail-group.component';
 import { MachineSettingsChoice } from '../../../stores/preparations/machine-rules';
 import {
@@ -71,6 +73,7 @@ const SETTINGS: readonly {
   selector: 'app-machine-done',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     TranslatePipe,
     IonIcon,
     IonToggle,
@@ -89,31 +92,10 @@ const SETTINGS: readonly {
         <app-connected-card class="room" aria-hidden="true" [said]="text" />
       }
     </div>
-    @if (report(); as rows) {
-      <div class="places">
-        <app-reported-values
-          [rows]="rows"
-          [icon]="
-            rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
-          "
-          [heading]="
-            rows.length
-              ? 'MACHINE_CONNECT.TELLS_NOW'
-              : 'PREPARATION_MACHINE_CONNECTION'
-          "
-          [note]="note()"
-          [isLost]="isLost()"
-          (retried)="retried.emit()"
-        />
-        @if (room) {
-          <app-reported-values
-            class="room"
-            aria-hidden="true"
-            [rows]="room.report"
-            [note]="room.note"
-          />
-        }
-      </div>
+    <!-- At large text the card of a machine that may be lost ends the step: it shrinks then, and
+      nothing stands below it that could move. -->
+    @if (!endsWithReport()) {
+      <ng-container [ngTemplateOutlet]="reported" />
     }
     @if (firmware(); as asked) {
       <app-detail-group
@@ -173,6 +155,37 @@ const SETTINGS: readonly {
         </p>
       </app-detail-group>
     }
+    @if (endsWithReport()) {
+      <ng-container [ngTemplateOutlet]="reported" />
+    }
+    <ng-template #reported>
+      @if (report(); as rows) {
+        <div class="places">
+          <app-reported-values
+            [rows]="rows"
+            [icon]="
+              rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
+            "
+            [heading]="
+              rows.length
+                ? 'MACHINE_CONNECT.TELLS_NOW'
+                : 'PREPARATION_MACHINE_CONNECTION'
+            "
+            [note]="note()"
+            [isLost]="isLost()"
+            (retried)="retried.emit()"
+          />
+          @if (room && !(large() && isLost())) {
+            <app-reported-values
+              class="room"
+              aria-hidden="true"
+              [rows]="room.report"
+              [note]="room.note"
+            />
+          }
+        </div>
+      }
+    </ng-template>
   `,
 })
 export class MachineDoneComponent {
@@ -199,6 +212,10 @@ export class MachineDoneComponent {
     on: boolean;
   }>();
 
+  protected readonly large = largeTextOfApp();
+  protected readonly endsWithReport = computed(
+    () => this.large() && !!this.rooms(),
+  );
   protected readonly firmwareShown = computed(() =>
     firmwareState(this.firmware().choice, !!this.firmware().isDetected),
   );

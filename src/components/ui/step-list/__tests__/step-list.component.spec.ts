@@ -120,6 +120,7 @@ describe('StepListComponent', () => {
     const [first, second] = await show(DONE, WAITING);
 
     expect(first.offsetHeight).toBe(52);
+    expect(second.offsetHeight).toBe(52);
     const place = (row: HTMLElement, part: string) =>
       row.querySelector(part).getBoundingClientRect();
     const end = first.getBoundingClientRect().right - 16;
