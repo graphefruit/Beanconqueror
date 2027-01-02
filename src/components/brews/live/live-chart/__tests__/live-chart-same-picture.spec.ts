@@ -45,6 +45,8 @@ import { LiveChartComponent } from '../live-chart.component';
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 /** Milliseconds of real time in which a chart gets its size and is painted. */
 const LONGEST_PAINT_MS = 2000;
+/** A whole brew is drawn twice: up to 4.2 s on the machine of the CI, too near to the usual 5 s. */
+const LONGEST_BREW_MS = 20_000;
 
 /** How many values of the pixels differ; an empty picture is like no other. */
 function differences(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
@@ -103,7 +105,14 @@ describe('LiveChartComponent without its look beside the graph of the brew form'
   let sources: MeasureSources;
   let stopsAt: WeightStop | null;
 
-  beforeAll(() => loadUplot());
+  const usualTimeout = jasmine.DEFAULT_TIMEOUT_INTERVAL;
+  beforeAll(() => {
+    jasmine.DEFAULT_TIMEOUT_INTERVAL = LONGEST_BREW_MS;
+    return loadUplot();
+  });
+  afterAll(() => {
+    jasmine.DEFAULT_TIMEOUT_INTERVAL = usualTimeout;
+  });
 
   beforeEach(() => {
     form = new LiveViewHarness();
