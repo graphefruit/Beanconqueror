@@ -374,6 +374,83 @@ test('the sheet sorts and filters by roaster and stores both for the beans in st
     .toMatchObject({ bean_roaster: [ROASTER_NORTH] });
 });
 
+test('the sheet narrows by roast, rating and an unknown type, said with their values, and each chip takes its own back', async ({
+  page,
+}) => {
+  const data = createBeanDataSet({ now: BEAN_TEST_NOW });
+  Object.assign(
+    data.BEANS.find(({ name }) => name === BEANS.blend)!,
+    {
+      // Roasted today, and of no type, as older versions stored it.
+      roastingDate: BEAN_TEST_NOW.toISOString(),
+      roast_range: 4,
+      bean_roasting_type: '',
+    },
+  );
+  await page.clock.install({ time: BEAN_TEST_NOW });
+  await seedDatabase(page, data);
+  await page.goto('/');
+  await openBeansTab(page);
+  await openBeanFilter(page);
+  const stepUp = async (name: string, steps: number, value: string) => {
+    const knob = sheet(page).getByRole('slider', { name });
+    await knob.focus();
+    for (let step = 0; step < steps; step++) {
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(knob).toHaveAttribute('aria-valuetext', value);
+  };
+
+  const unknown = sheet(page).getByRole('button', {
+    name: 'Unknown',
+    exact: true,
+  });
+  await unknown.click();
+  await expect(unknown).toHaveAttribute('aria-pressed', 'true');
+  await stepUp('Rating, from', 3, '3');
+  await sheet(page).getByRole('button', { name: 'Roast, All' }).click();
+  await expect(page.getByRole('dialog', { name: 'Roast' })).toBeVisible();
+  await stepUp('Degree of roast, from', 3, '1.5');
+  for (const name of ['Roast date from', 'Roast date to']) {
+    await page
+      .getByRole('group', { name })
+      .getByRole('button', { name: 'Today' })
+      .click();
+  }
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(
+    sheet(page).getByRole('button', {
+      name: /^Roast, Roast 1\.5–5, Roasted from [\d.]+, Roasted until [\d.]+$/,
+    }),
+  ).toBeFocused();
+  await sheet(page).getByRole('button', { name: 'Show 1 bean' }).click();
+  await dialogsClosed(page);
+
+  await expect.poll(() => beanNames(page)).toEqual([BEANS.blend]);
+  const chips = page.getByRole('group', { name: 'Limits' }).getByRole('button');
+  await expect(chips).toHaveText([
+    'Unknown',
+    'Rating from 3',
+    'Roast 1.5–5',
+    /^Roasted from /,
+    /^Roasted until /,
+  ]);
+  await expect
+    .poll(async () => (await storedBeanFilters(page))?.OPEN)
+    .toMatchObject({
+      bean_roasting_type: ['UNKNOWN'],
+      rating: { lower: 3, upper: 5 },
+      roast_range: { lower: 1.5, upper: 5 },
+    });
+  for (let left = 4; left >= 0; left--) {
+    await chips.first().click();
+    await expect(chips).toHaveCount(left);
+  }
+  await expect
+    .poll(async () => (await beanNames(page)).length)
+    .toBeGreaterThan(1);
+});
+
 test('the sheet opens 90 % high without Ionic laying the page out to measure it', async ({
   page,
 }) => {

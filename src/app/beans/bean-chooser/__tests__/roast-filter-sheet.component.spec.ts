@@ -72,6 +72,19 @@ describe('RoastFilterSheetComponent', () => {
     expect(shown()).toContain('01.11.2026');
   });
 
+  it('shows the degree of a knob while it is dragged', async () => {
+    const slider = element().querySelector('ion-range');
+    slider.dispatchEvent(
+      new CustomEvent('ionInput', {
+        detail: { value: { lower: 1, upper: 3 } },
+      }),
+    );
+    await fixture.whenStable();
+
+    expect(shown()).toContain('1–3');
+    expect(slider.pin).toBeFalsy();
+  });
+
   it('answers with another degree and another day', async () => {
     element()
       .querySelector('ion-range')

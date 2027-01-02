@@ -2,6 +2,7 @@
 @use 'bq-mode-colours' as mode;
 @use 'on-head';
 @use 'paper-card';
+@use 'slider';
 
 // Building blocks of the redesigned screens (Bausteine V2.1), mapped onto
 // Ionic. A screen opts in through the classes below; legacy screens keep their
@@ -1022,58 +1023,14 @@ $bq-page: ':where(.bq-page):is(html *)';
       line-height: var(--bq-leading-subhead);
     }
 
-    // A slider with its value at the end of its name, its knob within the edges of the words
-    // and its bar up to them: the knob stops half its size before the end of the bar.
+    // A slider with its value at the end of its name.
     ion-range {
-      --bar-height: var(--bq-space-2);
-      --bar-border-radius: var(--bq-radius-pill);
-      --bar-background: var(--bq-track);
-      --bar-background-active: var(--bq-brass);
-      --knob-background: var(--ion-color-accent);
-      --knob-size: 26px;
-      --knob-half: calc(var(--knob-size) / 2);
-      --bar-start: calc(-1 * var(--knob-half));
+      @include slider.slider;
+
       --value-room: 4.5rem;
-      --height: var(--bq-touch-target);
-      min-width: 0;
-      padding-inline: var(--knob-half);
 
       &[dualKnobs] {
         --value-room: 7.5rem;
-      }
-
-      &:dir(rtl) {
-        --bar-start: var(--knob-half);
-      }
-
-      // Locked while the page scrolls it keeps its colours, which would only flash.
-      &::part(bar) {
-        background: var(--bar-background);
-        box-shadow:
-          var(--knob-half) 0 var(--bar-background),
-          calc(-1 * var(--knob-half)) 0 var(--bar-background);
-      }
-
-      &::part(bar-active) {
-        background: var(--bar-background-active);
-      }
-
-      &:not([dualKnobs])::part(bar-active) {
-        box-shadow: var(--bar-start) 0 var(--bar-background-active);
-      }
-
-      // Ionic draws it smaller until it is pressed.
-      &::part(knob) {
-        box-sizing: border-box;
-        border: 2px solid var(--bq-surface-card);
-        outline: 0;
-        background: var(--knob-background);
-        transform: none;
-      }
-
-      // The ring of a pointer on it, around the border, too.
-      &::part(knob)::before {
-        margin: calc(var(--bq-space-1) / -2);
       }
 
       &::part(label) {
@@ -1084,11 +1041,6 @@ $bq-page: ':where(.bq-page):is(html *)';
         white-space: normal;
         font-weight: 500;
         line-height: var(--bq-leading-subhead);
-      }
-
-      &::part(tick),
-      &::part(tick-active) {
-        background: none;
       }
 
       > [slot='end'] {
@@ -2031,10 +1983,9 @@ $bq-page: ':where(.bq-page):is(html *)';
       --max-height: 90%;
     }
 
-    // A slider keeps its knobs within the edges of the words, at both ends alike,
-    // in a row or without one.
+    // A slider as on a page, in a row or without one.
     ion-range {
-      padding-inline: calc(var(--knob-size) / 2);
+      @include slider.slider;
     }
 
     // Chosen is red here, in every row. The marks keep their size

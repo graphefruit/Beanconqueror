@@ -510,7 +510,6 @@ describe('FilterSheetComponent', () => {
         step: 0.5,
         text: ({ lower, upper }: { lower: number; upper: number }) =>
           `${lower}–${upper}`,
-        pin: (value: number) => `${value}`,
       },
     });
     await settle();
@@ -525,6 +524,19 @@ describe('FilterSheetComponent', () => {
       'Bewertung0–5',
     );
     expect(reset()).toBeNull();
+
+    // Its words follow the knob, the filter waits until it is let go.
+    slider.dispatchEvent(
+      new CustomEvent('ionInput', {
+        detail: { value: { lower: 1.5, upper: 5 } },
+      }),
+    );
+    await settle();
+    expect(element().querySelector('.range-head').textContent).toContain(
+      '1.5–5',
+    );
+    expect(reset()).toBeNull();
+    expect(slider.pin).toBeFalsy();
 
     slider.dispatchEvent(
       new CustomEvent('ionChange', {

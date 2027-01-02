@@ -109,7 +109,8 @@ a shot.
 A part whose looks follow a rule, such as that nothing is cut with large text, is measured as it is
 drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any width, with the words and
 the fonts of the app, in German or English and in any size of text. The component of the case has
-`drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
+`drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`. `SheetOnPhone`
+(`src/test-utils/sheet-on-phone.ts`) opens a whole sheet on a phone of any size.
 
 What a sheet of the new brew form does to the brew is tested on the whole form (`OpenedForm`), with
 `DrawnSheets` (`src/app/brew/sheets/__tests__/drawn-sheets.ts`) as its `ModalController`: it draws
@@ -1502,6 +1503,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A field as wide as the number typed in it, in every web view             | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)                         | `src/theme/_field-box.scss`                                   |
 | A number that flashes as a device hands it over, also the same again     | `flashWithCount()`, mixin `flash`                                                       | `flash-with-count.ts`, `src/theme/_field-box.scss`            |
 | A card of the redesigned brew: what it lies on, and its heading          | mixins `surface`, `heading`                                                             | `src/theme/_paper-card.scss`                                  |
+| A slider on a page or in a sheet: its bar, its knobs, 44 high            | mixin `slider`                                                                          | `src/theme/_slider.scss`                                      |
 | An arrow behind a text that leads on, always beside its last word        | mixins `text`, `arrow`, `key`                                                           | `src/theme/_leads-on.scss`                                    |
 | A row that is one key, in a card or in a sheet                           | mixin `look`                                                                            | `src/theme/_row-key.scss`                                     |
 | A field whose number is replaced by what is typed after a tap            | `[appSelectOnFocus]`                                                                    | `src/components/ui/select-on-focus/`                          |
