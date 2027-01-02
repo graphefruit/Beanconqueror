@@ -157,6 +157,13 @@ export async function measureSplit(detail: Locator): Promise<SplitLayout> {
   });
 }
 
+/** The upper edge of `locator` on the screen. */
+export async function top(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  expect(box, 'element has a layout box').not.toBeNull();
+  return box!.y;
+}
+
 /** Waits until entry transitions have finished, so elements have their final position. */
 export async function waitForAnimations(page: Page): Promise<void> {
   await expect
