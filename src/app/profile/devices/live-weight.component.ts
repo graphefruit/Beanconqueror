@@ -45,7 +45,11 @@ const START = 'DEVICES.LIVE.START_REACHED';
   imports: [TranslatePipe, IonIcon],
   template: `
     @if (connected()) {
-      <div class="top" [class.long]="shown().length > 6">
+      <div
+        class="top"
+        [class.medium]="shown().length > 4"
+        [class.long]="shown().length > 6"
+      >
         <p class="weight">{{ shown() }}<small> g</small></p>
         <p class="reached">
           @if (reachedText(); as text) {
@@ -110,7 +114,19 @@ const START = 'DEVICES.LIVE.START_REACHED';
       column-gap: var(--bq-space-3);
     }
 
-    @container (max-width: 22.5em) {
+    /* So narrow that what was reached needs more lines beside a longer weight than that
+       is high. */
+    @container (max-width: 20.05em) {
+      .top.medium {
+        grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
+
+        .reached {
+          margin-block-start: var(--bq-space-2);
+        }
+      }
+    }
+
+    @container (max-width: 23.6em) {
       .top.long {
         grid-template: 'weight' 'keys' 'reached' / minmax(0, 1fr);
 
