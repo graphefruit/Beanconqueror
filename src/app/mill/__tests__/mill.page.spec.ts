@@ -428,6 +428,40 @@ describe('MillPage', () => {
         expect(shown.selected()?.name).toBe('B');
       });
 
+      it('reads the column from its title on once the page or the wizard is left', async () => {
+        const element = fixture.nativeElement as HTMLElement;
+        document.body.append(element);
+        try {
+          for (const role of ['CONNECT_GRINDER', 'GRINDER_SETTINGS']) {
+            await shown.act(MOTTO, role);
+            await column();
+            expect(
+              element
+                .querySelector('app-split-view [aria-labelledby]')
+                ?.getAttribute('aria-labelledby'),
+            ).toMatch(/^grinder-(wizard|page)-title$/);
+            part('app-grinder-wizard, app-grinder-page').triggerEventHandler(
+              'closed',
+              false,
+            );
+            await column();
+            for (
+              let frame = 0;
+              frame < 30 && !document.activeElement?.closest('.pane-bar');
+              frame++
+            ) {
+              await new Promise((next) => requestAnimationFrame(next));
+            }
+            expect(document.activeElement?.closest('.pane-bar h1'))
+              .withContext(role)
+              .not.toBeNull();
+            (document.activeElement as HTMLElement).blur();
+          }
+        } finally {
+          element.remove();
+        }
+      });
+
       it('opens its page in the column and looks for it at once', async () => {
         await pick('RECONNECT_GRINDER');
         expect(await column()).toBe('grinder-page');

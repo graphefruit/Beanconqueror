@@ -31,31 +31,6 @@ describe('settings search', () => {
   const defaults = settings({ haptic_feedback_active: true });
 
   describe('normalizeForSearch', () => {
-    it('finds the way to connect a grinder beside the settings', () => {
-      for (const [query, dict] of [
-        ['mühle verbinden', de],
-        ['Bluetooth Mühle', de],
-        ['Bookoo Motto 80', de],
-        ['connect grinder', en],
-      ] as const) {
-        const hits = searchSettings(query, dict, en, defaults);
-        expect(hits[0]?.id).withContext(query).toBe('mills.connect');
-        const [group] = hitGroups(hits, dict, en, defaults);
-        expect(group.labelKey).toBe('PROFILE_GROUP_EQUIPMENT');
-        expect(group.rows[0].toggle).toBeUndefined();
-      }
-      const [group] = hitGroups(
-        searchSettings('mühle verbinden', de, en, defaults),
-        de,
-        en,
-        defaults,
-      );
-      expect([group.rows[0].label, group.rows[0].path]).toEqual([
-        'Mühlen',
-        'Ausrüstung › Mühlen',
-      ]);
-    });
-
     it('folds case, accents, ß, full width and katakana', () => {
       expect(normalizeForSearch('Größe Öffnen')).toBe('grosse offnen');
       expect(normalizeForSearch('ＴＡＲＥ')).toBe('tare');
@@ -354,6 +329,32 @@ describe('settings search', () => {
 
 describe('hitGroups', () => {
   const on = settings({ bluetooth_scale_tare_on_brew: true });
+
+  it('finds the way to connect a grinder beside the settings', () => {
+    const defaults = new Settings();
+    for (const [query, dict] of [
+      ['mühle verbinden', de],
+      ['Bluetooth Mühle', de],
+      ['Bookoo Motto 80', de],
+      ['connect grinder', en],
+    ] as const) {
+      const hits = searchSettings(query, dict, en, defaults);
+      expect(hits[0]?.id).withContext(query).toBe('mills.connect');
+      const [group] = hitGroups(hits, dict, en, defaults);
+      expect(group.labelKey).toBe('PROFILE_GROUP_EQUIPMENT');
+      expect(group.rows[0].toggle).toBeUndefined();
+    }
+    const [group] = hitGroups(
+      searchSettings('mühle verbinden', de, en, defaults),
+      de,
+      en,
+      defaults,
+    );
+    expect([group.rows[0].label, group.rows[0].path]).toEqual([
+      'Mühlen',
+      'Ausrüstung › Mühlen',
+    ]);
+  });
 
   it('groups the hits and offers plain switches in place', () => {
     const groups = hitGroups(searchSettings('tara', de, en, on), de, en, on);

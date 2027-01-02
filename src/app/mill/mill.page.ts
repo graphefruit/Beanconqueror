@@ -155,6 +155,18 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
       : undefined;
   });
 
+  /** The id of the title that names the column. */
+  protected readonly columnTitle = computed(() => {
+    const shown = this.atGrinder();
+    return this.paneForming()
+      ? 'mill-form-title'
+      : !shown
+        ? 'mill-pane-title'
+        : shown.isWizard
+          ? 'grinder-wizard-title'
+          : 'grinder-page-title';
+  });
+
   public constructor() {
     super();
     // Without its column, or with another mill in it, the wizard has ended.
@@ -208,6 +220,10 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
       isWizard: action === MILL_ACTION.CONNECT_GRINDER,
       isNew: false,
     });
+    // The wizard sees to its titles itself.
+    if (action !== MILL_ACTION.CONNECT_GRINDER) {
+      this.focusColumn();
+    }
     if (action === MILL_ACTION.RECONNECT_GRINDER) {
       await this.grinders.connect(uuid);
     }
@@ -216,8 +232,15 @@ export class MillPage extends EquipmentListPage<MillEntry, MillFormFocus> {
   /** The wizard or the page has ended: the mill again, which is read from its name on. */
   protected grinderClosed(): void {
     this.toShow.set(undefined);
+    this.focusColumn();
+  }
+
+  /** The title of what stands in the column now, which is read from there on. */
+  private focusColumn(): void {
     focusAfterRender(this.injector, () =>
-      document.getElementById('mill-pane-title'),
+      this.host.nativeElement.querySelector<HTMLElement>(
+        '.pane-bar h1, #grinder-page-title',
+      ),
     );
   }
 
