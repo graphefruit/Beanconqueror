@@ -92,11 +92,62 @@ const SETTINGS: readonly {
         <app-connected-card class="room" aria-hidden="true" [said]="text" />
       }
     </div>
-    <!-- At large text the card of a machine that may be lost ends the step: it shrinks then, and
-      nothing stands below it that could move. -->
-    @if (!endsWithReport()) {
-      <ng-container [ngTemplateOutlet]="reported" />
+    @if (report(); as rows) {
+      <div class="places">
+        <app-reported-values
+          [rows]="rows"
+          [icon]="
+            rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
+          "
+          [heading]="
+            rows.length
+              ? 'MACHINE_CONNECT.TELLS_NOW'
+              : 'PREPARATION_MACHINE_CONNECTION'
+          "
+          [note]="isLost() ? '' : note()"
+        >
+          @if (isLost()) {
+            <ng-container
+              [ngTemplateOutlet]="wayBack"
+              [ngTemplateOutletContext]="{ $implicit: rows.length > 0 }"
+            />
+          }
+        </app-reported-values>
+        @if (room) {
+          <app-reported-values
+            class="room"
+            aria-hidden="true"
+            [rows]="room.report"
+            [note]="room.note"
+          />
+          <app-reported-values
+            class="room"
+            aria-hidden="true"
+            [rows]="room.report"
+          >
+            <ng-container
+              [ngTemplateOutlet]="wayBack"
+              [ngTemplateOutletContext]="{ $implicit: true }"
+            />
+          </app-reported-values>
+        }
+      </div>
     }
+    <ng-template #wayBack let-isBelowRows>
+      <div class="part" [class.below]="isBelowRows">
+        <button
+          type="button"
+          class="bq-outline-pill bq-outline-pill-key"
+          (click)="retried.emit()"
+        >
+          {{ 'BLUETOOTH_DEVICE_CHOOSER.TRY_AGAIN' | translate }}
+        </button>
+      </div>
+      <!-- It takes the room that the longer sentence of a connected machine leaves at large text. -->
+      @if (large()) {
+        <p class="note below">{{ 'MACHINE_CONNECT.LOST_HINT' | translate }}</p>
+      }
+    </ng-template>
     @if (firmware(); as asked) {
       <app-detail-group
         rows
@@ -155,37 +206,6 @@ const SETTINGS: readonly {
         </p>
       </app-detail-group>
     }
-    @if (endsWithReport()) {
-      <ng-container [ngTemplateOutlet]="reported" />
-    }
-    <ng-template #reported>
-      @if (report(); as rows) {
-        <div class="places">
-          <app-reported-values
-            [rows]="rows"
-            [icon]="
-              rows.length ? 'beanconqueror-nodo-gauge' : 'bluetooth-outline'
-            "
-            [heading]="
-              rows.length
-                ? 'MACHINE_CONNECT.TELLS_NOW'
-                : 'PREPARATION_MACHINE_CONNECTION'
-            "
-            [note]="note()"
-            [isLost]="isLost()"
-            (retried)="retried.emit()"
-          />
-          @if (room && !(large() && isLost())) {
-            <app-reported-values
-              class="room"
-              aria-hidden="true"
-              [rows]="room.report"
-              [note]="room.note"
-            />
-          }
-        </div>
-      }
-    </ng-template>
   `,
 })
 export class MachineDoneComponent {
@@ -213,9 +233,6 @@ export class MachineDoneComponent {
   }>();
 
   protected readonly large = largeTextOfApp();
-  protected readonly endsWithReport = computed(
-    () => this.large() && !!this.rooms(),
-  );
   protected readonly firmwareShown = computed(() =>
     firmwareState(this.firmware().choice, !!this.firmware().isDetected),
   );

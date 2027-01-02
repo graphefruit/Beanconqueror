@@ -196,6 +196,7 @@ describe('MachineWizardComponent with a Move 2', () => {
     [320, 200],
     [390, 200],
     [700, 100],
+    [820, 100],
   ] as const) {
     it(`keeps the switches where they are as a temperature comes and the link is lost, at ${width} and ${textSize} %`, async () => {
       await connectedIn(width, textSize);
@@ -226,24 +227,75 @@ describe('MachineWizardComponent with a Move 2', () => {
     });
   }
 
-  for (const width of [320, 390]) {
-    it(`leaves no empty room in the card of one that is lost, at ${width} and 200 %`, async () => {
-      await connectedIn(width, 200);
+  /** The cards in their order, and the key and the last words of the one that is lost. */
+  function lostCard() {
+    const card = element
+      .querySelector('app-reported-values')
+      .closest('.places');
+    const shown = [
+      ...card.querySelectorAll<HTMLElement>('button, .note'),
+    ].filter((one) => getComputedStyle(one).visibility === 'visible');
+    const [key] = shown;
+    expect(key.textContent.trim()).toBe('Erneut versuchen');
+    const { bottom } = card.getBoundingClientRect();
+    return {
+      key,
+      roomBelow: bottom - shown.at(-1).getBoundingClientRect().bottom,
+    };
+  }
+
+  for (const [width, textSize, room] of [
+    [320, 100, 60],
+    [390, 100, 60],
+    [700, 100, 60],
+    [320, 200, 40],
+    [360, 200, 60],
+    [390, 200, 40],
+    [430, 200, 60],
+  ]) {
+    it(`leaves no large empty room in the card of one that is lost, at ${width} and ${textSize} %`, async () => {
+      await connectedIn(width, textSize);
       move2.reportTemperature(93);
       await go(250);
       move2.ble.goOutOfReach();
       await go(250);
-      const card = element
-        .querySelector('app-reported-values')
-        .closest('.places');
-      const key = card.querySelector('button');
-      expect(key.textContent.trim()).toBe('Erneut versuchen');
-      expect(
-        card.getBoundingClientRect().bottom -
-          key.getBoundingClientRect().bottom,
-      ).toBeLessThan(40);
+      expect(lostCard().roomBelow).toBeLessThan(room);
     });
   }
+
+  for (const textSize of [100, 200]) {
+    it(`has the way back right below "connection lost", before the switches, at ${textSize} %`, async () => {
+      await connectedIn(320, textSize);
+      move2.ble.goOutOfReach();
+      await go(250);
+      const { key } = lostCard();
+      const heading = key
+        .closest('app-detail-group')
+        .querySelector('h2, h3')
+        .getBoundingClientRect();
+      expect(key.getBoundingClientRect().top - heading.bottom).toBeLessThan(60);
+      const cards = [...element.querySelector('app-machine-done').children].map(
+        (card) =>
+          card.querySelector('app-connected-card, app-reported-values')
+            ?.tagName ?? card.tagName,
+      );
+      expect(cards).toEqual([
+        'APP-CONNECTED-CARD',
+        'APP-REPORTED-VALUES',
+        'APP-DETAIL-GROUP',
+      ]);
+    });
+  }
+
+  it('keeps the row of a temperature it has reported, without its value, once it is lost', async () => {
+    await connected();
+    move2.reportTemperature(93);
+    await go(250);
+    move2.ble.goOutOfReach();
+    await go(250);
+    expect(values()).toEqual(['–']);
+    expect(shows('MACHINE_CONNECT.TELLS_NOW')).toBeTrue();
+  });
 
   it('lets go of it before it is stored, and has sent it nothing', async () => {
     await connected();

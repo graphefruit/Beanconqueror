@@ -5787,6 +5787,7 @@
         "ONLY_READ": "Die App hat nur gelesen, nichts eingestellt.",
         "LOST_TITLE": "Verbindung verloren",
         "LOST_TEXT": "{{name}} war gerade noch da. „Fertig“ speichert sie trotzdem.",
+        "LOST_HINT": "Ist die Maschine noch an und in der Nähe? In einer Brühung verbindet sie sich wieder von selbst.",
         "SAVED_TITLE": "{{name}} gespeichert, noch nicht verbunden",
         "SAVED_TEXT": "{{url}} hat nicht geantwortet. Die App versucht es in der Brühung wieder.",
         "SCALE_HINT": "Deine Waage. Auch wenn du beim Brühen kurz die App wechselst.",
