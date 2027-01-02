@@ -104,6 +104,17 @@ function fullBean(uuid = 'full'): IBean {
   };
 }
 
+/** A bag bought, neither roasted by the user nor frozen. */
+function bagBought(): IBean {
+  const { bean_roast_information: roast, ...bean } = fullBean('bought');
+  return {
+    ...bean,
+    frozenGroupId: '',
+    packGroupId: 'packs',
+    bean_roast_information: { ...roast, bean_uuid: '' },
+  };
+}
+
 function fullGreenBean(): IGreenBean {
   return {
     name: 'Raw Kenya',
@@ -209,6 +220,7 @@ describe('BeanFormComponent', () => {
       BEANS: [
         fullBean(),
         { ...fullBean('portion-2'), name: 'Portion 2', frozenId: 'def456' },
+        bagBought(),
       ],
       GREEN_BEANS: [fullGreenBean()],
       ROASTING_MACHINES: [
@@ -1026,6 +1038,47 @@ describe('BeanFormComponent', () => {
       await page.save();
 
       expect(harness.db.entry<IBean>('BEANS').attachments).toEqual([]);
+    });
+  });
+
+  describe('a bag bought again with all fields', () => {
+    const template = { ...bagBought(), weight: 500, roastingDate: '' };
+    const buyDate = '2026-01-20T10:00:00.000Z';
+
+    async function save(join: boolean) {
+      const { page } = await harness.open({
+        template,
+        buyDate,
+        rebuy: { from: 'bought', join, changed: false },
+      });
+      await page.save();
+      const beans = harness.db.entries<IBean>('BEANS');
+      return beans.find(({ weight }) => weight === 500);
+    }
+
+    it('takes what was typed and the day it was bought, and joins the bags', async () => {
+      const bought = await save(true);
+
+      expect(bought.buyDate).toBe(buyDate);
+      expect(bought.packGroupId).toBe('packs');
+    });
+
+    it('stays on its own where that was not wanted', async () => {
+      const bought = await save(false);
+
+      expect(bought.packGroupId).toBe('');
+    });
+
+    it('asks before what was typed in the sheet is lost', async () => {
+      const changed = async (isChanged: boolean) => {
+        const { page } = await harness.open({
+          template,
+          rebuy: { from: 'bought', join: true, changed: isChanged },
+        });
+        return page['equipment'].changed();
+      };
+      expect(await changed(false)).toBeFalse();
+      expect(await changed(true)).toBeTrue();
     });
   });
 

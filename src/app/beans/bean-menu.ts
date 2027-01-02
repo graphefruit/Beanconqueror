@@ -56,6 +56,7 @@ import {
   beanShareMenu,
   packsMenu,
   pickRepeatBrew,
+  ShowBean,
 } from '../../stores/beans/bean-action-rules';
 import { BeanCommands } from '../../stores/beans/bean-commands';
 import { freezeRest, spelledId } from '../../stores/beans/bean-freeze-rules';
@@ -63,13 +64,8 @@ import { gramsText } from '../../stores/beans/bean-page-rules';
 import { isFrozen } from '../../stores/beans/bean-rules';
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore, toLegacyBean } from '../../stores/beans/bean.store';
-import {
-  PackGroupCommands,
-  PacksDone,
-} from '../../stores/beans/pack-group-commands';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
 import { AppClock } from '../../stores/core/app-clock';
-import { countKey } from '../../stores/core/count-key';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
@@ -87,6 +83,8 @@ import { BeanArchiveFlow } from './bean-archive/bean-archive-flow';
 import { packName } from './bean-card/pack-card-texts';
 import { BeanFreezeFlow } from './bean-freeze/bean-freeze-flow';
 import { BeanThawFlow } from './bean-freeze/bean-thaw-flow';
+import { BeanPartFlow } from './bean-part-flow';
+import { BeanRebuyFlow } from './bean-rebuy/bean-rebuy-flow';
 
 type BeanEntry = DeepReadonly<IBean>;
 
@@ -120,7 +118,8 @@ export class BeanMenu {
   private readonly freezeFlow = inject(BeanFreezeFlow);
   private readonly archiveFlow = inject(BeanArchiveFlow);
   private readonly thawFlow = inject(BeanThawFlow);
-  private readonly packs = inject(PackGroupCommands);
+  private readonly rebuyFlow = inject(BeanRebuyFlow);
+  private readonly partFlow = inject(BeanPartFlow);
   private readonly packGroups = inject(PackGroupStore);
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly backup = inject(ChangeBackup);
@@ -237,14 +236,14 @@ export class BeanMenu {
    * Carries out `role` on the stored state of `bean`. `gone` is called once
    * the bean may have left the list it was in: archived, taken back, thawed
    * or deleted; `show` with the bean the list is to show next, once frozen,
-   * which returns how to show it where the list hides it; `undone` once a
+   * or bought again, which returns how to show it where the list hides it; `undone` once a
    * change to the bags of one coffee was taken back.
    */
   public async run(
     bean: BeanEntry,
     role: BeanRole | undefined,
     gone: () => void = () => undefined,
-    show: (uuid: string) => (() => void) | undefined = () => undefined,
+    show: ShowBean = () => undefined,
     undone: () => void = () => undefined,
   ): Promise<void> {
     const action = role === undefined ? undefined : this.actions[role];
@@ -257,19 +256,24 @@ export class BeanMenu {
       (
         bean: Bean,
         gone: () => void,
-        show: (uuid: string) => (() => void) | undefined,
+        show: ShowBean,
         undone: () => void,
       ) => Promise<void>
     >
   > = {
     BREW: (bean) => this.uiBrewHelper.addBrewWithPresetBean(bean),
-    [BEAN_ACTION.DETAIL]: (bean) => this.uiBeanHelper.detailBean(bean),
-    [BEAN_ACTION.REPEAT]: async (bean) => {
+    [BEAN_ACTION.DETAIL]: (bean, _gone, show) =>
+      this.uiBeanHelper.detailBean(bean, show),
+    [BEAN_ACTION.REPEAT]: async (bean, _gone, show, undone) => {
       this.uiAnalytics.trackEvent(
         BEAN_TRACKING.TITLE,
         BEAN_TRACKING.ACTIONS.REPEAT,
       );
-      await this.uiBeanHelper.repeatBean(bean);
+      await this.rebuyFlow.rebuy(
+        this.stored(bean),
+        (uuid) => show(uuid, true),
+        undone,
+      );
     },
     [BEAN_ACTION.EDIT]: (bean) => this.uiBeanHelper.editBean(bean),
     [BEAN_ACTION.DELETE]: (bean, gone) => this.delete(bean, gone),
@@ -312,65 +316,10 @@ export class BeanMenu {
       await this.uiHelper.copyToClipboard(bean.frozenId);
     },
     TAKE_OUT: (bean, _gone, show, undone) =>
-      this.partBags(
-        bean,
-        () => this.packs.takeOut(bean.config.uuid),
-        'BEAN_PACK_TAKEN_OUT',
-        show,
-        undone,
-      ),
-    SEPARATE: (bean, _gone, show, undone) => {
-      const group = this.packGroups.groupOf().get(bean.config.uuid);
-      const count = this.packGroups.groups().get(group)?.length ?? 0;
-      return this.partBags(
-        bean,
-        () => this.packs.separate(group),
-        countKey('BEAN_PACK_SEPARATED', count, this.language()).key,
-        show,
-        undone,
-        { count: numberText(count, this.language(), { max: 0 }) },
-      );
-    },
+      this.partFlow.takeOut(bean.config.uuid, show, undone),
+    SEPARATE: (bean, _gone, show, undone) =>
+      this.partFlow.separate(bean.config.uuid, show, undone),
   };
-
-  /** Gives bags of one coffee cards of their own, with Undo in the message after it. */
-  private async partBags(
-    bean: BeanEntry,
-    part: () => Promise<PacksDone | undefined>,
-    message: string,
-    show: (uuid: string) => void,
-    undone: () => void,
-    params: Record<string, string> = {},
-  ): Promise<void> {
-    let done: PacksDone | undefined;
-    const isStored = await storedOrReported(this.uiAlert, async () => {
-      done = await part();
-      return done !== undefined;
-    });
-    if (!isStored) {
-      return;
-    }
-    show(bean.config.uuid);
-    void this.offerBagsBack(message, params, done, undone);
-  }
-
-  private async offerBagsBack(
-    message: string,
-    params: Record<string, string>,
-    done: PacksDone,
-    undone: () => void,
-  ): Promise<void> {
-    if (
-      (await this.uiToast.showUndoToast(message, params)) &&
-      (await storedOrReported(
-        this.uiAlert,
-        async () => (await this.packs.undo(done)) === 'undone',
-      ))
-    ) {
-      this.uiToast.announceUndone();
-      undone();
-    }
-  }
 
   /**
    * "Portion 1 · A3F9K2" of a thawed portion: name and roast day are those of

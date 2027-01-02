@@ -294,6 +294,8 @@ export class BeansPage {
   );
   /** The key of the open card. */
   public readonly open = signal<string | null>(null);
+  /** The uuid of a bag just bought, until another card is opened. */
+  public readonly bought = signal<string | undefined>(undefined);
   /** The uuid of the bean whose sheet is open. */
   public readonly menuFor = signal<string | null>(null);
   /** The terms searched last, on this device only. */
@@ -777,6 +779,7 @@ export class BeansPage {
 
   public toggle(row: Row): void {
     const opening = this.open() !== row.key;
+    this.bought.set(undefined);
     this.open.set(opening ? row.key : null);
     if (opening) {
       const uuid = row.bean.config.uuid;
@@ -838,10 +841,12 @@ export class BeansPage {
           this.moveFocus(next);
         }
       },
-      (shown) => {
+      (shown, isBought) => {
         moved = true;
         this.chosen.set(shown);
-        return this.reveal(shown, next);
+        return isBought
+          ? this.showBought(shown, uuid, next)
+          : this.reveal(shown, next);
       },
       () => this.focusOn('#bean-list-title'),
     );
@@ -1113,6 +1118,52 @@ export class BeansPage {
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Opens the card of a bag just bought and focuses its row, or the card where
+   * it has one of its own. Where search or filters hide it, the focus goes back
+   * to the card of the bag `from`, and it returns how to show it.
+   */
+  private showBought(
+    uuid: string,
+    from: string,
+    next: string | undefined,
+  ): (() => void) | undefined {
+    const row = this.rowOf(uuid);
+    if (!row) {
+      this.focusCardOf(from, next);
+      return () => void this.unhide(uuid, from, next);
+    }
+    this.open.set(row.key);
+    this.bought.set(uuid);
+    afterNextRender(
+      () => {
+        this.list()?.scrollToKey(row.key);
+        if (row.packs) {
+          this.focusOn(`[id="portion-${CSS.escape(uuid)}"]`);
+        } else {
+          this.focusCard(row.key);
+        }
+      },
+      { injector: this.injector },
+    );
+    return undefined;
+  }
+
+  /** Shows the beans in stock again, without search and filters, for `uuid`. */
+  private async unhide(
+    uuid: string,
+    from: string,
+    next: string | undefined,
+  ): Promise<void> {
+    if (await this.store(this.none(), this.sort())) {
+      this.query.set('');
+      this.chosenStates.set(
+        offeredStates(['open', ...this.states()], this.offeredStates()),
+      );
+      this.showBought(uuid, from, next);
+    }
   }
 
   /** The state of `uuid` where the list hides it only because that state is not ticked. */

@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -30,7 +31,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     >
       <!-- No space to break at between the label and "· 4" or "·". -->
       <!-- prettier-ignore -->
-      <span class="text">{{ label() | translate }}@if (summaryText()) {<span class="count">&nbsp;<span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ summaryText() }}</span>} @else if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
+      <span class="text">{{ label() | translate }}@if (below() && summaryText()) {<span class="visually-hidden">, </span><span class="below">{{ summary().join(' · ') }}</span>} @else if (summaryText()) {<span class="count">&nbsp;<span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ summaryText() }}</span>} @else if (count() > 0) {<span class="count">&nbsp;<span aria-hidden="true">·&nbsp;</span>{{ count() }}</span>}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         @if (expanded()) {
           <path d="M6 15l6-6 6 6" />
@@ -84,6 +85,14 @@ import { TranslatePipe } from '@ngx-translate/core';
       font-weight: 400;
     }
 
+    .below {
+      display: block;
+      font-size: var(--bq-type-caption);
+      font-weight: 400;
+      line-height: 1.35;
+      color: var(--bq-text-secondary);
+    }
+
     svg {
       flex: none;
       width: 1.25em;
@@ -104,6 +113,8 @@ export class MoreRowComponent {
   /** What the folded fields hold, in place of the count, so nothing stored is hidden unsaid. */
   public readonly summary = input<readonly string[]>([]);
   protected readonly summaryText = computed(() => this.summary().join(', '));
+  /** The summary stands on lines of its own below the label, also while `expanded`. */
+  public readonly below = input(false, { transform: booleanAttribute });
   public readonly expanded = model(false);
   /** Id of what it folds, while that is in the page. */
   public readonly controls = input('');

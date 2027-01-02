@@ -56,7 +56,11 @@ import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layou
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIHelper } from '../../../services/uiHelper';
-import { BeanRole, detailKeys } from '../../../stores/beans/bean-action-rules';
+import {
+  BeanRole,
+  detailKeys,
+  ShowBean,
+} from '../../../stores/beans/bean-action-rules';
 import {
   beanBrewsLeft,
   beanCardValue,
@@ -257,6 +261,8 @@ export class BeansDetailComponent {
   /** Beside the list: the sheet of "…" is open. */
   public readonly sheetOpen = input(false);
   public readonly acted = output<BeanRole>();
+  /** Shows a bean in the list the details lie over, if there is one. */
+  public readonly showInList = input<ShowBean | undefined>(undefined);
   public readonly moreAsked = output<void>();
 
   private readonly settingsStore = inject(SettingsStore);
@@ -832,7 +838,7 @@ export class BeansDetailComponent {
     this.menuOpen.set(true);
     const role = await this.menu.pick(this.shown(), { inDetail: true });
     this.menuOpen.set(false);
-    await this.menu.run(this.shown(), role, () => this.dismiss());
+    await this.menu.run(this.shown(), role, () => this.dismiss(), this.show);
   }
 
   /** A key at the foot or a row at the end. */
@@ -841,7 +847,7 @@ export class BeansDetailComponent {
       this.acted.emit(role);
       return;
     }
-    await this.menu.run(this.shown(), role, () => this.dismiss());
+    await this.menu.run(this.shown(), role, () => this.dismiss(), this.show);
   }
 
   /** The gallery from the picture in the head, which takes the focus back. */
@@ -854,6 +860,15 @@ export class BeansDetailComponent {
   protected async toggleFavourite(): Promise<void> {
     await this.menu.run(this.shown(), BEAN_ACTION.TOGGLE_FAVOURITE);
   }
+
+  /** A bag just bought is shown in the list; the details of the one before close. */
+  private readonly show: ShowBean = (uuid, isBought) => {
+    if (!isBought) {
+      return undefined;
+    }
+    this.dismiss();
+    return this.showInList()?.(uuid, true);
+  };
 
   public dismiss(): void {
     void this.modalController.dismiss(

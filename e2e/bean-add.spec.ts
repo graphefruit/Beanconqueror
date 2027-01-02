@@ -123,23 +123,6 @@ test('a new bean is stored with its values and can be brewed', async ({
   await chooseInBrewSelect(page, 'Bean Type', 'Test Kenia');
 });
 
-test('buying a bean again asks for the new roast date and keeps the rest', async ({
-  page,
-}) => {
-  await startWithBeans(page);
-  expect((await storedBean(page, BEANS.alpha)).roastingDate).not.toBe('');
-
-  await beanAction(page, BEANS.alpha, 'Buy again');
-
-  await expect(beanField(page, /^Name/)).toHaveValue(BEANS.alpha);
-  await expect(beanField(page, /^Weight/)).toHaveValue('250');
-  const roastDate = page.getByRole('group', { name: 'Roast date' });
-  await expect(roastDate.getByRole('button', { name: 'Today' })).toBeVisible();
-  await expect(
-    roastDate.getByRole('button', { name: 'Yesterday' }),
-  ).toBeVisible();
-});
-
 // West and east of the time zones the suite runs in.
 for (const timezoneId of ['America/Los_Angeles', 'Pacific/Auckland']) {
   test.describe(`in ${timezoneId}`, () => {

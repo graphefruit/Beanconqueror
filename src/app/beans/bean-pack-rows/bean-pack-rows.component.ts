@@ -73,6 +73,18 @@ export interface PackRow {
       border-block-start-width: var(--bean-rows-edge, 1px);
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      .fresh {
+        animation: bag-comes 1.6s var(--motion-ease);
+      }
+    }
+
+    @keyframes bag-comes {
+      from {
+        background: var(--bq-surface-fill);
+      }
+    }
+
     .open {
       flex: 1;
       min-width: 0;
@@ -149,7 +161,7 @@ export interface PackRow {
   template: `
     <ul [id]="listId()" [attr.aria-label]="label()">
       @for (row of rows(); track row.uuid) {
-        <li>
+        <li [class.fresh]="row.uuid === fresh()">
           <button
             type="button"
             class="open"
@@ -205,6 +217,8 @@ export class BeanPackRowsComponent {
   public readonly label = input.required<string>();
   /** Its id, for what shows more of it. */
   public readonly listId = input.required<string>();
+  /** The uuid of a bag just added, whose row lights up for a moment. */
+  public readonly fresh = input<string>();
   /** A row was tapped, or the key after it: the uuid of its bean. */
   public readonly opened = output<string>();
   public readonly acted = output<string>();

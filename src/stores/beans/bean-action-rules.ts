@@ -56,6 +56,15 @@ function entry(
 }
 
 const EDIT = entry(A.EDIT, 'EDIT', 'create-outline');
+/**
+ * Brings the bean `uuid` into view in the list, with its card open when it
+ * was just bought; returns how to show it where the list hides it.
+ */
+export type ShowBean = (
+  uuid: string,
+  isBought?: boolean,
+) => (() => void) | undefined;
+
 const REBUY = entry(
   A.REPEAT,
   'BEAN_ACTION_REBUY',

@@ -33,7 +33,10 @@ export interface PacksDone {
   readonly declined: DeclinedChange;
 }
 
-/** `inUse`: the bag bought has been brewed with or changed; nothing was undone. */
+/**
+ * `inUse`: the bag bought has been brewed with, changed or frozen in portions
+ * since; nothing was undone.
+ */
 export type PacksUndo = 'undone' | 'inUse' | 'failed';
 
 type StoredBeans = readonly DeepReadonly<IBean>[];
@@ -129,17 +132,17 @@ export class PackGroupCommands {
     const bought = done.bought?.config.uuid;
     let inUse = false;
     const { saved } = await this.beans.change((entries) => {
-      const current =
-        bought && entries.find(({ config }) => config.uuid === bought);
-      // An entry keeps its object as long as nobody changes it.
+      const current = entries.find(({ config }) => config.uuid === bought);
+      // An entry keeps its object as long as nobody changes it, and a bag
+      // frozen whole in portions gives way to them.
       inUse =
-        !!current &&
+        !!bought &&
         (current !== done.bought || !!this.usage.usage().get(bought)?.brews);
       return inUse
         ? undefined
         : {
             update: packChangesUndone(entries, done.changes),
-            remove: current ? [bought] : [],
+            remove: bought ? [bought] : [],
           };
     });
     if (!saved) {

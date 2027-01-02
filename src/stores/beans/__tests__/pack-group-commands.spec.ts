@@ -360,6 +360,26 @@ describe('PackGroupCommands', () => {
   });
 
   describe('undo', () => {
+    it('keeps everything once the new bag was frozen whole in portions', async () => {
+      await start([storedBean('a')]);
+      const done = await commands.buyAgain('a', newBean(), true);
+      const freezing = TestBed.inject(BeanFreezeCommands);
+      const frozen = await freezing.freeze(done.bought.config.uuid, {
+        mode: 'portions',
+        sizes: [{ count: 5, grams: 50 }],
+        fields: {
+          date: '2026-12-20T09:00:00.000Z',
+          storage: BEAN_FREEZING_STORAGE_ENUM.ZIP_LOCK,
+          note: '',
+        },
+      });
+      expect(frozen.end).toBe('gone');
+      const stored = beans();
+
+      expect(await commands.undo(done)).toBe('inUse');
+      expect(beans()).toEqual(stored);
+    });
+
     it('keeps what was changed elsewhere since', async () => {
       await start([
         storedBean('a', { favourite: true }),

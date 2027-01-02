@@ -630,6 +630,7 @@ describe('BeansDetailComponent', () => {
       jasmine.anything(),
       BEAN_ACTION.UNFREEZE,
       jasmine.any(Function),
+      jasmine.any(Function),
     ]);
   });
 
@@ -932,6 +933,7 @@ describe('BeansDetailComponent', () => {
       jasmine.anything(),
       BEAN_ACTION.SHOW_BREWS,
       jasmine.any(Function),
+      jasmine.any(Function),
     ]);
     expect(menu.pick.calls.allArgs()).toContain([
       jasmine.anything(),
@@ -946,6 +948,28 @@ describe('BeansDetailComponent', () => {
         TestBed.inject(ModalController) as jasmine.SpyObj<ModalController>
       ).dismiss.calls.count(),
     ).toBe(1);
+  });
+
+  it('closes for the list to show a bag bought from it, not for one frozen', async () => {
+    const fixture = await open(kiambu());
+    const showHidden = () => undefined;
+    const showInList = jasmine.createSpy('show').and.returnValue(showHidden);
+    fixture.componentRef.setInput('showInList', showInList);
+    const modals = TestBed.inject(
+      ModalController,
+    ) as jasmine.SpyObj<ModalController>;
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLElement>('app-detail-bar .more')
+      .click();
+    await fixture.whenStable();
+    const show = menu.run.calls.mostRecent().args[3];
+
+    expect(show('portion')).toBeUndefined();
+    expect(modals.dismiss.calls.count()).toBe(0);
+
+    expect(show('new', true)).toBe(showHidden);
+    expect(showInList).toHaveBeenCalledOnceWith('new', true);
+    expect(modals.dismiss.calls.count()).toBe(1);
   });
 
   it('opens nothing for a bean without a website', async () => {

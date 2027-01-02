@@ -1,0 +1,101 @@
+<app-sheet-head [title]="'BEAN_ACTION_REBUY' | translate" [closable]="!busy()" (closed)="close()" />
+<ion-content>
+  <app-sheet-edge />
+  <div class="body">
+    <div class="who">
+      <app-thumb size="row" icon="beanconqueror-nodo-coffee-bean" [photo]="photo()" [roast]="photo() ? 0 : degree()" />
+      <p>
+        <span class="name">{{ rebuy().start.name }}</span>
+        @if (line()) {
+          <span class="line">{{ line() }}</span>
+        }
+      </p>
+    </div>
+    <app-cell-grid>
+      <app-bean-date-row
+        class="date"
+        data-sr-focus
+        label="BEAN_DATA_ROASTING_DATE"
+        [value]="draft().roastingDate"
+        [format]="settings().date_format"
+        [error]="dateError()"
+        (valueChange)="setRoastDate($event)"
+      />
+      @if (inForm('buyDate')) {
+        <app-bean-date-row class="date" label="BEAN_DATA_BUY_DATE" [value]="draft().buyDate" [format]="settings().date_format" (valueChange)="set('buyDate', $event)" />
+      }
+      <app-cell
+        label="BEAN_DATA_WEIGHT"
+        unit="g"
+        [unitSaid]="'BEAN_PAGE_GRAMS_SAID' | translate"
+        [value]="weightText()"
+        [scaleLabel]="devices.scaleConnected() ? 'A11Y.SET_BEAN_WEIGHT_FROM_SCALE' : ''"
+        (scalePressed)="weigh()"
+        (valueChange)="typeNumber('weight', $event)"
+      />
+      @if (inForm('cost')) {
+        <app-cell label="BEAN_DATA_COST" [unit]="cost().unit" [value]="costText()" (valueChange)="typeNumber('cost', $event)" />
+      }
+    </app-cell-grid>
+    <app-more-row class="part" label="BEAN_PACK_CARRIED" below [summary]="carried()" [(expanded)]="unfolded" controls="bean-rebuy-carried" />
+    @if (unfolded()) {
+      <div id="bean-rebuy-carried">
+        <app-cell-grid>
+          <app-cell id="bean-rebuy-name" label="BEAN_DATA_NAME" kind="text" [wide]="true" [required]="true" [error]="nameError()" [value]="text('name')" (valueChange)="set('name', $event)" />
+          <app-cell label="BEAN_DATA_ROASTER" kind="text" [wide]="true" [value]="text('roaster')" (valueChange)="set('roaster', $event)" />
+          @if (inForm('bean_roasting_type')) {
+            <button type="button" id="bean-rebuy-type" class="bq-pick" aria-haspopup="dialog" (click)="chooseType()">
+              <span class="bq-pick-label">{{ 'BEAN_DATA_ROASTING_TYPE' | translate }}</span>
+              <span class="bq-pick-line">
+                @if (type()) {
+                  <span class="bq-pick-value">{{ type() }}</span>
+                } @else {
+                  <span class="bq-pick-value empty"
+                    ><span aria-hidden="true">–</span><span class="visually-hidden">{{ 'A11Y.CELL_EMPTY' | translate }}</span></span
+                  >
+                }
+              </span>
+              <ion-icon name="chevron-down-outline" aria-hidden="true" />
+            </button>
+          }
+          @if (origins().length > 1) {
+            <!-- Each would need its own fields: changed on the form. -->
+            @if (inForm('bean_information')) {
+              <div class="origins">
+                <span>{{ 'BEAN_FORM_GROUP_ORIGIN' | translate }}</span>
+                @for (origin of origins(); track $index) {
+                  <span class="origin">{{ origin }}</span>
+                }
+              </div>
+            }
+          } @else {
+            @if (inForm('country')) {
+              <app-cell label="BEAN_DATA_COUNTRY" kind="text" [value]="originText('country')" (valueChange)="setOrigin('country', $event)" />
+            }
+            @if (inForm('processing')) {
+              <app-cell label="BEAN_DATA_PROCESSING" kind="text" [wide]="true" [value]="originText('processing')" (valueChange)="setOrigin('processing', $event)" />
+            }
+          }
+          @if (inForm('aromatics')) {
+            <app-cell label="BEAN_DATA_AROMATICS" kind="text" [wide]="true" [multiline]="true" [value]="text('aromatics')" (valueChange)="set('aromatics', $event)" />
+          }
+        </app-cell-grid>
+        @if (inForm('roast_range')) {
+          <app-roast-swatches label="BEAN_DATA_ROAST_NAME" [value]="degree()" [valueText]="degreeText()" (valueChange)="set('roast_range', $event)" />
+        }
+      </div>
+    }
+    <app-switch-row
+      class="part"
+      [name]="(rebuy().others > 1 ? 'BEAN_PACK_JOIN_THESE' : 'BEAN_PACK_JOIN_THIS') | translate"
+      [hint]="'BEAN_PACK_JOIN_HINT' | translate"
+      [on]="join()"
+      (switched)="join.set($event)"
+    />
+    <button type="button" class="bq-textlink" [attr.aria-label]="'BEAN_PACK_ALL_FIELDS_SCREEN_READER' | translate" (click)="allFields()">{{ 'BEAN_PACK_ALL_FIELDS' | translate }}</button>
+  </div>
+  <span #end class="bq-sheet-end"></span>
+</ion-content>
+<ion-footer class="ion-no-border">
+  <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="add()" />
+</ion-footer>

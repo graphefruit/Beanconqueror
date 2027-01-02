@@ -96,6 +96,7 @@ import {
   originPool,
   originSuggestions,
 } from '../../../stores/beans/origin-suggestion-rules';
+import { PacksDone } from '../../../stores/beans/pack-group-commands';
 import { AppClock } from '../../../stores/core/app-clock';
 import { changedFields } from '../../../stores/core/changed-fields';
 import { countValues } from '../../../stores/core/count-values';
@@ -124,7 +125,7 @@ import { RoastOpener } from '../../roasting-section/roast/roast-opener';
 import { announceStep } from '../../settings/group/open-choice';
 import { BeanDateRowComponent } from './bean-date-row.component';
 import { beanBlocks } from './bean-form-blocks';
-import { BeanFormSaving } from './bean-form-saving';
+import { BeanFormSaving, RebuyTarget } from './bean-form-saving';
 import { BeanOriginsComponent } from './bean-origins.component';
 import { OriginSuggestions } from './origin-suggestions';
 
@@ -292,6 +293,10 @@ export class BeanFormComponent {
   );
   /** A bean to repeat, or one read from a code, a share or photos. */
   public readonly template = input<DeepReadonly<IBean> | undefined>(undefined);
+  /** The day `template` was bought, where the sheet to buy it again knows it. */
+  public readonly buyDate = input<string | undefined>(undefined);
+  /** The bean to buy again, to which the new bag may belong. */
+  public readonly rebuy = input<RebuyTarget | undefined>(undefined);
   /** A green bean to repeat. */
   public readonly greenTemplate = input<DeepReadonly<IGreenBean> | undefined>(
     undefined,
@@ -375,7 +380,8 @@ export class BeanFormComponent {
 
   private readonly equipment = injectEquipmentForm({
     initial: () => ({
-      fields: this.start(),
+      // What was changed before it opened is lost with it as well.
+      fields: this.rebuy()?.changed ? undefined : this.start(),
       photos: this.start().attachments ?? [],
     }),
     current: () => ({
@@ -409,7 +415,12 @@ export class BeanFormComponent {
     if (bean) {
       return structuredClone(bean) as BeanDraft;
     }
-    return ingestBean(JSON.stringify(newBeanStart(this.template())));
+    return ingestBean(
+      JSON.stringify({
+        ...newBeanStart(this.template()),
+        ...(this.buyDate() ? { buyDate: this.buyDate() } : {}),
+      }),
+    );
   });
 
   /** The places of the fields, from what the page opened with, so nothing jumps while typing. */
@@ -884,9 +895,15 @@ export class BeanFormComponent {
       ...draft,
       attachments: [...this.photos().attachments],
     });
-    const saved = await storedOrReported(this.uiAlert, () =>
-      this.saving.write(this.green(), this.start(), fields),
-    );
+    const rebuy = this.rebuy();
+    let done: PacksDone | undefined;
+    const saved = await storedOrReported(this.uiAlert, async () => {
+      if (!rebuy) {
+        return this.saving.write(this.green(), this.start(), fields);
+      }
+      done = await this.saving.rebuy(rebuy, this.start(), fields);
+      return done !== undefined;
+    });
     if (!saved) {
       return;
     }
@@ -898,7 +915,7 @@ export class BeanFormComponent {
       { ...this.start(), ...fields },
       this.hideToastMessage(),
     );
-    await this.equipment.leave(true);
+    await this.equipment.leave(true, done);
   }
 
   private focus(selector: string): void {

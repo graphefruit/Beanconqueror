@@ -41,6 +41,7 @@ import { BeanArchiveFlow } from '../bean-archive/bean-archive-flow';
 import { BeanFreezeFlow } from '../bean-freeze/bean-freeze-flow';
 import { BeanThawFlow } from '../bean-freeze/bean-thaw-flow';
 import { BeanMenu } from '../bean-menu';
+import { BeanRebuyFlow } from '../bean-rebuy/bean-rebuy-flow';
 
 const NOW = Date.parse('2026-03-01T08:00:00.000Z');
 const DAY = 86_400_000;
@@ -132,6 +133,7 @@ describe('BeanMenu', () => {
   let uiHelper: Record<string, jasmine.Spy>;
   let freezeFlow: Record<string, jasmine.Spy>;
   let thawFlow: Record<string, jasmine.Spy>;
+  let rebuyFlow: Record<string, jasmine.Spy>;
 
   const alpha = storedBean('alpha', {
     name: 'Alpha',
@@ -208,6 +210,7 @@ describe('BeanMenu', () => {
     freezeFlow = spies(['freeze']);
     freezeFlow.freeze.and.resolveTo(undefined);
     thawFlow = spies(['thaw']);
+    rebuyFlow = spies(['rebuy']);
     thawFlow.thaw.and.resolveTo(undefined);
     uiHelper.toFixedIfNecessary.and.callFake((value: number, dp: number) =>
       UIHelper.prototype.toFixedIfNecessary(value, dp),
@@ -237,6 +240,7 @@ describe('BeanMenu', () => {
         { provide: ChangeBackup, useValue: backup },
         { provide: BeanFreezeFlow, useValue: freezeFlow },
         { provide: BeanThawFlow, useValue: thawFlow },
+        { provide: BeanRebuyFlow, useValue: rebuyFlow },
       ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -604,7 +608,7 @@ describe('BeanMenu', () => {
 
     const frozen = { frozenDate: new Date(NOW - DAY).toISOString() };
     const delegated: [BEAN_ACTION, () => jasmine.Spy, Partial<IBean>?][] = [
-      [BEAN_ACTION.REPEAT, () => helper.repeatBean],
+      [BEAN_ACTION.REPEAT, () => rebuyFlow.rebuy],
       [BEAN_ACTION.EDIT, () => helper.editBean],
       [BEAN_ACTION.CUPPING, () => helper.cupBean],
       [BEAN_ACTION.PHOTO_GALLERY, () => image.viewPhotos],

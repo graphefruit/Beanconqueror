@@ -314,6 +314,7 @@ export interface PortionAction {
           bqExtra
           class="bag"
           [rows]="packRows()"
+          [fresh]="fresh()"
           [label]="'A11Y.BEANS_OF_GROUP' | translate: { name: bean().name }"
           [listId]="portionsId()"
           (opened)="portion.emit(portionOf($event))"
@@ -353,6 +354,8 @@ export class BeanCardComponent {
   );
   /** Several bags of one coffee in one state, the bean the first of them. */
   public readonly packs = input<PackCards<BeanEntry> | undefined>();
+  /** The uuid of one of them just bought. */
+  public readonly fresh = input<string>();
   /** The view of the list: which values show closed and opened. */
   public readonly level = input<CardLevel>('standard');
   public readonly expanded = input(false);
