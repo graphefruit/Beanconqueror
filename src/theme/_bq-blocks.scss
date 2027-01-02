@@ -909,7 +909,7 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
 
     ion-item > ion-label,
-    :is(ion-toggle, ion-checkbox)::part(label) {
+    ion-item :is(ion-toggle, ion-checkbox)::part(label) {
       margin-block: var(--bq-space-3);
       font-size: var(--bq-type-body);
       font-weight: 500;

@@ -67,10 +67,6 @@ export const beanconquerorIcons = [
     path: 'beanconqueror-gaggiuino-logo.svg',
   },
   {
-    name: 'beanconqueror-graph',
-    path: 'beanconqueror-graph.svg',
-  },
-  {
     name: 'beanconqueror-grip',
     path: 'beanconqueror-grip.svg',
   },

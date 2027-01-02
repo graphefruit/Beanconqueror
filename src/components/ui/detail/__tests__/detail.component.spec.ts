@@ -122,11 +122,12 @@ describe('detail building blocks', () => {
     const bar = (fixture.nativeElement as HTMLElement).querySelector(
       'app-detail-bar',
     );
-    expect(bar.querySelector('h1').getAttribute('aria-level')).toBeNull();
+    expect(bar.querySelector('h1')).not.toBeNull();
 
     fixture.componentInstance.inPane.set(true);
     await fixture.whenStable();
-    expect(bar.querySelector('h1').getAttribute('aria-level')).toBe('2');
+    expect(bar.querySelector('h1')).toBeNull();
+    expect(bar.querySelector('h2').textContent.trim()).toBe('Brew');
     expect(bar.querySelector('.back')).toBeNull();
   });
 

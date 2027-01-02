@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { settle } from './support/axe';
 import { contrast, firstColour } from './support/colour';
 import { startWithSkippedFirstRun } from './support/first-run';
 import { showScreen } from './support/navigation';
@@ -181,6 +182,7 @@ test('a field keeps its place as a long name is left, and what is pressed then r
   );
   const roastType = page.getByRole('button', { name: /^Roast style/ });
   await roastType.scrollIntoViewIfNeeded();
+  await settle(page);
   const before = (await roastType.boundingBox())!;
 
   // Held as long as a finger or a hand holds it: the press takes the focus from the name.

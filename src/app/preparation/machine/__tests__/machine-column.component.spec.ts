@@ -26,7 +26,7 @@ class PageStub {
   }
 }
 
-const TEMPLATE = `<app-header><h1 tabindex="-1">{{ name }}</h1></app-header>
+const TEMPLATE = `<app-header><h2 tabindex="-1">{{ name }}</h2></app-header>
   <button type="button">{{ name }} row</button>`;
 
 @Component({ selector: 'app-machine-page', template: TEMPLATE })
@@ -89,7 +89,7 @@ describe('MachineColumnComponent', () => {
   afterEach(() => element.remove());
 
   const top = () =>
-    element.querySelector('.page:not([hidden]) h1')?.textContent?.trim();
+    element.querySelector('.page:not([hidden]) h2')?.textContent?.trim();
   const go = async (path: string[]) => {
     fixture.componentInstance.open(path);
     await fixture.whenStable();
