@@ -62,7 +62,14 @@ app-group-head + app-list-row::before {
 }
 
 @container (width < 18em) {
-  .cells {
+  app-list-row:not(.packed) .cells {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Narrower by how far they stand in, so they stack where the beans around them do.
+@container (width < calc(18em - 16px)) {
+  .packed .cells {
     grid-template-columns: minmax(0, 1fr);
   }
 }

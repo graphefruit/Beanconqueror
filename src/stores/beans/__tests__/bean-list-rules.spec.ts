@@ -697,10 +697,10 @@ describe('bean pick rows', () => {
       );
 
     expect(shownOf('')).toEqual([
-      '[open 1] (3: new,ice,old) new packed',
+      '[open 3] (3: new,ice,old) new packed',
       'ice packed',
       'old packed archived',
-      '[frozen 2] other',
+      '[frozen 1] other',
     ]);
     expect(shownOf('', ['old'])).toEqual(shownOf(''));
     // Only one of them has the frozen id.

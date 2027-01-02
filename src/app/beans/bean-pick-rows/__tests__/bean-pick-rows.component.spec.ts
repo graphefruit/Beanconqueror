@@ -242,6 +242,53 @@ describe('BeanPickRowsComponent', () => {
     expect(picked.size).toBe(0);
   });
 
+  it('keeps the columns of the bags of a coffee as long as those of the beans around them', async () => {
+    const coffee = { packGroupId: 'kiambu' };
+    entries.set([
+      stored('past', 'Kiambu', { ...coffee, finished: true }),
+      stored('new', 'Kiambu', coffee),
+      stored('other', 'Zulu'),
+    ]);
+    // As the tokens of the app say (bq-tokens.scss).
+    for (const [name, value] of [
+      ['space-1', '4px'],
+      ['space-2', '8px'],
+      ['space-3', '12px'],
+      ['space-4', '16px'],
+      ['space-6', '24px'],
+      ['space-8', '32px'],
+      ['gutter', '16px'],
+    ]) {
+      scroller.style.setProperty(`--bq-${name}`, value);
+    }
+    const columns = async (width: number) => {
+      // The page around the rows has the gutter that they take back.
+      scroller.style.width = `${width - 32}px`;
+      scroller.style.marginInline = '16px';
+      await settle();
+      return [...element().querySelectorAll('app-list-row')]
+        .filter((row) => !row.classList.contains('all'))
+        .map(
+          (row) =>
+            getComputedStyle(
+              row.querySelector('.cells'),
+            ).gridTemplateColumns.split(' ').length,
+        );
+    };
+    expect(await columns(320)).toEqual([3, 3, 3]);
+    expect(await columns(318)).toEqual([1, 1, 1]);
+
+    // The words of the line of the name, "Archived" too, end 8 before the box.
+    await columns(390);
+    const line = element().querySelector('.packed .line');
+    const box = element().querySelector('.packed .tick');
+    expect(
+      box.getBoundingClientRect().left -
+        line.getBoundingClientRect().right +
+        parseFloat(getComputedStyle(line).paddingInlineEnd),
+    ).toBeCloseTo(8, 1);
+  });
+
   it('finds by name, roaster and what else the bean list searches, and says when none matches', async () => {
     search('barn');
     await settle();

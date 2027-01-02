@@ -292,7 +292,7 @@ function addTogether<T extends ListBean>(
  * The cards of the bean chooser of a filter: every bean, also each frozen
  * portion on its own, as each is a bean of its brews; found by a word of
  * the texts the bean list searches, by name under the head of its state,
- * counted by the hits. The `pinned` lead their state, so a tick does not
+ * which counts the hits below it. The `pinned` lead their state, so a tick does not
  * move a card while the chooser is open. The bags of one coffee (`packs`)
  * stand together in the state of the first of them; where the search leaves
  * none of them out, the first carries a box for all.
@@ -337,13 +337,7 @@ export function beanPickRows<T extends ListBean & SearchedBean>(
       addTogether(states, coffee, packs.get(group));
     }
   }
-  // A head counts the beans in its state, wherever their bags stand.
-  const counts = countBySegment(found);
-  return underStateHeads(states, BEAN_STATES).map((row) =>
-    row.head
-      ? { ...row, head: { ...row.head, count: counts[row.head.state] } }
-      : row,
-  );
+  return underStateHeads(states, BEAN_STATES);
 }
 
 /** What the boxes and chips of the sheet count among the beans shown. */
