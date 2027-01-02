@@ -49,10 +49,7 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
-import {
-  grinderName,
-  storedGrinder,
-} from '../../../stores/mills/grinder-link-rules';
+import { storedGrinder } from '../../../stores/mills/grinder-link-rules';
 import {
   GrinderAction,
   MODEL_OF_GRINDER,
@@ -376,8 +373,10 @@ export class MillDetailComponent {
         action: MILL_ACTION.CONNECT_GRINDER,
       };
     }
+    const device = storedGrinder(this.mill());
     return {
-      name: grinderName(storedGrinder(this.mill())),
+      // Its address would tell nobody anything.
+      name: device?.label || device?.bluetoothName || GRINDER_NAME,
       hint: this.t('GRINDER.ARCHIVED'),
       standing: row === 'device' ? this.told() : undefined,
       action: MILL_ACTION.GRINDER_SETTINGS,

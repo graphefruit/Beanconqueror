@@ -42,7 +42,7 @@
 }
 
 // The burrs that are in the grinder, as a device that is on.
-.on {
+.part.on {
   color: var(--bq-text-primary);
   font-weight: 600;
 
@@ -52,6 +52,12 @@
     margin-inline-end: calc(var(--bq-space-1) * 1.5);
     vertical-align: -1px;
   }
+}
+
+// Its longest word keeps its line on the narrowest phone, a little into the edge of the page.
+:host(:not(.large)) .standing {
+  max-width: none;
+  margin-inline-end: calc(-1 * var(--bq-space-2));
 }
 
 // The one button for its Bluetooth grinder, as on the page about that.

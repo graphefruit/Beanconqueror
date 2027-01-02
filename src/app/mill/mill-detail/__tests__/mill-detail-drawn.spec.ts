@@ -1,6 +1,8 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { refreshTextScale } from '../../../../classes/angular/text-scale';
+import { GrinderDevice } from '../../../../classes/devices/grinderBluetoothDevice';
 import { GrinderType } from '../../../../classes/devices/types';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
@@ -9,6 +11,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { BeanStore } from '../../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -66,14 +69,14 @@ const BREWS = [
     '../../../../theme/_bq-blocks.scss',
   ],
   template: `<div class="page" [lang]="lang()" [style.width.px]="width()">
-    <app-mill-detail [mill]="mill" />
+    <app-mill-detail [mill]="mill()" />
   </div>`,
 })
 class HostComponent {
   public readonly width = signal(320);
   /** A browser may know no hyphens for a language, or not yet. */
   public readonly lang = signal('de');
-  public readonly mill = grinder();
+  public readonly mill = signal(grinder());
 }
 
 describe('MillDetailComponent with long names and grind sizes in words', () => {
@@ -141,6 +144,55 @@ describe('MillDetailComponent with long names and grind sizes in words', () => {
     const lamp = part.place('[data-group=connection] .lamp');
     expect(lamp.to - lamp.from).toBe(13);
     expect(lamp.bottom - lamp.top).toBe(13);
+  });
+
+  it('draws one dot before the word of a grinder that is connected', async () => {
+    TestBed.inject(DeviceState).setGrinder({
+      device_id: 'AA:BB',
+      device_name: '',
+    } as GrinderDevice);
+    await part.drawn();
+    const standings = part.all('app-standing.on');
+    expect(standings.length).toBe(2);
+    for (const standing of standings) {
+      expect(getComputedStyle(standing, '::before').content).toBe('none');
+    }
+  });
+
+  it('keeps how a grinder without its device stands in one line at 320', async () => {
+    part.host.mill.set({
+      ...grinder(),
+      model: 'bookoo-motto-80',
+      connectedMillDevice: undefined,
+    });
+    await resize(320, 100);
+    const { top, bottom } = part.place('.standing');
+    expect(bottom - top).toBeLessThan(25);
+    expect(part.place('.standing').to).toBeLessThan(320);
+  });
+
+  it('sets the sentence about old grind sizes apart from the heading and the first bean', async () => {
+    brews.set([brew(1, { grind_size: IN_WORDS })]);
+    part.host.mill.set({ ...grinder(), burrs: [] });
+    await resize(390, 100);
+    const sentence = part.find('[data-group=grind] .old');
+    expect(getComputedStyle(sentence).paddingTop).toBe('12px');
+    const bean = part.find('[data-group=grind] .line');
+    expect(getComputedStyle(bean).borderTopWidth).toBe('1px');
+  });
+
+  it('names a grinder without a name by its model, not by its address', async () => {
+    part.host.mill.set({
+      ...grinder(),
+      connectedMillDevice: {
+        ...grinder().connectedMillDevice,
+        bluetoothName: '',
+      },
+    });
+    await part.drawn();
+    expect(part.find('[data-group=connection] .name').textContent.trim()).toBe(
+      'Bookoo Motto 80',
+    );
   });
 
   for (const [width, textSize] of [

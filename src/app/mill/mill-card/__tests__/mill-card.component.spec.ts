@@ -202,6 +202,10 @@ describe('MillCardComponent', () => {
         red: undefined,
         itself: undefined,
       });
+      // As quiet as the line below the name.
+      expect(
+        getComputedStyle(element().querySelector('app-standing')).fontWeight,
+      ).toBe('400');
       for (const fields of [
         { ...MOTTO, connectedMillDevice, finished: true },
         { model: 'niche-zero' },

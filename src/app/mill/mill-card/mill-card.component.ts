@@ -62,7 +62,9 @@ import {
       --bq-values-words: var(--bq-type-caption);
     }
 
-    app-standing {
+    /* Connected or not, as quiet as the line above it. */
+    app-standing,
+    app-standing.on {
       --standing-lamp: calc(var(--bq-space-1) * 3.25);
       font-size: var(--bq-type-caption);
       font-weight: 400;

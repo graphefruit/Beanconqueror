@@ -145,7 +145,7 @@ const UNNAMED = 'unnamed';
         </ion-list>
       } @else {
         @if (oldGrinds(); as text) {
-          <p class="text">{{ text }}</p>
+          <p class="text old">{{ text }}</p>
         }
         @if (strip().length > 1) {
           <app-filter-strip
