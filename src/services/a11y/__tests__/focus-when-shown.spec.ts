@@ -131,7 +131,7 @@ describe('keepInPlace', () => {
 
   beforeEach(() => {
     scroller = document.createElement('div');
-    scroller.style.cssText = 'height:200px;overflow:auto;overflow-anchor:none';
+    scroller.style.cssText = 'height:200px;overflow:auto';
     above = document.createElement('div');
     above.style.height = '100px';
     tapped = document.createElement('button');
@@ -141,6 +141,8 @@ describe('keepInPlace', () => {
     page.append(above, tapped, below);
     scroller.append(page);
     content = document.createElement('ion-content');
+    // What other tests leave in the page does not move it.
+    content.style.cssText = 'position:fixed;top:0;left:0';
     Object.assign(content, {
       getScrollElement: () => Promise.resolve(scroller),
     });
@@ -185,6 +187,61 @@ describe('keepInPlace', () => {
     await new Promise((painted) => setTimeout(painted));
 
     expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
+  });
+
+  it('does not pull back who scrolls meanwhile, and keeps the new place when more comes', async () => {
+    scroller.scrollTop = 80;
+    const before = tapped.getBoundingClientRect().top;
+    keepInPlace(tapped);
+    await frames(2);
+
+    scroller.scrollTop = 140;
+    await frames(2);
+    expect(scroller.scrollTop).toBe(140);
+
+    above.style.height = '180px';
+    await frames(2);
+    expect(tapped.getBoundingClientRect().top).toBeCloseTo(before - 60, 0);
+  });
+
+  it('takes no scrolling of the page for a wish when it gets too short for a moment', async () => {
+    const below = tapped.nextElementSibling as HTMLElement;
+    scroller.scrollTop = 80;
+    const before = tapped.getBoundingClientRect().top;
+    keepInPlace(tapped);
+    await frames(2);
+
+    below.style.height = '100px';
+    await frames(2);
+    expect(scroller.scrollTop).toBeLessThan(80);
+    below.style.height = '900px';
+    await frames(2);
+
+    expect(tapped.getBoundingClientRect().top).toBeCloseTo(before, 0);
+  });
+
+  it('holds alone, and leaves it to the browser again afterwards', async () => {
+    keepInPlace(tapped);
+    await frames(1);
+    expect(getComputedStyle(scroller).overflowAnchor).toBe('none');
+    await new Promise((over) => setTimeout(over, 400));
+    expect(getComputedStyle(scroller).overflowAnchor).toBe('auto');
+  });
+
+  it('keeps only what was tapped last in its place', async () => {
+    const between = document.createElement('div');
+    const last = document.createElement('button');
+    tapped.after(between, last);
+    scroller.scrollTop = 80;
+    const before = last.getBoundingClientRect().top;
+    keepInPlace(tapped);
+    keepInPlace(last);
+    await frames(2);
+
+    between.style.height = '60px';
+    await frames(4);
+
+    expect(last.getBoundingClientRect().top).toBeCloseTo(before, 0);
   });
 
   it('leaves the page alone where nothing was found', () => {

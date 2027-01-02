@@ -20,6 +20,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
+import { keepInPlace } from '../a11y/focus-when-shown';
 import {
   AnnouncementPoliteness,
   LIVE_REGION,
@@ -587,6 +588,56 @@ describe('UIToast', () => {
 
       expect(inside.tabIndex).toBe(0);
       expect(page.scrollByPoint).toHaveBeenCalledWith(0, 120, 0);
+    } finally {
+      page.remove();
+      document.documentElement.style.fontSize = '';
+      refreshTextScale(document);
+    }
+  });
+
+  it('with large text leaves under the finger what was just tapped, and moves anything else clear', async () => {
+    appTextScale();
+    document.documentElement.style.fontSize = '150%';
+    refreshTextScale(document);
+    const page = document.createElement('ion-content');
+    const scrollByPoint = jasmine.createSpy('scrollByPoint').and.resolveTo();
+    Object.assign(page, {
+      scrollByPoint,
+      getScrollElement: () => new Promise(() => undefined),
+    });
+    const tapped = document.createElement('button');
+    const other = document.createElement('button');
+    page.append(tapped, other);
+    document.body.append(page);
+    for (const button of [tapped, other]) {
+      spyOn(button, 'getBoundingClientRect').and.returnValue(
+        new DOMRect(0, 560, 300, 60),
+      );
+    }
+    try {
+      const uiToast = createService();
+      const showOver = async (button: HTMLElement) => {
+        button.focus();
+        const shown = toasts.length;
+        void uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
+        while (toasts.length === shown) {
+          await Promise.resolve();
+        }
+        const wrapper = document.createElement('div');
+        wrapper.className = 'toast-wrapper';
+        spyOn(wrapper, 'getBoundingClientRect').and.returnValue(
+          new DOMRect(0, 500, 300, 300),
+        );
+        toasts[shown].shadowRoot.append(wrapper);
+        await drainMicrotasks();
+      };
+
+      keepInPlace(tapped);
+      await showOver(tapped);
+      expect(scrollByPoint).not.toHaveBeenCalled();
+
+      await showOver(other);
+      expect(scrollByPoint).toHaveBeenCalledWith(0, 120, 0);
     } finally {
       page.remove();
       document.documentElement.style.fontSize = '';
