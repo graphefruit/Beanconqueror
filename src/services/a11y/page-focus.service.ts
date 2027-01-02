@@ -50,10 +50,12 @@ function hasOpenOverlay(root: ParentNode): boolean {
   return root.querySelector(OPEN_OVERLAY) !== null;
 }
 
-/** The title of the screen on show, outside the overlays. */
+/** The title of the overlay `root`, else of the screen on show in it, outside the overlays. */
 function shownHeading(root: ParentNode): HTMLElement | undefined {
+  const around =
+    root instanceof Element && root.matches(OVERLAYS) ? root : null;
   return [...root.querySelectorAll<HTMLElement>(LEVEL_1_HEADING)].find(
-    (heading) => !heading.closest(OVERLAYS) && isShown(heading),
+    (heading) => heading.closest(OVERLAYS) === around && isShown(heading),
   );
 }
 
@@ -126,7 +128,8 @@ function focusHeading(heading: HTMLElement, document: Document): void {
  *   If that control is gone with a menu that opened the dialog, the control
  *   that opened the menu does; if that is gone too, e.g. the card of an entry
  *   just deleted, the entry at its place in the list (`FOCUS_LOST_EVENT`) or
- *   else the title of the screen. A dialog the app opened by itself,
+ *   else the title of the screen; in a dialog that is still open, its own
+ *   title. A dialog the app opened by itself,
  *   e.g. a wait, leaves focus where it is.
  *
  * Nothing is announced through the live region: moving focus makes the
@@ -364,6 +367,17 @@ export class PageFocusService {
     );
   }
 
+  /** The title of `dialog`, if it is open and on top: the control in it that led on is gone. */
+  private focusOpenDialog(dialog: Element): boolean {
+    const top = [...this.document.querySelectorAll(OPEN_OVERLAY)].at(-1);
+    const heading = top === dialog ? shownHeading(dialog) : undefined;
+    if (!heading) {
+      return false;
+    }
+    focusHeading(heading, this.document);
+    return true;
+  }
+
   /**
    * Focuses the control that opened `overlay`, or, when that control was in a
    * menu that is gone now, the control that opened the menu.
@@ -382,6 +396,9 @@ export class PageFocusService {
         return true;
       }
       current = this.openedFrom.get(current) ?? null;
+      if (current && this.focusOpenDialog(current)) {
+        return true;
+      }
     }
     return false;
   }
