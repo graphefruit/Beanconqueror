@@ -251,6 +251,7 @@ function draftOf(
           <app-cell
             id="vessel-form-weight"
             label="VESSEL.EMPTY_WEIGHT"
+            [wide]="true"
             unit="g"
             [labelSaid]="filled ? '' : grams"
             [unitSaid]="filled ? grams : ''"
