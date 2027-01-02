@@ -13,9 +13,9 @@ export type BeanDetailGroupId =
   | 'freshness'
   | 'roast'
   | 'roastLog'
+  | 'tasting'
   | 'origin'
   | 'purchase'
-  | 'tasting'
   | 'note'
   | 'photos';
 
@@ -24,9 +24,9 @@ export const BEAN_DETAIL_ICONS: Readonly<Record<BeanDetailGroupId, string>> = {
   freshness: 'beanconqueror-nodo-stopwatch',
   roast: 'beanconqueror-nodo-flame',
   roastLog: 'beanconqueror-nodo-chart-line-multiple',
+  tasting: 'beanconqueror-nodo-coffee',
   origin: 'beanconqueror-nodo-sack',
   purchase: 'beanconqueror-nodo-paper-bag',
-  tasting: 'beanconqueror-nodo-coffee',
   note: 'document-text-outline',
   photos: 'images-outline',
 };
@@ -153,6 +153,10 @@ const GROUPS: readonly (readonly [
     ['roast_range', 'roast', 'bean_roasting_type', 'beanMix', 'decaffeinated'],
   ],
   ['roastLog', ROAST_LOG],
+  [
+    'tasting',
+    ['aromatics', 'cupping_points', 'flavors', 'cupping', 'cupping_note'],
+  ],
   ['origin', [...VARIETY, 'varieties']],
   [
     'purchase',
@@ -166,10 +170,6 @@ const GROUPS: readonly (readonly [
       'source',
     ],
   ],
-  [
-    'tasting',
-    ['aromatics', 'cupping_points', 'flavors', 'cupping', 'cupping_note'],
-  ],
   ['note', ['note']],
   ['photos', ['attachments']],
 ];
@@ -180,7 +180,7 @@ function oneOf<K extends string>(list: readonly K[], key: string): key is K {
 
 /**
  * The groups of the bean details: freshness, roast, the roast log of a bean
- * the user roasted, origin, purchase, tasting, note and photos, each value
+ * the user roasted, tasting, origin, purchase, note and photos, each value
  * at a fixed place. A value shows whenever the bean has it, also with its
  * field or freezing switched off, so nothing stored stays out of sight. One
  * variety shows value by value, a blend one line per variety.

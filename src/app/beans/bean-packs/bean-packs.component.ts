@@ -117,7 +117,6 @@ import {
   BAG_KEYS,
   GrindLine,
   grindLine,
-  GROUPS,
   inCommon,
   ownValues,
   packHistory,
@@ -420,11 +419,6 @@ export class BeanPacksComponent {
           this.sections().lead,
           key === 'age' ? 'roastingDate' : (key as 'roastingDate'),
         )),
-  );
-  protected readonly groups = computed(() =>
-    [...this.values.groups()].sort(
-      (a, b) => GROUPS.indexOf(a.id) - GROUPS.indexOf(b.id),
-    ),
   );
 
   protected readonly foot = computed(() =>

@@ -161,7 +161,7 @@
           </ul>
         </app-detail-group>
       }
-      @for (group of groups(); track group.id) {
+      @for (group of values.groups(); track group.id) {
         <app-detail-group [heading]="group.heading" [icon]="icons[group.id]" [single]="group.single" [attr.data-group]="group.id">
           @if (group.values.length > 0) {
             <app-card-values [values]="group.values" [inline]="group.single" (opened)="values.open($event)" />

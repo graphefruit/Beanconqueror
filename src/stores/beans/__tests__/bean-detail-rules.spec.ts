@@ -27,9 +27,9 @@ describe('beanDetailGroups', () => {
       'freshness',
       'roast',
       'roastLog',
+      'tasting',
       'origin',
       'purchase',
-      'tasting',
       'note',
       'photos',
     ]);

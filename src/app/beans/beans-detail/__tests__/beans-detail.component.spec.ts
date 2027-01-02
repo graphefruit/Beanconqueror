@@ -459,9 +459,9 @@ describe('BeansDetailComponent', () => {
     expect(headings(element)).toEqual([
       'Freshness',
       'Roast',
+      'Tasting and aromas',
       'Origin',
       'Purchase',
-      'Tasting and aromas',
       'Note',
     ]);
     expect(cells(element, 'freshness')).toEqual([
