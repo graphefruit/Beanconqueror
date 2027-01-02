@@ -67,8 +67,9 @@ ion-radio-group ion-item {
 }
 
 ion-radio::part(label) {
-  margin-block: 0;
+  margin-block: calc(var(--bq-space-1) * 3.25);
   margin-inline-start: var(--bq-space-3);
+  white-space: normal;
 }
 
 // On a narrow screen the main button goes below the other one rather than
@@ -94,6 +95,12 @@ ion-footer .sr-foot {
     max-width: 100%;
     white-space: normal;
   }
+}
+
+// The words of both on one line each at 320.
+ion-footer .sr-foot :is(.danger, .danger + .main) {
+  --padding-start: var(--bq-space-3);
+  --padding-end: var(--bq-space-3);
 }
 
 // Something is lost with it: as wide as the main button beside it.

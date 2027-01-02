@@ -86,7 +86,11 @@ import { MachineWrites } from '../machine-writes';
             [value]="stop.texts.value"
             [hint]="stop.texts.hint"
             [warning]="stop.texts.warn"
-            [warningRoom]="keepsRoom() && mayWarn(stop.entry)"
+            [warningRoom]="
+              keepsRoom() && mayWarn(stop.entry)
+                ? ('PREPARATION_MACHINE_STOP_VOLUME_SMALL_SHORT' | translate)
+                : ''
+            "
             [said]="stop.texts.said"
             (opened)="open(stop)"
           />

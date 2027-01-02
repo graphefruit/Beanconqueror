@@ -2253,6 +2253,21 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // Alone on its page the list keeps the edge of any page (app.scss), which looks for it
+  // right below the page.
+  @media (min-width: 768px) {
+    .bq-split--list > .bq-split-list:has(ion-header) {
+      ion-header {
+        --bq-head-inset: var(--bq-content-inset, 2.5%);
+      }
+
+      ion-content {
+        --padding-start: var(--bq-content-inset, 2.5%);
+        --padding-end: var(--bq-content-inset, 2.5%);
+      }
+    }
+  }
+
   .bq-split--list,
   .bq-split--detail {
     grid-template-columns: minmax(0, 1fr);

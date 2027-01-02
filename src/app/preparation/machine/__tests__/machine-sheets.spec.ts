@@ -203,11 +203,17 @@ describe('machine sheets', () => {
       );
     });
 
-    it('hides a learned lag while the stop is off, and keeps the place of one that is set', () => {
+    it('keeps the place of the lag while the stop is switched, and shows no learned one where it was off', () => {
       const learned = render(stop());
       switchWeight(learned.element, false);
       learned.fixture.detectChanges();
-      expect(learned.element.querySelector('app-lag-card')).toBeNull();
+      expect(learned.element.querySelector('app-lag-card')).not.toBeNull();
+
+      const off = render(stop({ weight: 0 }));
+      expect(off.element.querySelector('app-lag-card')).toBeNull();
+      switchWeight(off.element, true);
+      off.fixture.detectChanges();
+      expect(off.element.querySelector('app-lag-card')).toBeNull();
 
       const set = render(stop({}, false));
       switchWeight(set.element, false);
@@ -349,14 +355,14 @@ describe('machine sheets', () => {
 
     it('reads whether the machine answers and what it reports', async () => {
       link.reachable.and.resolveTo('ok');
-      link.readValues.and.resolveTo({ pressure: 0, temperature: 93 });
+      link.readValues.and.resolveTo({ temperature: 93 });
       const fixture = open('values');
       await fixture.componentInstance.run();
       fixture.detectChanges();
 
       const steps = stepTexts(fixture.nativeElement as HTMLElement);
       expect(steps[0]).toContain('PREPARATION_MACHINE_STEP_DONE');
-      expect(steps[1]).toContain('PREPARATION_MACHINE_TEST_VALUES_SHOWN');
+      expect(steps[1]).toContain('MACHINE_CONNECT.TEST_TEMPERATURE');
       expect(announce).toHaveBeenCalledWith('PREPARATION_MACHINE_TEST_PASSED');
     });
 
@@ -373,21 +379,21 @@ describe('machine sheets', () => {
       expect(link.readValues.calls.any()).toBeFalse();
     });
 
-    it('writes the values for an app language with a region, as Traditional Chinese', async () => {
+    it('writes the temperature alone, for an app language with a region, as Traditional Chinese', async () => {
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('zh_TW', {
-        PREPARATION_MACHINE_TEST_VALUES_SHOWN: '{{pressure}} / {{temperature}}',
+        MACHINE_CONNECT: { TEST_TEMPERATURE: '溫度 {{temperature}}' },
       });
       translate.use('zh_TW');
       link.reachable.and.resolveTo('ok');
-      link.readValues.and.resolveTo({ pressure: 9.04, temperature: 93.4 });
+      link.readValues.and.resolveTo({ temperature: 93.4 });
       const fixture = open('values');
       await fixture.componentInstance.run();
       fixture.detectChanges();
 
-      expect(stepTexts(fixture.nativeElement as HTMLElement)[1]).toContain(
-        '9.0 bar / 93 °C',
-      );
+      const [, step] = stepTexts(fixture.nativeElement as HTMLElement);
+      expect(step).toContain('溫度 93 °C');
+      expect(step).not.toContain('bar');
     });
 
     it('stops after the first step when the machine does not answer', async () => {

@@ -31,7 +31,7 @@ export type SplitShown = 'both' | 'list' | 'detail';
   `,
 })
 export class SplitViewComponent {
-  /** Id of the heading that names the detail region. */
-  public readonly labelledBy = input.required<string>();
+  /** Id of the heading that names the detail region; none while the column is empty. */
+  public readonly labelledBy = input.required<string | undefined>();
   public readonly show = input<SplitShown>('both');
 }

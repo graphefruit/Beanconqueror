@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,6 +48,7 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
   imports: [
+    NgTemplateOutlet,
     SheetEdgeComponent,
     SheetHeadComponent,
     TranslatePipe,
@@ -98,22 +100,31 @@ export type StopAnswer = StopValues & { readonly reset?: boolean };
             'PREPARATION_MACHINE_STOP_VOLUME' | translate
           }}</span>
           <span class="bq-figure">{{ ml }}<small>&#160;ml</small></span>
-          <span class="bq-stepper-hint" aria-live="polite">
-            @if (tooSmall()) {
-              <span class="warn">
-                <ion-icon name="warning-outline" aria-hidden="true" />
-                <span>{{
-                  'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
-                }}</span>
-              </span>
-            } @else {
-              {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
-            }
+          <ng-template #warning>
+            <ion-icon name="warning-outline" aria-hidden="true" />
+            <span>{{
+              'PREPARATION_MACHINE_STOP_VOLUME_SMALL' | translate: { ml }
+            }}</span>
+          </ng-template>
+          <span class="bq-stepper-hint meaning">
+            <span aria-live="polite">
+              @if (tooSmall()) {
+                <span class="warn">
+                  <ng-container [ngTemplateOutlet]="warning" />
+                </span>
+              } @else {
+                {{ 'PREPARATION_MACHINE_STOP_VOLUME_HINT' | translate }}
+              }
+            </span>
+            <!-- It may come with the next tap, which must not move the key under the finger. -->
+            <span class="room" aria-hidden="true">
+              <ng-container [ngTemplateOutlet]="warning" />
+            </span>
           </span>
         </div>
       }
-      <!-- Nothing is learned without the stop; a lag of one's own keeps its place. -->
-      @if (on() && entry().lag.learned) {
+      <!-- Nothing is learned without the stop. Switched here, the lag keeps its place. -->
+      @if (entry().lag.learned && entry().weight > 0) {
         <app-lag-card
           plain
           class="part"

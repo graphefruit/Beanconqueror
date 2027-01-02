@@ -320,10 +320,6 @@ export const MACHINE_NEARBY_TEXTS: NearbyTexts = {
     title: 'MACHINE_CONNECT.FAILED_TITLE',
     text: 'MACHINE_CONNECT.FAILED_TEXT',
   },
-  silent: {
-    title: 'MACHINE_CONNECT.SILENT_TITLE',
-    text: 'MACHINE_CONNECT.SILENT_TEXT',
-  },
   other: 'MACHINE_CONNECT.OTHER',
   found: (count, language) =>
     pluralKey('PREPARATION_MACHINE_FOUND', count, language),

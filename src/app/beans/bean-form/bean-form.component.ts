@@ -326,6 +326,8 @@ export class BeanFormComponent {
   public readonly hideToastMessage = input(false);
   /** The page is done, `true` when it saved. */
   public readonly closed = output<boolean>();
+  /** Closed beside a list for the scan or the import from photos; in a dialog its role says so. */
+  public readonly startedFrom = output<string>();
 
   protected readonly green = computed(() => this.kind() === 'green');
   protected readonly editing = computed(
@@ -952,6 +954,7 @@ export class BeanFormComponent {
       return;
     }
     this.closed.emit(false);
+    this.startedFrom.emit(role);
     await this.equipment.hostModal?.dismiss(undefined, role);
   }
 

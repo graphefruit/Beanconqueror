@@ -783,6 +783,40 @@ describe('BeansDetailComponent', () => {
     );
   });
 
+  it('leaves to the list beside it what it is asked for, without Back, and closes nothing', async () => {
+    const bean = kiambu();
+    stored.set(new Map([[bean.config.uuid, bean]]));
+    const fixture = TestBed.createComponent(BeansDetailComponent);
+    fixture.componentRef.setInput('bean', bean);
+    fixture.componentRef.setInput('inPane', true);
+    fixture.componentRef.setInput('titleId', 'pane-title');
+    const acted: string[] = [];
+    fixture.componentInstance.acted.subscribe((role) => acted.push(role));
+    fixture.componentInstance.moreAsked.subscribe(() => acted.push('more'));
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(readable(element.querySelector('#pane-title'))).toBe('Kiambu AA');
+    expect(element.querySelector('app-detail-bar .back')).toBeNull();
+    for (const key of ['.edit', '.more']) {
+      element.querySelector<HTMLElement>(`app-detail-bar ${key}`).click();
+    }
+    element.querySelector<HTMLElement>('ion-footer .bq-primary').click();
+    expect(acted).toEqual([BEAN_ACTION.EDIT, 'more', 'BREW']);
+    const helper = TestBed.inject(UIBeanHelper) as jasmine.SpyObj<UIBeanHelper>;
+    expect([menu.run.calls.count(), helper.editBean.calls.count()]).toEqual([
+      0, 0,
+    ]);
+
+    stored.set(new Map());
+    await fixture.whenStable();
+    const modal = TestBed.inject(
+      ModalController,
+    ) as jasmine.SpyObj<ModalController>;
+    expect(modal.dismiss.calls.count()).toBe(0);
+  });
+
   it('closes once the bean is deleted', async () => {
     const bean = kiambu();
     stored.set(new Map([[bean.config.uuid, bean]]));

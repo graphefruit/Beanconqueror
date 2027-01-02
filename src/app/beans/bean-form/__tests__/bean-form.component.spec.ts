@@ -437,6 +437,42 @@ describe('BeanFormComponent', () => {
       expect(after.getBoundingClientRect().top - bottom).toBeCloseTo(10, 1);
     });
 
+    for (const { place, hostModal, expected } of [
+      {
+        place: 'beside a list',
+        hostModal: null,
+        expected: [['2'], ['3'], ['4']],
+      },
+      {
+        place: 'as a page of its own',
+        hostModal: document.createElement('ion-modal'),
+        expected: [['1'], ['2'], ['3']],
+      },
+    ]) {
+      it(`puts the headings of its groups below its title ${place}`, async () => {
+        harness.hostModal = hostModal;
+        const settings = new Settings();
+        settings.bean_manage_parameters = switches(false);
+        settings.bean_manage_parameters.cupping_points = true;
+        harness.form.settings.set(settings);
+        const { element } = await openStored({});
+
+        const levels = [
+          '#bean-form-title',
+          '.bq-form-section-head',
+          '.more-group',
+        ].map((selector) => [
+          ...new Set(
+            [...element.querySelectorAll(selector)].map(
+              (heading) =>
+                heading.getAttribute('aria-level') ?? heading.tagName.slice(1),
+            ),
+          ),
+        ]);
+        expect(levels).toEqual(expected);
+      });
+    }
+
     it('offers no switch to archive; the menu of the bean archives it', async () => {
       const { element } = await openStored({
         bean: ingestBean(JSON.stringify(fullBean())),
@@ -840,9 +876,13 @@ describe('BeanFormComponent', () => {
       const { page } = await harness.open({ quickStart: true });
       const closed = jasmine.createSpy('closed');
       page.closed.subscribe(closed);
+      // Beside a list no dialog tells by its role what follows.
+      const startedFrom = jasmine.createSpy('startedFrom');
+      page.startedFrom.subscribe(startedFrom);
 
       await page['startFrom']('scan');
       expect(closed).toHaveBeenCalledOnceWith(false);
+      expect(startedFrom).toHaveBeenCalledOnceWith('scan');
     });
   });
 

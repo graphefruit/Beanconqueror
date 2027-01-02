@@ -18,6 +18,7 @@ import { clearSublineWidthCache } from '../subline-measure';
     [current]="current()"
     [checked]="checked()"
     [objectCard]="object()"
+    [folds]="folds()"
     (toggled)="open.set(!open())"
     (held)="held = held + 1"
   >
@@ -36,6 +37,7 @@ class HostComponent {
   public readonly current = signal<boolean | undefined>(undefined);
   public readonly checked = signal<boolean | undefined>(undefined);
   public readonly object = signal(false);
+  public readonly folds = signal(false);
   public readonly subtitle = signal<readonly (string | SublineGroup)[]>([
     'Zahl',
   ]);
@@ -303,6 +305,51 @@ describe('ListRowComponent', () => {
     expect(frame.border).toBe('2px solid rgb(1, 2, 3)');
     expect(frame.pointerEvents).toBe('none');
     document.documentElement.style.removeProperty('--bq-selected-fill');
+  });
+
+  it('beside a detail says it is open only on the card shown there, as a tap on another only chooses', async () => {
+    fixture.componentInstance.folds.set(true);
+    fixture.componentInstance.open.set(true);
+    fixture.componentInstance.current.set(false);
+    await settle();
+    expect(element().querySelector('#mill-1-actions')).not.toBeNull();
+    expect(head().getAttribute('aria-expanded')).toBeNull();
+    expect(head().getAttribute('aria-controls')).toBeNull();
+
+    fixture.componentInstance.current.set(true);
+    await settle();
+    expect(head().getAttribute('aria-expanded')).toBe('true');
+    expect(head().getAttribute('aria-controls')).toBe('mill-1-actions');
+  });
+
+  it('keeps the words of a name in Latin letters in their order on a page from right to left, at its side', async () => {
+    element().dir = 'rtl';
+    fixture.componentInstance.title.set('Sidamo Selbst geröstet');
+    await settle();
+    // Out of the line, as the class of the app puts it.
+    element().querySelector<HTMLElement>(
+      '.title .visually-hidden',
+    ).style.position = 'absolute';
+    const left = (selector: string) =>
+      [...element().querySelectorAll(selector)].map(
+        (word) => word.getBoundingClientRect().left,
+      );
+    const [first] = left('.title .first');
+    const [second, third] = left('.title .word');
+    expect(first).toBeLessThan(second);
+    expect(second).toBeLessThan(third);
+    // With a line for each word, they still end at the side the page is read from.
+    element().querySelector<HTMLElement>('.title').style.width = '5em';
+    const ends = [
+      ...element().querySelectorAll('.title .first, .title .word'),
+    ].map((word) => word.getBoundingClientRect().right);
+    expect(ends[1]).toBeCloseTo(ends[0], 0);
+    expect(ends[2]).toBeCloseTo(ends[0], 0);
+
+    fixture.componentInstance.title.set('قهوه سیدامو');
+    await settle();
+    element().querySelector<HTMLElement>('.title').style.width = '';
+    expect(left('.title .first')[0]).toBeGreaterThan(left('.title .word')[0]);
   });
 
   it('shows the parts of the line below the title as whole parts', async () => {

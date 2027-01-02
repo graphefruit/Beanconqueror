@@ -147,9 +147,17 @@ input {
   }
 
   input {
+    --number: var(
+      --bq-stepper-figure,
+      max(var(--bq-type-subhead), var(--bq-type-input))
+    );
     width: calc(var(--bq-stepper-chars) * 0.75em + var(--bq-space-1) * 1.5);
-    font-size: max(var(--bq-type-body), var(--bq-type-input));
-    line-height: 2;
+    font-size: var(
+      --bq-stepper-figure,
+      max(var(--bq-type-body), var(--bq-type-input))
+    );
+    // As high as the number.
+    line-height: calc(1.6 * var(--number));
   }
 }
 
