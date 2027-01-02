@@ -12,6 +12,7 @@ import { ChoiceRowComponent } from '../choice-row.component';
 
 /** Rows that only experts need, on the page of a device. */
 @Component({
+  selector: 'app-folded-rows',
   imports: [
     ChoiceRowComponent,
     IonAccordion,
@@ -19,14 +20,8 @@ import { ChoiceRowComponent } from '../choice-row.component';
     IonItem,
     IonList,
   ],
-  encapsulation: ViewEncapsulation.None,
-  styleUrls: [
-    '../../../../test-utils/drawn-part.scss',
-    '../../../../theme/bq-tokens.scss',
-    '../../../../theme/_bq-blocks.scss',
-    '../../../../app/profile/devices/devices.scss',
-  ],
-  template: `<div class="page bq-page" [style.width.px]="width()">
+  styleUrl: '../../../../app/profile/devices/devices.scss',
+  template: `
     <ion-accordion-group class="bq-fold" value="expert">
       <ion-accordion value="expert">
         <ion-item slot="header">Expert</ion-item>
@@ -43,6 +38,20 @@ import { ChoiceRowComponent } from '../choice-row.component';
         </ion-list>
       </ion-accordion>
     </ion-accordion-group>
+  `,
+})
+class FoldedRowsComponent {}
+
+@Component({
+  imports: [FoldedRowsComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../test-utils/drawn-part.scss',
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<div class="page bq-page" [style.width.px]="width()">
+    <app-folded-rows />
   </div>`,
 })
 class HostComponent {
@@ -65,8 +74,8 @@ describe('a choice in the folded rows of a device', () => {
     expect(value.top - name.bottom).toBe(4);
   });
 
-  it('has a line as wide as its words, and the last one none', () => {
-    const lines = part.all('ion-list ion-item').map((item) => {
+  it('has a line as wide as its words, as the head above it, and the last one none', () => {
+    const lines = part.all('ion-item').map((item) => {
       const [native, inner] = ['.item-native', '.item-inner'].map((part) =>
         item.shadowRoot.querySelector(part),
       );
@@ -79,6 +88,7 @@ describe('a choice in the folded rows of a device', () => {
       ];
     });
     expect(lines).toEqual([
+      [32, 358, '0px', '1px'],
       [32, 358, '0px', '1px'],
       [32, 358, '0px', '0px'],
     ]);

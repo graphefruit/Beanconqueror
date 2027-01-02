@@ -22,6 +22,15 @@
   --rows-line: 0px;
   --rows-inner-line: 1px;
   --rows-line-inset: var(--bq-section-pad);
+
+  // So is the one below the head.
+  ion-accordion:is(.accordion-expanding, .accordion-expanded)
+    > ion-item[slot='header'] {
+    --padding-end: var(--rows-line-inset);
+    --inner-padding-end: 0;
+    --border-width: 0;
+    --inner-border-width: 0 0 1px 0;
+  }
 }
 
 // Without a device the card keeps off the head as the first one of a list.
