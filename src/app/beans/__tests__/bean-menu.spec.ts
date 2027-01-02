@@ -400,6 +400,7 @@ describe('BeanMenu', () => {
           A.PHOTO_GALLERY,
           A.CUPPING,
           A.REFRESH_DATA_FROM_QR_CODE,
+          'JOIN',
           'SHARE_CHOICE',
         ],
         [A.BEANS_CONSUMED, A.DELETE],
@@ -1345,6 +1346,71 @@ describe('BeanMenu', () => {
         beans.change([bags[0]]);
         await beanMenu.pick(bags[0]);
         expect(roles()).not.toContain('TAKE_OUT');
+      });
+
+      it('offer to join another bag in the place of that, but not for one of a split bag or roasted by the user', async () => {
+        await beanMenu.pick(bags[0]);
+        expect(roles()).not.toContain('JOIN');
+
+        const alone = { ...bags[0], packGroupId: '' };
+        const other = { ...bags[1], packGroupId: '' };
+        beans.change([alone, other]);
+        await beanMenu.pick(alone);
+        expect(roles()).toContain('JOIN');
+        expect(roles().indexOf('SHARE_CHOICE')).toBe(
+          roles().indexOf('JOIN') + 1,
+        );
+        await beanMenu.pick(alone, { portion: true });
+        expect(roles()).not.toContain('JOIN');
+
+        beans.change([
+          { ...alone, bean_roast_information: { bean_uuid: 'green' } },
+          other,
+        ]);
+        await beanMenu.pick(alone);
+        expect(roles()).not.toContain('JOIN');
+
+        beans.change([alone]);
+        await beanMenu.pick(alone);
+        expect(roles()).not.toContain('JOIN');
+      });
+
+      it('offer to join a further bag for the card of several', async () => {
+        beans.change([...bags, storedBean('other', { name: 'Huila' })]);
+        await beanMenu.pickPacks(bags[0]);
+        expect(roles()).toEqual([
+          'PACKS',
+          BEAN_ACTION.REPEAT,
+          'JOIN',
+          'SEPARATE',
+        ]);
+      });
+
+      it('join what was ticked with one save, show it, and take it back with Undo', async () => {
+        const alone = bags.map((bag) => ({ ...bag, packGroupId: '' }));
+        beans.change(alone);
+        beanWrites.calls.reset();
+        modal.create.and.resolveTo({
+          present: () => Promise.resolve(),
+          onWillDismiss: () =>
+            Promise.resolve({
+              data: { uuids: ['alpha', 'gamma'], leftOut: [] },
+            }),
+          querySelector: () => null,
+        });
+        toast.showUndoToast.and.resolveTo(true);
+
+        await beanMenu.run(alone[0], 'JOIN', gone, shown, undone);
+
+        expect(shown).toHaveBeenCalledOnceWith('alpha');
+        expect(toast.showUndoToast.calls.mostRecent().args).toEqual([
+          'BEAN_PACK_JOINED_OTHER',
+          { count: '2' },
+        ]);
+        await new Promise((done) => setTimeout(done));
+        expect(beanWrites.calls.count()).toBe(2);
+        expect(groups()).toEqual(['', '', '']);
+        expect(undone).toHaveBeenCalledTimes(1);
       });
 
       it('lead to the page of all of them, and a bean alone to none', async () => {

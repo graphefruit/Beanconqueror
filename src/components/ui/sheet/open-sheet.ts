@@ -25,6 +25,11 @@ export interface SheetOptions {
    * group never moves what is on top.
    */
   readonly tall?: boolean;
+  /**
+   * The same, but no higher than a list to tick from needs: its search and its key stay where
+   * they are, and what comes between them only takes from the list.
+   */
+  readonly steady?: boolean;
   /** A dialog of 600 on a tablet, for a picture beside its controls. */
   readonly wide?: boolean;
   /**
@@ -99,6 +104,7 @@ export async function openSheet<T>(
 function classesOf(options: SheetOptions): string | string[] {
   const looks = Object.entries({
     'bq-sheet--tall': options.tall,
+    'bq-sheet--steady': options.steady,
     'bq-sheet--wide': options.wide,
     // A blur over a brew that runs would be drawn anew with every reading.
     'bq-sheet--see-through': options.seeThrough || options.above,

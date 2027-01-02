@@ -5,11 +5,12 @@ import { DeepReadonly } from '../core/read-only';
 import { sheetGroups, SheetOrder } from '../core/sheet-order';
 import { isFrozen, isScannedBean } from './bean-rules';
 
-/** Brewing with a bean, the choice "Share …", the page of the bags, their brews and what parts them have no role of the old menu. */
+/** Brewing with a bean, the choice "Share …", the page of the bags, their brews and what joins or parts them have no role of the old menu. */
 export type BeanRole =
   | BEAN_ACTION
   | 'BREW'
   | 'SHARE_CHOICE'
+  | 'JOIN'
   | 'TAKE_OUT'
   | 'SEPARATE'
   | 'PACKS'
@@ -47,6 +48,8 @@ export interface BeanMenuContext {
   readonly portion?: boolean;
   /** One of several bags of a coffee that share a card. */
   readonly packed?: boolean;
+  /** There are bags it can be joined with. */
+  readonly joinable?: boolean;
   /** Opened in the details, whose head edits. */
   readonly inDetail?: boolean;
 }
@@ -86,6 +89,11 @@ const UNFREEZE = entry(
   A.UNFREEZE,
   'BEAN_ACTION_THAW',
   'beanconqueror-iconoven-thaw',
+);
+const JOIN = entry(
+  'JOIN',
+  'BEAN_PACK_JOIN_ANOTHER',
+  'beanconqueror-nodo-layers',
 );
 const UNARCHIVE = entry(A.UNARCHIVE, 'BEANS_UNARCHIVE', 'arrow-undo-outline');
 
@@ -198,11 +206,13 @@ export function packKeys(used: boolean): BeanKey[] {
 export function packsMenu({
   inDetail = false,
   grouped = true,
+  joinable = false,
 } = {}): BeanActionEntry[][] {
   return [
     [
       ...(inDetail ? [] : [entry('PACKS', 'DETAIL_ALL', 'list-outline')]),
       REBUY,
+      ...(joinable ? [JOIN] : []),
     ],
     ...(grouped
       ? [
@@ -233,6 +243,7 @@ const BEAN_SHEET: SheetOrder<BeanRole> = {
     A.REFRESH_DATA_FROM_QR_CODE,
     A.TOGGLE_FAVOURITE,
     'TAKE_OUT',
+    'JOIN',
     'SHARE_CHOICE',
   ],
   end: [A.BEANS_CONSUMED, A.DELETE],
@@ -307,6 +318,8 @@ export function beanMenu(
       entry('TAKE_OUT', 'BEAN_PACK_TAKE_OUT', 'unlink-outline'),
       context.packed === true,
     ],
+    // A portion goes with its whole bag, which has a way of its own.
+    [JOIN, context.joinable === true && !context.packed && !context.portion],
     [entry('SHARE_CHOICE', 'BEAN_ACTION_SHARE', SHARE_ICON), true],
     [UNARCHIVE, bean.finished === true],
     [

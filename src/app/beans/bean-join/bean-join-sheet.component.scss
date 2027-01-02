@@ -1,0 +1,42 @@
+// On a low screen the list keeps a row in sight, and the sheet scrolls as a whole.
+:host {
+  overflow-y: auto;
+}
+
+app-bean-who {
+  margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter)
+    calc(var(--bq-space-1) * 2.5);
+}
+
+ion-searchbar {
+  flex: none;
+}
+
+ion-content {
+  min-height: calc(var(--bq-space-12) * 1.5);
+}
+
+.different {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 2.5);
+  margin: calc(var(--bq-space-1) * 2.5) var(--bq-gutter) 0;
+  padding: calc(var(--bq-space-1) * 3.5) var(--bq-space-4);
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-fill);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--bq-text-primary);
+
+  ion-icon {
+    flex: none;
+    font-size: 1.375rem;
+    color: var(--bq-warn);
+  }
+}
+
+// The note stands between the list and the key, in the place of their line.
+.different + app-sheet-keys::before {
+  content: none;
+}

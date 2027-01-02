@@ -321,7 +321,7 @@ export function packAction(
 }
 
 /** "178 g von 250 g", "250 g" of a full bag and of an archived one; the grams said in words. */
-function packRest(bean: BeanEntry, context: PackTextContext): ValueText {
+export function packRest(bean: BeanEntry, context: PackTextContext): ValueText {
   const { t, language, usageOf } = context;
   const rest = packGrams(bean, usageOf);
   if (rest === undefined) {

@@ -133,6 +133,7 @@ import {
 import { BeanUsageStore, NO_USAGE } from '../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { PackGroupStore } from '../../stores/beans/pack-group.store';
+import { PackJoinStore } from '../../stores/beans/pack-join.store';
 import { PackPart } from '../../stores/beans/pack-page-rules';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
@@ -159,6 +160,8 @@ import {
   BEAN_FORM_AI_ROLE,
   BEAN_FORM_SCAN_ROLE,
 } from './bean-form/bean-quick-start.component';
+import { BeanJoinFlow } from './bean-join/bean-join-flow';
+import { BeanSameHintComponent } from './bean-join/bean-same-hint.component';
 import { BeanMenu } from './bean-menu';
 import {
   BeanPacksComponent,
@@ -234,6 +237,7 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
     VirtualListComponent,
     VirtualRowDirective,
     BeanCardComponent,
+    BeanSameHintComponent,
     TranslatePipe,
     HeaderComponent,
     HeaderButtonComponent,
@@ -256,6 +260,8 @@ export class BeansPage {
   private readonly uiLog = inject(UILog);
   private readonly beanStore = inject(BeanStore);
   private readonly packGroups = inject(PackGroupStore);
+  private readonly packJoin = inject(PackJoinStore);
+  private readonly joinFlow = inject(BeanJoinFlow);
   private readonly usageStore = inject(BeanUsageStore);
   private readonly settingsStore = inject(SettingsStore);
   private readonly settings = this.settingsStore.settings;
@@ -453,6 +459,13 @@ export class BeansPage {
   );
   public readonly narrowed = computed(
     () => this.filters() > 0 || this.query().trim() !== '',
+  );
+
+  /** How many coffees are there more than once, while that is suggested: 0 among hits and filters. */
+  public readonly sameNamed = computed(() =>
+    this.packJoin.suggests() && !this.narrowed()
+      ? this.packJoin.suggestions().length
+      : 0,
   );
 
   /** "4 of 312 beans". */
@@ -862,6 +875,32 @@ export class BeansPage {
     } else {
       await this.carryOut(bean, role);
     }
+  }
+
+  /** The first of the bags with the same name, to join them or never to be asked again. */
+  public async answerSuggestion(): Promise<void> {
+    const [suggestion] = this.packJoin.suggestions();
+    if (!suggestion || !(await this.mayLeave())) {
+      return;
+    }
+    this.forms.set([]);
+    await this.joinFlow.answer(suggestion, {
+      show: (uuid) => this.showInList(uuid),
+      declined: () => this.focusSuggestion(),
+      undone: this.undoneInList,
+    });
+  }
+
+  public putSuggestionsAside(): void {
+    this.packJoin.putSuggestionsAside();
+    this.focusSuggestion();
+  }
+
+  /** The next suggestion, else the title. */
+  private focusSuggestion(): void {
+    this.focusOn(
+      this.sameNamed() > 0 ? 'app-bean-same-hint .open' : '#bean-list-title',
+    );
   }
 
   /** All bags of the coffee of `bean`, or all portions of its bag: in the column, else over the list. */

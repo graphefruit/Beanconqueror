@@ -1,43 +1,14 @@
 @use '../../../theme/field-box';
-@use '../../../theme/hyphens';
 
 .body {
   padding: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
 }
 
-// Which coffee it is: its picture, and beside it the name over roaster and roast type.
-.who {
-  display: flex;
-  align-items: center;
-  gap: var(--bq-space-3);
+app-bean-who {
   margin-block-end: var(--bq-space-4);
-
-  p {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-  }
-
-  span {
-    display: block;
-    overflow-wrap: break-word;
-    @include hyphens.long-words;
-  }
 }
 
-.name {
-  font-size: var(--bq-type-body);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.line {
-  font-size: var(--bq-type-caption);
-  line-height: 1.35;
-  color: var(--bq-text-secondary);
-}
-
-.who + app-cell-grid,
+app-bean-who + app-cell-grid,
 #bean-rebuy-carried {
   app-cell,
   app-bean-date-row {

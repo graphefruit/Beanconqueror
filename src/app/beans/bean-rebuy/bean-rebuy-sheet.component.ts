@@ -23,7 +23,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
-import { largeTextOfApp } from '../../../components/ui/cell-grid/large-text';
 import { CellComponent } from '../../../components/ui/cell/cell.component';
 import {
   ChoiceSheetComponent,
@@ -38,7 +37,6 @@ import {
   SheetKeysComponent,
 } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { SwitchRowComponent } from '../../../components/ui/switch-row/switch-row.component';
-import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
 import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
 import { IBean } from '../../../interfaces/bean/iBean';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -85,6 +83,7 @@ import { injectEquipmentForm } from '../../equipment/equipment-form';
 import { BeanDateRowComponent } from '../bean-form/bean-date-row.component';
 import { BeanFormSaving } from '../bean-form/bean-form-saving';
 import { BeanPhotoCopies } from '../bean-freeze/bean-photo-copies';
+import { BeanWhoComponent } from '../bean-who/bean-who.component';
 
 /** Closed with this role by "All fields", with a `RebuyDraft`. */
 export const ALL_FIELDS_ROLE = 'fields';
@@ -111,6 +110,7 @@ export interface RebuyDraft {
   host: { class: 'bq-page' },
   imports: [
     TranslatePipe,
+    BeanWhoComponent,
     BeanDateRowComponent,
     CellComponent,
     CellGridComponent,
@@ -123,7 +123,6 @@ export interface RebuyDraft {
     SheetHeadComponent,
     SheetKeysComponent,
     SwitchRowComponent,
-    ThumbComponent,
   ],
   templateUrl: './bean-rebuy-sheet.component.html',
   styleUrl: './bean-rebuy-sheet.component.scss',
@@ -161,7 +160,6 @@ export class BeanRebuySheetComponent {
   });
   public readonly busy = this.form.saving;
 
-  protected readonly large = largeTextOfApp();
   protected readonly photo = computed(() => this.rebuy().photos[0]);
   protected readonly degree = computed(() =>
     positiveDecimal(this.draft().roast_range),
@@ -170,13 +168,6 @@ export class BeanRebuySheetComponent {
     this.degree() > 0 ? typedNumberText(this.degree(), this.language()) : '',
   );
   protected readonly type = computed(() => this.typeOf(this.draft()));
-  /** Roaster and roast type of the coffee, not as they are changed below. */
-  protected readonly line = computed(() => {
-    const { start } = this.rebuy();
-    return [storedText(start.roaster).trim(), this.typeOf(start)]
-      .filter((part) => part !== '')
-      .join(' · ');
-  });
   protected readonly origins = computed(() => originsText(this.draft()));
   protected readonly carried = computed(() =>
     carriedText(this.draft(), this.settings().bean_manage_parameters, {

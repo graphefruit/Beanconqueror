@@ -169,19 +169,27 @@
         </app-detail-group>
       }
     </div>
-    @if (grouped()) {
+    @if (grouped() || canJoin()) {
       <div class="bq-section-card ways" [class.bq-large]="large()">
-        @if (brews(); as all) {
+        @if (grouped() ? brews() : undefined; as all) {
           <button type="button" class="way" [attr.aria-label]="all.said" (click)="run('PACK_BREWS')">
             <span class="name">{{ 'BEAN_PACK_ALL_BREWS' | translate }}</span>&ngsp;
             <span class="bq-figure">{{ all.count }}</span>
             <ion-icon name="chevron-forward-outline" aria-hidden="true" />
           </button>
         }
-        <button type="button" class="way danger" (click)="run('SEPARATE')">
-          <span class="name">{{ 'BEAN_PACK_SEPARATE' | translate }}</span>
-          <ion-icon name="unlink-outline" aria-hidden="true" />
-        </button>
+        @if (canJoin()) {
+          <button type="button" class="way" aria-haspopup="dialog" (click)="run('JOIN')">
+            <span class="name">{{ 'BEAN_PACK_JOIN_ANOTHER' | translate }}</span>
+            <ion-icon name="beanconqueror-nodo-layers" aria-hidden="true" />
+          </button>
+        }
+        @if (grouped()) {
+          <button type="button" class="way danger" (click)="run('SEPARATE')">
+            <span class="name">{{ 'BEAN_PACK_SEPARATE' | translate }}</span>
+            <ion-icon name="unlink-outline" aria-hidden="true" />
+          </button>
+        }
       </div>
     }
   </div>

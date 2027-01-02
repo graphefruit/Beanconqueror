@@ -1,0 +1,33 @@
+// The box at the start of a row that can be ticked. It keeps its size at large text, so the
+// words get the room.
+@mixin box {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: var(--bq-control-border-width) solid var(--bq-border-field);
+  border-radius: calc(var(--bq-space-1) * 1.5);
+  color: var(--bq-action-primary-contrast);
+
+  ion-icon {
+    width: 16px;
+    height: 16px;
+    color: inherit;
+  }
+
+  @media (forced-colors: active) {
+    color: Canvas;
+  }
+}
+
+@mixin ticked {
+  border-color: var(--bq-action-primary);
+  background: var(--bq-action-primary);
+
+  // High contrast takes the red away: the box keeps a fill that the system knows.
+  @media (forced-colors: active) {
+    background: CanvasText;
+  }
+}

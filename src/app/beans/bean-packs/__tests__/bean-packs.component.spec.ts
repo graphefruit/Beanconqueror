@@ -690,6 +690,36 @@ describe('BeanPacksComponent', () => {
       expect(document.activeElement.id).toBe('pack-full');
     });
 
+    it('leads to joining another bag, and has the focus on the first of all then', async () => {
+      const other = bag('other', { packGroupId: '' });
+      await open([OPENED, FULL, other], inputs);
+      menu.run.and.callFake((_bean, role, _gone, show) => {
+        expect(role).toBe('JOIN');
+        change('other', { packGroupId: OPENED.packGroupId });
+        show('opened');
+        return Promise.resolve();
+      });
+      const ways = [...root().querySelectorAll<HTMLElement>('.ways .way')];
+      ways.find((way) => way.ariaHasPopup === 'dialog').click();
+      await fixture.whenStable();
+
+      expect(root().querySelectorAll('app-bean-pack-rows li').length).toBe(3);
+      expect(showInList).not.toHaveBeenCalled();
+      expect(document.activeElement.className).toContain('open');
+      // None is left to join.
+      expect(root().querySelectorAll('.ways [aria-haspopup]').length).toBe(0);
+    });
+
+    it('leads a bag in portions to joining as well, and to nothing else', async () => {
+      const split = { frozenGroupId: 'split', packGroupId: '' };
+      await open(
+        [bag('p1', split), bag('p2', split), bag('other', { packGroupId: '' })],
+        { ...inputs, packs: 'split' },
+      );
+      expect(root().querySelectorAll('.ways .way').length).toBe(1);
+      expect(root().querySelectorAll('.ways [aria-haspopup]').length).toBe(1);
+    });
+
     it('closes once the bags are separated, and the list shows the first', async () => {
       await open([OPENED, FULL], inputs);
       menu.run.and.callFake((_bean, _role, _gone, show) => {

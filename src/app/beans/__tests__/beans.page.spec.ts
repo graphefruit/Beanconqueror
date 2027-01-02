@@ -57,6 +57,7 @@ import { FakeNfcPort } from '../../../test-utils/fake-nfc-port';
 import { hardwareBack } from '../../../test-utils/hardware-back';
 import { AiImportFlow } from '../ai-import/ai-import-flow';
 import { BeanFormComponent } from '../bean-form/bean-form.component';
+import { BeanJoinFlow } from '../bean-join/bean-join-flow';
 import { BeanMenu } from '../bean-menu';
 import {
   BeanPacksComponent,
@@ -711,7 +712,7 @@ describe('BeansPage', () => {
       expect(state.range).toEqual(stored.rating);
       expect(state.facets).toEqual({ roast: ['1', '3.5', TO, FROM] });
       expect(state.picked).toEqual(['type:OMNI', 'type:UNKNOWN']);
-      expect(model.facets?.[0].text?.(state.facets?.['roast'] ?? [])).toBe(
+      expect(model.facets?.[0].text?.(state.facets?.roast ?? [])).toBe(
         'LIST_CHIP_ROAST_RANGE, LIST_CHIP_ROASTED_FROM, LIST_CHIP_ROASTED_TO',
       );
       expect(settings().bean_filter.OPEN).toEqual({
@@ -2255,6 +2256,77 @@ describe('BeansPage', () => {
         ['#bean-list-title'],
         ['[data-bean="K2"] button.head'],
       ]);
+    });
+  });
+
+  describe('with beans of the same name and roaster', () => {
+    const same = ['S1', 'S2'].map((uuid) =>
+      storedBean(uuid, { name: 'Huila', roaster: 'Nord' }),
+    );
+    const hint = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-bean-same-hint',
+      );
+    let answer: jasmine.Spy;
+    let focused: jasmine.Spy;
+
+    beforeEach(async () => {
+      entries.set([...BEANS, ...same]);
+      answer = spyOn(TestBed.inject(BeanJoinFlow), 'answer').and.resolveTo();
+      focused = spyOn(
+        page() as unknown as { focusOn: (selector: string) => void },
+        'focusOn',
+      );
+      await fixture.whenStable();
+    });
+
+    it('says so above the list, but not while it is searched or filtered', async () => {
+      expect(hint()).not.toBeNull();
+
+      page().search('Huila');
+      await fixture.whenStable();
+      expect(hint()).toBeNull();
+
+      page().search('');
+      await fixture.whenStable();
+      expect(hint()).not.toBeNull();
+      page().showArchive();
+      await fixture.whenStable();
+      expect(hint()).toBeNull();
+    });
+
+    it('asks about them, and goes to their card, to the next or to the title', async () => {
+      await page().answerSuggestion();
+      const [suggestion, then] = answer.calls.mostRecent().args as Parameters<
+        BeanJoinFlow['answer']
+      >;
+      expect(suggestion.key).toBe('huila|nord');
+
+      then.show('S1');
+      await fixture.whenStable();
+      then.declined();
+      entries.set(BEANS);
+      then.declined();
+      then.undone();
+      expect(focused.calls.allArgs().flat()).toEqual([
+        '[data-bean="S1"] button.head',
+        'app-bean-same-hint .open',
+        '#bean-list-title',
+        '#bean-list-title',
+      ]);
+
+      answer.calls.reset();
+      await page().answerSuggestion();
+      expect(answer).not.toHaveBeenCalled();
+    });
+
+    it('puts the line aside and stores nothing', async () => {
+      hint().querySelector<HTMLElement>('.close').click();
+      await fixture.whenStable();
+
+      expect(hint()).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+      expect(focused.calls.allArgs()).toEqual([['#bean-list-title']]);
     });
   });
 });
