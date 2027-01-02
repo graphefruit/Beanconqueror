@@ -296,7 +296,7 @@ for (const size of [
     const bag = pane(page, COFFEE);
 
     await head.click();
-    await expect(bag).toContainText('10 days old');
+    await expect(bag).toContainText('Bean age10 days');
     await expect(head).toHaveAttribute('aria-current', 'true');
     await expect(head).toHaveAttribute('aria-expanded', 'false');
 
@@ -306,7 +306,7 @@ for (const size of [
 
     await bagRow(page, 5).click();
     await page.getByRole('menuitem', { name: 'All details' }).click();
-    await expect(bag).toContainText('5 days old');
+    await expect(bag).toContainText('Bean age5 days');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(head).toHaveAttribute('aria-current', 'true');
     await expect(head).toHaveAttribute('aria-expanded', 'true');

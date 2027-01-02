@@ -67,9 +67,9 @@ app-more-row + .part {
   padding-block: var(--bq-space-1) var(--bq-space-3);
 }
 
+// Its words at the edge of the boxes above it.
 app-roast-swatches {
-  display: block;
-  margin-block-start: var(--bq-field-gap);
+  --bq-section-pad: 0px;
 }
 
 // Values only to read, in the place of their boxes.

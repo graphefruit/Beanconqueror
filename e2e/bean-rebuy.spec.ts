@@ -12,6 +12,7 @@ import {
   storedBean,
   storedBeansNamed,
 } from './support/beans';
+import { detailName, details } from './support/details';
 import { answerDiscardQuestion } from './support/discard';
 import { toast, toastButton } from './support/toast';
 
@@ -23,9 +24,8 @@ test('the next bag takes today and the values of the one before, and stands on o
   await startWithBeans(page);
   await beanAction(page, BEANS.alpha, 'Buy again');
 
-  const dialog = page.getByRole('dialog');
   await expect(
-    dialog.getByRole('heading', { level: 1, name: 'Buy again' }),
+    page.getByRole('heading', { level: 1, name: 'Buy again' }),
   ).toBeVisible();
   await expect(beanField(page, /^Weight/)).toHaveValue('250');
   const roastDate = page.getByRole('group', { name: 'Roast date' });
@@ -43,7 +43,7 @@ test('the next bag takes today and the values of the one before, and stands on o
     'true',
   );
   await expect(card.getByRole('listitem')).toHaveCount(2);
-  const added = card.getByRole('button', { name: /^Roasted .*0 days old/ });
+  const added = card.getByRole('button', { name: /^Roasted .*[, ]0 days old/ });
   await expect(added).toBeFocused();
   // Not below the message, which covers the end of the list.
   const row = (await added.boundingBox())!;
@@ -119,14 +119,17 @@ test('bought from the details, they close and the list shows the bag', async ({
 }) => {
   await startWithBeans(page);
   await beanAction(page, BEANS.alpha, 'All details');
-  await page.getByRole('button', { name: 'Buy again', exact: true }).click();
+  await expect(detailName(page)).toHaveText(BEANS.alpha);
+  await details(page)
+    .getByRole('button', { name: 'Buy again', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Today' }).click();
   await page.getByRole('button', { name: 'Add bag' }).click();
   await dialogsClosed(page);
 
   await expect(
     beanCard(page, BEANS.alpha).getByRole('button', {
-      name: /^Roasted .*0 days old/,
+      name: /^Roasted .*[, ]0 days old/,
     }),
   ).toBeFocused();
 });
