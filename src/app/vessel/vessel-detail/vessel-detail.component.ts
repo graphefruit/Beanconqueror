@@ -60,7 +60,7 @@ import { VesselWording } from '../vessel-wording';
   template: `
     <app-detail-head [name]="title()" [titleId]="titleId() || null">
       <app-detail-photo bqLead icon="beanconqueror-nodo-water-jug" />
-      <app-value-row bqBelow inHead [values]="values()" />
+      <app-value-row bqBelow class="values" inHead [values]="values()" />
     </app-detail-head>
 
     @if (brews(); as count) {
@@ -87,11 +87,12 @@ import { VesselWording } from '../vessel-wording';
                 aria-hidden="true"
               />
               <ion-label>
-                <span class="entry">
-                  <span class="words name"
-                    >{{ 'NAV_BREWS' | translate
-                    }}<span class="visually-hidden">, </span></span
-                  >
+                <span class="visually-hidden">{{
+                  'EQUIPMENT_DETAIL_BREWS_SCREEN_READER'
+                    | translate: { brewCount: count }
+                }}</span>
+                <span class="entry" aria-hidden="true">
+                  <span class="words name">{{ 'NAV_BREWS' | translate }}</span>
                   <span class="bq-figure">{{ count }}</span>
                 </span>
               </ion-label>

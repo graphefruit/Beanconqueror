@@ -87,6 +87,7 @@ describe('VesselDetailComponent', () => {
       PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
       SETTINGS_STEPPER: { UNIT_GRAMS: 'grams' },
       NAV_BREWS: 'Brews',
+      EQUIPMENT_DETAIL_BREWS_SCREEN_READER: 'Brews, {{brewCount}}',
       VESSEL: { UNNAMED: 'Vessel without a name' },
     });
     translate.use('en');
@@ -145,7 +146,9 @@ describe('VesselDetailComponent', () => {
     ).toEqual(['1', '0.5']);
 
     const row = element().querySelector<HTMLElement>('.brews');
-    expect(row.textContent.replace(/\s+/g, ' ').trim()).toBe('Brews, 3');
+    // One sentence in place of what is shown.
+    expect(row.querySelector('.visually-hidden')?.textContent).toBe('Brews, 3');
+    expect(row.querySelector('.entry')?.ariaHidden).toBe('true');
     row.click();
     expect(showAssociatedBrews).toHaveBeenCalledOnceWith('v1', 'vessel');
   });

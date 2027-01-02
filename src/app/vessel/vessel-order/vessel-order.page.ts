@@ -104,16 +104,18 @@ import { VesselWording } from '../vessel-wording';
                     <span class="line">{{ row.line }}</span>
                   }
                 </span>
-                <app-reorder-buttons
-                  [index]="index"
-                  [count]="rows().length"
-                  [name]="row.said"
-                  (moved)="move($event)"
-                />
+                <div class="ways">
+                  <app-reorder-buttons
+                    [index]="index"
+                    [count]="rows().length"
+                    [name]="row.said"
+                    (moved)="move($event)"
+                  />
+                  <ion-reorder aria-hidden="true">
+                    <ion-icon name="beanconqueror-grip" />
+                  </ion-reorder>
+                </div>
               </div>
-              <ion-reorder slot="end" aria-hidden="true">
-                <ion-icon name="beanconqueror-grip" />
-              </ion-reorder>
             </ion-item>
           }
         </ion-reorder-group>
@@ -151,16 +153,16 @@ export class VesselOrderPage {
     })),
   );
 
-  /** "238 g · 312 brews", each part only when known. */
+  /** "238 g · 312 brews", each part only when known; a line ends after the dot, not in a part. */
   private line(vessel: DeepReadonly<IVessel>): string {
     const grams = vesselGrams(vessel);
     const brews = this.usage.byVessel().get(vessel.config.uuid)?.brews ?? 0;
     return [
       grams > 0 ? this.words.grams(grams) : '',
-      brews > 0 ? this.words.brews(brews) : '',
+      brews > 0 ? this.words.brews(brews).replaceAll(' ', '\u00a0') : '',
     ]
       .filter((part) => part !== '')
-      .join(' · ');
+      .join('\u00a0· ');
   }
 
   protected dropped(event: CustomEvent<ItemReorderEventDetail>): void {

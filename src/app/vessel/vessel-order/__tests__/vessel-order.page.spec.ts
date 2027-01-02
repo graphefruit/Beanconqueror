@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { IVessel } from '../../../../interfaces/vessel/iVessel';
@@ -41,6 +41,7 @@ describe('VesselOrderPage', () => {
   const hidden = signal<ReadonlySet<string>>(new Set());
   let fixture: ComponentFixture<VesselOrderPage>;
   let reorder: jasmine.Spy;
+  const usage = signal<ReadonlyMap<string, { brews: number }>>(new Map());
 
   const page = () => fixture.componentInstance as unknown as PageView;
   const names = () =>
@@ -56,6 +57,7 @@ describe('VesselOrderPage', () => {
       vessel('Old', 0, true),
     ]);
     hidden.set(new Set());
+    usage.set(new Map());
     reorder = jasmine.createSpy('reorder').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
@@ -63,7 +65,7 @@ describe('VesselOrderPage', () => {
         { provide: VesselStore, useValue: { entries } },
         { provide: VesselActionRunner, useValue: { hidden } },
         { provide: VesselCommands, useValue: { reorder } },
-        { provide: BrewUsageStore, useValue: { byVessel: signal(new Map()) } },
+        { provide: BrewUsageStore, useValue: { byVessel: usage } },
         {
           provide: UIAlert,
           useValue: { showMessage: () => Promise.resolve() },
@@ -97,6 +99,33 @@ describe('VesselOrderPage', () => {
       'VESSEL.UNNAMED_WEIGHT_SCREEN_READER',
       '100\u00a0g',
     ]);
+  });
+
+  it('breaks the line below a name only after its dot', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      PREPARATION_LIST_BREWS_OTHER: '{{count}} brews',
+    });
+    TestBed.inject(TranslateService).use('en');
+    usage.set(new Map([['Mug', { brews: 92 }]]));
+    fixture.detectChanges();
+
+    expect(page().rows()[0].line).toBe('100\u00a0g\u00a0· 92\u00a0brews');
+  });
+
+  it('leaves the whole width to a name at large text, the handle below beside the arrows', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.append(host);
+    host.style.width = '288px';
+    host.style.fontSize = '32px';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box = (selector: string) =>
+      host.querySelector(selector).getBoundingClientRect();
+
+    expect(box('.text').width).toBe(box('.row').width);
+    expect(box('ion-reorder').top).toBeGreaterThanOrEqual(box('.text').bottom);
+    expect(box('ion-reorder').top).toBe(box('.ways').top);
+    host.remove();
   });
 
   it('shows a move at once and saves the places that changed', async () => {
