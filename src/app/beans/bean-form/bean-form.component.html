@@ -80,7 +80,7 @@
         }
         <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().roast }" />
         @if (roast(); as roast) {
-          <app-card-values class="roast-values" [values]="roast.values" />
+          <app-card-values wraps class="roast-values" [values]="roast.values" />
           @if (editing()) {
             <div class="bq-rows">
               <button type="button" class="row-key" id="bean-form-roast-edit" (click)="editRoast()">
@@ -105,7 +105,7 @@
           [mix]="draft().beanMix"
           [green]="green()"
           [set]="beanFields()"
-          [recognised]="recognisedOrigin()"
+          [recognised]="recognisedSet()"
           (originsChange)="setOrigins($event)"
           (mixChange)="set('beanMix', $event)"
         />
@@ -214,6 +214,7 @@
           [mix]="draft().beanMix"
           [green]="green()"
           [set]="beanFields()"
+          [recognised]="recognisedSet()"
           (originsChange)="setOrigins($event)"
         />
       }
@@ -224,6 +225,7 @@
           [origins]="draft().bean_information ?? []"
           [mix]="draft().beanMix"
           [set]="beanFields()"
+          [recognised]="recognisedSet()"
           (originsChange)="setOrigins($event)"
           (mixChange)="set('beanMix', $event)"
         />
@@ -235,7 +237,7 @@
           [mix]="draft().beanMix"
           [green]="green()"
           [set]="beanFields()"
-          [recognised]="recognisedOrigin()"
+          [recognised]="recognisedSet()"
           (originsChange)="setOrigins($event)"
           (mixChange)="set('beanMix', $event)"
         />
@@ -250,8 +252,9 @@
 <ng-template #fieldRow let-key>
   @switch (key) {
     @case ('bean_roasting_type') {
-      <app-field-row id="bean-form-bean_roasting_type" label="BEAN_DATA_ROASTING_TYPE">
+      <app-field-row #categoryRow id="bean-form-bean_roasting_type" label="BEAN_DATA_ROASTING_TYPE" [recognised]="recognisedSet().has(key)">
         <app-segment
+          [describedBy]="categoryRow.recognisedId()"
           label="BEAN_DATA_ROASTING_TYPE"
           [options]="roastingTypes"
           [value]="roastingType()"
@@ -261,7 +264,7 @@
       </app-field-row>
     }
     @case ('roast_range') {
-      <app-roast-swatches id="bean-form-roast_range" label="BEAN_DATA_ROAST_NAME" [value]="draft().roast_range ?? 0" [valueText]="degreeText()" (valueChange)="set('roast_range', $event)" />
+      <app-roast-swatches id="bean-form-roast_range" label="BEAN_DATA_ROAST_NAME" [value]="degree()" [valueText]="degreeText()" (valueChange)="set('roast_range', $event)" />
     }
     @case ('roast') {
       <ng-container
@@ -276,7 +279,7 @@
     @case ('decaffeinated') {
       <ion-toggle id="bean-form-decaffeinated" class="toggle bq-form-toggle" justify="space-between" [labelPlacement]="large() ? 'stacked' : 'start'" [attr.alignment]="large() ? 'start' : 'center'" [checked]="!!draft().decaffeinated" (ionChange)="set('decaffeinated', $event.detail.checked)">{{
         'BEAN_DATA_DECAFFEINATED' | translate
-      }}</ion-toggle>
+      }}@if (recognisedSet().has(key)) {&ngsp;<app-recognised-mark />}</ion-toggle>
     }
     @case ('rating') {
       <app-field-row #ratingRow strong id="bean-form-rating" label="BREW_DATA_RATING">
@@ -290,6 +293,7 @@
           [min]="0"
           [max]="rating().max"
           [step]="rating().step"
+          [decimals]="rating().decimals ?? null"
           (valueChange)="setRating($event)"
           (announce)="announce($event)"
         />

@@ -14,6 +14,7 @@ import {
   beanLine,
   beanPickRow,
   beanRemaining,
+  categoryPart,
   freezerLines,
   perKgBasis,
   portionDifferingKeys,
@@ -48,6 +49,19 @@ function origin(changes: Partial<IBeanInformation> = {}): IBeanInformation {
     ...changes,
   };
 }
+
+describe('categoryPart', () => {
+  it('names the roast category, and none that is not known today', () => {
+    const part = (bean_roasting_type: unknown) =>
+      categoryPart({ bean_roasting_type } as Parameters<
+        typeof categoryPart
+      >[0]);
+    expect(part('OMNI')).toEqual({ key: 'BEAN_ROASTING_TYPE_OMNI' });
+    for (const type of ['CITY', 'UNKNOWN', null, undefined]) {
+      expect(part(type)).toBeUndefined();
+    }
+  });
+});
 
 describe('bean-card-rules', () => {
   describe('beanRemaining', () => {

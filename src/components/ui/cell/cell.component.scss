@@ -321,6 +321,13 @@ textarea.value {
     opacity: 0;
   }
 
+  .figure[data-room]::before {
+    content: attr(data-room);
+    grid-area: 1 / 1;
+    visibility: hidden;
+    white-space: pre-wrap;
+  }
+
   .figure:has(textarea) {
     align-items: stretch;
 

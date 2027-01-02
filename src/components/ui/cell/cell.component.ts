@@ -210,6 +210,11 @@ export class CellComponent {
     }
     return this.oneLine() || this.placeholder();
   });
+  /**
+   * The lines of the words in an empty field keep their room while something is typed there,
+   * so that what stands below does not move up with the first letter.
+   */
+  protected readonly heldRoom = signal<string | null>(null);
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -287,8 +292,13 @@ export class CellComponent {
     }
   }
 
+  protected enterField(): void {
+    this.heldRoom.set(this.value() === '' ? this.placeholder() : null);
+  }
+
   protected leave(): void {
     this.typing = false;
+    this.heldRoom.set(null);
     this.heldWidth.set(null);
     this.left.emit();
   }

@@ -1,6 +1,5 @@
 import moment from 'moment';
 
-import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { IBean } from '../../interfaces/bean/iBean';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
@@ -14,6 +13,7 @@ import {
   RoastUse,
   greenBeanStock as stockLeft,
 } from '../green-beans/green-bean-rules';
+import { categoryPart, SELF_ROASTED_KEY } from './bean-card-rules';
 import { isSelfRoasted, weightLoss } from './bean-rules';
 
 /**
@@ -243,15 +243,13 @@ export function beanFormLine(
   t: AppText,
 ): BeanLinePart[] {
   const roaster = storedText(bean.roaster).trim();
-  const type = storedText(bean.bean_roasting_type);
+  const category = categoryPart(bean);
   return [
     ...(isSelfRoasted(bean)
-      ? [{ text: t('A11Y.SELF_ROASTED'), sign: 'selfRoasted' as const }]
+      ? [{ text: t(SELF_ROASTED_KEY), sign: 'selfRoasted' as const }]
       : []),
     ...(roaster ? [{ text: roaster }] : []),
-    ...(type in BEAN_ROASTING_TYPE_ENUM && type !== 'UNKNOWN'
-      ? [{ text: t(`BEAN_ROASTING_TYPE_${type}`) }]
-      : []),
+    ...(category ? [{ text: t(category.key) }] : []),
   ];
 }
 

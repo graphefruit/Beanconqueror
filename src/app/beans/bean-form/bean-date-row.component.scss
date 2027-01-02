@@ -21,6 +21,11 @@
 }
 
 .parts {
+  // Date, × and calendar need this to stand side by side; else the calendar goes up beside
+  // the name. By percentages, as a container would no longer be as wide as its date.
+  --room: calc(9.5rem + var(--bq-space-3));
+  --on-middle: -1.25rem calc(var(--bq-space-1) * -1);
+  --sign: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: 1fr auto;
@@ -40,11 +45,29 @@
     @include field-box.label-breaks;
   }
 
-  ion-icon {
-    flex: none;
-    width: 1rem;
+  // Beside "recognised" it is as large as the room left, rather than taking a line.
+  .above {
+    flex: 1 0 0;
+    width: 0;
+    max-width: clamp(0px, (var(--room) - 100%) * 999, 1rem);
     height: 1rem;
+    margin-inline-end: auto;
   }
+
+  // In a line of its own it keeps to the start, clear of the ×.
+  app-recognised-mark {
+    margin-inline-start: 0;
+  }
+}
+
+.behind {
+  flex: none;
+  width: 0;
+  min-width: clamp(0px, (100% - var(--room)) * 999, var(--sign));
+  // As high as the ×, in the middle of which it is drawn.
+  height: var(--bq-touch-target);
+  margin-block: var(--on-middle);
+  color: var(--bq-text-secondary);
 }
 
 .line {
@@ -106,12 +129,13 @@ button {
   display: grid;
   flex: none;
   place-items: center;
-  margin-block: -1.25rem calc(var(--bq-space-1) * -1);
-  margin-inline-end: calc(var(--bq-space-1) * -2.5);
+  margin-block: var(--on-middle);
+  margin-inline: auto
+    min(0rem, max(var(--bq-space-1) * -2.5, (100% - var(--room)) * 999));
 
   ion-icon {
-    width: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
-    height: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
+    width: var(--sign);
+    height: var(--sign);
   }
 }
 
@@ -144,8 +168,8 @@ button {
   color: var(--bq-text-secondary);
 
   ion-icon {
-    width: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
-    height: clamp(var(--bq-space-1) * 5, 1.25rem, 30px);
+    width: var(--sign);
+    height: var(--sign);
   }
 }
 

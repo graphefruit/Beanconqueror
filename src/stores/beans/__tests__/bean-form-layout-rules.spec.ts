@@ -13,6 +13,7 @@ import {
   costCell,
   greenBeanFormLayout,
   hasFrozenData,
+  moneyCellText,
   moreFilled,
   originLayout,
 } from '../bean-form-layout-rules';
@@ -527,6 +528,15 @@ describe('bean form layout rules', () => {
       expect(cellNumberText('250', 'en')).toBe('250');
       expect(cellNumberText('0', 'de')).toBe('');
       expect(cellNumberText('x', 'de')).toBe('');
+    });
+  });
+
+  describe('moneyCellText', () => {
+    it('shows an amount with its two decimals, a finer one with all of them', () => {
+      expect(moneyCellText(14.2, 'de')).toBe('14,20');
+      expect(moneyCellText('5.5', 'en')).toBe('5.50');
+      expect(moneyCellText(5.125, 'de')).toBe('5,125');
+      expect(moneyCellText(0, 'de')).toBe('');
     });
   });
 

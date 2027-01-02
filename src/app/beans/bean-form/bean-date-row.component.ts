@@ -36,17 +36,25 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon, TranslatePipe, RecognisedMarkComponent],
   styleUrl: './bean-date-row.component.scss',
-  host: { '[class.error]': "error() !== ''", '[class.wide]': 'wide()' },
+  host: {
+    '[class.error]': "error() !== ''",
+    '[class.noted]': "(error() || hint()) !== ''",
+    '[class.wide]': 'wide()',
+  },
   template: `
     <div class="box">
       <div class="parts" [class.unset]="!shown()">
         <span class="label" [id]="labelId">
           <span>{{ label() | translate }}</span>
           @if (shown()) {
-            <ion-icon name="calendar-outline" aria-hidden="true" />
+            <ion-icon
+              class="above"
+              name="calendar-outline"
+              aria-hidden="true"
+            />
           }
           @if (recognised()) {
-            <app-recognised-mark />
+            <app-recognised-mark [id]="recognisedId" />
           }
         </span>
         @if (shown()) {
@@ -54,7 +62,7 @@ let nextId = 0;
             <button
               type="button"
               class="date"
-              [attr.aria-describedby]="error() || hint() ? noteId : null"
+              [attr.aria-describedby]="describedBy()"
               [attr.aria-label]="
                 'A11Y.CELL_VALUE'
                   | translate: { label: (label() | translate), value: shown() }
@@ -78,6 +86,11 @@ let nextId = 0;
             >
               <ion-icon name="close-outline" aria-hidden="true" />
             </button>
+            <ion-icon
+              class="behind"
+              name="calendar-outline"
+              aria-hidden="true"
+            />
           </span>
         } @else {
           <span class="none" aria-hidden="true">–</span>
@@ -133,6 +146,16 @@ export class BeanDateRowComponent {
 
   protected readonly labelId = `bean-date-${nextId++}`;
   protected readonly noteId = `${this.labelId}-note`;
+  protected readonly recognisedId = `${this.labelId}-recognised`;
+  protected readonly describedBy = computed(
+    () =>
+      [
+        this.recognised() ? this.recognisedId : '',
+        this.error() || this.hint() ? this.noteId : '',
+      ]
+        .filter((id) => id)
+        .join(' ') || null,
+  );
   protected readonly shown = computed(() =>
     dateShown(this.value(), this.format()),
   );

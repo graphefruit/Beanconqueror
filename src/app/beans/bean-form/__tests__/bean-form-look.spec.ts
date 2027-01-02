@@ -44,6 +44,8 @@ function stored(values: Partial<Record<keyof IBean, unknown>> = {}): IBean {
         [kind]="form.green ? 'green' : 'bean'"
         [bean]="form.bean"
         [greenBean]="form.green"
+        [template]="form.template"
+        [recognised]="!!form.recognised"
         [quickStart]="!!form.start"
         [aiImport]="form.start === 'both'"
       />
@@ -57,6 +59,8 @@ class HostComponent {
     bean?: IBean;
     green?: IGreenBean;
     start?: 'scan' | 'both';
+    template?: IBean;
+    recognised?: boolean;
   }>({ start: 'both' });
 }
 
@@ -292,6 +296,139 @@ describe('The form of a bean, as it is drawn', () => {
         }
       }
     }
+  });
+
+  it('puts the calendar at the end of a date with room for it, else beside its name', async () => {
+    await open(stored({ roastingDate: DAY, frozenDate: DAY }));
+    const signs = (key: string) =>
+      ['.above', '.behind'].map((sign) => {
+        const { from, to } = page.place(`#bean-form-${key} ${sign}`);
+        return Math.round(to - from);
+      });
+    expect(signs('roastingDate')).toEqual([16, 0]);
+    expect(signs('frozenDate')).toEqual([0, 20]);
+    const sign = page.place('#bean-form-frozenDate .behind');
+    expect(sign.to).toBeCloseTo(field('frozenDate').to - 11, 0);
+    const remove = page.place('#bean-form-frozenDate .remove');
+    expect(sign.from).toBeGreaterThanOrEqual(remove.to);
+    expect([sign.top, sign.bottom]).toEqual([remove.top, remove.bottom]);
+
+    await enlarge(320, 200);
+    expect(signs('roastingDate')).toEqual([32, 0]);
+  });
+
+  it('says "recognised" beside the name of a date in a box no higher than the others', async () => {
+    page.host.form.set({
+      template: stored({ roastingDate: DAY }),
+      recognised: true,
+    });
+    await page.drawn();
+    const box = page.place('#bean-form-roastingDate .box');
+    expect(box.bottom - box.top).toBe(56);
+    const mark = page.place('#bean-form-roastingDate app-recognised-mark');
+    expect(mark.to).toBeCloseTo(box.to - 11, 0);
+    const sign = page.place('#bean-form-roastingDate .above');
+    expect(sign.to - sign.from).toBeGreaterThan(10);
+
+    await page.speak('en');
+    const below = page.place('#bean-form-roastingDate app-recognised-mark');
+    expect(below.to).toBeLessThan(
+      page.place('#bean-form-roastingDate .remove').from + 12,
+    );
+  });
+
+  it('keeps the height of the roaster where the date beside it has a note', async () => {
+    await open(stored({ roastingDate: '2099-01-01T10:00:00.000Z' }));
+    expect(page.find('#bean-form-roastingDate .note')).toBeTruthy();
+    expect(field('roaster').bottom).toBe(
+      page.place('#bean-form-roastingDate .box').bottom,
+    );
+  });
+
+  it('has the switch in the middle of its row', async () => {
+    await open(stored());
+    const row = field('decaffeinated');
+    const label = page
+      .find('#bean-form-decaffeinated')
+      .shadowRoot.querySelector('.toggle-wrapper');
+    const { top, bottom } = page.place(label);
+    expect(row.bottom - row.top).toBe(48);
+    expect(top - row.top).toBeCloseTo(row.bottom - bottom, 0);
+  });
+
+  it('shows the values of a roast two by two, and its key whole at large text', async () => {
+    const roasted = stored({
+      weight: 500,
+      bean_roast_information: {
+        bean_uuid: 'gone',
+        green_bean_weight: 600,
+        roast_length: 580,
+      },
+    });
+    await open(roasted);
+    for (const width of [320, 390]) {
+      await enlarge(width, 100);
+      const [weight, loss, machine, length] = page
+        .all('.roast-values .bq-card-value')
+        .map((value) => page.place(value));
+      expect([loss.top, length.top]).toEqual([weight.top, machine.top]);
+      expect(loss.from).toBe(length.from);
+      for (const label of page.all('.roast-values dt')) {
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      }
+    }
+
+    await enlarge(320, 200);
+    const words = page.find('#bean-form-roast-edit .row-words');
+    const range = document.createRange();
+    const text = words.firstChild as Text;
+    for (const word of text.data.trim().split(' ')) {
+      const at = text.data.indexOf(word);
+      range.setStart(text, at);
+      range.setEnd(text, at + word.length);
+      expect(range.getClientRects().length).withContext(word).toBe(1);
+    }
+  });
+
+  it('keeps the room of what the empty name asks for while the first letters are typed', async () => {
+    await open(stored({ name: '' }));
+    for (const [width, size] of [
+      [320, 100],
+      [390, 200],
+    ]) {
+      await enlarge(width, size);
+      const height = () => field('name').bottom - field('name').top;
+      const before = height();
+      await type('name', 'K');
+      expect(height()).withContext(`${width} at ${size} %`).toBe(before);
+      await type('name', '');
+      (document.activeElement as HTMLElement).blur();
+      await page.drawn();
+    }
+  });
+
+  it('lets what a bean is for follow right behind a roaster of two lines', async () => {
+    await open(
+      stored({
+        name: 'Ethiopia Gesha',
+        roaster: 'Kleine Trommelrösterei am Hafen von Husum',
+        bean_roasting_type: 'FILTER',
+      }),
+    );
+    await enlarge(320, 100);
+    const [roaster, type] = page
+      .all('app-detail-head .part')
+      .map((part) => [...part.getClientRects()]);
+    expect(roaster.length).toBeGreaterThan(1);
+    expect(type[0].top).toBeCloseTo(roaster.at(-1).top, 0);
+  });
+
+  it('has the stars 44 apart', async () => {
+    await open(stored());
+    const [first, second] = page
+      .all('app-star-rating button')
+      .map((star) => page.place(star));
+    expect(second.from - first.from).toBe(44);
   });
 
   it('gives a green bean the same look, a new one without a picture', async () => {

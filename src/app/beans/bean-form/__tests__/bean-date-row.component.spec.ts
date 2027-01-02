@@ -155,10 +155,20 @@ describe('BeanDateRowComponent', () => {
   });
 
   it('marks a recognised date', async () => {
-    const { element } = await show('2026-02-10T10:00:00.000Z', true);
+    const { element, buttons, set } = await show(
+      '2026-02-10T10:00:00.000Z',
+      true,
+    );
+    const described = () =>
+      (buttons()[0].getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent?.trim());
 
     expect(element.querySelector('.label')?.textContent).toContain(
       ', recognised',
     );
+    expect(described()).toEqual([', recognised']);
+    await set('hint', 'LOOK');
+    expect(described()).toEqual([', recognised', 'LOOK']);
   });
 });

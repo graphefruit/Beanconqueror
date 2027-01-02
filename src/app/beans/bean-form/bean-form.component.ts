@@ -55,6 +55,7 @@ import { HeadSaveComponent } from '../../../components/ui/head-save/head-save.co
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { NoteCardComponent } from '../../../components/ui/note-card/note-card.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
+import { RecognisedMarkComponent } from '../../../components/ui/recognised-mark/recognised-mark.component';
 import { RoastSwatchesComponent } from '../../../components/ui/roast-swatches/roast-swatches.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { StarRatingComponent } from '../../../components/ui/star-rating/star-rating.component';
@@ -257,6 +258,7 @@ const FREEZING_STORAGES: readonly ChoiceOption<string>[] = Object.keys(
     MoreRowComponent,
     NoteCardComponent,
     PhotoAddComponent,
+    RecognisedMarkComponent,
     RoastSwatchesComponent,
     HeadSaveComponent,
     SegmentComponent,
@@ -443,7 +445,7 @@ export class BeanFormComponent {
   );
   /** The colour of the picture without a photo: half a degree of before is rounded up. */
   protected readonly roastStage = computed(() =>
-    this.green() ? 0 : Math.ceil(positiveDecimal(this.draft().roast_range)),
+    this.green() ? 0 : Math.ceil(this.degree()),
   );
   /** The first section and the sign it shares with the picture. */
   protected readonly section = computed(() =>
@@ -528,13 +530,12 @@ export class BeanFormComponent {
     () => this.layout().more.length > 1,
   );
 
-  private readonly recognisedSet = computed<ReadonlySet<string>>(() => {
+  protected readonly recognisedSet = computed<ReadonlySet<string>>(() => {
     const template = this.template();
     return this.recognised() && template
       ? recognisedFields(template)
       : new Set();
   });
-  protected readonly recognisedOrigin = this.recognisedSet;
   /** "From 2 photos recognised: 12 fields", without the photos where their count is unknown. */
   private readonly recognisedText = computed(() => {
     const count = this.recognisedSet().size;
@@ -685,9 +686,13 @@ export class BeanFormComponent {
     const type = this.draft().bean_roasting_type as string | undefined;
     return type && type !== 'UNKNOWN' ? type : null;
   });
+  /** Older versions stored some as text. */
+  protected readonly degree = computed(() =>
+    positiveDecimal(this.draft().roast_range),
+  );
   /** The roast degree as written in the head of its swatches, "2,5" for a half one of before. */
   protected readonly degreeText = computed(() => {
-    const degree = positiveDecimal(this.draft().roast_range);
+    const degree = this.degree();
     return degree > 0 ? typedNumberText(degree, this.language()) : '';
   });
   /** An unknown roast type shows "–" like any empty value ('' here). */

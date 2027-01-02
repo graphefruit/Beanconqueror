@@ -46,10 +46,6 @@ export class BeanFormHarness {
   public readonly asked = Object.assign(new AskedQuestions(), {
     atOnce: 'discard',
   });
-  /** The answer to a question with own buttons, e.g. "Remove 1 origin?". */
-  public readonly ask = jasmine
-    .createSpy('showConfirmWithYesNoTranslation')
-    .and.resolveTo('YES');
   public readonly duplicate = jasmine
     .createSpy('duplicateInternalFile')
     .and.callFake((path: string) => Promise.resolve(`copy-${path}`));
@@ -79,10 +75,7 @@ export class BeanFormHarness {
       },
       {
         provide: UIAlert,
-        useValue: {
-          showMessage: this.showMessage,
-          showConfirmWithYesNoTranslation: this.ask,
-        },
+        useValue: { showMessage: this.showMessage },
       },
       {
         provide: UIAnalytics,

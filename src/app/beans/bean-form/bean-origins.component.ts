@@ -12,6 +12,8 @@ import {
   signal,
 } from '@angular/core';
 
+import { ModalController } from '@ionic/angular';
+
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { CellGridComponent } from '../../../components/ui/cell-grid/cell-grid.component';
@@ -20,17 +22,19 @@ import { ChoiceOption } from '../../../components/ui/choice-sheet/choice-sheet.c
 import { FieldRowComponent } from '../../../components/ui/field-row/field-row.component';
 import { MoreRowComponent } from '../../../components/ui/more-row/more-row.component';
 import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
+import { QuestionSheetComponent } from '../../../components/ui/question-sheet/question-sheet.component';
 import { SegmentComponent } from '../../../components/ui/segment/segment.component';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { IBeanParameter } from '../../../interfaces/parameter/iBeanParameter';
 import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { suggestionCountAnnouncer } from '../../../services/a11y/suggestion-count';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { UIAlert } from '../../../services/uiAlert';
+import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
 import { BEAN_VARIETY_FIELDS } from '../../../stores/beans/bean-field-rows-rules';
 import {
   cellNumberText,
+  moneyCellText,
   originLayout,
   OriginLayout,
 } from '../../../stores/beans/bean-form-layout-rules';
@@ -56,6 +60,8 @@ const NUMBERS: readonly OriginKey[] = [
   'purchasing_price',
   'fob_price',
 ];
+
+const PRICES: readonly OriginKey[] = ['purchasing_price', 'fob_price'];
 
 const LABELS = new Map<OriginKey, string>(
   BEAN_VARIETY_FIELDS.map(([key, label]) => [key, label]),
@@ -122,7 +128,8 @@ let nextId = 0;
   templateUrl: './bean-origins.component.html',
 })
 export class BeanOriginsComponent {
-  private readonly uiAlert = inject(UIAlert);
+  private readonly modalController = inject(ModalController);
+  private readonly tabletLayout = inject(TabletLayoutService);
   private readonly uiToast = inject(UIToast);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -288,22 +295,22 @@ export class BeanOriginsComponent {
     return {
       key,
       label: LABELS.get(key) ?? key,
-      value: number
-        ? this.numberShown(`${index}.${key}`, stored)
-        : storedText(stored),
+      value: number ? this.numberShown(index, key, stored) : storedText(stored),
       kind: number ? 'decimal' : 'text',
       unit: key === 'percentage' ? '%' : '',
       recognised: index === 0 && this.recognised().has(`origin.${key}`),
     };
   }
 
-  private numberShown(place: string, stored: unknown): string {
+  private numberShown(index: number, key: OriginKey, stored: unknown): string {
     const language = this.language();
-    const typed = this.typed().get(place);
+    const typed = this.typed().get(`${index}.${key}`);
     return typed !== undefined &&
       positiveDecimal(typed, language) === positiveDecimal(stored)
       ? typed
-      : cellNumberText(stored, language);
+      : PRICES.includes(key)
+        ? moneyCellText(stored, language)
+        : cellNumberText(stored, language);
   }
 
   protected setValue(index: number, key: OriginKey, text: string): void {
@@ -356,15 +363,23 @@ export class BeanOriginsComponent {
         this.language(),
         this.text,
       );
-      // Translated as keys: the question and names are texts already.
-      const answer = await this.uiAlert.showConfirmWithYesNoTranslation(
-        names.join('\n'),
-        question,
-        'BEAN_PAGE_ORIGIN_REMOVE',
-        'CANCEL',
-        true,
+      const answer = await QuestionSheetComponent.ask(
+        this.modalController,
+        {
+          title: question,
+          text: names.join('\n'),
+          answers: [
+            { answer: 'keep', text: this.text('CANCEL') },
+            {
+              answer: 'remove',
+              text: this.text('BEAN_PAGE_ORIGIN_REMOVE'),
+              isDanger: true,
+            },
+          ],
+        },
+        { tablet: this.tabletLayout.tablet() },
       );
-      if (answer !== 'YES') {
+      if (answer !== 'remove') {
         this.shownMix.set(this.mixValue());
         return;
       }

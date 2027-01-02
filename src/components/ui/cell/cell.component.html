@@ -44,6 +44,7 @@
         [class.bq-figure]="!words()"
         [class.taken]="flashes()"
         [attr.data-text]="typedText()"
+        [attr.data-room]="heldRoom()"
         (animationend)="flashes.set(false)"
       >
         @if (suggest(); as suggest) {
@@ -138,6 +139,7 @@
       [attr.aria-required]="required() || null"
       (input)="typed($event)"
       (keydown.enter)="enter($event)"
+      (focus)="enterField()"
       (blur)="leave()"
     ></textarea>
   } @else {
