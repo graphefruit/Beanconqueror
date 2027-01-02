@@ -57,16 +57,17 @@ test('the brew form offers the current grinders with kind, scale and brews', asy
   const chooser = page.locator('mill-modal-select');
   // No tabs; the brew form leaves the archived grinders out.
   await expect(chooser.getByRole('tab')).toHaveCount(0);
-  // A new grinder first, then one line per grinder: kind (none without a model), scale, brews.
+  // Per grinder its kind (none without a model), scale, brews, last use and last grind size, and
+  // a new one at the foot.
   await expect(
-    chooser.getByRole('button', { name: 'New grinder', exact: true }),
+    chooser.getByRole('button', { name: 'Add grinder', exact: true }),
   ).toBeVisible();
   const radios = chooser.getByRole('radio');
   await expect(radios).toHaveCount(3);
   for (const [i, name] of [
-    /^Electric grinder Free text · 1 brew$/,
-    /^Hand grinder Free text · \d+ brews$/,
-    /^Öl-Mühle Free text$/,
+    /^Electric grinder, Free text, 1 brew, last .+, last /,
+    /^Hand grinder, Free text, \d+ brews, last .+, last 14/,
+    /^Öl-Mühle, Free text$/,
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }

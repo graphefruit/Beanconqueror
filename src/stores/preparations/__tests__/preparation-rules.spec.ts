@@ -9,7 +9,6 @@ import {
   brewsWithoutTool,
   hasDeviceConnection,
   isSortActive,
-  preparationChoices,
   preparationCounts,
   preparationPicture,
   preparationsShowingTds,
@@ -349,114 +348,6 @@ describe('toolUsesAcross', () => {
 
   it('is empty without methods', () => {
     expect(toolUsesAcross([], () => []).size).toBe(0);
-  });
-});
-
-describe('preparationChoices', () => {
-  const choice = (
-    name: string,
-    finished: boolean,
-    fields: Record<string, unknown> = {},
-  ) => ({
-    ...method(name, 'V60', { finished }),
-    attachments: [] as string[],
-    connectedPreparationDevice: { type: 'NONE' },
-    config: { uuid: name },
-    ...fields,
-  });
-  const byName = sort(
-    PREPARATION_SORT_AFTER.NAME,
-    PREPARATION_SORT_ORDER.ASCENDING,
-  );
-
-  it('orders each segment by the sort of the page and shows the last use', () => {
-    const preparations = [
-      choice('V60', false, {
-        attachments: ['photo.jpg'],
-        connectedPreparationDevice: { type: 'XENIA' },
-      }),
-      choice('Aeropress', false),
-      choice('Jebena', true),
-      choice('Chemex', true),
-    ];
-    const usage = new Map([
-      ['V60', { lastBrew: { config: { unix_timestamp: 1772280000 } } }],
-      // A stored brew lacks fields the model fills in.
-      ['Aeropress', { lastBrew: {} }],
-    ]);
-
-    const choices = preparationChoices(
-      preparations as never,
-      usage,
-      { OPEN: UNSORTED, ARCHIVED: byName },
-      false,
-    );
-
-    expect(choices.open.map((open) => open.preparation.name)).toEqual([
-      'V60',
-      'Aeropress',
-    ]);
-    expect(
-      choices.archive.map((archived) => archived.preparation.name),
-    ).toEqual(['Chemex', 'Jebena']);
-    expect(
-      choices.open.map(({ lastUsed, picture, connected }) => ({
-        lastUsed,
-        picture,
-        connected,
-      })),
-    ).toEqual([
-      {
-        lastUsed: 1772280000,
-        picture: { icon: 'beanconqueror-preparation-v60', photo: 'photo.jpg' },
-        connected: true,
-      },
-      {
-        lastUsed: 0,
-        picture: { icon: 'beanconqueror-preparation-v60' },
-        connected: false,
-      },
-    ]);
-    expect(choices.archive[0].lastUsed).toBeUndefined();
-  });
-
-  it('starts from the order by name in the language when asked to', () => {
-    const preparations = [
-      choice('Zassenhaus', false),
-      choice('Äthiopien', false),
-      choice('aeropress', false),
-    ];
-    const typeSort = sort(
-      PREPARATION_SORT_AFTER.TYPE,
-      PREPARATION_SORT_ORDER.ASCENDING,
-    );
-
-    const names = (sorts: { OPEN: IPreparationPageSort }) =>
-      preparationChoices(
-        preparations as never,
-        new Map(),
-        { ...sorts, ARCHIVED: UNSORTED },
-        true,
-      ).open.map((open) => open.preparation.name);
-
-    expect(names({ OPEN: UNSORTED })).toEqual([
-      'aeropress',
-      'Äthiopien',
-      'Zassenhaus',
-    ]);
-    // Equal types keep the order by name.
-    expect(names({ OPEN: typeSort })).toEqual([
-      'aeropress',
-      'Äthiopien',
-      'Zassenhaus',
-    ]);
-    // A sort by name compares character codes, as on the page.
-    expect(names({ OPEN: byName })).toEqual([
-      'aeropress',
-      'Zassenhaus',
-      'Äthiopien',
-    ]);
-    expect(preparations[0].name).toBe('Zassenhaus');
   });
 });
 

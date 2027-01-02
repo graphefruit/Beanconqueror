@@ -540,8 +540,20 @@ describe('burrChoices', () => {
     ];
 
     expect(burrChoices(df64, brews)).toEqual([
-      { burr: 'df64', name: 'Original', lastGrind: '14', installed: false },
-      { burr: 'ssp', name: 'SSP', lastGrind: '380', installed: true },
+      {
+        burr: 'df64',
+        name: 'Original',
+        lastGrind: '14',
+        brews: 1,
+        installed: false,
+      },
+      {
+        burr: 'ssp',
+        name: 'SSP',
+        lastGrind: '380',
+        brews: 2,
+        installed: true,
+      },
     ]);
   });
 
@@ -567,10 +579,11 @@ describe('burrChoices', () => {
         burr: 'old',
         name: 'old',
         lastGrind: '',
+        brews: 0,
         installed: false,
         archived: true,
       },
-      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: true },
+      { burr: 'ssp', name: 'SSP', lastGrind: '', brews: 0, installed: true },
     ]);
     expect(burrChoices(oneLeft, [], 'df64').map((row) => row.burr)).toEqual([
       'df64',
@@ -583,8 +596,8 @@ describe('burrChoices', () => {
   it('names burrs without a name by nothing and a burr never used by no grind', () => {
     const df64 = mill([{ ...BASE, name: undefined }, SSP]);
     expect(burrChoices(df64, [])).toEqual([
-      { burr: 'df64', name: '', lastGrind: '', installed: true },
-      { burr: 'ssp', name: 'SSP', lastGrind: '', installed: false },
+      { burr: 'df64', name: '', lastGrind: '', brews: 0, installed: true },
+      { burr: 'ssp', name: 'SSP', lastGrind: '', brews: 0, installed: false },
     ]);
   });
 });

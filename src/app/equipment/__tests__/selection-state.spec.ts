@@ -28,26 +28,13 @@ describe('selectionState', () => {
     ).toEqual(['a', 'c']);
   });
 
-  it('starts one choice on the first value, or on the row given', () => {
-    expect(selectionState(() => ['b', 'c']).radioSelection()).toBe('b');
-    expect(selectionState(() => []).radioSelection()).toBeUndefined();
-    expect(
-      selectionState(
-        () => ['df64'],
-        () => 'df64|ssp',
-      ).radioSelection(),
-    ).toBe('df64|ssp');
-  });
-
   it('starts again when the values it opened with change', () => {
     const values = signal<readonly string[]>(['a']);
     const state = selectionState(values);
-    state.radioSelection.set('b');
     state.tick('b', true);
 
     values.set(['c']);
 
-    expect(state.radioSelection()).toBe('c');
     expect(state.multipleSelection()).toEqual({ c: true });
   });
 });

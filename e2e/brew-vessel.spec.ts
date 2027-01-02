@@ -52,7 +52,8 @@ function withVessels(of: SyntheticVessel, prefill: boolean) {
   };
 }
 
-const chooser = (page: Page) => page.getByRole('dialog', { name: 'Vessel' });
+const chooser = (page: Page) =>
+  page.getByRole('dialog', { name: 'Select vessel' });
 
 /** "Save" of the vessel form, over the "Save" of the brew form. */
 async function saveVessel(page: Page): Promise<void> {
@@ -92,9 +93,9 @@ test('the vessel is chosen in its field, the vessels of the method first, and a 
   );
   await expect(vesselField(page)).toBeFocused();
 
-  // "New vessel …" makes one in the form of the profile and chooses it.
+  // "Add vessel" makes one in the form of the profile and chooses it.
   await vesselField(page).click();
-  await page.getByRole('button', { name: 'New vessel …' }).click();
+  await page.getByRole('button', { name: 'Add vessel' }).click();
   const form = page.getByRole('dialog', { name: 'Add vessel' });
   await expect(form).toBeVisible();
   await page

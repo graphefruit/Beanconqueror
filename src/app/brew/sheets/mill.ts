@@ -2,6 +2,7 @@ import { computed, inject } from '@angular/core';
 
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import { withoutMerged } from '../../../stores/mills/merge-rules';
+import { millKeyOf, millOfKey } from '../../../stores/mills/mill-key';
 import { millsInUse } from '../../../stores/mills/mill-rules';
 import { BrewEntryState } from '../brew-form/brew-entry-state';
 import { BrewFormFacts } from '../brew-form/brew-form-facts';
@@ -9,13 +10,7 @@ import { BrewFormSources } from '../brew-form/brew-form-sources';
 import { BurrInstalling } from '../brew-form/burr-installing';
 import { injectChoose } from './choosing';
 import { setUpFirst } from './first-one';
-import {
-  millKeyOf,
-  millOfKey,
-  millPicks,
-  pickedMill,
-  type MillPickFacts,
-} from './mill-pick-rules';
+import { millPicks, pickedMill, type MillPickFacts } from './mill-pick-rules';
 import { pick } from './picking';
 import type { SheetOpener } from './sheet-opener';
 
@@ -60,7 +55,7 @@ export const open: SheetOpener = async ({ above }) => {
     picked: pickedMill(picks()),
     act: () => burrs.install(),
     step: 'mill',
-    stored: () => choice().mills.map(({ config }) => config.uuid),
+    stored: () => choice().mills,
     keyOf: (added) => millKeyOf(added),
     above,
   });

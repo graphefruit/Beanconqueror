@@ -1,8 +1,5 @@
-import en from '../../../assets/i18n/en.json';
 import { IGrindScale } from '../../../interfaces/mill/iMill';
-import { fileTranslator } from '../../../test-utils/translator';
 import {
-  grindSetting,
   millChoices,
   millLists,
   millPickSections,
@@ -73,39 +70,11 @@ describe('millLists', () => {
   });
 });
 
-const t = fileTranslator(en);
-
-describe('grindSetting', () => {
-  it('adds the bean feed with its word when the brew has one', () => {
-    const feed = { mill_feed: 60 };
-
-    expect(grindSetting({ grind_size: '7', mill_speed: 0, ...feed }, t)).toBe(
-      '7 · feed 60',
-    );
-    expect(grindSetting({ grind_size: '', mill_speed: 0, ...feed }, t)).toBe(
-      'feed 60',
-    );
-  });
-
-  it('adds the grinder speed when the brew has one', () => {
-    expect(grindSetting({ grind_size: '7', mill_speed: 900 }, t)).toBe(
-      '7 @ 900',
-    );
-    expect(grindSetting({ grind_size: '12', mill_speed: 0 }, t)).toBe('12');
-    expect(grindSetting({ grind_size: '', mill_speed: 0 }, t)).toBe('');
-  });
-});
-
 describe('millChoices', () => {
-  const mill = (
-    name: string | undefined,
-    finished: unknown,
-    attachments: string[] = [],
-  ) =>
-    ({ name, finished, attachments, config: { uuid: name ?? '' } }) as {
+  const mill = (name: string | undefined, finished: unknown) =>
+    ({ name, finished, config: { uuid: name ?? '' } }) as {
       name: string;
       finished: boolean;
-      attachments: string[];
       config: { uuid: string };
     };
 
@@ -123,7 +92,7 @@ describe('millChoices', () => {
       ['comandante', { lastBrew: { config: { unix_timestamp: 9 } } }],
     ]);
 
-    const choices = millChoices(stored, usage, t);
+    const choices = millChoices(stored, usage);
 
     expect(choices.open.map((choice) => choice.mill.name)).toEqual([
       'comandante',
@@ -143,21 +112,18 @@ describe('millChoices', () => {
     const first = mill('Same', false);
     const second = mill('Same', false);
 
-    const choices = millChoices([first, second], new Map(), t);
+    const choices = millChoices([first, second], new Map());
 
     expect(choices.open.map((choice) => choice.mill)).toEqual([first, second]);
   });
 
-  it('shows time and grind setting of the last brew, or nothing without brews', () => {
+  it('tells the time of the last brew, or nothing without brews', () => {
     const usage = new Map([
       [
         'Electric',
         {
           lastBrew: {
             config: { unix_timestamp: 1772280000 },
-            grind_size: '2.5',
-            mill_speed: 800,
-            mill_feed: 60,
           },
         },
       ],
@@ -166,35 +132,15 @@ describe('millChoices', () => {
     ]);
 
     const choices = millChoices(
-      [
-        mill('Electric', false, ['photo.png']),
-        mill('Hand', false),
-        mill('Unused', false),
-      ],
+      [mill('Electric', false), mill('Hand', false), mill('Unused', false)],
       usage,
-      t,
     );
 
-    expect(choices.open).toEqual([
-      {
-        mill: jasmine.anything(),
-        lastUsed: 1772280000,
-        grindSetting: '2.5 @ 800 · feed 60',
-        photos: true,
-      },
-      {
-        mill: jasmine.anything(),
-        lastUsed: 0,
-        grindSetting: '14',
-        photos: false,
-      },
-      {
-        mill: jasmine.anything(),
-        lastUsed: undefined,
-        grindSetting: '-',
-        photos: false,
-      },
-    ] as never);
+    expect(choices.open.map(({ lastUsed }) => lastUsed)).toEqual([
+      1772280000,
+      0,
+      undefined,
+    ]);
   });
 });
 
@@ -227,69 +173,36 @@ describe('millPickSections', () => {
     choices.map((one) => one.mill.name);
   const open = [choice('C', false, 9), choice('A', false, 5), choice('B')];
   const archive = [choice('Old', true, 1), choice('Older', true)];
-  const options = {
-    multiple: false,
-    showArchive: false,
-    selected: [] as string[],
-    query: '',
-  };
 
-  it('puts the grinders last used with the method on top, the rest below by use', () => {
+  it('lists the grinders of the method by their last use there, above all others by use', () => {
     const sections = millPickSections(
       { open, archive },
       new Map([
         ['B', 4],
         ['A', 8],
       ]),
-      options,
+      { showArchive: false, chosen: undefined },
     );
     expect(names(sections.recent)).toEqual(['A', 'B']);
     expect(names(sections.all)).toEqual(['C']);
     expect(sections.archive).toEqual([]);
-    expect(sections.searchable).toBeFalse();
   });
 
-  it('offers an archived grinder only when it is chosen already, at its place', () => {
-    const sections = millPickSections({ open, archive }, new Map(), {
-      ...options,
-      selected: ['Old'],
+  it('keeps an archived grinder that is chosen at its place, or has it in the archive', () => {
+    const chosen = 'Old';
+    const without = millPickSections({ open, archive }, new Map(), {
+      showArchive: false,
+      chosen,
     });
-    expect(names(sections.all)).toEqual(['C', 'A', 'Old', 'B']);
-    expect(sections.archive).toEqual([]);
-  });
+    expect(names(without.all)).toEqual(['C', 'A', 'Old', 'B']);
+    expect(without.archive).toEqual([]);
 
-  it('offers the archive as a section of its own when several can be chosen', () => {
-    const sections = millPickSections({ open, archive }, new Map(), {
-      ...options,
-      multiple: true,
+    const withIt = millPickSections({ open, archive }, new Map(), {
       showArchive: true,
+      chosen,
     });
-    expect(names(sections.all)).toEqual(['C', 'A', 'B']);
-    expect(names(sections.archive)).toEqual(['Old', 'Older']);
-  });
-
-  it('searches from 9 grinders on, in every section', () => {
-    const many = Array.from({ length: 9 }, (_, at) => choice(`Niche ${at}`));
-    expect(
-      millPickSections({ open: many, archive: [] }, new Map(), options)
-        .searchable,
-    ).toBeTrue();
-    const found = millPickSections(
-      { open: [...many, choice('Comandante')], archive: [] },
-      new Map([['Niche 3', 1]]),
-      { ...options, query: 'comand' },
-    );
-    expect(names(found.recent)).toEqual([]);
-    expect(names(found.all)).toEqual(['Comandante']);
-    // Fewer than 9: no search, the query is ignored.
-    expect(
-      names(
-        millPickSections({ open, archive }, new Map(), {
-          ...options,
-          query: 'zzz',
-        }).all,
-      ),
-    ).toEqual(['C', 'A', 'B']);
+    expect(names(withIt.all)).toEqual(['C', 'A', 'B']);
+    expect(names(withIt.archive)).toEqual(['Old', 'Older']);
   });
 });
 

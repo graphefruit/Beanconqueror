@@ -1,9 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
-
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -12,6 +11,8 @@ import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparati
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import {
   BrewUsageStore,
   EquipmentUsage,
@@ -19,6 +20,7 @@ import {
 import { DeepReadonly, freezeInDev } from '../../../../stores/core/read-only';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { DrawnChooser } from '../../../brew/sheets/__tests__/drawn-chooser';
 import { PreparationModalSelectComponent } from '../preparation-modal-select.component';
 
 function preparation(
@@ -32,11 +34,18 @@ function preparation(
   return freezeInDev(JSON.parse(JSON.stringify(entry)) as IPreparation);
 }
 
+const usedAt = (at: number) =>
+  ({
+    brews: 1,
+    lastBrew: { config: { unix_timestamp: at } },
+  }) as unknown as EquipmentUsage;
+
 describe('PreparationModalSelectComponent', () => {
   const entries = signal<readonly DeepReadonly<IPreparation>[]>([]);
   const byPreparation = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
-  let dismiss: jasmine.Spy;
+  let addPreparation: jasmine.Spy<() => Promise<void>>;
+  let chooser: DrawnChooser;
 
   beforeEach(() => {
     // Stored in this order, which is not the order by name.
@@ -48,185 +57,113 @@ describe('PreparationModalSelectComponent', () => {
           customParams: {},
         } as never,
       }),
-      preparation('Aeropress'),
+      // As an old backup can have it.
+      preparation('Aeropress', { connectedPreparationDevice: undefined }),
       preparation('Jebena', { finished: true }),
     ]);
     byPreparation.set(new Map());
     settings.set(new Settings());
-    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    addPreparation = jasmine.createSpy('addPreparation').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [PreparationModalSelectComponent],
       providers: [
         provideTranslateService(),
-        provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss } },
         { provide: PreparationStore, useValue: { entries } },
         { provide: BrewUsageStore, useValue: { byPreparation } },
         { provide: SettingsStore, useValue: { settings } },
+        { provide: UIPreparationHelper, useValue: { addPreparation } },
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
   });
+  afterEach(() => chooser.remove());
 
-  async function render(inputs: {
-    multiple?: boolean;
-    selectedValues?: string[];
-    showFinished?: boolean;
-  }) {
-    const fixture = TestBed.createComponent(PreparationModalSelectComponent);
-    for (const [name, value] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, value);
-    }
-    await fixture.whenStable();
-    return fixture;
-  }
+  const open = async (inputs: Record<string, unknown> = {}) => {
+    chooser = await DrawnChooser.open(PreparationModalSelectComponent, inputs);
+  };
 
-  // The visible name; a method with a machine also carries a hidden name.
-  const labels = (element: HTMLElement) =>
-    [...element.querySelectorAll('.choice-label')].map((label) =>
-      (
-        label.querySelector('[aria-hidden="true"]:not(ion-icon)') ?? label
-      ).textContent?.trim(),
-    );
+  it('lists the current methods in the order of their list, and follows its sort', async () => {
+    byPreparation.set(new Map([['aeropress', usedAt(1772280000)]]));
+    await open({ selectedValues: ['aeropress'] });
 
-  it('lists the current methods in the order of the method list with their last use, following the stores', async () => {
-    byPreparation.set(
-      new Map([
-        [
-          'aeropress',
-          {
-            lastBrew: { config: { unix_timestamp: 1772280000 } },
-          } as unknown as EquipmentUsage,
-        ],
-      ]),
-    );
-    const fixture = await render({ selectedValues: ['aeropress'] });
-    const element = fixture.nativeElement as HTMLElement;
+    expect(chooser.texts('app-sheet-head h1')).toEqual(['Select preparation']);
+    // Used last first, as the list sorts without a sort of its own.
+    expect(chooser.names).toEqual(['Aeropress', 'V60']);
+    expect(chooser.checked).toEqual(['Aeropress']);
 
-    // Used last first, as the method list sorts without a sort of its own.
-    expect(labels(element)).toEqual(['Aeropress', 'V60']);
-    expect(
-      [...element.querySelectorAll('ion-radio p')].map((line) =>
-        line.textContent?.replace(/\s+/g, ' ').trim(),
-      ),
-    ).toEqual(['Last used: 28.02.2026', 'Last used: -']);
-    // Screen readers hear the method and its machine, not the icon.
-    expect(
-      element
-        .querySelector('.choice-label ion-icon')
-        ?.getAttribute('aria-hidden'),
-    ).toBe('true');
-    expect(
-      element.querySelector('.choice-label .visually-hidden')?.textContent,
-    ).toBe('V60, connected to Xenia');
-    expect(element.querySelectorAll('.choice-label ion-icon').length).toBe(1);
-    expect(
-      [...element.querySelectorAll('ion-thumbnail ion-icon')].map((icon) =>
-        icon.getAttribute('name'),
-      ),
-    ).toEqual([
-      'beanconqueror-preparation-custom',
-      'beanconqueror-preparation-custom',
-    ]);
-    expect(fixture.componentInstance.radioSelection()).toBe('aeropress');
-
-    const sorted = new Settings();
-    sorted.preparation_sort.OPEN = {
-      sort_after: PREPARATION_SORT_AFTER.NAME,
-      sort_order: PREPARATION_SORT_ORDER.ASCENDING,
-    };
-    settings.set(sorted);
-    entries.set([
-      ...entries(),
-      preparation('Chemex', { attachments: ['a.jpg'] }),
-    ]);
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Aeropress', 'Chemex', 'V60']);
-    expect(element.querySelectorAll('async-image').length).toBe(1);
-  });
-
-  it('offers the archive only when asked for and when there are archived methods', async () => {
-    const tabs = (element: HTMLElement) =>
-      element.querySelectorAll('ion-segment-button').length;
-
-    expect(tabs((await render({})).nativeElement as HTMLElement)).toBe(1);
-    const fixture = await render({ showFinished: true });
-    const element = fixture.nativeElement as HTMLElement;
-    expect(tabs(element)).toBe(2);
-
-    fixture.componentInstance.segment.set('archive' as never);
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Jebena']);
-
-    entries.set([preparation('V60')]);
-    await fixture.whenStable();
-    expect(tabs(element)).toBe(1);
-  });
-
-  it('chooses one method by its uuid and name', async () => {
-    const fixture = await render({ selectedValues: ['v60'] });
-    fixture.componentInstance.radioSelection.set('aeropress');
-
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['aeropress'], selected_text: 'Aeropress' },
-      undefined,
-      PreparationModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  it('stays open when no method or one no longer stored is chosen', async () => {
-    const fixture = await render({});
-    fixture.componentInstance.choose();
-    fixture.componentInstance.radioSelection.set('deleted');
-    fixture.componentInstance.choose();
-
-    expect(dismiss).not.toHaveBeenCalled();
-  });
-
-  it('chooses several methods by name and drops ones no longer stored', async () => {
-    const fixture = await render({
-      multiple: true,
-      selectedValues: ['jebena', 'deleted'],
-    });
-    const element = fixture.nativeElement as HTMLElement;
-    // By name in the language, as the brew filter sorted them before.
-    expect(labels(element)).toEqual(['Aeropress', 'V60']);
-    expect(element.querySelectorAll('ion-checkbox').length).toBe(2);
-    expect(fixture.componentInstance.multipleSelection()).toEqual({
-      jebena: true,
-      deleted: true,
-    });
-
-    fixture.componentInstance.tick('v60', true);
-    fixture.componentInstance.tick('aeropress', true);
-    fixture.componentInstance.tick('jebena', false);
-    fixture.componentInstance.tick('aeropress', false);
-    fixture.componentInstance.tick('aeropress', true);
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      {
-        selected_values: ['aeropress', 'v60'],
-        selected_text: 'Aeropress, V60',
+    settings.set({
+      ...new Settings(),
+      preparation_sort: {
+        ...new Settings().preparation_sort,
+        OPEN: {
+          sort_after: PREPARATION_SORT_AFTER.NAME,
+          sort_order: PREPARATION_SORT_ORDER.ASCENDING,
+        },
       },
-      undefined,
-      PreparationModalSelectComponent.COMPONENT_ID,
-    );
+    });
+    entries.update((all) => [...all, preparation('Chemex')]);
+    await chooser.drawn();
+    expect(chooser.names).toEqual(['Aeropress', 'Chemex', 'V60']);
   });
 
-  it('closes as its own dialog without a choice', async () => {
-    const fixture = await render({});
-
-    fixture.componentInstance.dismiss();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      undefined,
-      undefined,
-      PreparationModalSelectComponent.COMPONENT_ID,
+  it('says when a method was used last, as the settings write dates, and names its machine', async () => {
+    byPreparation.set(new Map([['aeropress', usedAt(1772280000)]]));
+    await open();
+    expect(chooser.texts('.note')).toEqual([
+      'Last used: 28.02.2026',
+      'Never used',
+      'Connected: Xenia',
+    ]);
+    expect(chooser.row('V60').ariaLabel).toBe(
+      'V60, connected to Xenia, Never used',
     );
+
+    settings.set({ ...new Settings(), date_format: 'YYYY/MM/DD' });
+    await chooser.drawn();
+    expect(chooser.texts('.note')[0]).toBe('Last used: 2026/02/28');
+
+    byPreparation.set(new Map([['aeropress', usedAt(moment().unix())]]));
+    await chooser.drawn();
+    expect(chooser.texts('.note')[0]).toBe('Last used: today');
+  });
+
+  it('closes with the method that is tapped', async () => {
+    await open({ selectedValues: ['v60'] });
+    await chooser.tap('Aeropress');
+    expect(chooser.closed).toEqual({ data: 'aeropress', role: 'choose' });
+  });
+
+  it('has the archive only where asked for, and keeps an archived one that is chosen in sight', async () => {
+    await open({ showFinished: true });
+    expect(chooser.texts('app-fold-section button')[0]).toContain('Archive');
+    chooser.remove();
+
+    await open();
+    expect(chooser.names).toEqual(['Aeropress', 'V60']);
+    chooser.remove();
+
+    await open({ selectedValues: ['jebena'] });
+    expect(chooser.names).toEqual(['Aeropress', 'V60', 'Jebena']);
+    expect(chooser.checked).toEqual(['Jebena']);
+  });
+
+  it('chooses a method that is added from here, and stays where none was saved', async () => {
+    await open({ selectedValues: ['v60'] });
+    await chooser.press('Add preparation');
+    expect(addPreparation).toHaveBeenCalledTimes(1);
+    expect(chooser.closed).toBeUndefined();
+    expect(document.activeElement?.textContent?.trim()).toBe('Add preparation');
+
+    addPreparation.and.callFake(() => {
+      entries.update((all) => [...all, preparation('Chemex')]);
+      return Promise.resolve();
+    });
+    await chooser.press('Add preparation');
+    expect(chooser.closed).toEqual({ data: 'chemex', role: 'choose' });
   });
 });

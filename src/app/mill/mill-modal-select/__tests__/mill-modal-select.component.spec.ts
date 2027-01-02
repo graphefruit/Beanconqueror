@@ -1,11 +1,8 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { ModalController } from '@ionic/angular';
-import { defineCustomElement as defineRadioGroup } from '@ionic/core/components/ion-radio-group.js';
-import { defineCustomElement as defineRadio } from '@ionic/core/components/ion-radio.js';
-
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+import moment from 'moment';
 
 import en from '../../../../assets/i18n/en.json';
 import { Mill } from '../../../../classes/mill/mill';
@@ -14,664 +11,316 @@ import { IMill } from '../../../../interfaces/mill/iMill';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { HITS_ANNOUNCE_DELAY_MS } from '../../../../services/a11y/announce-hits';
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIMillHelper } from '../../../../services/uiMillHelper';
 import {
   BrewUsageStore,
-  EquipmentUsage,
+  buildEquipmentUsage,
 } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly, freezeInDev } from '../../../../stores/core/read-only';
+import { installedBurr } from '../../../../stores/mills/burr-rules';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { useRunningClock } from '../../../../test-utils/fake-clock';
-import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { DrawnChooser } from '../../../brew/sheets/__tests__/drawn-chooser';
 import { MillModalSelectComponent } from '../mill-modal-select.component';
 
-function mill(name: string, finished = false): DeepReadonly<IMill> {
+function mill(name: string, fields: Partial<IMill> = {}): DeepReadonly<IMill> {
   const entry = new Mill();
   entry.name = name;
-  entry.finished = finished;
   entry.config.uuid = name.toLowerCase();
+  Object.assign(entry, fields);
   return freezeInDev(JSON.parse(JSON.stringify(entry)) as IMill);
 }
 
-describe('MillModalSelectComponent', () => {
-  useRunningClock();
+const burr = (uuid: string, name: string, archived = false) => ({
+  config: { uuid, unix_timestamp: uuid === 'df64' ? 1 : 2 },
+  name,
+  archived,
+});
+const CLICKS = { kind: 'clicks', step: 1, min: 0, max: 90 } as const;
+const df64 = (...more: ReturnType<typeof burr>[]) =>
+  mill('DF64', {
+    grind_scale: CLICKS,
+    burrs: [burr('df64', 'Original'), burr('ssp', 'SSP'), ...more],
+  });
 
+type StoredBrew = Record<string, unknown>;
+const brewed = (
+  of: string,
+  at: number,
+  fields: StoredBrew = {},
+): StoredBrew => ({
+  mill: of,
+  method_of_preparation: 'v60',
+  config: { uuid: `b${at}`, unix_timestamp: at },
+  ...fields,
+});
+
+describe('MillModalSelectComponent', () => {
   const entries = signal<readonly DeepReadonly<IMill>[]>([]);
-  const byMill = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
-  let dismiss: jasmine.Spy;
+  const brews = signal<readonly StoredBrew[]>([]);
   let announce: jasmine.Spy;
-  let storedBrews: unknown[];
-  let addMill: jasmine.Spy;
+  let addMill: jasmine.Spy<() => Promise<void>>;
+  let chooser: DrawnChooser;
 
   beforeEach(() => {
-    runFramesAtOnce();
     // Stored in this order, which is not the order by name.
-    entries.set([mill('Zassenhaus'), mill('Hand'), mill('Old', true)]);
-    byMill.set(new Map());
+    entries.set([
+      mill('Zassenhaus'),
+      mill('Hand'),
+      mill('Old', { finished: true }),
+    ]);
     settings.set(new Settings());
-    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    brews.set([]);
     announce = jasmine.createSpy('announce');
-    storedBrews = [];
     addMill = jasmine.createSpy('addMill').and.resolveTo();
     TestBed.configureTestingModule({
-      imports: [MillModalSelectComponent],
       providers: [
         provideTranslateService(),
-        provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss } },
         { provide: MillStore, useValue: { entries } },
         {
           provide: BrewUsageStore,
-          useValue: { byMill, storedBrewsOf: () => storedBrews },
+          useValue: {
+            byMill: () => buildEquipmentUsage(brews(), 'mill'),
+            storedBrewsOf: (key: string, uuid: string) =>
+              brews().filter((brew) => brew[key] === uuid),
+          },
         },
         { provide: SettingsStore, useValue: { settings } },
         { provide: Announcer, useValue: { announce } },
         { provide: UIMillHelper, useValue: { addMill } },
+        {
+          provide: UIFileHelper,
+          useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', en);
     translate.use('en');
   });
+  afterEach(() => chooser.remove());
 
-  async function render(inputs: {
-    multiple?: boolean;
-    selectedValues?: string[];
-    showFinished?: boolean;
-    withBurrs?: boolean;
-    selectedBurr?: string;
-    keepsBurr?: boolean;
-    preparationId?: string;
-  }) {
-    const fixture = TestBed.createComponent(MillModalSelectComponent);
-    for (const [name, value] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, value);
-    }
-    await fixture.whenStable();
-    return fixture;
-  }
+  const open = async (inputs: Record<string, unknown> = {}) => {
+    chooser = await DrawnChooser.open(MillModalSelectComponent, inputs);
+  };
 
-  const labels = (element: HTMLElement) =>
-    [...element.querySelectorAll('.choice-label')].map((label) =>
-      label.textContent?.trim(),
-    );
-
-  it('lists the current grinders by use, each with one line of kind, scale and brews, following the store', async () => {
-    byMill.set(
-      new Map([
-        [
-          'hand',
-          {
-            brews: 84,
-            lastBrew: {
-              config: { unix_timestamp: 1772280000 },
-              grind_size: '14',
-              mill_speed: 0,
-            },
-          } as unknown as EquipmentUsage,
-        ],
-      ]),
-    );
-    const fixture = await render({ selectedValues: ['hand'] });
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(labels(element)).toEqual(['Hand', 'Zassenhaus']);
-    const texts = [...element.querySelectorAll('ion-radio p')].map((line) =>
-      line.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(texts).toEqual([
-      `${en.MILL_SCALE_KIND_TEXT} · 84 brews`,
-      en.MILL_SCALE_KIND_TEXT,
+  it('tells of a grinder without burrs its last grind size, its speed and its last use', async () => {
+    entries.update((all) => [
+      ...all,
+      mill('Niche', {
+        grind_scale: { kind: 'number', step: 0.5, min: 0, max: 50 },
+      }),
     ]);
-    expect(fixture.componentInstance.radioSelection()).toBe('hand');
+    brews.set([
+      brewed('niche', moment().unix(), { grind_size: '14.5', mill_speed: 900 }),
+    ]);
+    await open({ withBurrs: true });
 
-    entries.set([mill('Zassenhaus'), mill('Hand'), mill('Comandante')]);
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Hand', 'Comandante', 'Zassenhaus']);
+    expect(chooser.names).toEqual(['Niche', 'Hand', 'Zassenhaus']);
+    const niche = chooser.row('Niche');
+    expect(niche.querySelector('.words').textContent).toContain('1 brew');
+    expect(niche.querySelector('.words').textContent).toContain('last today');
+    expect(niche.querySelector('.end').textContent).toMatch(
+      /last\s*14\.5\s*900\s*rpm/,
+    );
+    expect(niche.ariaLabel).toMatch(
+      /^Niche, .*1 brew, last today, last 14\.5, 900 revolutions per minute$/,
+    );
+    // One that was never used says nothing of it.
+    expect(chooser.row('Hand').querySelector('.end')).toBeNull();
   });
 
-  it('offers a new grinder first and chooses it once it is saved', async () => {
-    const fixture = await render({ selectedValues: ['hand'] });
-    const element = fixture.nativeElement as HTMLElement;
-    const row = element.querySelector<HTMLElement>('ion-item.new');
-    expect(row.textContent.trim()).toBe(en.MILL_FORM_NEW);
-    addMill.and.callFake(() => {
-      entries.update((all) => [...all, mill('Kinu')]);
-      return Promise.resolve();
-    });
+  it('writes a grind size in the language of the app and counts it in the unit of its scale', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', en);
+    translate.use('de');
+    entries.set([
+      mill('Kinu', { grind_scale: CLICKS }),
+      mill('Niche', {
+        grind_scale: { kind: 'number', step: 0.5, min: 0, max: 50 },
+      }),
+    ]);
+    brews.set([
+      brewed('kinu', 9, { grind_size: '24' }),
+      brewed('niche', 5, { grind_size: '14.5' }),
+    ]);
+    await open();
 
-    row.click();
-    await fixture.whenStable();
+    expect(chooser.texts('.value')).toEqual(['24 clicks', '14,5']);
+  });
 
-    expect(addMill).toHaveBeenCalledTimes(1);
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['kinu'], selected_text: 'Kinu' },
-      undefined,
-      'mill-modal-select',
+  it('gives a grind size in many words a line of its own', async () => {
+    brews.set([brewed('hand', 5, { grind_size: 'somewhere near three' })]);
+    await open();
+
+    expect(chooser.texts('.end')).toEqual([]);
+    expect(chooser.row('Hand').textContent).toContain(
+      'Last grind setting: somewhere near three',
     );
   });
 
-  it('chooses nothing when the new grinder is not saved', async () => {
-    const fixture = await render({ selectedValues: ['hand'] });
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('ion-item.new')
-      .click();
-    await fixture.whenStable();
+  it('passes over the last brew where that has no grind size, and survives damaged ones', async () => {
+    brews.set([
+      brewed('hand', 5, { grind_size: 12 }),
+      brewed('hand', 9, { grind_size: null, mill_speed: 'fast' }),
+      { mill: 'hand' },
+    ]);
+    await open();
 
-    expect(addMill).toHaveBeenCalledTimes(1);
-    expect(dismiss).not.toHaveBeenCalled();
+    expect(chooser.texts('.value').length).toBeLessThanOrEqual(1);
+    expect(chooser.names).toEqual(['Hand', 'Zassenhaus']);
   });
 
-  it('ticks a new grinder among several', async () => {
-    const fixture = await render({ multiple: true, selectedValues: ['hand'] });
-    addMill.and.callFake(() => {
-      entries.update((all) => [...all, mill('Kinu')]);
-      return Promise.resolve();
-    });
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('ion-item.new')
-      .click();
-    await fixture.whenStable();
+  it('offers the grinders last used with the method on top, each group by its heading', async () => {
+    brews.set([brewed('zassenhaus', 3)]);
+    await open({ preparationId: 'v60' });
 
-    expect(fixture.componentInstance.multipleSelection()).toEqual({
-      hand: true,
-      kinu: true,
-    });
-    expect(dismiss).not.toHaveBeenCalled();
-  });
-
-  it('offers the grinders last used with the method on top, under titles', async () => {
-    storedBrews = [
-      { mill: 'zassenhaus', config: { uuid: 'b1', unix_timestamp: 3 } },
-    ];
-    const fixture = await render({ withBurrs: true, preparationId: 'v60' });
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(labels(element)).toEqual(['Zassenhaus', 'Hand']);
+    expect(chooser.names).toEqual(['Zassenhaus', 'Hand']);
+    const headings = ['Last used with this preparation', 'All'];
+    expect(chooser.texts('ion-content h2')).toEqual(headings);
     expect(
-      [...element.querySelectorAll('h2')].map((title) =>
-        title.textContent?.trim(),
-      ),
-    ).toEqual(['Last used with this preparation', 'All']);
-    expect(element.querySelector('ion-segment')).toBeNull();
+      [
+        ...chooser
+          .find('ion-content')
+          .querySelectorAll<HTMLElement>('[role="radiogroup"]'),
+      ].map((group) => group.ariaLabel),
+    ).toEqual(headings);
   });
 
-  it('chooses one grinder with a tap, never with an arrow key, and has no Choose', async () => {
-    const fixture = await render({ selectedValues: ['zassenhaus'] });
-    const element = fixture.nativeElement as HTMLElement;
-    const group = element.querySelector('ion-radio-group');
-    expect(element.querySelector('ion-footer')).toBeNull();
-
-    group.dispatchEvent(
-      new CustomEvent('ionChange', {
-        detail: { value: 'hand', event: new KeyboardEvent('keydown') },
-      }),
-    );
-    expect(dismiss).not.toHaveBeenCalled();
-
-    group.dispatchEvent(
-      new CustomEvent('ionChange', {
-        detail: { value: 'hand', event: new MouseEvent('click') },
-      }),
-    );
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['hand'], selected_text: 'Hand' },
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  it('chooses the grinder chosen already with a tap on its row, too', async () => {
-    const fixture = await render({ selectedValues: ['hand'] });
-    const element = fixture.nativeElement as HTMLElement;
-    const radios = [...element.querySelectorAll<HTMLElement>('ion-radio')];
-
-    radios[0].click();
-    await fixture.whenStable();
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['hand'], selected_text: 'Hand' },
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  it('chooses the focused row with Enter or Space, though the row holds the focus', async () => {
-    for (const key of ['Enter', ' ']) {
-      dismiss.calls.reset();
-      const fixture = await render({});
-      const rows = [
-        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-          'ion-radio-group ion-item',
-        ),
-      ];
-
-      rows[1].dispatchEvent(
-        new KeyboardEvent('keydown', { key, bubbles: true }),
-      );
-      await fixture.whenStable();
-
-      expect(dismiss).toHaveBeenCalledOnceWith(
-        { selected_values: ['zassenhaus'], selected_text: 'Zassenhaus' },
-        undefined,
-        MillModalSelectComponent.COMPONENT_ID,
-      );
+  it('closes with the grinder that is tapped, also with the one chosen already', async () => {
+    for (const [name, uuid] of [
+      ['Hand', 'hand'],
+      ['Zassenhaus', 'zassenhaus'],
+    ]) {
+      await open({ selectedValues: ['zassenhaus'] });
+      await chooser.tap(name);
+      expect(chooser.closed).toEqual({
+        data: { uuids: [uuid], burr: undefined },
+        role: 'choose',
+      });
+      chooser.remove();
     }
   });
 
-  it('searches from 9 grinders on', async () => {
-    entries.set(
-      Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
-        mill('Comandante'),
-      ),
-    );
-    const fixture = await render({});
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('ion-searchbar')).not.toBeNull();
-
-    fixture.componentInstance.query.set('coman');
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Comandante']);
-    expect(element.querySelector('.none')).toBeNull();
+  it('searches from nine grinders on, says how many it found, and keeps a row for the Tab key', async () => {
+    entries.set([
+      ...Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)),
+      mill('Comandante'),
+    ]);
+    await open({ selectedValues: ['niche 3'] });
+    await chooser.search('coman');
+    expect(chooser.names).toEqual(['Comandante']);
+    expect(chooser.rows[0].tabIndex).toBe(0);
     await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
-    expect(announce).toHaveBeenCalledWith('1 result');
+    expect(announce).toHaveBeenCalledOnceWith('1 result');
 
-    fixture.componentInstance.query.set('kinu');
-    await fixture.whenStable();
-    expect(labels(element)).toEqual([]);
-    expect(element.querySelector('.none')?.textContent?.trim()).toBe(
+    await chooser.search('kinu');
+    expect(chooser.texts('app-empty-state')).toEqual([
       'No grinder matches “kinu”.',
-    );
-    await new Promise((done) => setTimeout(done, HITS_ANNOUNCE_DELAY_MS + 50));
-    expect(announce).toHaveBeenCalledWith('No grinder matches “kinu”.');
-  });
-
-  it('names the search for a screen reader after what it searches', async () => {
-    entries.set(Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)));
-    const fixture = await render({});
-    const search = (fixture.nativeElement as HTMLElement).querySelector(
-      'ion-searchbar',
-    );
-    // Where Ionic has not rendered its field into the searchbar, by hand.
-    if (!search?.querySelector('input.searchbar-input')) {
-      const field = document.createElement('input');
-      field.className = 'searchbar-input';
-      search?.append(field);
-    }
-    await fixture.whenStable();
-
-    expect(
-      search
-        ?.querySelector('input.searchbar-input')
-        ?.getAttribute('aria-label'),
-    ).toBe(en.MILL_SEARCH);
-  });
-
-  it('keeps a row in the tab order when the search hides the chosen one', async () => {
-    defineRadioGroup();
-    defineRadio();
-    entries.set(
-      Array.from({ length: 9 }, (_, at) => mill(`Niche ${at}`)).concat(
-        mill('Comandante'),
-        mill('Commandeur'),
-      ),
-    );
-    const fixture = await render({ selectedValues: ['niche 3'] });
-    const element = fixture.nativeElement as HTMLElement;
-    const tabbed = async () => {
-      await fixture.whenStable();
-      const radios = [
-        ...element.querySelectorAll<HTMLIonRadioElement>('ion-radio'),
-      ];
-      // Ionic renders its radios a frame or two later.
-      for (let frame = 0; frame < 3; frame++) {
-        await new Promise((done) => requestAnimationFrame(done));
-      }
-      return radios
-        .filter((radio) => radio.getAttribute('tabindex') === '0')
-        .map((radio) => radio.value as string);
-    };
-    expect(await tabbed()).toEqual(['niche 3']);
-
-    fixture.componentInstance.query.set('com');
-    expect(await tabbed()).toEqual(['comandante']);
-
-    fixture.componentInstance.query.set('comm');
-    expect(await tabbed()).toEqual(['commandeur']);
-  });
-
-  it('brings the chosen row into sight when the sheet has opened', async () => {
-    entries.set(Array.from({ length: 12 }, (_, at) => mill(`Niche ${at}`)));
-    const reveal = spyOn(HTMLElement.prototype, 'scrollIntoView');
-    const fixture = await render({ selectedValues: ['niche 11'] });
-    const element = fixture.nativeElement as HTMLElement;
-
-    fixture.componentInstance.ionViewDidEnter();
-    expect(reveal).toHaveBeenCalledTimes(1);
-    const shown = reveal.calls.mostRecent().object as HTMLElement;
-    expect(shown.querySelector('.choice-label')?.textContent?.trim()).toBe(
-      'Niche 11',
-    );
-    expect(element.querySelectorAll('ion-item.chosen').length).toBe(1);
-
-    const several = await render({
-      multiple: true,
-      selectedValues: ['niche 9', 'niche 5'],
-    });
-    reveal.calls.reset();
-    several.componentInstance.ionViewDidEnter();
-    expect(
-      (reveal.calls.mostRecent().object as HTMLElement)
-        .querySelector('.choice-label')
-        ?.textContent?.trim(),
-    ).toBe('Niche 5');
-  });
-
-  it('offers an archived grinder only when chosen already, or as a section when several are chosen', async () => {
-    expect(labels((await render({})).nativeElement as HTMLElement)).toEqual([
-      'Hand',
-      'Zassenhaus',
     ]);
-    expect(
-      labels(
-        (await render({ selectedValues: ['old'] }))
-          .nativeElement as HTMLElement,
-      ),
-    ).toEqual(['Hand', 'Old', 'Zassenhaus']);
+  });
 
-    const fixture = await render({ multiple: true, showFinished: true });
-    const element = fixture.nativeElement as HTMLElement;
-    expect(labels(element)).toEqual(['Hand', 'Zassenhaus', 'Old']);
-    expect(
-      [...element.querySelectorAll('h2')].map((title) =>
-        title.textContent?.trim(),
-      ),
-    ).toEqual(['All', 'Archive']);
+  it('chooses a grinder that is added from here, and stays where none was saved', async () => {
+    await open({ selectedValues: ['hand'] });
+    await chooser.press('Add grinder');
+    expect(addMill).toHaveBeenCalledTimes(1);
+    expect(chooser.closed).toBeUndefined();
+
+    addMill.and.callFake(() => {
+      entries.update((all) => [...all, mill('Kinu')]);
+      return Promise.resolve();
+    });
+    await chooser.press('Add grinder');
+    expect(chooser.closed?.data).toEqual({ uuids: ['kinu'], burr: undefined });
+  });
+
+  it('has an archived grinder in the archive, and without that only the one chosen already', async () => {
+    await open();
+    expect(chooser.names).toEqual(['Hand', 'Zassenhaus']);
+    chooser.remove();
+
+    await open({ selectedValues: ['old'] });
+    expect(chooser.names).toEqual(['Hand', 'Old', 'Zassenhaus']);
+    expect(chooser.checked).toEqual(['Old']);
+    chooser.remove();
+
+    await open({ showFinished: true });
+    expect(chooser.texts('app-fold-section button')[0]).toContain('Archive');
   });
 
   it('never offers a grinder merged into another, not even in the archive', async () => {
     entries.set([
-      {
-        ...mill('Hand'),
-        burrs: [
-          {
-            config: { uuid: 'old', unix_timestamp: 1 },
-            name: 'Old',
-            archived: false,
-          },
-        ],
-      },
-      mill('Old', true),
+      mill('Hand', { burrs: [burr('old', 'Old')] }),
+      mill('Old', { finished: true }),
     ]);
-
-    const fixture = await render({ multiple: true, showFinished: true });
-    expect(labels(fixture.nativeElement as HTMLElement)).toEqual(['Hand']);
+    await open({ showFinished: true });
+    expect(chooser.names).toEqual(['Hand']);
+    expect(chooser.texts('app-fold-section')).toEqual([]);
   });
 
-  it('chooses one grinder by its uuid and name', async () => {
-    const fixture = await render({ selectedValues: ['zassenhaus'] });
-    fixture.componentInstance.radioSelection.set('hand');
-
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['hand'], selected_text: 'Hand' },
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  it('stays open when no grinder or one no longer stored is chosen', async () => {
-    const fixture = await render({});
-    fixture.componentInstance.choose();
-    fixture.componentInstance.radioSelection.set('deleted');
-    fixture.componentInstance.choose();
-
-    expect(dismiss).not.toHaveBeenCalled();
-  });
-
-  it('chooses several grinders by name and drops ones no longer stored', async () => {
-    const fixture = await render({
-      multiple: true,
-      selectedValues: ['old', 'deleted'],
-    });
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelectorAll('ion-checkbox').length).toBe(2);
-    expect(fixture.componentInstance.multipleSelection()).toEqual({
-      old: true,
-      deleted: true,
-    });
-
-    fixture.componentInstance.tick('hand', true);
-    fixture.componentInstance.tick('zassenhaus', true);
-    fixture.componentInstance.tick('old', false);
-    fixture.componentInstance.tick('zassenhaus', false);
-    fixture.componentInstance.tick('zassenhaus', true);
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      {
-        selected_values: ['hand', 'zassenhaus'],
-        selected_text: 'Hand, Zassenhaus',
-      },
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  it('ticks and unticks a grinder by its checkbox', async () => {
-    const fixture = await render({ multiple: true, selectedValues: ['hand'] });
-    const element = fixture.nativeElement as HTMLElement;
-    const boxes = () => [
-      ...element.querySelectorAll<HTMLIonCheckboxElement>('ion-checkbox'),
-    ];
-    const toggle = async (index: number, checked: boolean) => {
-      boxes()[index].dispatchEvent(
-        new CustomEvent('ionChange', { detail: { checked } }),
-      );
-      await fixture.whenStable();
-    };
-    expect(boxes().map((box) => box.checked)).toEqual([true, false]);
-
-    await toggle(1, true);
-    await toggle(0, false);
-
-    expect(fixture.componentInstance.multipleSelection()).toEqual({
-      hand: false,
-      zassenhaus: true,
-    });
-    expect(boxes().map((box) => box.checked)).toEqual([false, true]);
-  });
-
-  it('closes as its own dialog without a choice', async () => {
-    const fixture = await render({});
-
-    fixture.componentInstance.dismiss();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      undefined,
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  });
-
-  describe('with the burrs of the brew form', () => {
-    function df64(): DeepReadonly<IMill> {
-      const entry = JSON.parse(JSON.stringify(mill('DF64'))) as IMill;
-      entry.grind_scale = { kind: 'clicks', step: 1, min: 0, max: 90 };
-      entry.burrs = [
-        {
-          config: { uuid: 'df64', unix_timestamp: 1 },
-          name: 'Original',
-          archived: false,
-        },
-        {
-          config: { uuid: 'ssp', unix_timestamp: 2 },
-          name: 'SSP',
-          archived: false,
-        },
-      ];
-      return freezeInDev(entry);
-    }
-
+  describe('with the burrs of a brew', () => {
     beforeEach(() => {
       entries.set([df64(), mill('Hand')]);
-      storedBrews = [
-        {
-          config: { uuid: 'b1', unix_timestamp: 5 },
-          mill: 'df64',
-          grind_size: '14',
-        },
-      ];
-    });
-
-    it('offers a row "grinder – burrs" per active burrs from two on', async () => {
-      const fixture = await render({ withBurrs: true });
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(labels(element)).toEqual([
-        'DF64 – Original',
-        'DF64 – SSP',
-        'Hand',
-      ]);
-      expect(element.querySelectorAll('ion-radio').length).toBe(3);
-      expect(element.textContent).toContain('14');
-    });
-
-    it('says which burrs are installed, whatever the last brew was made with', async () => {
-      storedBrews = [
-        {
-          config: { uuid: 'b2', unix_timestamp: 9 },
-          mill: 'df64',
+      brews.set([
+        brewed('df64', 5, { grind_size: '14' }),
+        brewed('df64', 9, {
           mill_burr: 'ssp',
           grind_size: '20',
-        },
-      ];
-      const fixture = await render({ withBurrs: true });
-      const rows = [
-        ...(fixture.nativeElement as HTMLElement).querySelectorAll('ion-radio'),
-      ];
-
-      expect(
-        rows.map((row) => row.querySelector('.installed')?.textContent),
-      ).toEqual([`· ${en.MILL_BURR_INSTALLED}`, undefined, undefined]);
+          mill_speed: 600,
+        }),
+      ]);
     });
+    const withBurrs = (inputs: Record<string, unknown> = {}) =>
+      open({ withBurrs: true, selectedValues: ['df64'], ...inputs });
 
-    it('shows the last grind size of burrs in the language of the app', async () => {
-      const translate = TestBed.inject(TranslateService);
-      translate.setTranslation('de', en);
-      translate.use('de');
-      const entry = JSON.parse(JSON.stringify(df64())) as IMill;
-      entry.grind_scale = { kind: 'number', step: 0.1, min: 0, max: 10 };
-      entries.set([freezeInDev(entry)]);
-      storedBrews = [
-        {
-          config: { uuid: 'b1', unix_timestamp: 5 },
-          mill: 'df64',
-          grind_size: '2.8',
-        },
-      ];
-      const fixture = await render({ withBurrs: true });
-      const element = fixture.nativeElement as HTMLElement;
+    it('has a row for each of the active burrs, and says in words which are installed', async () => {
+      await withBurrs();
 
-      expect(element.querySelector('ion-radio p')?.textContent).toContain(
-        '2,8',
+      expect(chooser.names).toEqual(['Original', 'SSP', 'Hand']);
+      // Whatever the last brew was made with.
+      expect(chooser.row('Original').textContent).toContain('installed');
+      expect(chooser.row('SSP').textContent).not.toContain('installed');
+      expect(chooser.row('SSP').querySelector('.end').textContent).toMatch(
+        /20[^]*600/,
       );
+      expect(chooser.row('SSP').ariaLabel).toMatch(/^DF64 – SSP, 1 brew, last/);
     });
 
     it('starts on the burrs of the brew, else on the installed ones', async () => {
-      let fixture = await render({
-        withBurrs: true,
-        selectedValues: ['df64'],
-        selectedBurr: 'ssp',
-      });
-      expect(fixture.componentInstance.radioSelection()).toBe('df64|ssp');
-
-      fixture = await render({ withBurrs: true, selectedValues: ['df64'] });
-      expect(fixture.componentInstance.radioSelection()).toBe('df64|df64');
+      await withBurrs({ selectedBurr: 'ssp' });
+      expect(chooser.checked).toEqual(['SSP']);
+      chooser.remove();
+      await withBurrs();
+      expect(chooser.checked).toEqual(['Original']);
     });
 
-    it('chooses the grinder with its burrs', async () => {
-      const fixture = await render({ withBurrs: true });
-      fixture.componentInstance.radioSelection.set('df64|ssp');
+    it('closes with other burrs for this brew and leaves the installed ones as they are', async () => {
+      await withBurrs();
+      const before = entries();
+      await chooser.tap('SSP');
 
-      fixture.componentInstance.choose();
-
-      expect(dismiss).toHaveBeenCalledOnceWith(
-        {
-          selected_values: ['df64'],
-          selected_text: 'DF64 – SSP',
-          selected_burr: 'ssp',
-        },
-        undefined,
-        MillModalSelectComponent.COMPONENT_ID,
-      );
+      expect(chooser.closed?.data).toEqual({ uuids: ['df64'], burr: 'ssp' });
+      expect(entries()).toBe(before);
+      expect(installedBurr(entries()[0])?.name).toBe('Original');
     });
 
-    describe('for an edited brew whose burrs are archived', () => {
-      function withArchived(base: boolean): DeepReadonly<IMill> {
-        const entry = JSON.parse(JSON.stringify(df64())) as IMill;
-        entry.burrs[0].archived = base;
-        entry.burrs.push({
-          config: { uuid: 'old', unix_timestamp: 3 },
-          name: 'Old',
-          archived: true,
-        });
-        return freezeInDev(entry);
-      }
+    it('keeps archived burrs only for the stored brew that has them', async () => {
+      entries.set([df64(burr('old', 'Old', true))]);
+      await withBurrs({ selectedBurr: 'old' });
+      expect(chooser.names).toEqual(['Original', 'SSP']);
+      chooser.remove();
 
-      it('offers and keeps them though only one active burrs are left', async () => {
-        entries.set([withArchived(true), mill('Hand')]);
-        const fixture = await render({
-          withBurrs: true,
-          keepsBurr: true,
-          selectedValues: ['df64'],
-          selectedBurr: 'old',
-        });
-
-        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
-          'DF64 – SSP',
-          'DF64 – Old (archived)',
-          'Hand',
-        ]);
-        fixture.componentInstance.choose();
-        expect(dismiss.calls.mostRecent().args[0]).toEqual(
-          jasmine.objectContaining({ selected_burr: 'old' }),
-        );
-      });
-
-      it('starts on the archived base burrs rather than on the installed ones', async () => {
-        entries.set([withArchived(true), mill('Hand')]);
-        const fixture = await render({
-          withBurrs: true,
-          keepsBurr: true,
-          selectedValues: ['df64'],
-        });
-        expect(fixture.componentInstance.radioSelection()).toBe('df64|df64');
-      });
-
-      it('offers them only to the brew that has them', async () => {
-        entries.set([withArchived(false), mill('Hand')]);
-        const fixture = await render({
-          withBurrs: true,
-          selectedValues: ['df64'],
-          selectedBurr: 'old',
-        });
-        expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
-          'DF64 – Original',
-          'DF64 – SSP',
-          'Hand',
-        ]);
-      });
+      await withBurrs({ selectedBurr: 'old', keepsBurr: true });
+      expect(chooser.names).toEqual(['Original', 'SSP', 'Old']);
+      expect(chooser.checked).toEqual(['Old']);
+      expect(chooser.row('Old').textContent).toContain('Archive');
     });
 
-    it('shows one row per grinder outside the brew form', async () => {
-      const fixture = await render({});
-      expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
-        'DF64',
-        'Hand',
-      ]);
+    it('has one row for each grinder where burrs are not asked for', async () => {
+      await open();
+      expect(chooser.names).toEqual(['DF64', 'Hand']);
     });
   });
 });

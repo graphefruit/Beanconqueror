@@ -53,16 +53,17 @@ test('the brew form offers the current methods with their last use', async ({
   await expect(
     page.getByRole('dialog', { name: 'Select preparation' }),
   ).toBeVisible();
-  // No archive tab: the brew form leaves the archived methods out.
-  await expect(chooser(page).getByRole('tab')).toHaveCount(1);
-  await expect(chooser(page).getByRole('tab')).toHaveAccessibleName('Current');
+  // No archive: the brew form leaves the archived methods out.
+  await expect(
+    chooser(page).getByRole('button', { name: /^Archive/ }),
+  ).toHaveCount(0);
   const radios = chooser(page).getByRole('radio');
   await expect(radios).toHaveCount(3);
   // As the page lists them: used last first.
   for (const [i, name] of [
-    'Espresso machine Last used: 28.02.2026',
-    'V60 Last used: 26.02.2026',
-    'Äthiopische Jebena Last used: -',
+    'Espresso machine, Last used: yesterday',
+    'V60, Last used: 26.02.2026',
+    'Äthiopische Jebena, Never used',
   ].entries()) {
     await expect(radios.nth(i)).toHaveAccessibleName(name);
   }
@@ -71,8 +72,8 @@ test('the brew form offers the current methods with their last use', async ({
     chooser(page).getByRole('radio', { name: /^Espresso machine/ }),
   ).toBeChecked();
 
-  // Cancel keeps the method.
-  await chooser(page).getByRole('button', { name: 'Cancel' }).click();
+  // Closing keeps the method.
+  await chooser(page).getByRole('button', { name: 'Close' }).click();
   await expect(chooser(page)).toHaveCount(0);
   await expect(methodSelect(page)).toHaveAccessibleName(
     `Preparation, ${PREPARATIONS.espresso}`,
@@ -104,11 +105,15 @@ test('the brew form chooser follows the sort of the page', async ({ page }) => {
   await openBrewFormChooser(page);
 
   // By name in the language, as on the page.
-  await expect(chooser(page).locator('.choice-label')).toHaveText([
+  const radios = chooser(page).getByRole('radio');
+  await expect(radios).toHaveCount(3);
+  for (const [i, name] of [
     PREPARATIONS.jebena,
     PREPARATIONS.espresso,
     PREPARATIONS.v60,
-  ]);
+  ].entries()) {
+    await expect(radios.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
+  }
 });
 
 test('the brew filter chooses several methods and leaves them sorted by language', async ({

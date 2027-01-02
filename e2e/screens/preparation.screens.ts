@@ -160,7 +160,7 @@ test('preparation choosers of the brew form', async ({ page }) => {
   await shot(page, 'brew-form-chooser');
   await page
     .locator('preparation-modal-select')
-    .getByRole('button', { name: 'Cancel' })
+    .getByRole('button', { name: 'Close' })
     .click();
   await expect(page.locator('preparation-modal-select')).toHaveCount(0);
 

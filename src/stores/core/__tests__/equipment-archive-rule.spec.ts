@@ -46,7 +46,7 @@ describe('equipment with a damaged archive flag', () => {
 
       it('keeps a grinder current in the list, the chooser and the menu', () => {
         expect(names(millLists(stored).open)).toEqual(['Current', 'Damaged']);
-        const choices = millChoices(stored, new Map(), (key) => key);
+        const choices = millChoices(stored, new Map());
         expect(choices.open.map((c) => c.mill.name)).toContain('Damaged');
         expect(choices.archive.map((c) => c.mill.name)).toEqual(['Archived']);
         const roles = millMenu(damaged, { brews: 0, merge: true })

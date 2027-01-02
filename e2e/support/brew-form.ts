@@ -276,7 +276,7 @@ export async function openBrewSelect(
   }).toPass({ timeout: 20_000 });
   // A trial click waits until the chooser has slid in, its foot included.
   await radio.click({ trial: true });
-  // The grinder chooser takes a row at once; the others wait for "Choose".
+  // A row is taken at once; only the bean waits for "Choose".
   const choose = page.getByRole('button', { name: 'Choose', exact: true });
   if (!(await choose.isVisible())) {
     return radio;

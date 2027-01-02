@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -15,32 +15,41 @@ import {
   freezeInDev,
 } from '../../../../../stores/core/read-only';
 import { WaterStore } from '../../../../../stores/waters/water.store';
+import { DrawnChooser } from '../../../../brew/sheets/__tests__/drawn-chooser';
+import { WaterFormComponent } from '../../water-form/water-form.component';
 import { WaterModalSelectComponent } from '../water-modal-select.component';
 
-const PACK = WATER_TYPES.PURE_COFFEE_WATER;
-
-function water(name: string, finished = false): DeepReadonly<IWater> {
-  const entry = new Water();
-  entry.name = name;
-  entry.finished = finished;
-  entry.config.uuid = name.toLowerCase();
-  return freezeInDev(JSON.parse(JSON.stringify(entry)) as IWater);
+function water(
+  name: string,
+  fields: Record<string, unknown> = {},
+): DeepReadonly<IWater> {
+  const entry = { ...new Water(), name, ...fields };
+  return freezeInDev({
+    ...(JSON.parse(JSON.stringify(entry)) as IWater),
+    config: { uuid: name.toLowerCase(), unix_timestamp: 1 },
+  });
 }
 
 describe('WaterModalSelectComponent', () => {
   const entries = signal<readonly DeepReadonly<IWater>[]>([]);
-  let dismiss: jasmine.Spy;
+  let chooser: DrawnChooser;
 
   beforeEach(() => {
     // Stored in this order, which is not the order by name.
-    entries.set([water('Tap'), water('Old', true), water('Bottled')]);
-    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    entries.set([
+      water('Tap', {
+        general_hardness: 8.5,
+        general_hardness_type: 'DH',
+        total_alkalinity: 5,
+        total_alkalinity_type: 'DH',
+      }),
+      water('Old', { finished: true }),
+      water('Bottled'),
+    ]);
     TestBed.configureTestingModule({
-      imports: [WaterModalSelectComponent],
       providers: [
         provideTranslateService(),
-        provideZonelessChangeDetection(),
-        { provide: ModalController, useValue: { dismiss } },
+        { provide: ModalController, useValue: {} },
         {
           provide: UIFileHelper,
           useValue: { getInternalFileSrc: () => Promise.resolve(undefined) },
@@ -52,141 +61,129 @@ describe('WaterModalSelectComponent', () => {
     translate.setTranslation('en', en);
     translate.use('en');
   });
+  afterEach(() => chooser.remove());
 
-  async function render(inputs: {
-    multiple?: boolean;
-    selectedValues?: string[];
-    showFinished?: boolean;
-  }) {
-    const fixture = TestBed.createComponent(WaterModalSelectComponent);
-    for (const [name, value] of Object.entries(inputs)) {
-      fixture.componentRef.setInput(name, value);
-    }
-    await fixture.whenStable();
-    return fixture;
-  }
+  const open = async (inputs: Record<string, unknown> = {}) => {
+    chooser = await DrawnChooser.open(WaterModalSelectComponent, inputs);
+  };
 
-  const labels = (element: HTMLElement) =>
-    [...element.querySelectorAll('.choice-label')].map((label) =>
-      label.textContent?.trim(),
+  it('lists the current waters by name with their hardness, and follows the store', async () => {
+    await open({ selectedValues: ['bottled'] });
+
+    expect(chooser.texts('app-sheet-head h1')).toEqual(['Select water']);
+    expect(chooser.names).toEqual(['Bottled', 'Tap']);
+    expect(chooser.checked).toEqual(['Bottled']);
+    expect(chooser.texts('.note')).toEqual(['GH 8.5 · KH 5 °dH']);
+    expect(chooser.row('Tap').ariaLabel).toMatch(
+      /^Tap, .*8\.5 .*, .*5 .*German/,
     );
-
-  it('lists the current waters by name, following the store', async () => {
-    const fixture = await render({ selectedValues: ['bottled'] });
-    const element = fixture.nativeElement as HTMLElement;
-
-    expect(element.querySelector('app-header')?.textContent).toContain(
-      'Select water',
-    );
-    expect(labels(element)).toEqual(['Bottled', 'Tap']);
-    expect(element.querySelectorAll('ion-radio').length).toBe(2);
-    expect(fixture.componentInstance.radioSelection()).toBe('bottled');
 
     entries.set([water('Tap'), water('Spring')]);
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Spring', 'Tap']);
+    await chooser.drawn();
+    expect(chooser.names).toEqual(['Spring', 'Tap']);
   });
 
   it('shows each water with its photo, else the pack of its profile, else a drop', async () => {
+    const type = WATER_TYPES.PURE_COFFEE_WATER;
     entries.set([
-      { ...water('A'), attachments: ['a.jpg'], type: PACK },
-      { ...water('B'), type: PACK },
+      water('A', { attachments: ['a.jpg'], type }),
+      water('B', { type }),
       water('C'),
     ]);
-    const element = (await render({})).nativeElement as HTMLElement;
-    const shown = [...element.querySelectorAll('app-thumb')].map((thumb) =>
-      thumb.querySelector('async-image')
-        ? 'photo'
-        : (thumb.querySelector('img')?.getAttribute('src') ??
-          thumb.querySelector('ion-icon')?.getAttribute('name')),
-    );
-    expect(shown).toEqual([
+    await open();
+
+    expect(
+      chooser.rows.map((row) =>
+        row.querySelector('async-image')
+          ? 'photo'
+          : (row.querySelector('app-thumb img')?.getAttribute('src') ??
+            row.querySelector('app-thumb ion-icon')?.getAttribute('name')),
+      ),
+    ).toEqual([
       'photo',
       'assets/img/water-presets/pure-coffee-water.png',
       'beanconqueror-nodo-droplet',
     ]);
   });
 
-  it('offers the archive only when asked for and when there are archived waters', async () => {
-    const tabs = (element: HTMLElement) =>
-      element.querySelectorAll('ion-segment-button').length;
+  it('closes with the water that is tapped, also with the one chosen already', async () => {
+    await open({ selectedValues: ['tap'] });
+    await chooser.tap('Bottled');
+    expect(chooser.closed).toEqual({ data: 'bottled', role: 'choose' });
+    chooser.remove();
 
-    expect(tabs((await render({})).nativeElement as HTMLElement)).toBe(1);
-    const fixture = await render({ showFinished: true });
-    const element = fixture.nativeElement as HTMLElement;
-    expect(tabs(element)).toBe(2);
-
-    fixture.componentInstance.segment.set('archive');
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Old']);
-
-    entries.set([water('Tap')]);
-    await fixture.whenStable();
-    expect(tabs(element)).toBe(1);
+    await open({ selectedValues: ['tap'] });
+    await chooser.tap('Tap');
+    expect(chooser.closed).toEqual({ data: 'tap', role: 'choose' });
   });
 
-  it('chooses one water by its uuid and name', async () => {
-    const fixture = await render({ selectedValues: ['tap'] });
-    fixture.componentInstance.radioSelection.set('bottled');
-
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['bottled'], selected_text: 'Bottled' },
-      undefined,
-      WaterModalSelectComponent.COMPONENT_ID,
-    );
+  it('closes without a choice by its cross', async () => {
+    await open({ selectedValues: ['tap'] });
+    chooser.find('app-sheet-head button').click();
+    await chooser.drawn();
+    expect(chooser.closed?.data).toBeUndefined();
   });
 
-  it('stays open when no water or one no longer stored is chosen', async () => {
-    const fixture = await render({});
-    fixture.componentInstance.choose();
-    fixture.componentInstance.radioSelection.set('deleted');
-    fixture.componentInstance.choose();
+  it('has the archive folded, open where the chosen one is in there, and only where asked for', async () => {
+    await open({ showFinished: true });
+    expect(chooser.texts('app-fold-section button')[0]).toContain('Archive');
+    expect(chooser.names).toEqual(['Bottled', 'Tap']);
+    chooser.find('app-fold-section button').click();
+    await chooser.drawn();
+    expect(chooser.names).toEqual(['Bottled', 'Tap', 'Old']);
+    chooser.remove();
 
-    expect(dismiss).not.toHaveBeenCalled();
+    await open({ showFinished: true, selectedValues: ['old'] });
+    expect(chooser.checked).toEqual(['Old']);
+    chooser.remove();
+
+    // Without an archive the one that the brew has stays in sight all the same.
+    await open({ selectedValues: ['old'] });
+    expect(chooser.names).toEqual(['Bottled', 'Tap', 'Old']);
+    expect(chooser.texts('[aria-checked="true"] .note')).toEqual(['Archive']);
+    chooser.remove();
+
+    await open();
+    expect(chooser.names).toEqual(['Bottled', 'Tap']);
   });
 
-  it('chooses several waters by name and drops ones no longer stored', async () => {
-    const fixture = await render({
-      multiple: true,
-      selectedValues: ['old', 'deleted'],
-      showFinished: true,
+  it('chooses a water that is added from here, and stays where none was saved', async () => {
+    const form = spyOn(WaterFormComponent, 'open').and.resolveTo();
+    await open({ selectedValues: ['tap'] });
+
+    await chooser.press('Add water');
+    expect(chooser.closed).toBeUndefined();
+    expect(document.activeElement?.textContent?.trim()).toBe('Add water');
+
+    form.and.callFake(() => {
+      entries.update((all) => [...all, water('Spring')]);
+      return Promise.resolve();
     });
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-header')?.textContent).toContain(
-      'Select waters',
-    );
-    expect(element.querySelectorAll('ion-checkbox').length).toBe(2);
-    expect(fixture.componentInstance.multipleSelection()).toEqual({
-      old: true,
-      deleted: true,
-    });
-    fixture.componentInstance.segment.set('archive');
-    await fixture.whenStable();
-    expect(labels(element)).toEqual(['Old']);
-
-    fixture.componentInstance.tick('bottled', true);
-    fixture.componentInstance.tick('tap', true);
-    fixture.componentInstance.tick('old', false);
-    fixture.componentInstance.choose();
-
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      { selected_values: ['bottled', 'tap'], selected_text: 'Bottled, Tap' },
-      undefined,
-      WaterModalSelectComponent.COMPONENT_ID,
-    );
+    await chooser.press('Add water');
+    expect(chooser.closed).toEqual({ data: 'spring', role: 'choose' });
   });
 
-  it('closes as its own dialog without a choice', async () => {
-    const fixture = await render({});
+  it('offers only to add one where there is none', async () => {
+    entries.set([]);
+    await open();
+    expect(chooser.rows).toEqual([]);
+    expect(chooser.texts('app-empty-state')).toEqual([]);
+    expect(chooser.texts('app-sheet-keys button')).toEqual(['Add water']);
+  });
 
-    fixture.componentInstance.dismiss();
+  it('can be searched from nine on', async () => {
+    entries.set(Array.from({ length: 8 }, (_, at) => water(`Spring ${at}`)));
+    await open();
+    expect(chooser.texts('ion-searchbar')).toEqual([]);
 
-    expect(dismiss).toHaveBeenCalledOnceWith(
-      undefined,
-      undefined,
-      WaterModalSelectComponent.COMPONENT_ID,
-    );
+    entries.update((all) => [...all, water('Tap')]);
+    await chooser.drawn();
+    await chooser.search('ta');
+    expect(chooser.names).toEqual(['Tap']);
+    expect(chooser.rows[0].tabIndex).toBe(0);
+    await chooser.search(' zz ');
+    expect(chooser.texts('app-empty-state')).toEqual([
+      'No water matches “zz”.',
+    ]);
   });
 });

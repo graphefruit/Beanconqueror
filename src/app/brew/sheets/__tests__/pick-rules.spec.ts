@@ -6,14 +6,9 @@ import {
   mill,
   v60,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { millKeyOf, millOfKey } from '../../../../stores/mills/mill-key';
 import { methodPicks, type MethodPickFacts } from '../method-pick-rules';
-import {
-  millKeyOf,
-  millOfKey,
-  millPicks,
-  pickedMill,
-  type MillPickFacts,
-} from '../mill-pick-rules';
+import { millPicks, pickedMill, type MillPickFacts } from '../mill-pick-rules';
 
 const t = (key: string, params?: object) =>
   params ? `${key} ${Object.values(params).join(' ')}` : key;

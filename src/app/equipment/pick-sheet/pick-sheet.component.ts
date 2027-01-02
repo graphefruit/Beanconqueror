@@ -15,7 +15,7 @@ import { IonContent, IonSearchbar } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, archiveOutline } from 'ionicons/icons';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { EmptyStateComponent } from '../../../components/ui/empty-state/empty-state.component';
@@ -29,6 +29,7 @@ import {
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { SEARCH_FROM } from '../../../data/search';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
+import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
 import { PickListComponent } from './pick-list.component';
 import type { PickBlock, PickView } from './pick-view';
 
@@ -80,10 +81,13 @@ function found(
     }
     <ion-content>
       <app-sheet-edge />
-      @if (blocks().length > 0) {
+      @for (group of groups(); track group.label) {
+        @if (group.isHeaded) {
+          <h2 class="bq-section-title">{{ group.label }}</h2>
+        }
         <app-pick-list
-          [label]="shown.title"
-          [blocks]="blocks()"
+          [label]="group.label"
+          [blocks]="group.blocks"
           [picked]="picked()"
           (taken)="take($event)"
         />
@@ -97,17 +101,22 @@ function found(
           [expanded]="isUnfolded()"
           (expandedChange)="isUnfolded.set($event)"
         >
-          <app-pick-list
-            [label]="'TAB_ARCHIVE' | translate"
-            [blocks]="archive()"
-            [picked]="picked()"
-            (taken)="take($event)"
-          />
+          @if (isUnfolded()) {
+            <app-pick-list
+              [label]="'TAB_ARCHIVE' | translate"
+              [blocks]="archive()"
+              [picked]="picked()"
+              (taken)="take($event)"
+            />
+          }
         </app-fold-section>
       }
-      @if (blocks().length + archive().length === 0) {
+      @if (isSearching() && hits() === 0) {
         <app-empty-state
-          [text]="'BREW_PICK.NOTHING' | translate: { query: query().trim() }"
+          [text]="
+            shown.nothing?.(query().trim()) ??
+            ('BREW_PICK.NOTHING' | translate: { query: query().trim() })
+          "
           [live]="true"
         />
       }
@@ -119,6 +128,11 @@ function found(
     <app-sheet-keys [keys]="keys()" [below]="end" (pressed)="press($event)" />
   `,
   styles: `
+    /* Within a chooser, which is the page then. */
+    :host(:not(.ion-page)) {
+      display: contents;
+    }
+
     ion-searchbar {
       flex: none;
     }
@@ -134,6 +148,7 @@ function found(
 export class PickSheetComponent {
   private readonly host =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly translate = inject(TranslateService);
 
   /** As it stands at any moment, also once one was added. */
   public readonly view = input.required<Signal<PickView>>();
@@ -143,36 +158,72 @@ export class PickSheetComponent {
 
   /** Does what the view offers with what is chosen; the list stays. */
   public readonly act = input<() => Promise<void>>();
+  /** What the sheet closes with; the key of the row without. */
+  public readonly answer = input<(key: string) => unknown>((key) => key);
 
   protected readonly query = signal('');
+  protected readonly isSearching = computed(() => this.query().trim() !== '');
   /** From the start where the chosen one is in there, and for a search that finds something. */
   protected readonly isUnfolded = linkedSignal(
     () =>
-      this.query().trim() !== '' ||
+      this.isSearching() ||
       this.view()().archive.some(({ rows }) =>
         rows.some(({ key }) => key === this.picked()),
       ),
   );
   protected readonly isSearchable = computed(() => {
-    const { blocks, archive } = this.view()();
-    return blocks.length + archive.length >= SEARCH_FROM;
+    const { recent = [], blocks, archive } = this.view()();
+    return recent.length + blocks.length + archive.length >= SEARCH_FROM;
   });
-  protected readonly blocks = computed(() =>
-    found(this.view()().blocks, this.query()),
-  );
-  protected readonly archive = computed(() =>
-    found(this.view()().archive, this.query()),
-  );
-  protected readonly keys = computed<readonly SheetKey<'act' | 'add'>[]>(() => {
-    const { act, add } = this.view()();
+  private readonly found = computed(() => {
+    const { recent = [], blocks, archive } = this.view()();
+    const query = this.query();
+    return {
+      recent: found(recent, query),
+      blocks: found(blocks, query),
+      archive: found(archive, query),
+    };
+  });
+  protected readonly archive = computed(() => this.found().archive);
+  protected readonly hits = computed(() => {
+    const { recent, blocks, archive } = this.found();
+    return recent.length + blocks.length + archive.length;
+  });
+  /** With a heading each as soon as there are two. */
+  protected readonly groups = computed(() => {
+    const { recent, blocks } = this.found();
+    const { title, none } = this.view()();
+    const all = none ? [...blocks, none] : blocks;
+    const isHeaded = recent.length > 0 && all.length > 0;
     return [
-      ...(act ? [{ press: 'act' as const, text: act }] : []),
+      { key: 'PREPARATION_FORM_TOOLS_RECENT', blocks: recent },
+      { key: 'PREPARATION_FORM_TOOLS_ALL', blocks: all },
+    ]
+      .filter((group) => group.blocks.length > 0)
+      .map((group) => ({
+        isHeaded,
+        label: isHeaded ? (this.translate.instant(group.key) as string) : title,
+        blocks: group.blocks,
+      }));
+  });
+  protected readonly keys = computed<readonly SheetKey<'act' | 'add'>[]>(() => {
+    const { act, actSaid, add } = this.view()();
+    return [
+      ...(act ? [{ press: 'act' as const, text: act, said: actSaid }] : []),
       { press: 'add', text: add, icon: 'add-outline' },
     ];
   });
 
   public constructor() {
     addIcons({ addOutline, archiveOutline });
+    // Where nothing is found the sheet says so itself.
+    announceHits(
+      () => this.query(),
+      () =>
+        this.isSearching() && this.hits() > 0
+          ? hitsText(this.translate, this.hits())
+          : undefined,
+    );
     afterNextRender(() =>
       this.host
         .querySelector('.row[aria-checked="true"]')
@@ -197,12 +248,14 @@ export class PickSheetComponent {
     if (added !== undefined) {
       this.take(added);
     } else {
-      this.host.querySelector<HTMLElement>('app-sheet-keys button')?.focus();
+      this.host
+        .querySelector<HTMLElement>('app-sheet-keys button:last-of-type')
+        ?.focus();
     }
   }
 
   protected take(key: string): void {
-    void closeSheet(this.host, key, CHOSEN_ROLE);
+    void closeSheet(this.host, this.answer()(key), CHOSEN_ROLE);
   }
 
   protected close(): void {

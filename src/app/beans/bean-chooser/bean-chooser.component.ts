@@ -42,6 +42,7 @@ import { appText } from '../../../services/i18n/app-language';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { addedBy } from '../../../stores/core/added-entry';
 import { BeanChoiceFilter } from './bean-choice-filter';
 import { BeanChoiceListComponent } from './bean-choice-list.component';
 import { ADD_PRESS } from './bean-chooser-keys';
@@ -206,11 +207,9 @@ export class BeanChooserComponent {
 
   /** A bean that is saved now was added for this brew, so it is chosen at once. */
   protected async add(): Promise<void> {
-    const before = this.beanStore.byUuid();
-    await this.beanHelper.addBean();
-    const added = this.beanStore
-      .entries()
-      .find(({ config }) => !before.has(config.uuid));
+    const added = await addedBy(this.beanStore.entries, () =>
+      this.beanHelper.addBean(),
+    );
     if (added) {
       this.take(added.config.uuid);
     }

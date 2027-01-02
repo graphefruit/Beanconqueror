@@ -185,8 +185,8 @@ for (const language of ['en', 'de'] as const) {
       // any more: their archive is a filter or a row.
       await show(page, '/home/brews');
       await addBrew(page, t);
-      // The grinder chooser has no tabs any more (X29): archived grinders show
-      // only when chosen already. The method chooser keeps them.
+      // The choosers of a grinder and a method have no tabs any more: archived
+      // ones show only when chosen already.
       const mills = await openChooser(page, t, 'BREW_DATA_MILL', 'CHOOSE_MILL');
       await expect(mills.getByRole('tablist')).toHaveCount(0);
       await closeChooser(page, t, mills, 'CHOOSE_MILL');
@@ -196,9 +196,7 @@ for (const language of ['en', 'de'] as const) {
         'BREW_DATA_PREPARATION_METHOD',
         'CHOOSE_PREPARATION',
       );
-      await expect(
-        methods.getByRole('tabpanel', { name: t('CURRENT') }),
-      ).toBeVisible();
+      await expect(methods.getByRole('tablist')).toHaveCount(0);
       await closeChooser(page, t, methods, 'CHOOSE_PREPARATION');
     });
 

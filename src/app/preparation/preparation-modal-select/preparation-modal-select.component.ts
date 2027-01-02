@@ -1,163 +1,140 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   input,
-  signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
-import {
-  IonButton,
-  IonCard,
-  IonCheckbox,
-  IonCol,
-  IonContent,
-  IonFooter,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonRadio,
-  IonRadioGroup,
-  IonRow,
-  IonSegment,
-  IonSegmentButton,
-  IonThumbnail,
-  ModalController,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { wifiOutline } from 'ionicons/icons';
+import moment from 'moment';
 
-import { TranslatePipe } from '@ngx-translate/core';
-
-import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
-import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
-import { HeaderComponent } from '../../../components/header/header.component';
-import { TabPanelDirective } from '../../../directive/tab-panel.directive';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_SEGMENT } from '../../../enums/preparations/preparationSegment';
-import { FormatDatePipe } from '../../../pipes/formatDate';
+import type { IPreparation } from '../../../interfaces/preparation/iPreparation';
+import { appText } from '../../../services/i18n/app-language';
+import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
+import { lastUseOf } from '../../../stores/brews/brew-usage-rules';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { byName } from '../../../stores/core/archive-rules';
+import { addedBy } from '../../../stores/core/added-entry';
+import { AppClock } from '../../../stores/core/app-clock';
+import { listPicture } from '../../../stores/core/list-picture';
+import type { DeepReadonly } from '../../../stores/core/read-only';
 import {
-  inListOrder,
-  NO_SORT,
-} from '../../../stores/preparations/preparation-list-rules';
-import { preparationChoices } from '../../../stores/preparations/preparation-rules';
+  preparationLastUsed,
+  spokenName,
+} from '../../../stores/preparations/preparation-card-rules';
+import { inListOrder } from '../../../stores/preparations/preparation-list-rules';
+import {
+  preparationPicture,
+  preparationView,
+} from '../../../stores/preparations/preparation-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
-import { selectionState, selectResult } from '../../equipment/selection-state';
+import { PickSheetComponent } from '../../equipment/pick-sheet/pick-sheet.component';
+import type { PickBlock, PickView } from '../../equipment/pick-sheet/pick-view';
 
+/**
+ * The method of a brew: each with its last use and its machine, in the order of the method
+ * list, whose first a new brew starts with.
+ */
 @Component({
   selector: 'preparation-modal-select',
-  templateUrl: './preparation-modal-select.component.html',
-  styleUrls: ['./preparation-modal-select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    TabPanelDirective,
-    FormsModule,
-    NgTemplateOutlet,
-    AsyncImageComponent,
-    TranslatePipe,
-    FormatDatePipe,
-    IonHeader,
-    IonContent,
-    IonIcon,
-    HeaderComponent,
-    HeaderDismissButtonComponent,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
-    IonRadioGroup,
-    IonCard,
-    IonItem,
-    IonCheckbox,
-    IonRadio,
-    IonFooter,
-    IonRow,
-    IonCol,
-    IonThumbnail,
-    IonButton,
-  ],
+  imports: [PickSheetComponent],
+  template: `
+    <app-pick-sheet
+      [view]="view"
+      [picked]="selectedValues()[0]"
+      [add]="addNew"
+    />
+  `,
 })
 export class PreparationModalSelectComponent {
-  private readonly modalController = inject(ModalController);
-  private readonly preparationStore = inject(PreparationStore);
-  private readonly brewUsageStore = inject(BrewUsageStore);
+  private readonly methods = inject(PreparationStore).entries;
+  private readonly usage = inject(BrewUsageStore).byPreparation;
   private readonly settings = inject(SettingsStore).settings;
+  private readonly today = inject(AppClock).today;
+  private readonly helper = inject(UIPreparationHelper);
+  private readonly t = appText();
 
-  public static COMPONENT_ID = 'preparation-modal-select';
+  public static readonly COMPONENT_ID = 'preparation-modal-select';
 
-  // Set by the preparation overlay directive through the modal's componentProps.
-  public readonly multiple = input<boolean>(false);
   public readonly selectedValues = input<readonly string[]>([]);
-  public readonly showFinished = input<boolean>(false);
+  public readonly showFinished = input(false);
 
-  public readonly segment = signal<PREPARATION_SEGMENT>(
-    PREPARATION_SEGMENT.OPEN,
-  );
-  private readonly selection = selectionState(() => this.selectedValues());
-  public readonly multipleSelection = this.selection.multipleSelection;
-  public readonly radioSelection = this.selection.radioSelection;
-  public readonly tick = this.selection.tick;
-
-  private readonly choices = computed(() => {
-    const preparations = this.preparationStore.entries();
-    const usage = this.brewUsageStore.byPreparation();
-    const sorts = this.settings().preparation_sort;
-    return this.multiple()
-      ? preparationChoices(preparations, usage, sorts, true)
-      : // The method of a brew: as the method list shows them, whose first a
-        // new brew starts with.
-        preparationChoices(
-          inListOrder(preparations, usage, sorts.OPEN),
-          usage,
-          { ...sorts, OPEN: NO_SORT },
-          false,
-        );
+  protected readonly view = computed((): PickView => {
+    const methods = this.methods();
+    const { OPEN, ARCHIVED } = this.settings().preparation_sort;
+    const [chosen] = this.selectedValues();
+    const { ARCHIVE } = PREPARATION_SEGMENT;
+    const archive = preparationView(ARCHIVE, methods, '', ARCHIVED);
+    // One that the brew has already stays in sight.
+    const kept = this.showFinished()
+      ? []
+      : archive.filter(({ config }) => config.uuid === chosen);
+    return {
+      title: this.t('CHOOSE_PREPARATION'),
+      blocks: [
+        ...inListOrder(methods, this.usage(), OPEN)
+          .filter((method) => !archive.includes(method))
+          .map((method) => this.blockOf(method)),
+        ...kept.map((method) => this.blockOf(method, this.t('TAB_ARCHIVE'))),
+      ],
+      archive: this.showFinished()
+        ? archive.map((method) => this.blockOf(method))
+        : [],
+      add: this.t('ADD_PREPARATION'),
+      search: this.t('PREPARATION_LIST_SEARCH'),
+      nothing: (query) => this.t('PREPARATION_LIST_NO_HITS', { query }),
+    };
   });
-  public readonly openPreparations = computed(() => this.choices().open);
-  public readonly archivedPreparations = computed(() => this.choices().archive);
-  public readonly showArchive = computed(
-    () =>
-      this.showFinished() === true && this.archivedPreparations().length > 0,
-  );
-  protected readonly dateFormat = computed(() => this.settings().date_format);
 
-  constructor() {
-    addIcons({ wifiOutline });
-  }
-
-  public choose(): void {
-    const preparations = this.preparationStore.entries();
-    let chosen: typeof preparations;
-    if (this.multiple()) {
-      // By name, as the brew filter used to leave the shared legacy list
-      // sorted.
-      chosen = byName(this.selection.ticked(preparations));
-    } else {
-      const uuid = this.radioSelection();
-      chosen = preparations.filter(
-        (preparation) => preparation.config.uuid === uuid,
-      );
-      if (chosen.length === 0) {
-        return;
-      }
-    }
-    void this.modalController.dismiss(
-      selectResult(chosen),
-      undefined,
-      PreparationModalSelectComponent.COMPONENT_ID,
+  protected readonly addNew = async (): Promise<string | undefined> => {
+    const added = await addedBy(this.methods, () =>
+      this.helper.addPreparation(),
     );
-  }
+    return added?.config.uuid;
+  };
 
-  public dismiss(): void {
-    void this.modalController.dismiss(
-      undefined,
-      undefined,
-      PreparationModalSelectComponent.COMPONENT_ID,
+  private blockOf(
+    method: DeepReadonly<IPreparation>,
+    ...notes: string[]
+  ): PickBlock {
+    const { uuid } = method.config;
+    const format = this.settings().date_format;
+    const when = preparationLastUsed(
+      lastUseOf(this.usage().get(uuid)),
+      this.t,
+      { date: format, withYear: format },
+      moment(this.today()),
     );
+    const type = method.connectedPreparationDevice?.type;
+    const machine =
+      type && type !== PreparationDeviceType.NONE
+        ? this.t(`PREPARATION_DEVICE.TYPE.${type}`)
+        : '';
+    const used = when
+      ? this.t('EQUIPMENT_CHOICE_LAST_USE', { when })
+      : this.t('EQUIPMENT_CHOICE_NEVER_USED');
+    const { name } = method;
+    const connected =
+      machine && this.t('PREPARATION_CONNECTED_TO', { name, device: machine });
+    return {
+      rows: [
+        {
+          key: uuid,
+          name,
+          said: spokenName([connected || name, used, ...notes]),
+          picture: listPicture(preparationPicture(method.type), method),
+          notes: [
+            used,
+            ...(machine
+              ? [this.t('EQUIPMENT_CHOICE_MACHINE', { machine })]
+              : []),
+            ...notes,
+          ],
+        },
+      ],
+    };
   }
 }

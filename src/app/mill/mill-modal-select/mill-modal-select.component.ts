@@ -1,396 +1,292 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
-  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   input,
-  signal,
 } from '@angular/core';
 
-import {
-  IonButton,
-  IonCheckbox,
-  IonContent,
-  IonFooter,
-  IonIcon,
-  IonItem,
-  IonList,
-  IonRadio,
-  IonRadioGroup,
-  IonSearchbar,
-  ModalController,
-  RadioGroupCustomEvent,
-} from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { add } from 'ionicons/icons';
+import moment from 'moment';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-
-import { AsyncImageComponent } from '../../../components/async-image/async-image.component';
-import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
-import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
-import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
-import { announceHits, hitsText } from '../../../services/a11y/announce-hits';
-import { appText } from '../../../services/i18n/app-language';
+import type { IMill } from '../../../interfaces/mill/iMill';
+import type { EntityChoice } from '../../../services/entity-chooser';
 import { UIMillHelper } from '../../../services/uiMillHelper';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { byName } from '../../../stores/core/archive-rules';
-import { countKey } from '../../../stores/core/count-key';
-import { numberText } from '../../../stores/core/number-text';
+import { grindUnitOf } from '../../../stores/brews/field-view-rules';
+import { addedBy } from '../../../stores/core/added-entry';
+import { AppClock } from '../../../stores/core/app-clock';
+import { listPicture } from '../../../stores/core/list-picture';
+import type { DeepReadonly } from '../../../stores/core/read-only';
+import { millSpeedText } from '../../../stores/core/value-text';
 import {
   burrChoices,
   burrIdOfBrew,
   burrLabel,
-  BurrMill,
+  type BurrChoice,
 } from '../../../stores/mills/burr-rules';
-import { grindScaleOf, shownGrind } from '../../../stores/mills/grind-scale';
-import { withoutMerged } from '../../../stores/mills/merge-rules';
-import { millPickSubline } from '../../../stores/mills/mill-card-rules';
 import {
-  MillChoice,
+  grindScaleOf,
+  hearGrind,
+  parseGrind,
+  shownGrind,
+} from '../../../stores/mills/grind-scale';
+import { withoutMerged } from '../../../stores/mills/merge-rules';
+import {
+  isLongGrind,
+  millCardFacts,
+  millIllustration,
+  millPickSubline,
+} from '../../../stores/mills/mill-card-rules';
+import { millKeyOf, millOfKey } from '../../../stores/mills/mill-key';
+import {
   millChoices,
   millPickSections,
   millsUsedWith,
 } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { selectionState, selectResult } from '../../equipment/selection-state';
+import {
+  preparationLastUsed,
+  spokenName,
+} from '../../../stores/preparations/preparation-card-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
+import { EquipmentWording } from '../../equipment/equipment-wording';
+import { PickSheetComponent } from '../../equipment/pick-sheet/pick-sheet.component';
+import type {
+  PickBlock,
+  PickRow,
+  PickView,
+} from '../../equipment/pick-sheet/pick-view';
 
-/** An ion-radio, which is a plain element until Ionic has loaded it. */
-interface TabbableRadio extends HTMLElement {
-  readonly value?: unknown;
-  setButtonTabindex?: (value: number) => Promise<void>;
+type Mill = DeepReadonly<IMill>;
+
+/** The grind size set last, as shown and as heard, with the speed of the grinder then. */
+interface LastGrind {
+  readonly shown: string;
+  /** Undefined for one that is no setting of the grinder. */
+  readonly heard: string | undefined;
+  readonly speed: number | undefined;
 }
 
 /**
- * "Choose grinder": the grinders last used with the method
- * on top, below all others by use, a search from 9 grinders on, no tabs. One
- * grinder is chosen by its row, in the brew form one row per active burrs;
- * several are ticked and chosen with "Choose", the archive as a section.
+ * The grinder of a brew: those last used with its method on top, below all others by use, each
+ * with its last grind size. In the form of a brew a grinder with two active burrs or more has a
+ * row for each of them; the choice is for the brew alone and leaves the installed ones in place.
  */
 @Component({
   selector: 'mill-modal-select',
-  templateUrl: './mill-modal-select.component.html',
-  styleUrls: ['./mill-modal-select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bq-page' },
-  imports: [
-    SheetEdgeComponent,
-    SheetHeadComponent,
-    NgTemplateOutlet,
-    AsyncImageComponent,
-    SearchbarNameDirective,
-    TranslatePipe,
-    IonIcon,
-    IonContent,
-    IonSearchbar,
-    IonRadioGroup,
-    IonList,
-    IonItem,
-    IonCheckbox,
-    IonRadio,
-    IonFooter,
-    IonButton,
-  ],
+  imports: [PickSheetComponent],
+  template: `
+    <app-pick-sheet
+      [view]="view"
+      [picked]="picked()"
+      [add]="addNew"
+      [answer]="choiceOf"
+    />
+  `,
 })
 export class MillModalSelectComponent {
-  private readonly modalController = inject(ModalController);
-  private readonly translate = inject(TranslateService);
-  private readonly t = appText();
-  private readonly millStore = inject(MillStore);
-  private readonly brewUsageStore = inject(BrewUsageStore);
-  private readonly uiMillHelper = inject(UIMillHelper);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly mills = inject(MillStore).entries;
+  private readonly usage = inject(BrewUsageStore);
+  private readonly settings = inject(SettingsStore).settings;
+  private readonly today = inject(AppClock).today;
+  private readonly helper = inject(UIMillHelper);
+  private readonly words = inject(EquipmentWording);
 
-  public static COMPONENT_ID = 'mill-modal-select';
+  public static readonly COMPONENT_ID = 'mill-modal-select';
 
-  // Set by the mill overlay directive through the modal's componentProps.
-  public readonly multiple = input<boolean>(false);
   public readonly selectedValues = input<readonly string[]>([]);
-  public readonly showFinished = input<boolean>(false);
+  public readonly showFinished = input(false);
   /** The brew form: a grinder with two active burrs or more is a row per burrs. */
-  public readonly withBurrs = input<boolean>(false);
+  public readonly withBurrs = input(false);
   public readonly selectedBurr = input<string | undefined>(undefined);
   /** An edited brew: its burrs stay offered and chosen, even when archived. */
-  public readonly keepsBurr = input<boolean>(false);
+  public readonly keepsBurr = input(false);
   /** The brew form: the method, whose grinders are offered first. */
   public readonly preparationId = input<string | undefined>(undefined);
 
-  public readonly query = signal('');
-  private readonly selection = selectionState(
-    () => this.selectedValues(),
-    () => this.startRow(),
-  );
-  /** The ticked grinders by uuid, when several can be chosen. */
-  public readonly multipleSelection = this.selection.multipleSelection;
-  /**
-   * The chosen grinder, when one can be chosen; `grinder|burrs` for a row of
-   * burrs.
-   */
-  public readonly radioSelection = this.selection.radioSelection;
-  public readonly tick = this.selection.tick;
-
-  private readonly choices = computed(() =>
-    millChoices(
-      withoutMerged(this.millStore.entries()),
-      this.brewUsageStore.byMill(),
-      this.t,
-    ),
-  );
   /** The grinders of the brews of the method, with their last use there. */
-  private readonly recent = computed(() => {
-    const preparation = this.preparationId();
-    return preparation
-      ? millsUsedWith(
-          this.brewUsageStore.storedBrewsOf(
-            'method_of_preparation',
-            preparation,
-          ),
-        )
-      : new Map<string, number>();
+  private readonly usedWith = computed(() => {
+    const method = this.preparationId();
+    return millsUsedWith(
+      method ? this.usage.storedBrewsOf('method_of_preparation', method) : [],
+    );
   });
-  public readonly sections = computed(() =>
-    millPickSections(this.choices(), this.recent(), {
-      multiple: this.multiple(),
-      showArchive: this.showFinished(),
-      selected: this.selectedValues(),
-      query: this.query(),
-    }),
-  );
-  /** The sections shown, titled once there are two. */
-  public readonly groups = computed(() => {
-    const { recent, all, archive } = this.sections();
-    const groups = [
-      { title: 'PREPARATION_FORM_TOOLS_RECENT', choices: recent },
-      { title: 'PREPARATION_FORM_TOOLS_ALL', choices: all },
-      { title: 'TAB_ARCHIVE', choices: archive },
-    ]
-      .filter((group) => group.choices.length > 0)
-      .map((group) => ({
-        title: group.title,
-        choices: group.choices.map((choice) => this.burrRows(choice)),
-      }));
-    return groups.length > 1
-      ? groups
-      : groups.map((group) => ({ ...group, title: '' }));
-  });
-  private readonly offered = computed(() =>
-    this.groups().flatMap((group) => group.choices),
-  );
-  protected readonly searching = computed(
-    () => this.sections().searchable && this.query().trim() !== '',
-  );
-
-  /** The rows of the burrs of a grinder, in the brew form from two on. */
-  private burrRows<C extends MillChoice<BurrMill & { readonly name: string }>>(
-    choice: C,
-  ) {
+  protected readonly view = computed((): PickView => {
+    const { t } = this.words;
+    const { recent, all, archive } = millPickSections(
+      millChoices(withoutMerged(this.mills()), this.usage.byMill()),
+      this.usedWith(),
+      { showArchive: this.showFinished(), chosen: this.selectedValues()[0] },
+    );
+    const blocksOf = (choices: readonly { readonly mill: Mill }[]) =>
+      choices.map(({ mill }) => this.blockOf(mill));
     return {
-      ...choice,
-      subline: this.subline(choice.mill),
-      burrs:
-        this.withBurrs() && !this.multiple()
-          ? burrChoices(
-              choice.mill,
-              this.brewUsageStore.storedBrewsOf(
-                'mill',
-                choice.mill.config.uuid,
-              ),
-              this.keptBurr(choice.mill),
-            ).map((burr) => ({
-              ...burr,
-              lastGrind: shownGrind(
-                burr.lastGrind,
-                grindScaleOf(choice.mill),
-                this.translate.getCurrentLang() ?? 'en',
-              ),
-              key: `${choice.mill.config.uuid}|${burr.burr}`,
-              label: burr.archived
-                ? (this.translate.instant('MILL_BURR_ARCHIVED_ROW', {
-                    label: burrLabel(choice.mill.name, burr.name),
-                  }) as string)
-                : burrLabel(choice.mill.name, burr.name),
-            }))
-          : [],
+      title: t('CHOOSE_MILL'),
+      recent: blocksOf(recent),
+      blocks: blocksOf(all),
+      archive: blocksOf(archive),
+      add: t('ADD_MILL'),
+      search: t('MILL_SEARCH'),
+      nothing: (query) => t('MILL_SEARCH_NONE', { query }),
     };
-  }
+  });
+  /** The row of the burrs of the brew, else of the installed ones, else of the grinder. */
+  protected readonly picked = computed(() => {
+    const [uuid = ''] = this.selectedValues();
+    const mill = this.mills().find(({ config }) => config.uuid === uuid);
+    const burrs = mill ? this.burrsOf(mill) : [];
+    const wanted = (mill && this.keptBurr(mill)) ?? this.selectedBurr();
+    const burr =
+      burrs.find((row) => row.burr === wanted) ??
+      burrs.find((row) => row.installed) ??
+      burrs[0];
+    return millKeyOf(uuid, burr?.burr);
+  });
 
-  /** "Hand grinder · Clicks · 84 brews". */
-  private subline(mill: BurrMill & Parameters<typeof millPickSubline>[0]) {
-    const language = this.translate.getCurrentLang() ?? 'en';
-    return millPickSubline(
-      mill,
-      this.brewUsageStore.byMill().get(mill.config.uuid)?.brews ?? 0,
-      (key) => this.translate.instant(key) as string,
-      (brews) =>
-        this.translate.instant(
-          countKey('PREPARATION_LIST_BREWS', brews, language).key,
-          {
-            count: numberText(brews, language, { max: 0 }),
-          },
-        ) as string,
-    );
-  }
+  protected readonly addNew = async (): Promise<string | undefined> => {
+    const added = await addedBy(this.mills, () => this.helper.addMill());
+    return added && millKeyOf(added.config.uuid);
+  };
 
-  /** A new grinder, chosen once it is saved; ticked among several. */
-  protected async addNew(): Promise<void> {
-    const before = new Set(
-      this.millStore.entries().map((mill) => mill.config.uuid),
-    );
-    await this.uiMillHelper.addMill();
-    const added = this.millStore
-      .entries()
-      .find((mill) => !before.has(mill.config.uuid));
-    if (!added) {
-      return;
-    }
-    if (this.multiple()) {
-      this.tick(added.config.uuid, true);
-      return;
-    }
-    this.radioSelection.set(added.config.uuid);
-    this.choose();
-  }
+  protected readonly choiceOf = (key: string): EntityChoice => {
+    const { mill, mill_burr } = millOfKey(key);
+    return { uuids: [mill], burr: mill_burr };
+  };
 
-  private keptBurr(mill: BurrMill): string | undefined {
+  private keptBurr(mill: Mill): string | undefined {
     return this.keepsBurr() && this.selectedValues()[0] === mill.config.uuid
       ? burrIdOfBrew(mill, { mill_burr: this.selectedBurr() })
       : undefined;
   }
 
-  private startRow(): string | undefined {
-    const uuid = this.selectedValues()[0];
-    const choice = this.offered().find(
-      (offered) => offered.mill.config.uuid === uuid,
-    );
-    if (!choice || choice.burrs.length === 0) {
-      return uuid;
-    }
-    const burr =
-      choice.burrs.find(
-        (row) =>
-          row.burr === (this.keptBurr(choice.mill) ?? this.selectedBurr()),
-      ) ??
-      choice.burrs.find((row) => row.installed) ??
-      choice.burrs[0];
-    return burr.key;
+  private burrsOf(mill: Mill): readonly BurrChoice[] {
+    return this.withBurrs()
+      ? burrChoices(
+          mill,
+          this.usage.storedBrewsOf('mill', mill.config.uuid),
+          this.keptBurr(mill),
+        )
+      : [];
   }
 
-  public constructor() {
-    addIcons({ add });
-    announceHits(
-      () => this.query(),
-      () => {
-        if (!this.searching()) {
-          return undefined;
-        }
-        const count = this.offered().length;
-        const query = this.query().trim();
-        return count === 0
-          ? (this.translate.instant('MILL_SEARCH_NONE', { query }) as string)
-          : hitsText(this.translate, count);
+  private blockOf(mill: Mill): PickBlock {
+    const { t, language } = this.words;
+    const { uuid } = mill.config;
+    const { name } = mill;
+    const facts = millCardFacts(
+      mill,
+      this.usage.byMill().get(uuid),
+      () => this.usage.storedBrewsOf('mill', uuid),
+      language(),
+    );
+    const picture = listPicture({ icon: millIllustration(facts.kind) }, mill);
+    const when = this.lastUse(facts.lastAt);
+    const about = [
+      millPickSubline(mill, facts.brews, t, (brews) => this.words.brews(brews)),
+      ...(when ? [t('PREPARATION_DETAIL_LAST', { when })] : []),
+      ...(mill.finished === true && !this.showFinished()
+        ? [t('TAB_ARCHIVE')]
+        : []),
+    ];
+    const burrs = this.burrsOf(mill);
+    if (burrs.length > 0) {
+      return {
+        head: { name, picture, note: about.join(' · ') },
+        rows: burrs.map((burr) => this.burrRow(mill, burr)),
+      };
+    }
+    const { lastGrind = '', lastGrindHeard: heard, lastSpeed } = facts;
+    const grind = {
+      shown: lastGrind,
+      heard: heard && t(heard.key, heard.params),
+      speed: lastSpeed,
+    };
+    return {
+      rows: [
+        this.rowOf(
+          { key: millKeyOf(uuid), name, picture, notes: about },
+          [name, ...about],
+          mill,
+          grind,
+        ),
+      ],
+    };
+  }
+
+  private burrRow(mill: Mill, burr: BurrChoice): PickRow {
+    const { t, language } = this.words;
+    const scale = grindScaleOf(mill);
+    const value = parseGrind(burr.lastGrind, scale);
+    const heard =
+      value === undefined ? undefined : hearGrind(value, scale, language());
+    const notes = [
+      ...(burr.brews > 0 ? [this.words.brews(burr.brews)] : []),
+      ...(burr.archived ? [t('TAB_ARCHIVE')] : []),
+    ];
+    const mark = burr.installed ? t('MILL_BURR_INSTALLED') : undefined;
+    return this.rowOf(
+      {
+        key: millKeyOf(mill.config.uuid, burr.burr),
+        name: burr.name,
+        notes,
+        ...(mark && { mark }),
+      },
+      [burrLabel(mill.name, burr.name), ...notes, mark],
+      mill,
+      {
+        shown: shownGrind(burr.lastGrind, scale, language()),
+        heard: heard && t(heard.key, heard.params),
+        speed: burr.lastSpeed,
       },
     );
-    // Ionic picks the radio that takes Tab only when the value changes, so a
-    // search hiding the chosen row would leave no row in the tab order.
-    afterRenderEffect(() => {
-      this.groups();
-      const chosen = this.radioSelection();
-      const radios = [
-        ...this.host.nativeElement.querySelectorAll<TabbableRadio>(
-          'ion-radio-group ion-radio',
-        ),
-      ];
-      const tabbed =
-        radios.find((radio) => radio.value === chosen) ?? radios[0];
-      for (const radio of radios) {
-        void radio.setButtonTabindex?.(radio === tabbed ? 0 : -1);
-      }
-    });
   }
 
-  /** Ionic calls it once the sheet is shown: the chosen row is in sight. */
-  public ionViewDidEnter(): void {
-    this.host.nativeElement
-      .querySelector('ion-item.chosen')
-      ?.scrollIntoView({ block: 'nearest' });
-  }
-
-  public choose(): void {
-    const mills = this.millStore.entries();
-    let chosen: typeof mills;
-    if (this.multiple()) {
-      // By name, as the brew filter used to leave the shared legacy list
-      // sorted.
-      chosen = byName(this.selection.ticked(mills));
-    } else {
-      const [uuid, burrUuid] = (this.radioSelection() ?? '').split('|');
-      chosen = mills.filter((mill) => mill.config.uuid === uuid);
-      if (chosen.length === 0) {
-        return;
-      }
-      const burr = this.offered()
-        .find((choice) => choice.mill.config.uuid === uuid)
-        ?.burrs.find((row) => row.burr === burrUuid);
-      if (burr) {
-        void this.modalController.dismiss(
-          {
-            selected_values: [uuid],
-            selected_text: burr.label,
-            selected_burr: burr.burr,
-          },
-          undefined,
-          MillModalSelectComponent.COMPONENT_ID,
-        );
-        return;
-      }
+  /** The row with its last grind size at the end, or in a line of its own where that is long. */
+  private rowOf(
+    row: PickRow,
+    said: readonly (string | undefined)[],
+    mill: Mill,
+    { shown, heard, speed }: LastGrind,
+  ): PickRow {
+    const { t, language } = this.words;
+    const turning = millSpeedText(speed ?? 0, language(), t);
+    const spoken = spokenName([
+      ...said,
+      shown && t('MILL_DETAIL_LAST', { grind: heard ?? shown }),
+      shown && turning?.spoken,
+    ]);
+    if (!shown) {
+      return { ...row, said: spoken };
     }
-    void this.modalController.dismiss(
-      selectResult(chosen),
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
-    );
-  }
-
-  /** A tapped row chooses; an arrow key only moves the focus. */
-  protected pick(event: RadioGroupCustomEvent<string>): void {
-    if (event.detail.event instanceof KeyboardEvent) {
-      return;
+    if (isLongGrind(shown)) {
+      const last = t('EQUIPMENT_CHOICE_LAST_GRIND', { grind: shown });
+      return {
+        ...row,
+        notes: [...row.notes, last, ...(turning ? [turning.shown] : [])],
+        said: spoken,
+      };
     }
-    this.radioSelection.set(event.detail.value);
-    this.choose();
+    const grindScale = grindScaleOf(mill);
+    const unit = heard && grindUnitOf(shown, { t, grindScale });
+    return {
+      ...row,
+      end: {
+        label: t('BREW_GRIND.LAST'),
+        value: { number: shown, unit: unit ?? '' },
+        ...(turning && { note: turning.shown }),
+      },
+      said: spoken,
+    };
   }
 
-  /**
-   * A tap on the row chosen already changes nothing, so the group reports
-   * no change; it chooses all the same. Runs before the group takes a tap.
-   */
-  protected retap(value: string): void {
-    if (value === this.radioSelection()) {
-      this.choose();
-    }
-  }
-
-  /** The focus is on the row (ion-item), whose radio takes none. */
-  protected pickByKey(event: KeyboardEvent): void {
-    const target = event.target as HTMLElement | null;
-    const radio =
-      target?.closest('ion-radio') ??
-      target?.closest('ion-item')?.querySelector('ion-radio');
-    if (radio && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      this.radioSelection.set(radio.value as string);
-      this.choose();
-    }
-  }
-
-  public dismiss(): void {
-    void this.modalController.dismiss(
-      undefined,
-      undefined,
-      MillModalSelectComponent.COMPONENT_ID,
+  private lastUse(at: number | undefined): string | undefined {
+    const format = this.settings().date_format;
+    return preparationLastUsed(
+      at,
+      this.words.t,
+      { date: format, withYear: format },
+      moment(this.today()),
     );
   }
 }

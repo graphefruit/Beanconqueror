@@ -10,8 +10,13 @@ import {
   installedBurr,
 } from '../../../stores/mills/burr-rules';
 import { writtenGrind } from '../../../stores/mills/grind-scale';
+import { millKeyOf } from '../../../stores/mills/mill-key';
+import type {
+  PickBlock,
+  PickRow,
+  PickView,
+} from '../../equipment/pick-sheet/pick-view';
 import { millView } from '../brew-form/plate/chosen-view-rules';
-import type { PickBlock, PickRow, PickView } from './pick-view';
 
 type Mill = DeepReadonly<IMill>;
 
@@ -32,19 +37,6 @@ export interface MillPickFacts {
   /** The burrs of the brew where others are in the grinder. */
   readonly installs?: string;
   readonly t: AppText;
-}
-
-/** A grinder, with its burrs where it has a choice of them. */
-export function millKeyOf(mill: string, burr = ''): string {
-  return `${mill}|${burr}`;
-}
-
-export function millOfKey(key: string): {
-  readonly mill: string;
-  readonly mill_burr?: string;
-} {
-  const [mill, mill_burr] = key.split('|');
-  return { mill, ...(mill_burr && { mill_burr }) };
 }
 
 /** The key of what the brew has among the rows. */

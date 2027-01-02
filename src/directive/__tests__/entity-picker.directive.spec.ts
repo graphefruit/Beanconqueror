@@ -17,6 +17,7 @@ import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { PreparationToolModalSelectComponent } from '../../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
 import { WaterModalSelectComponent } from '../../app/water-section/water/water-modal-select/water-modal-select.component';
+import type { EntityChoice } from '../../services/entity-chooser';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { MillStore } from '../../stores/mills/mill.store';
@@ -140,7 +141,7 @@ class FormControlHostComponent {
 
 describe('EntityPickerDirective', () => {
   let shown: ShownModal[];
-  let answer: { selected_values: string[]; selected_burr?: string };
+  let answer: string | EntityChoice | { selected_values: string[] };
   let dispatch: jasmine.Spy;
   let mills: WritableSignal<unknown[]>;
 
@@ -208,8 +209,9 @@ describe('EntityPickerDirective', () => {
   ): Promise<void> {
     answer = _answer;
     field(_fixture).click();
-    for (let i = 0; i < 5; i++) {
-      await Promise.resolve();
+    // The code of a sheet comes with the first tap.
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setTimeout(resolve));
     }
     await _fixture.whenStable();
     _fixture.detectChanges();
@@ -238,12 +240,12 @@ describe('EntityPickerDirective', () => {
       );
       expect(shown[0].componentProps).toEqual(
         jasmine.objectContaining({
-          // Of the tools there can always be several.
-          ...(kind === 'preparation-tool' ? {} : { multiple: false }),
           selectedValues: ['a'],
           showFinished: false,
         }),
       );
+      // The bean is the only one that still asks for one or several.
+      expect('multiple' in shown[0].componentProps).toBe(kind === 'bean');
     });
   }
 
@@ -260,6 +262,7 @@ describe('EntityPickerDirective', () => {
 
   it('names several chosen ones in a list and stores all uuids', async () => {
     const fixture = await render(ModelHostComponent, (_h) => {
+      _h.kind = 'bean';
       _h.multiple = true;
       _h.value = ['a'];
     });
@@ -369,7 +372,7 @@ describe('EntityPickerDirective', () => {
       });
       expect(field(fixture).selectedText).toBe('DF64 – Original');
 
-      await pick(fixture, { selected_values: ['df64'], selected_burr: 'ssp' });
+      await pick(fixture, { uuids: ['df64'], burr: 'ssp' });
 
       expect(shown[0].componentProps).toEqual(
         jasmine.objectContaining({ withBurrs: true, selectedBurr: 'df64' }),
@@ -398,7 +401,7 @@ describe('EntityPickerDirective', () => {
       });
       expect(field(fixture).selectedText).toBe('DF64 – Old (archived)');
 
-      await pick(fixture, { selected_values: ['df64'], selected_burr: 'old' });
+      await pick(fixture, { uuids: ['df64'], burr: 'old' });
 
       expect(shown[0].componentProps).toEqual(
         jasmine.objectContaining({ selectedBurr: 'old', keepsBurr: true }),

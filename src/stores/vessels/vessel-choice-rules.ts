@@ -3,7 +3,6 @@ import { IVessel } from '../../interfaces/vessel/iVessel';
 import type { EquipmentUsage } from '../brews/brew-usage-rules';
 import { sortedByUse } from '../brews/usage-sort';
 import { isArchived } from '../core/archive-rules';
-import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
 import { roundedNumber } from '../core/rounded-number';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -152,24 +151,4 @@ export function beverageFromWeights(
   vesselWeight: number,
 ): number {
   return Math.max(0, roundedNumber(together - vesselWeight, 1));
-}
-
-/**
- * The sections of the chooser while searching: every vessel with a word of
- * its name starting with `query` under "All", in the order of the sections;
- * without a query the sections as they are.
- */
-export function vesselChoicesMatching<V extends ChoosableVessel>(
-  choices: VesselChoices<V>,
-  query: string,
-): VesselChoices<V> {
-  if (query.trim() === '') {
-    return choices;
-  }
-  return {
-    recent: [],
-    all: [...choices.recent, ...choices.all].filter((vessel) =>
-      nameMatches(vessel.name, query),
-    ),
-  };
 }

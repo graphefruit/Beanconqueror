@@ -46,9 +46,22 @@
   }
 }
 
-app-thumb {
+app-thumb,
+.nothing {
   flex: none;
   align-self: flex-start;
+}
+
+// As large as a picture, and empty.
+.nothing {
+  display: grid;
+  place-items: center;
+  width: var(--bq-space-12);
+  height: var(--bq-space-12);
+  border: 1px solid var(--bq-card-line);
+  border-radius: var(--bq-radius-tile);
+  font-size: 1.25rem;
+  color: var(--bq-text-secondary);
 }
 
 // Below the words of their head.
@@ -116,7 +129,8 @@ app-thumb {
 
 // With very large text the words need the room of the picture, and the value a line of its own.
 @container (width <= 15em) {
-  app-thumb {
+  app-thumb,
+  .nothing {
     display: none;
   }
 

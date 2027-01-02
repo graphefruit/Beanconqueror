@@ -6,8 +6,7 @@ import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { IPreparationPageSort } from '../../interfaces/preparation/iPreparationPageSort';
 import { brewsWithoutListed } from '../brews/brew-listed-rules';
-import type { EquipmentUsage } from '../brews/brew-usage-rules';
-import { ListPicture, listPicture, TypePicture } from '../core/list-picture';
+import { TypePicture } from '../core/list-picture';
 import { DeepReadonly } from '../core/read-only';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { preparationIcon } from './preparation-type-rules';
@@ -174,64 +173,6 @@ export function toolUsesAcross(
     }
   }
   return uses;
-}
-
-/** A method in the preparation chooser with what it shows. */
-export interface PreparationChoice<P> {
-  readonly preparation: P;
-  /** Time of the last brew, undefined when the method has no brews. */
-  readonly lastUsed: number | undefined;
-  /** Its first photo, else the picture of its type. */
-  readonly picture: ListPicture;
-  readonly connected: boolean;
-}
-
-/**
- * The current and the archived methods of the preparation chooser, each in
- * the order the preparation page uses for that segment, without its search.
- * `byName` starts from the order by name in the language instead of the
- * stored one, as the brew filter, which chooses several methods, has always
- * sorted them before. `usage` is keyed by method uuid.
- */
-export function preparationChoices<
-  P extends ListFields &
-    PreparationFields<'attachments' | 'connectedPreparationDevice'> & {
-      readonly config: { readonly uuid: string };
-    },
->(
-  preparations: readonly P[],
-  usage: ReadonlyMap<string, Pick<EquipmentUsage, 'lastBrew'>>,
-  sorts: Readonly<Record<'OPEN' | 'ARCHIVED', Readonly<IPreparationPageSort>>>,
-  byName: boolean,
-): Record<PREPARATION_SEGMENT, PreparationChoice<P>[]> {
-  const base = byName
-    ? [...preparations].sort((a, b) => a.name.localeCompare(b.name))
-    : preparations;
-  const choice = (preparation: P): PreparationChoice<P> => {
-    const lastBrew = usage.get(preparation.config.uuid)?.lastBrew;
-    const config = lastBrew
-      ? (field(lastBrew, 'config', null) as {
-          unix_timestamp?: number;
-        } | null)
-      : undefined;
-    return {
-      preparation,
-      lastUsed: lastBrew ? (config?.unix_timestamp ?? 0) : undefined,
-      picture: listPicture(preparationPicture(preparation.type), preparation),
-      connected: hasDeviceConnection(preparation),
-    };
-  };
-  return {
-    open: preparationView(PREPARATION_SEGMENT.OPEN, base, '', sorts.OPEN).map(
-      choice,
-    ),
-    archive: preparationView(
-      PREPARATION_SEGMENT.ARCHIVE,
-      base,
-      '',
-      sorts.ARCHIVED,
-    ).map(choice),
-  };
 }
 
 /** The tools of the tool chooser, of all the given methods, in stored order. */

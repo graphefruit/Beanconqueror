@@ -49,7 +49,7 @@ export const open: SheetOpener = async ({ above }) => {
     view,
     picked: chosen,
     step: 'preparation',
-    stored: () => choice().methods.map(({ config }) => config.uuid),
+    stored: () => choice().methods,
     keyOf: (added) => added,
     above,
   });

@@ -6,17 +6,20 @@ import { CHOSEN_ROLE } from '../../../components/ui/choice-sheet/choice-sheet.co
 import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { BrewSetup } from '../../../services/brew-setup.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
+import { addedBy } from '../../../stores/core/added-entry';
 import type { SetupStep } from '../../../stores/home/home-rules';
-import { PickSheetComponent } from './pick-sheet.component';
-import type { PickView } from './pick-view';
+import { PickSheetComponent } from '../../equipment/pick-sheet/pick-sheet.component';
+import type { PickView } from '../../equipment/pick-sheet/pick-view';
 import { untilBegun } from './until-begun';
 
 export interface Picking {
   readonly view: Signal<PickView>;
   readonly picked: string;
-  /** What its form is called, and what there is by now, by uuid. */
+  /** What its form is called, and what there is by now. */
   readonly step: SetupStep;
-  readonly stored: () => readonly string[];
+  readonly stored: () => readonly {
+    readonly config: { readonly uuid: string };
+  }[];
   /** The key of one that was added. */
   readonly keyOf: (uuid: string) => string;
   /** Does what the view offers with what is chosen. */
@@ -41,10 +44,8 @@ export async function pick({
   const setup = inject(BrewSetup);
   const { end, stop } = untilBegun();
   const add = async () => {
-    const before = stored();
-    await setup.add(step);
-    const added = stored().find((uuid) => !before.includes(uuid));
-    return added === undefined ? undefined : keyOf(added);
+    const added = await addedBy(stored, () => setup.add(step));
+    return added && keyOf(added.config.uuid);
   };
   const { data, role } = await openSheet<string>(inject(ModalController), {
     component: PickSheetComponent,

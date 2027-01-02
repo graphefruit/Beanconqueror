@@ -76,8 +76,6 @@ export class PreparationToolModalSelectComponent {
   private readonly t = appText();
 
   public static readonly COMPONENT_ID = 'preparation-tool-modal-select';
-  /** Made for a sheet, wherever it is opened. */
-  public static readonly IS_SHEET = true;
 
   // The tools of one method, or of several.
   public readonly selectedValues = input<readonly string[]>([]);

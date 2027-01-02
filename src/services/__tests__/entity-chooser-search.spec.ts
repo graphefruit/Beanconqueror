@@ -72,7 +72,7 @@ describe('the sheet of a chooser with a search', () => {
   }
 
   function shownNames(): string[] {
-    return [...modal.querySelectorAll('ion-radio, ion-checkbox')]
+    return [...modal.querySelectorAll('[role="radio"], ion-checkbox')]
       .map((radio) => radio.textContent)
       .flatMap((text) => NAMES.filter((name) => text.includes(name)));
   }

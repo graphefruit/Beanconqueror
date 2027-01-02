@@ -20,13 +20,9 @@ import { NgControl } from '@angular/forms';
 import { startWith } from 'rxjs';
 
 import { BeanModalSelectComponent } from '../app/beans/bean-modal-select/bean-modal-select.component';
-import { MillModalSelectComponent } from '../app/mill/mill-modal-select/mill-modal-select.component';
-import { PreparationModalSelectComponent } from '../app/preparation/preparation-modal-select/preparation-modal-select.component';
-import { PreparationToolModalSelectComponent } from '../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
-import { WaterModalSelectComponent } from '../app/water-section/water/water-modal-select/water-modal-select.component';
 import {
-  Chooser,
   ChooserKind,
+  EntityChoice,
   EntityChooser,
 } from '../services/entity-chooser';
 import { appText } from '../services/i18n/app-language';
@@ -59,29 +55,17 @@ interface NamedEntries {
   readonly entries: Signal<readonly StoredNamedEntry[]>;
 }
 
-interface Picker {
-  readonly chooser: Chooser;
-  readonly store: ProviderToken<NamedEntries>;
-}
-
-/** The choosers come with the field, so its first tap opens one at once. A
- * function, not a constant: some of these classes are still undefined while an
- * import cycle loads this module. */
-function pickerOf(_kind: EntityKind): Picker {
-  const pickers: Record<EntityKind, Picker> = {
-    bean: { chooser: BeanModalSelectComponent, store: BeanStore },
-    mill: { chooser: MillModalSelectComponent, store: MillStore },
-    water: { chooser: WaterModalSelectComponent, store: WaterStore },
-    preparation: {
-      chooser: PreparationModalSelectComponent,
-      store: PreparationStore,
-    },
-    'preparation-tool': {
-      chooser: PreparationToolModalSelectComponent,
-      store: PreparationStore,
-    },
+/** A function, not a constant: some of these classes are still undefined while an import cycle
+ * loads this module. */
+function storeOf(_kind: EntityKind): ProviderToken<NamedEntries> {
+  const stores: Record<EntityKind, ProviderToken<NamedEntries>> = {
+    bean: BeanStore,
+    mill: MillStore,
+    water: WaterStore,
+    preparation: PreparationStore,
+    'preparation-tool': PreparationStore,
   };
-  return pickers[_kind];
+  return stores[_kind];
 }
 
 type Selection = string | readonly string[] | null | undefined;
@@ -123,8 +107,7 @@ export class EntityPickerDirective implements OnInit {
 
   private readonly value = signal<Selection>(undefined);
   private readonly burrsOffered = computed(
-    () =>
-      this.appEntityPicker() === 'mill' && this.withBurrs() && !this.multiple(),
+    () => this.appEntityPicker() === 'mill' && this.withBurrs(),
   );
   /** Undefined without a value: the field then keeps the text it shows. */
   private readonly names = computed(() => {
@@ -167,25 +150,9 @@ export class EntityPickerDirective implements OnInit {
     const value = this.value();
     const selectedValues =
       typeof value === 'string' ? [value] : value ? [...value] : [];
-    const { chooser } = pickerOf(this.appEntityPicker());
-    const choice = await this.chooser.chooseOnPage(chooser, {
+    const choice = await this.ask({
       selectedValues,
       showFinished: this.showFinished(),
-      // Of the tools there can always be several.
-      ...(this.appEntityPicker() === 'preparation-tool'
-        ? {
-            preparationId: this.preparationId(),
-            preparationIds: this.preparationIds(),
-          }
-        : { multiple: this.multiple() }),
-      ...(this.burrsOffered()
-        ? {
-            withBurrs: true,
-            selectedBurr: this.millBurr(),
-            keepsBurr: this.keepsBurr(),
-            preparationId: this.preparationId(),
-          }
-        : {}),
     });
     if (!choice) {
       return;
@@ -199,10 +166,44 @@ export class EntityPickerDirective implements OnInit {
     );
   }
 
+  private ask(chosen: {
+    readonly selectedValues: readonly string[];
+    readonly showFinished: boolean;
+  }): Promise<EntityChoice | undefined> {
+    const kind = this.appEntityPicker();
+    switch (kind) {
+      case 'bean':
+        return this.chooser.chooseOnPage(BeanModalSelectComponent, {
+          ...chosen,
+          multiple: this.multiple(),
+        });
+      case 'preparation-tool':
+        return this.chooser.choose(kind, {
+          ...chosen,
+          preparationId: this.preparationId(),
+          preparationIds: this.preparationIds(),
+        });
+      case 'mill':
+        return this.chooser.choose(kind, {
+          ...chosen,
+          ...(this.burrsOffered()
+            ? {
+                withBurrs: true,
+                selectedBurr: this.millBurr(),
+                keepsBurr: this.keepsBurr(),
+                preparationId: this.preparationId(),
+              }
+            : {}),
+        });
+      default:
+        return this.chooser.choose(kind, chosen);
+    }
+  }
+
   private nameOf(_uuid: string): string {
     const kind = this.appEntityPicker();
     // A store is created with its first use, outside of this computation.
-    const store = untracked(() => this.injector.get(pickerOf(kind).store));
+    const store = untracked(() => this.injector.get(storeOf(kind)));
     const entries = store.entries();
     if (kind === 'preparation-tool') {
       return this.toolName(entries, _uuid);

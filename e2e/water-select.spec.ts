@@ -64,19 +64,24 @@ test('the brew form offers the current waters by name after the water page', asy
   ).toBeVisible();
   // Ionic puts the content of a dialog into it through a slot, so it is found by element.
   const chooser = page.locator('app-water-modal-select');
-  // No archive tab: the brew form leaves the archived waters out.
-  await expect(chooser.getByRole('tab')).toHaveCount(1);
-  await expect(chooser.getByRole('tab')).toHaveAccessibleName('Current');
+  // No archive: a new brew leaves the archived waters out.
+  await expect(chooser.getByRole('button', { name: /^Archive/ })).toHaveCount(
+    0,
+  );
   // By name like the water page; stored first is "Tap water".
-  await expect(chooser.locator('.choice-label')).toHaveText([
+  const radios = chooser.getByRole('radio');
+  await expect(radios).toHaveCount(3);
+  for (const [i, name] of [
     WATERS.bottled,
     WATERS.spring,
     WATERS.tap,
-  ]);
+  ].entries()) {
+    await expect(radios.nth(i)).toHaveAccessibleName(new RegExp(`^${name}`));
+  }
   await expect(chooser.getByRole('radio', { checked: true })).toHaveCount(0);
 
-  // Cancel keeps the field empty.
-  await chooser.getByRole('button', { name: 'Cancel' }).click();
+  // Closing keeps the field empty.
+  await chooser.getByRole('button', { name: 'Close' }).click();
   await expect(chooser).toHaveCount(0);
 
   await chooseInBrewSelect(page, 'Water', WATERS.bottled);

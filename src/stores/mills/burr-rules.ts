@@ -258,6 +258,9 @@ export interface BurrChoice {
   readonly name: string;
   /** The grind size entered last with these burrs, '' without one. */
   readonly lastGrind: string;
+  /** Speed of the grinder in the brew of that grind size, where it has one. */
+  readonly lastSpeed?: number;
+  readonly brews: number;
   /** Whether a new brew gets these burrs without a choice. */
   readonly installed: boolean;
   /** Only on the archived burrs an edited brew keeps. */
@@ -283,13 +286,18 @@ export function burrChoices(
   }
   const uses = burrUses(storedBrews, mill);
   const installed = installedBurr(mill)?.config.uuid;
-  return rows.map((burr) => ({
-    burr: burr.config.uuid,
-    name: typeof burr.name === 'string' ? burr.name : '',
-    lastGrind: uses.get(burr.config.uuid)?.lastGrind ?? '',
-    installed: burr.config.uuid === installed,
-    ...(burr.archived === true ? { archived: true as const } : {}),
-  }));
+  return rows.map((burr) => {
+    const use = uses.get(burr.config.uuid);
+    return {
+      burr: burr.config.uuid,
+      name: typeof burr.name === 'string' ? burr.name : '',
+      lastGrind: use?.lastGrind ?? '',
+      ...(use?.lastSpeed ? { lastSpeed: use.lastSpeed } : {}),
+      brews: use?.brews ?? 0,
+      installed: burr.config.uuid === installed,
+      ...(burr.archived === true ? { archived: true as const } : {}),
+    };
+  });
 }
 
 /** "Grinder – Burrs", as the brew form names a grinder with several burrs. */

@@ -7,7 +7,7 @@ import { preparationLastUsed } from '../../../stores/preparations/preparation-ca
 import { styleKey } from '../../../stores/preparations/preparation-list-rules';
 import { preparationPicture } from '../../../stores/preparations/preparation-rules';
 import { methodName } from '../../../stores/preparations/preparation-type-rules';
-import type { PickBlock, PickView } from './pick-view';
+import type { PickBlock, PickView } from '../../equipment/pick-sheet/pick-view';
 
 type Method = DeepReadonly<IPreparation>;
 

@@ -220,7 +220,7 @@ export async function pickMethod(
   const select = page.getByRole('button', { name: /^Preparation, / });
   const radio = page.getByRole('radio', {
     name: new RegExp(
-      `^${radioName ? escapeRegExp(radioName) : `${escapeRegExp(name)}(, connected to .+)?`} Last used: `,
+      `^${radioName ? escapeRegExp(radioName) : `${escapeRegExp(name)}(, connected to .+)?`}, (Last used: |Never used)`,
     ),
   });
   // While the form is still settling a tap can get lost (see chooseInBrewSelect).
@@ -231,7 +231,6 @@ export async function pickMethod(
     await expect(radio).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 20_000 });
   await radio.click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
 }
 
 export async function expectMethodChosen(

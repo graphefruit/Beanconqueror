@@ -19,6 +19,7 @@ describe('EntityChooser', () => {
   /** What passes until Ionic has made the sheet. */
   let making: () => Promise<void>;
   let answer: unknown;
+  let dismiss: jasmine.Spy;
   let loads: jasmine.Spy<ScreenLoader['load']>;
   let chooser: EntityChooser;
   const tablet = signal(false);
@@ -30,6 +31,7 @@ describe('EntityChooser', () => {
     loads = jasmine
       .createSpy<ScreenLoader['load']>('load')
       .and.callFake((load) => load());
+    dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     tablet.set(false);
     TestBed.configureTestingModule({
       providers: [
@@ -43,6 +45,7 @@ describe('EntityChooser', () => {
               document.createElement('div').append(modal);
               return Object.assign(modal, {
                 present: () => Promise.resolve(),
+                dismiss,
                 onWillDismiss: () => Promise.resolve({ data: answer }),
               });
             },
@@ -83,22 +86,6 @@ describe('EntityChooser', () => {
     expect(sheet.initialBreakpoint).toBe(1);
   });
 
-  it('opens a chooser with the head of a sheet as one elsewhere, too', async () => {
-    const choice = await chooser.chooseOnPage(
-      PreparationToolModalSelectComponent,
-      { selectedValues: ['a'] },
-    );
-
-    expect(opened[0].cssClass).toContain('bq-sheet');
-    expect(opened[0].id).toBe(PreparationToolModalSelectComponent.COMPONENT_ID);
-    expect(choice?.uuids).toEqual(['b']);
-
-    await chooser.chooseOnPage(WaterModalSelectComponent, {
-      selectedValues: [],
-    });
-    expect(opened[1].cssClass).toBeUndefined();
-  });
-
   it('has the look of the sheets in that form', async () => {
     await chooser.choose('mill', { selectedValues: [] });
 
@@ -113,6 +100,20 @@ describe('EntityChooser', () => {
     );
 
     expect(opened[0].cssClass).toContain('bq-sheet--above');
+  });
+
+  it('closes once there is nothing to choose any more', async () => {
+    const end = new AbortController();
+    end.abort();
+
+    await chooser.choose(
+      'water',
+      { selectedValues: [] },
+      undefined,
+      end.signal,
+    );
+
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
   });
 
   it('opens a dialog on a tablet', async () => {
@@ -130,10 +131,9 @@ describe('EntityChooser', () => {
     answer = { selected_values: ['a', 'b'], selected_text: '' };
     expect(await chooser.choose('water', { selectedValues: [] })).toEqual({
       uuids: ['a', 'b'],
-      burr: undefined,
     });
 
-    answer = { selected_values: ['df64'], selected_burr: 'ssp' };
+    answer = { uuids: ['df64'], burr: 'ssp' };
     expect(await chooser.choose('mill', { selectedValues: [] })).toEqual({
       uuids: ['df64'],
       burr: 'ssp',

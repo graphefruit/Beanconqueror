@@ -14,8 +14,6 @@ import { TabletLayoutService } from './tabletLayout/tablet-layout.service';
 interface Choosing {
   /** The chosen ones, by uuid. */
   readonly selectedValues: readonly string[];
-  /** Several can be ticked. */
-  readonly multiple?: boolean;
   /** Archived ones are on offer as well. */
   readonly showFinished?: boolean;
 }
@@ -23,6 +21,8 @@ interface Choosing {
 /** What can be chosen, each with what its chooser is told: the inputs of that. */
 export interface ChooserInputs {
   readonly bean: Choosing & {
+    /** Several can be ticked. */
+    readonly multiple?: boolean;
     /** Those that are not on offer, such as the other beans of a blend. */
     readonly excluded?: readonly string[];
     /** Its heading; none for "Choose bean". */
@@ -47,7 +47,7 @@ export interface ChooserInputs {
   };
   readonly water: Choosing;
   readonly preparation: Choosing;
-  readonly 'preparation-tool': Omit<Choosing, 'multiple'> & {
+  readonly 'preparation-tool': Choosing & {
     /** The method whose tools are on offer, or else the methods. */
     readonly preparationId?: string;
     readonly preparationIds?: readonly string[];
@@ -72,17 +72,14 @@ export interface EntityChoice {
 }
 
 /**
- * The chooser of beans closes with the choice, that of vessels with a uuid alone, '' for none, and
- * those from before with their own names.
+ * The choosers of beans and grinders close with the choice, those of a water, a method or a vessel
+ * with a uuid alone, '' for none, and those from before with their own names.
  */
-type Answer =
-  string | EntityChoice | (SelectResult & { readonly selected_burr?: string });
+type Answer = string | EntityChoice | SelectResult;
 
 /** Closes itself by this id, as those from before do. */
 interface ClosesById {
   readonly COMPONENT_ID: string;
-  /** Has the head of a sheet, so it is never a page. */
-  readonly IS_SHEET?: boolean;
 }
 export type Chooser = Type<unknown> & ClosesById;
 
@@ -124,7 +121,7 @@ function choiceOf(answer?: Answer): EntityChoice | undefined {
     return undefined;
   }
   return 'selected_values' in answer
-    ? { uuids: answer.selected_values, burr: answer.selected_burr }
+    ? { uuids: answer.selected_values }
     : answer;
 }
 
@@ -138,7 +135,7 @@ export class EntityChooser {
   private isChoosing = false;
 
   /**
-   * In the form of a brew: as a sheet, whose code comes with the first tap. `above` is the bar of
+   * As a sheet, whose code comes with the first tap. `above` is the bar of
    * a brew that runs, which stays in use. Gives what was chosen; undefined when the sheet was
    * closed without a choice, or could not be loaded, which the user is told. A second tap before
    * the sheet covers what was tapped opens no second one. `end` closes it without a choice.
@@ -158,20 +155,17 @@ export class EntityChooser {
       if (!chooser) {
         return undefined;
       }
-      return await this.askInSheet(chooser, inputs, above);
+      return await this.askInSheet(chooser, inputs, above, end);
     } finally {
       this.isChoosing = false;
     }
   }
 
-  /** Elsewhere, with a chooser that is there already: as a page of its own, unless it is a sheet. */
+  /** With the chooser of beans of the form from before, which is there already: as a page of its own. */
   public async chooseOnPage(
     chooser: Chooser,
-    inputs: ChooserInputs[ChooserKind],
+    inputs: ChooserInputs['bean'],
   ): Promise<EntityChoice | undefined> {
-    if (chooser.IS_SHEET) {
-      return this.askInSheet(chooser, inputs);
-    }
     const modal = await this.modalController.create({
       component: chooser,
       componentProps: { ...inputs },
@@ -187,6 +181,7 @@ export class EntityChooser {
     chooser: Type<unknown> & Partial<ClosesById>,
     inputs: ChooserInputs[ChooserKind],
     above?: HTMLElement,
+    end?: AbortSignal,
   ): Promise<EntityChoice | undefined> {
     const { data } = await openSheet<Answer>(this.modalController, {
       component: chooser,
@@ -194,6 +189,7 @@ export class EntityChooser {
       id: chooser.COMPONENT_ID,
       tablet: this.tablet(),
       above,
+      end,
     });
     return choiceOf(data);
   }

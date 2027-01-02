@@ -10,7 +10,11 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircleOutline, checkmarkOutline } from 'ionicons/icons';
+import {
+  checkmarkCircleOutline,
+  checkmarkOutline,
+  removeOutline,
+} from 'ionicons/icons';
 
 import {
   radioKeyTarget,
@@ -49,13 +53,19 @@ import type { PickBlock } from './pick-view';
           <div
             class="row"
             role="radio"
+            [attr.aria-label]="row.said"
             [attr.aria-checked]="row.key === picked()"
             [attr.tabindex]="row.key === tabStop() ? 0 : -1"
             [attr.data-key]="row.key"
             (click)="taken.emit(row.key)"
             (keydown)="press($event, row.key)"
           >
-            @if (row.picture; as picture) {
+            @let picture = row.picture;
+            @if (picture === 'none') {
+              <span class="nothing" aria-hidden="true"
+                ><ion-icon name="remove-outline"
+              /></span>
+            } @else if (picture) {
               <app-thumb
                 size="row"
                 [icon]="picture.icon"
@@ -88,12 +98,17 @@ import type { PickBlock } from './pick-view';
             </span>
             @if (row.end; as end) {
               &ngsp;<span class="end">
-                <span class="note">{{ end.label }}</span>
+                @if (end.label) {
+                  <span class="note">{{ end.label }}</span>
+                }
                 @if (end.value; as value) {
                   &ngsp;<span class="value"
                     ><b class="bq-figure">{{ value.number }}</b>
                     {{ value.unit }}</span
                   >
+                }
+                @if (end.note) {
+                  &ngsp;<span class="note">{{ end.note }}</span>
                 }
               </span>
             }
@@ -129,7 +144,7 @@ export class PickListComponent {
   );
 
   public constructor() {
-    addIcons({ checkmarkCircleOutline, checkmarkOutline });
+    addIcons({ checkmarkCircleOutline, checkmarkOutline, removeOutline });
   }
 
   protected press(event: KeyboardEvent, key: string): void {

@@ -12,21 +12,16 @@ export interface SelectResult {
 }
 
 /**
- * The ticks and the chosen row of an equipment chooser, both following the
- * values it opened with until the user changes them.
+ * The ticks of a chooser of several, which follow the values it opened with
+ * until the user changes them.
  */
-export function selectionState(
-  selectedValues: () => readonly string[],
-  startRow: () => string | undefined = () => selectedValues()[0],
-) {
+export function selectionState(selectedValues: () => readonly string[]) {
   const multipleSelection = linkedSignal<Record<string, boolean>>(() =>
     Object.fromEntries(selectedValues().map((uuid) => [uuid, true])),
   );
   return {
-    /** The ticked entries by uuid, when several can be chosen. */
+    /** The ticked entries by uuid. */
     multipleSelection,
-    /** The chosen row, when one can be chosen. */
-    radioSelection: linkedSignal<string | undefined>(startRow),
     tick: (uuid: string, ticked: boolean): void => {
       multipleSelection.update((selection) => ({
         ...selection,
