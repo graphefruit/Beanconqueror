@@ -101,6 +101,14 @@ describe('ReorderButtonsComponent', () => {
     expect(
       buttons(1).map((button) => button.querySelector('ion-icon')?.name),
     ).toEqual(['arrow-up-outline', 'arrow-down-outline']);
+    // As large as the handle beside them, in the second ink.
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.setProperty('--bq-space-6', '24px');
+    root.style.setProperty('--bq-text-secondary', 'rgb(74, 56, 44)');
+    const { fontSize, color } = getComputedStyle(
+      buttons(1)[0].querySelector('ion-icon'),
+    );
+    expect([fontSize, color]).toEqual(['24px', 'rgb(74, 56, 44)']);
   });
 
   it('moves the entry, says where it is now and keeps the focus on it', async () => {

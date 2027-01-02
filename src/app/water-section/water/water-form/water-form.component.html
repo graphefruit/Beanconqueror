@@ -114,6 +114,9 @@
               <button type="button" class="calc bq-textlink" (click)="takeCalculated()">
                 <span class="visually-hidden">{{ calc.said }}</span><span aria-hidden="true">{{ calc.shown }}</span>
               </button>
+            } @else if (taken()) {
+              <!-- Keeps the room of the button, so the page does not move as it goes. -->
+              <span class="calc room bq-textlink" aria-hidden="true">{{ taken() }}</span>
             }
           } @else {
             <p class="same">{{ 'WATER_FORM_MINERALS_HINT' | translate }}</p>

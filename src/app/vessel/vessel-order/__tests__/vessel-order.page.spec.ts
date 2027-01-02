@@ -125,6 +125,9 @@ describe('VesselOrderPage', () => {
     expect(box('.text').width).toBe(box('.row').width);
     expect(box('ion-reorder').top).toBeGreaterThanOrEqual(box('.text').bottom);
     expect(box('ion-reorder').top).toBe(box('.ways').top);
+    expect(
+      host.querySelector<HTMLIonIconElement>('ion-reorder ion-icon').name,
+    ).toBe('reorder-three-outline');
     host.remove();
   });
 
