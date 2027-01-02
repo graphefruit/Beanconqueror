@@ -206,6 +206,13 @@ describe('BeanPacksComponent as it is drawn', () => {
       .all('.archive button ion-icon')
       .map((icon) => getComputedStyle(icon).fontSize);
     expect(sizes).toEqual(['22px', '20px']);
+    // The word and the count have room on one line, a 2 being wider than a 1.
+    part.find('.archive .count').textContent = '· 2';
+    const key = part.place('.archive button');
+    const words = part.find('.archive .text');
+    expect(key.bottom - key.top)
+      .withContext(`${words.clientWidth} for the words`)
+      .toBeLessThan(90);
 
     const bag = part.place('.bag');
     expect(part.place('.bag-name').top - bag.top).toBeGreaterThanOrEqual(10);

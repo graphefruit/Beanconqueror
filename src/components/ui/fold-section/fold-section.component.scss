@@ -119,6 +119,12 @@ ion-icon {
 
 // As the other rows of a page, whose signs do not grow with the text and leave it the width.
 :host(:is(.card, .in-card)) > * > button {
+  // 10, and 6 at large text, where the count needs the room.
+  gap: max(
+    calc(var(--bq-space-1) * 1.5),
+    calc(var(--bq-space-1) * 5.5 - 0.75rem)
+  );
+
   > ion-icon {
     font-size: calc(var(--bq-space-1) * 5.5);
   }
