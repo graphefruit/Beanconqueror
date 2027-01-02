@@ -115,6 +115,8 @@ interface CardValueCell extends CardValue {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+/** Of a text in a place beside others; one that is longer takes the width. */
+const MOST_LINES = 3;
 
 /**
  * The values of a brew or bean card as a term–value list in a grid. The
@@ -378,7 +380,10 @@ export class CardValuesComponent {
     });
   }
 
-  /** Whether the places, none narrower than its words, fit side by side. */
+  /**
+   * Whether the places, none narrower than its words, fit side by side, and words need no
+   * more than three lines there.
+   */
   private fitPlaces(): void {
     if (!this.stackable() || this.largeText()) {
       return;
@@ -386,6 +391,9 @@ export class CardValuesComponent {
     const grid = this.grid().nativeElement;
     const { classList } = grid.parentElement;
     const wasListed = classList.contains('list');
+    // Its cells may be measured in the same frame, each on one line.
+    const isMeasured = grid.classList.contains('measuring');
+    grid.classList.remove('measuring');
     classList.remove('list');
     classList.add('places');
     const room = grid.getBoundingClientRect().width;
@@ -393,9 +401,15 @@ export class CardValuesComponent {
       (sum, place) => sum + place.getBoundingClientRect().width,
       0,
     );
+    const isCramped = [...grid.querySelectorAll('.text > dd')].some(
+      (words) =>
+        words.getBoundingClientRect().height >
+        (MOST_LINES + 0.5) * parseFloat(getComputedStyle(words).lineHeight),
+    );
+    grid.classList.toggle('measuring', isMeasured);
     classList.toggle('list', wasListed);
     classList.toggle('places', !wasListed);
-    this.stacked.set(places > room + 0.5);
+    this.stacked.set(isCramped || places > room + 0.5);
   }
 
   private plan(
