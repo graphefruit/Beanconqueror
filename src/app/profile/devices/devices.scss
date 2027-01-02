@@ -17,6 +17,13 @@
   white-space: normal;
 }
 
+// The lines of the rows that only experts need are as wide as their words.
+.bq-fold {
+  --rows-line: 0px;
+  --rows-inner-line: 1px;
+  --rows-line-inset: var(--bq-section-pad);
+}
+
 // Without a device the card keeps off the head as the first one of a list.
 .known-empty {
   --empty-note-size: var(--bq-type-caption);

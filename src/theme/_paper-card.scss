@@ -47,7 +47,8 @@
 }
 
 // Rows on it, from edge to edge, a line between each two of them. A row may come from a
-// component that wraps it.
+// component that wraps it. Where a place sets `--rows-line: 0px`, `--rows-inner-line: 1px` and
+// `--rows-line-inset`, the lines are as wide as the words.
 @mixin rows {
   margin: 0;
   border: 0;
@@ -58,10 +59,13 @@
   ion-item {
     --background: transparent;
     --padding-start: var(--bq-section-pad);
-    --inner-padding-end: var(--bq-section-pad);
+    --padding-end: var(--rows-line-inset, 0px);
+    --inner-padding-end: calc(
+      var(--bq-section-pad) - var(--rows-line-inset, 0px)
+    );
     --border-color: var(--bq-card-line);
-    --border-width: 0 0 1px;
-    --inner-border-width: 0;
+    --border-width: 0 0 var(--rows-line, 1px);
+    --inner-border-width: 0 0 var(--rows-inner-line, 0px);
   }
 
   // Ionic takes the line from the last row of every parent, also where rows that another
@@ -70,13 +74,15 @@
     > ion-item:last-of-type:has(~ :not(ion-item) > ion-item),
     > :not(ion-item):has(~ ion-item, ~ :not(ion-item) > ion-item)
       > ion-item:last-of-type {
-      --border-width: 0 0 1px;
+      --border-width: 0 0 var(--rows-line, 1px);
+      --inner-border-width: 0 0 var(--rows-inner-line, 0px);
     }
   }
 
   > ion-item:last-child,
   > :last-child > ion-item:last-child {
     --border-width: 0;
+    --inner-border-width: 0;
   }
 }
 
